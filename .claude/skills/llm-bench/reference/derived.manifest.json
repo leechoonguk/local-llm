@@ -1,0 +1,23 @@
+{
+ "task": "derived",
+ "source": "reference run by Claude Opus 5 (1M context), 2026-09-24",
+ "added": [
+  "backend/alembic/versions/333_add_food_barcode_conflict_derived_table.py",
+  "backend/app/models/food/barcode_conflict.py",
+  "backend/app/services/food/barcode_conflict.py",
+  "backend/tests/services/food/test_barcode_conflict.py"
+ ],
+ "modified": [
+  "backend/alembic/env.py",
+  "backend/app/batch/derive_food_tables.py",
+  "backend/tests/conftest.py"
+ ],
+ "gate": "sandbox make verify exit 0",
+ "notes": [
+  "모델 등록 지점이 둘이다: `alembic/env.py`(마이그레이션 메타데이터)와 `tests/conftest.py`(테스트 DB 의 create_all). 후자를 빠뜨리면 check-backend-naming 이 정확히 그 문장으로 잡는다.",
+  "파생 테이블에는 스키마 파일이 없다(형제 `food_barcode` 도 없다) — 노출되지 않는 표는 schemas/food/ 에 나타나지 않는다.",
+  "원장의 자연키가 (barcode_no, item_report_no) 라 같은 쌍의 중복은 구조적으로 불가능하다 — 그 경우를 테스트로 쓰면 IntegrityError 가 난다.",
+  "`LedgerStage` 는 엔진에 묶인 세션을 거부한다(TEMP 테이블) — 테스트는 `pinned` 픽스처를 써야 한다.",
+  "잔여형 파생이라 `replace(floor=None)` 이다: 레지스트리가 이견을 거두면 표가 legitimately 비는데, 기본 floor 는 그걸 사고로 읽는다."
+ ]
+}

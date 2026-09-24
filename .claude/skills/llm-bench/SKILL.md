@@ -16,7 +16,7 @@ description: 로컬 모델에게 sandbox/(최소 FastAPI baseline)의 실제 CRU
 | `tasks/<name>_spec.md` | 피험자에게 넘기는 요구사항·계측 브리핑(과제마다 하나) |
 | `bench/` | 결과. 표준은 `bench/README.md` — 러너가 `<date>.s2.<campaign>.json` 을 쓰고, `.md` 는 사람이 쓴다 |
 
-## 과제 일곱 — 난이도 사다리
+## 과제 다섯 — 난이도 사다리
 
 과제의 모양·이름·매니페스트·부재 계약은 `.claude/rules/bench-tasks.md` 에 있고 `make check-bench-tasks` 가
 집행한다 — 새 과제를 만들 때는 그 규칙의 "새 과제를 추가할 때" 절을 따른다(전부 `shape: "greenfield"`,
@@ -24,7 +24,6 @@ description: 로컬 모델에게 sandbox/(최소 FastAPI baseline)의 실제 CRU
 
 | 과제 | 축 | 기대 산출물 | 캡 | 실측 |
 |---|---|---|---|---|
-| `batch` | 배치 잡 체인(잡·레지스트리·시드 행·테스트) | 5 | 60분 | n=3, 초록 3 |
 | `derived` | 원장들의 함수인 파생 테이블 | 7 | 60분 | 미측정(2026-09-24 등록) |
 | `probe` | 기존 층에 조회·삭제 능력을 더해 잡에 물린다 | 8 | 40분 | 미측정(2026-09-24 등록) |
 | `syncboard` | **프론트 단독** 화면(백엔드 0줄) | 10 | 45분 | 미측정(2026-09-24 등록) |
@@ -44,6 +43,7 @@ description: 로컬 모델에게 sandbox/(최소 FastAPI baseline)의 실제 CRU
 |---|---|---|---|
 | `rest`(백엔드 13) | n=94, 초록 25 | `notice`(풀스택 26) | 축을 풀스택으로 넓힘 |
 | `notice`(26) | n=16, 초록 1 | `vehicle`(같은 모양) | 공지 화면은 제품이 실제로 만들 수 있다 — 예약 이름 원칙 |
+| `batch`(5) | n=3, 초록 3 | `probe`(8) | 스펙의 전제가 거짓이었다 — `UserRepository.find_stale` 은 실재한 적이 없고(싱크로 사라진 게 아니라 처음부터 없었다), `check-backend-domain` 이 `def find_stale(` 을 이름째 금지한다("retention is per-domain, by its own column"). 고치면 `probe` 와 같은 모양이 된다 |
 | `integration`(6) | n=33, 초록 21 | `ledger`(가공 포털 22) | 실제 포털의 실제 서비스(C005)인 데다, **완수하면 게이트가 빨개진다**: 시드된 페이징 오퍼레이션은 어느 잡의 Feed 여야 한다는 규칙(`check-backend-ledger`)이 싱크로 들어왔는데 이 과제의 산출물에는 원장도 잡도 없다 |
 
 `vehicle` 은 `notice` 의 스펙·프롬프트(v1.3)를 이름만 바꿔 물려받았다 — 같은 모양이되 같은 과제는 아니다.

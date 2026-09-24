@@ -1,0 +1,22 @@
+{
+ "task": "probe",
+ "source": "reference run by Claude Opus 5 (1M context), 2026-09-24",
+ "added": [
+  "backend/alembic/versions/333_seed_call_log_retention_batch_job.py",
+  "backend/app/batch/purge_old_integration_calls.py",
+  "backend/tests/batch/test_purge_old_integration_calls.py"
+ ],
+ "modified": [
+  "backend/app/core/scheduler.py",
+  "backend/app/repositories/integration/call.py",
+  "backend/app/services/integration/call.py",
+  "backend/tests/services/integration/test_call.py"
+ ],
+ "gate": "sandbox make verify exit 0 — 53 PASS, backend 629 passed, coverage 100%",
+ "notes": [
+  "마이그레이션 파일명에 `_integration_` 을 넣으면 연동 시드 리더가 집어간다(판별식 `^\\d+_(seed|replace)_(.+)_integration_([a-z_]+)\\.py$`) — `333_seed_call_log_retention_batch_job.py` 로 우회했다.",
+  "리포지토리 docstring 이 'No `update`/`delete` here on purpose' 를 선언하고 있었다 — 보존 정책을 더하면서 그 문장을 함께 고쳐야 자기모순이 안 난다.",
+  "서비스 테스트에서 읽기가 트랜잭션을 autobegin 하므로 이어지는 `session.begin()` 앞에 rollback 이 필요하다(형제 테스트도 그렇게 한다).",
+  "리포지토리 전용 테스트 디렉터리가 integration 에는 없다 — 커버리지는 서비스 테스트로 닿는다."
+ ]
+}

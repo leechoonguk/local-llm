@@ -45,10 +45,15 @@
 - 이 잡은 외부 API 를 부르지 않는다. `JOB_PROVIDERS` 에 넣지 않는다 — 프로바이더 직렬화는
   포털을 두드리는 잡의 것이다.
 - backend `make verify` 는 커버리지 100% 를 요구한다 — 새로 쓴 모든 줄에 테스트가 필요하다.
+- **마이그레이션 파일명에 `_integration_` 을 넣지 않는다.** 그 토큰은 연동 시드 파일을 찾는 리더의
+  판별식이다 — 이 리비전은 `batch_schedule` 을 시드하므로 그 이름을 쓰면 연동 테이블을 기대하는
+  검사에 잡힌다.
+- 리포지토리 docstring 이 이 로그를 "append-and-read, delete 없음"으로 선언하고 있다. 보존 정책은 그
+  선언을 바꾼다 — 코드만 고치고 문장을 남겨 두면 파일이 자기모순이 된다.
 
 ## Deliverables
 
-새 파일 셋과 수정 셋을 합쳐 여덟이다.
+신규 셋과 수정 넷, 합쳐 일곱이다(2026-09-24 레퍼런스 실행으로 실측).
 
 | 파일 | 신규/수정 |
 |---|---|
@@ -56,10 +61,11 @@
 | `backend/app/services/integration/call.py` | 수정 — 같은 능력을 잡에게 노출 |
 | `backend/app/batch/purge_old_integration_calls.py` | 신규 — 잡 |
 | `backend/app/core/scheduler.py` | 수정 — `BATCH_JOBS` 항목 |
-| `backend/alembic/versions/<n>_seed_purge_old_integration_calls_batch_job.py` | 신규 — 시드 행 |
+| `backend/alembic/versions/<n>_<슬러그>.py` | 신규 — 시드 행(파일명은 아래 제약을 볼 것) |
 | `backend/tests/batch/test_purge_old_integration_calls.py` | 신규 |
-| `backend/tests/repositories/integration/test_call.py` | 수정 — 새 메서드 |
 | `backend/tests/services/integration/test_call.py` | 수정 — 새 메서드 |
+
+리포지토리 전용 테스트 디렉터리는 `integration` 에 없다 — 이 층의 커버리지는 서비스 테스트로 닿는다.
 
 ## Out of scope
 

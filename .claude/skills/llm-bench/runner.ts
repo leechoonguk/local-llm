@@ -5,7 +5,7 @@
  * sandbox 는 git 저장소가 아니다 — local-llm 저장소가 파일을 추적하고, 원복은 부모 저장소의
  * `git checkout -- sandbox && git clean -fdq sandbox` 다. 임시 git 은 만들지 않는다.
  *
- * 과제는 여섯이고 **모양이 같다**: 전부 빈 곳에 새 기능을 더한다(`shape: "greenfield"`). 목록과 난이도
+ * 과제는 다섯이고 **모양이 같다**: 전부 빈 곳에 새 기능을 더한다(`shape: "greenfield"`). 목록과 난이도
  * 사다리는 `SKILL.md`, 계약은 `.claude/rules/bench-tasks.md`.
  *
  * 전부 **발명 과제**다 — 정답이 이 레포 역사에 존재한 적이 없다. 2026-09-24 에 마지막 도려내기 과제
@@ -52,46 +52,24 @@ interface Task {
 }
 
 const TASKS: Record<string, Task> = {
-  batch: {
-    shape: "greenfield",
-    spec: "batch_spec.md",
-    absent: ["backend/app/batch/purge_stale_users.py"],
-    expect: 5, // 추정(2026-09-02 등록, 미캘리브레이션): 신규 3(잡·시드 마이그레이션·잡 테스트) + 편집 2~3(레지스트리·서비스 랩퍼·서비스 테스트)
-    capS: 3600, // 실측(2026-09-02 첫 셀): 45분 캡에서 게이트 초록(6/5·회귀 0·첫 풀게이트 6분)인 채 자체종료 못 하고 TO — 종료 여유로 60분
-    prompt: (spec) => `Add the \`purge_stale_users\` batch job to this repository — it is not there yet.
-
-1. Read the batch rule first: .omp/rules/backend-batch.md — the job/registry/seed-row chain it
-   defines is the deliverable.
-2. Read ${spec} — that is the requirement; the policy and the seed row values are fixed there.
-3. Model your work on the existing sibling job \`purge_expired_refreshes\`:
-   backend/app/batch/purge_expired_refreshes.py, its BATCH_JOBS registry entry in
-   app/core/scheduler.py, the seed migration that inserts its batch_schedule row, and
-   backend/tests/batch/test_purge_expired_refreshes.py.
-4. The repository layer already has what the job needs (\`UserRepository.find_stale\` is
-   implemented and tested) — expose it through the service layer the way the sibling's
-   service does, and compose services in the job. Do not touch raw sessions in the job.
-5. Deliverables: the job module, the registry entry, the seed migration for the batch row,
-   and the tests the sibling has (the coverage gate will also demand tests for any new
-   service code).
-6. Finish by running \`make verify\` and make it pass.`,
-  },
 
   derived: {
     shape: "greenfield",
     spec: "derived_spec.md",
-    absent: ["backend/app/models/food/barcode_orphan.py", "backend/app/services/food/barcode_orphan.py"],
-    expect: 7, // 추정(2026-09-24 등록, 미캘리브레이션): 신규 4(모델·스키마·서비스·마이그레이션) + 수정 3(derive 잡·서비스 테스트·배치 테스트)
-    capS: 3600,
-    prompt: (spec) => `Add the \`food_barcode_orphan\` derived table to this repository — it is not there yet.
+    absent: ["backend/app/models/food/barcode_conflict.py", "backend/app/services/food/barcode_conflict.py"],
+    expect: 7, // 실측(2026-09-24 레퍼런스 실행, reference/derived.manifest.json): 신규 4 + 수정 3
+    capS: 3600, // 레퍼런스 실행이 약 30분 — 파생 규약(LedgerStage·pinned 세션·등록 두 곳)이 값의 대부분이다
+    prompt: (spec) => `Add the \`food_barcode_conflict\` derived table to this repository — it is not there yet.
 
 1. Read the ledger skill first: .omp/skills/ledger/SKILL.md — its derivation section, and rule://backend-ledger.
    A derived table is a function of the ledgers, rebuilt whole by \`derive_food_tables\`, never fed by its own walk.
 2. Read ${spec} — that is the requirement; what the table holds and how it is computed are fixed there.
-3. Model your work on the existing sibling derivation \`food_product_classification\`:
-   backend/app/models/food/product_classification.py, backend/app/schemas/food/product_classification.py,
-   its service's \`rebuild_product_classification\`, the migration that created its table, its \`Derivation\`
-   entry in backend/app/batch/derive_food_tables.py, and backend/tests/services/food/test_product_classification.py.
-4. The two ledgers it reads are already there and already filled by their own jobs — do not add a feed,
+3. Model your work on the existing sibling derivation \`food_barcode\`, which reads the same ledger:
+   backend/app/models/food/barcode.py, its service's \`rebuild_barcode\` (LedgerStage + scan_table),
+   the newest derived-table migration (backend/alembic/versions/332_add_food_business_derived_table.py),
+   its \`Derivation\` entry in backend/app/batch/derive_food_tables.py, and
+   backend/tests/services/food/test_barcode.py.
+4. The ledger it reads is already there and already filled by its own job — do not add a feed,
    a job or a schedule row, and do not write to a ledger.
 5. Deliverables: the model, the schema, the service rebuild method, the table migration, the Derivation
    registration, and the tests the sibling has.
@@ -101,8 +79,8 @@ const TASKS: Record<string, Task> = {
     shape: "greenfield",
     spec: "probe_spec.md",
     absent: ["backend/app/batch/purge_old_integration_calls.py"],
-    expect: 8, // 추정(2026-09-24 등록, 미캘리브레이션): 신규 3(잡·시드·잡 테스트) + 수정 5(리포지토리·서비스·레지스트리·두 테스트)
-    capS: 2400, // batch(5 산출물) 실측 자체종료 2회가 기준 — 같은 층이되 층 하나에 표본이 셋뿐이라 40분으로 연다
+    expect: 7, // 실측(2026-09-24 레퍼런스 실행, reference/probe.manifest.json): 신규 3 + 수정 4
+    capS: 2400, // 레퍼런스 실행(클라우드 모델)이 게이트 초록까지 약 25분 — 로컬 코더는 3~10배라 40분으로 연다
     prompt: (spec) => `Add the \`purge_old_integration_calls\` batch job to this repository — it is not there yet.
 
 1. Read the batch rule first: .omp/rules/backend-batch.md — the job/registry/seed-row chain it defines

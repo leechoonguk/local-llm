@@ -2,6 +2,7 @@
 paths:
   - ".claude/skills/llm-bench/runner.ts"
   - ".claude/skills/llm-bench/tasks/**"
+  - ".claude/skills/llm-bench/reference/**"
 ---
 
 # 벤치 과제의 모양과 이름
@@ -24,9 +25,13 @@ paths:
 
 정답이 `sandbox/` 안에 있으면 그것은 정답이 아니라 **기준선의 일부**이고, 과제는 성립하지 않는다.
 
-2026-09-24 부터 정답 사본을 두는 과제가 없다 — 마지막 도려내기 과제(`integration`)를 은퇴시키면서
-`reference/`(매니페스트·역패치·정답 사본)와 러너의 도려내기 기계를 함께 지웠다. 모든 과제가 발명이면
-정답은 애초에 어디에도 없고, 남는 일은 그 부재를 확인하는 것뿐이다(아래 5).
+도려내기 모양은 2026-09-24 에 은퇴했다(`integration`) — 러너의 역패치 기계도 함께 지웠다. 모든 과제가
+발명이면 피험자 트리에는 정답이 애초에 없고, 남는 일은 그 부재를 확인하는 것뿐이다(아래 5).
+
+`reference/` 는 같은 날 **다른 용도로** 되살아났다: 과제를 한 번 직접 풀어 본 **레퍼런스 정답**이
+`reference/answers/<task>/` 에, 그 실측이 `reference/<task>.manifest.json` 에 있다. 이것은 피험자에게
+숨겨진 정답이 아니라 과제의 **완수 가능성 증명**이자 `expect` 의 출처다 — 추정으로 둔 산출물 수가
+실측과 달랐던 적이 두 번 있었고, 완수하면 게이트가 빨개지는 과제도 한 번 있었다.
 
 ## 3. 과제는 이름으로 부른다
 
@@ -58,6 +63,8 @@ paths:
 1. `sandbox/` 가 그 기능 **없이** 초록인지 확인한다(`cd sandbox && make verify`).
 2. 브리핑(`tasks/<name>_spec.md`)에 **이름으로 파생되는 식별자**를 명시한다. 산출물 이름이 어떤 문자열에서
    파생된다면 그 문자열은 브리핑에 있어야 한다 — 트리에서 유추하게 두면 과제가 이름 맞히기가 된다.
-3. 기대 산출물 목록을 `reference/<ref>.manifest.json` 에 적고 `expect` 를 그 합으로 둔다.
+3. **과제를 한 번 직접 푼다.** 게이트가 초록이 되는 것을 보고, 만진 파일을
+   `reference/answers/<name>/` 로 추출하고, `reference/<name>.manifest.json` 에 실측(신규·수정·게이트
+   결과·걸린 함정)을 적는다. `expect` 는 그 합이다 — 추정으로 두지 않는다.
 4. `absent` 에 정답의 대표 경로를 적고, 그 이름을 `sandbox/SANDBOX.md` 의 예약 목록에 더한다.
 5. `make check-bench-tasks` 와 `make preflight` 로 확인한다.
