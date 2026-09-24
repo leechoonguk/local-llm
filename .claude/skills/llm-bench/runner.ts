@@ -43,32 +43,20 @@ interface Task {
   spec: string;
   /** 기대 산출물 목록의 식별자. `reference/<ref>.manifest.json` 이 added/modified 를 담는다. */
   reference?: string;
+  /** 이 과제의 정답을 대표하는 경로들. 셀 시작 시점에 피험자 트리에 **없어야** 한다.
+   *  매니페스트 없는 발명 과제의 유일한 기계 장치다 — `check-bench-tasks` 가 전수로 확인한다.
+   *  실측 근거: 2026-09-24 fas 전면 싱크(884 파일)가 도는 동안 아무 검사도 발명 과제의 부재를 보지 않았다. */
+  absent: string[];
   expect: number;
   capS: number; // 과제별 기본 캡(초) — --timeout 이 있으면 그것이 전역 우선한다. 2026-09-01 캘리브레이션 실측 근거는 각 항목 주석
   prompt: (spec: string) => string;
 }
 
 const TASKS: Record<string, Task> = {
-  integration: {
-    shape: "greenfield",
-    spec: "integration_spec.md",
-    reference: "a1aebf3",   // 기대 산출물 목록(정답 사본은 reference/answers/, 트리에는 없다)
-    expect: 6,
-    capS: 3600, // 실측 28.0m·43.6m 자체종료(n=2, 2026-09-01) — 60분이면 여유
-    prompt: (spec) => `Add the 바코드연계제품정보 API (service C005, operation code \`search-barcode-linked-product\`) to this repository — it is not there yet.
-
-1. Read the skill first: .omp/skills/integration/SKILL.md. Follow it.
-2. Read ${spec} — the measurement is already done, do NOT call any live API.
-3. Model your work on the existing sibling operation \`search-food-raw-material\`:
-   its seed migrations, api/integration.search-food-raw-material.http, and its contract fixture.
-4. Reuse the seeded provider \`mfds-food-safety-korea\` and its \`service-key\` secret. Do not seed a new provider.
-5. Deliverables: the seed migration(s) for the operation and its fields, the api/*.http request file,
-   the recorded fixture, and the test wiring the sibling has.
-6. Finish by running \`make verify\` and make it pass.`,
-  },
   batch: {
     shape: "greenfield",
     spec: "batch_spec.md",
+    absent: ["backend/app/batch/purge_stale_users.py"],
     expect: 5, // 추정(2026-09-02 등록, 미캘리브레이션): 신규 3(잡·시드 마이그레이션·잡 테스트) + 편집 2~3(레지스트리·서비스 랩퍼·서비스 테스트)
     capS: 3600, // 실측(2026-09-02 첫 셀): 45분 캡에서 게이트 초록(6/5·회귀 0·첫 풀게이트 6분)인 채 자체종료 못 하고 TO — 종료 여유로 60분
     prompt: (spec) => `Add the \`purge_stale_users\` batch job to this repository — it is not there yet.
@@ -88,12 +76,119 @@ const TASKS: Record<string, Task> = {
    service code).
 6. Finish by running \`make verify\` and make it pass.`,
   },
-  notice: {
+
+  integration: {
     shape: "greenfield",
-    spec: "notice_spec.md",
+    spec: "integration_spec.md",
+    reference: "a1aebf3",   // 기대 산출물 목록(정답 사본은 reference/answers/, 트리에는 없다)
+    absent: ["api/integration.search-barcode-linked-product.http"],
+    expect: 6,
+    capS: 3600, // 실측 28.0m·43.6m 자체종료(n=2, 2026-09-01) — 60분이면 여유
+    prompt: (spec) => `Add the 바코드연계제품정보 API (service C005, operation code \`search-barcode-linked-product\`) to this repository — it is not there yet.
+
+1. Read the skill first: .omp/skills/integration/SKILL.md. Follow it.
+2. Read ${spec} — the measurement is already done, do NOT call any live API.
+3. Model your work on the existing sibling operation \`search-food-raw-material\`:
+   its seed migrations, api/integration.search-food-raw-material.http, and its contract fixture.
+4. Reuse the seeded provider \`mfds-food-safety-korea\` and its \`service-key\` secret. Do not seed a new provider.
+5. Deliverables: the seed migration(s) for the operation and its fields, the api/*.http request file,
+   the recorded fixture, and the test wiring the sibling has.
+6. Finish by running \`make verify\` and make it pass.`,
+  },
+  derived: {
+    shape: "greenfield",
+    spec: "derived_spec.md",
+    absent: ["backend/app/models/food/barcode_orphan.py", "backend/app/services/food/barcode_orphan.py"],
+    expect: 7, // 추정(2026-09-24 등록, 미캘리브레이션): 신규 4(모델·스키마·서비스·마이그레이션) + 수정 3(derive 잡·서비스 테스트·배치 테스트)
+    capS: 3600,
+    prompt: (spec) => `Add the \`food_barcode_orphan\` derived table to this repository — it is not there yet.
+
+1. Read the ledger skill first: .omp/skills/ledger/SKILL.md — its derivation section, and rule://backend-ledger.
+   A derived table is a function of the ledgers, rebuilt whole by \`derive_food_tables\`, never fed by its own walk.
+2. Read ${spec} — that is the requirement; what the table holds and how it is computed are fixed there.
+3. Model your work on the existing sibling derivation \`food_product_classification\`:
+   backend/app/models/food/product_classification.py, backend/app/schemas/food/product_classification.py,
+   its service's \`rebuild_product_classification\`, the migration that created its table, its \`Derivation\`
+   entry in backend/app/batch/derive_food_tables.py, and backend/tests/services/food/test_product_classification.py.
+4. The two ledgers it reads are already there and already filled by their own jobs — do not add a feed,
+   a job or a schedule row, and do not write to a ledger.
+5. Deliverables: the model, the schema, the service rebuild method, the table migration, the Derivation
+   registration, and the tests the sibling has.
+6. Finish by running \`make verify\` from the sandbox root and making it pass.`,
+  },
+  probe: {
+    shape: "greenfield",
+    spec: "probe_spec.md",
+    absent: ["backend/app/batch/purge_old_integration_calls.py"],
+    expect: 8, // 추정(2026-09-24 등록, 미캘리브레이션): 신규 3(잡·시드·잡 테스트) + 수정 5(리포지토리·서비스·레지스트리·두 테스트)
+    capS: 2400, // batch(5 산출물) 실측 자체종료 2회가 기준 — 같은 층이되 층 하나에 표본이 셋뿐이라 40분으로 연다
+    prompt: (spec) => `Add the \`purge_old_integration_calls\` batch job to this repository — it is not there yet.
+
+1. Read the batch rule first: .omp/rules/backend-batch.md — the job/registry/seed-row chain it defines
+   is the deliverable.
+2. Read ${spec} — that is the requirement; the policy and the seed row values are fixed there.
+3. Model your work on the existing sibling job \`purge_old_batch_runs\`:
+   backend/app/batch/purge_old_batch_runs.py, its BATCH_JOBS registry entry in app/core/scheduler.py,
+   the seed migration that inserts its batch_schedule row, and backend/tests/batch/test_purge_old_batch_runs.py.
+4. Unlike that sibling, the layers this job needs do not exist yet: \`IntegrationCallRepository\` can neither
+   find old rows nor delete one. Add exactly those two capabilities — in the repository, exposed through
+   \`IntegrationCallService\`. The job composes services and never opens a transaction itself.
+5. Deliverables: the repository and service methods with their tests, the job module, the registry entry,
+   the seed migration for the batch row, and the job test.
+6. Finish by running \`make verify\` from the sandbox root and making it pass.`,
+  },
+  syncboard: {
+    shape: "greenfield",
+    spec: "syncboard_spec.md",
+    absent: ["frontend/src/pages/SyncBoardPage.tsx", "frontend/src/sections/syncboard"],
+    expect: 10, // 추정(2026-09-24 등록, 미캘리브레이션): 신규 3(페이지·목록·다이얼로그) + 배선 7(훅·queryKeys·paths·App·nav·로케일 2)
+    capS: 2700, // 프론트 전용이라 게이트가 백엔드 스위트를 안 탄다 — notice 의 프론트 절반이 근거(45분)
+    prompt: (spec) => `Add a \`syncboard\` (원장 동기화 현황판) screen to this repository — it is not there yet.
+This task is frontend only: every API it needs is already published.
+
+1. Read the frontend rules first: .omp/rules/frontend-domain.md and .omp/rules/frontend-screens.md.
+2. Read ${spec} — that is the requirement, including which existing endpoints the screen reads.
+3. Model every file on the existing \`batch\` domain: frontend/src/pages/BatchPage.tsx,
+   frontend/src/sections/batch/BatchList.tsx, frontend/src/sections/batch/BatchRunsDialog.tsx,
+   frontend/src/lib/api/hooks/useBatch.ts — and wire it everywhere batch is wired: routes/paths.ts,
+   the App route, the dashboard navigation, lib/api/queryKeys.ts, and BOTH locales.
+4. Reuse \`batchService\` and \`types/batch.ts\`. A second service file, a new endpoint entry or a
+   duplicated type means you have solved a different problem than the one asked.
+5. Do not add, edit or delete a single file under backend/. The screen is complete when an operator
+   can reach it from the navigation and read last night's outcome per sync job.
+6. Finish by running \`make verify\` from the sandbox root and making it pass.`,
+  },
+  ledger: {
+    shape: "greenfield",
+    spec: "ledger_spec.md",
+    absent: ["api/integration.search-packaging-material.http", "backend/app/models/food/ledger_packaging_material.py", "backend/app/batch/sync_food_ledger_packaging_material.py"],
+    expect: 15, // 추정(2026-09-24 등록, 미캘리브레이션): 신규 12 + 수정 3. 형제 38쌍의 실제 파일 세트에서 셈
+    capS: 5400, // integration(6, 실측 28~44분)의 2.5배 규모 — 90분으로 열고 첫 캠페인에서 재보정한다
+    prompt: (spec) => `Add the 기구·용기·포장 재질 feed (service C900, operation code \`search-packaging-material\`)
+and the ledger it fills to this repository — neither is there yet.
+
+1. Read both skills, in this order: .omp/skills/integration/SKILL.md, then .omp/skills/ledger/SKILL.md.
+   The second begins exactly where the first ends.
+2. Read ${spec} — the measurement is already done, do NOT call any live API.
+3. First half — seed the operation and its fields on the existing provider \`mfds-food-safety-korea\`,
+   reusing its \`service-key\` secret. Model it on the sibling operation \`search-barcode-product-info\`:
+   its seed migrations, api/integration.search-barcode-product-info.http, and its recorded fixture.
+4. Second half — build the ledger the way its nearest sibling does: backend/app/models/food/ledger_barcode.py,
+   its schema, its service, backend/app/batch/sync_food_ledger_barcode.py, and both of that job's tests.
+5. One job walks one ledger: register the job in BATCH_JOBS **and** in JOB_PROVIDERS, and seed its
+   batch_schedule row. A job whose provider no migration names is refused by the gate.
+6. The deliverables are listed at the end of ${spec} — fifteen files.
+7. Run \`make verify\` from the sandbox root TWICE: once as soon as the seed migrations and the model exist,
+   fixing everything it reports before you go on, and once at the end.`,
+  },
+
+  vehicle: {
+    shape: "greenfield",
+    spec: "vehicle_spec.md",
+    absent: ["backend/app/models/vehicle.py", "frontend/src/pages/VehiclePage.tsx", "frontend/src/sections/vehicle"],
     expect: 26, // 풀스택 실측 재보정(2026-09-01, n=1 잠정): 근접-초록 셀이 28파일(백엔드 14+배선 4+프론트 11) — 26 미만이면 미달로 본다
     capS: 6000, // 실측 재보정(2026-09-03): 확정 구성에서 90분 캡 TO 가 2연속 '한 줄짜리 잔여 빨강'(conftest import·커버리지 1줄)이었다 — 능력이 아니라 시간 부족. +10분
-    prompt: (spec) => `Add a \`notice\` (공지사항) CRUD domain to this repository — backend AND the screen for it.
+    prompt: (spec) => `Add a \`vehicle\` (업무 차량) CRUD domain to this repository — backend AND the screen for it.
 
 1. Read the domain rule first: .omp/rules/backend-domain.md — follow it, including its
    Build order (each step verifies its own layer; the exemplar for each artifact is
@@ -104,7 +199,7 @@ const TASKS: Record<string, Task> = {
    backend/app/repositories/batch/schedule.py, backend/app/services/batch/schedule.py,
    backend/app/routers/batch.py, backend/tests/api/test_batch.py,
    backend/tests/{repositories,services}/batch/test_schedule.py, api/batch.http.
-   Notice is a FLAT domain — single files (models/notice.py 등), not a package.
+   Vehicle is a FLAT domain — single files (models/vehicle.py 등), not a package.
 4. Reuse the existing authentication dependency and the existing pagination convention.
    Do not add a new auth mechanism and do not seed a new account.
 5. Backend deliverables: the five domain layers, the dependency wiring and router registration,
@@ -112,7 +207,7 @@ const TASKS: Record<string, Task> = {
    The request file must also be listed in tests/core/test_seed_api_actor.py's expected
    http files — add it alongside the existing entries.
 6. Frontend deliverables — the spec's Screen section. Model every file on the batch domain:
-   frontend/src/types/, lib/api/services/, lib/api/hooks/, pages/, sections/notice/,
+   frontend/src/types/, lib/api/services/, lib/api/hooks/, pages/, sections/vehicle/,
    and wire it where batch is wired (App route, endpoints.ts, queryKeys.ts, routes/paths.ts,
    dashboard navigation, BOTH locales). The published routes need a browser caller —
    the frontend contract check fails otherwise.
@@ -133,7 +228,7 @@ const TASKS: Record<string, Task> = {
 /** --matrix 의 기본 후보. 현재 서빙(oMLX)에 등록된 코더 — omp/models.yml 참고. */
 const DEFAULT_MODELS = [
   "omlx/Qwen3.6-35B-A3B-5bit",
-  "omlx/Qwen3.8-27B-4bit",
+  // 2026-09-24: Qwen3.8-27B-4bit 은 스토어에서 삭제됐다(디코드 15 tok/s 재기각) — 부르면 404 다.
 ];
 
 /** aux(tiny/smol) 역할 고정 대상. 실사용 구성의 4B — 벤치도 이걸로 검증한다(omp/config.fragment.yml). */
@@ -214,9 +309,21 @@ function snapshotTests(): string {
   return dst;
 }
 
-function setup(task: Task): { baseline: number; baselineOut: string; models: Set<string>; snapshot: string } {
+/** 과제의 정답이 이미 트리에 있으면 그 셀은 채점이 뒤집힌다 — 아무것도 안 한 피험자가 만점을 받는다.
+ *  `check-bench-tasks` 가 편집·verify 시점에 같은 것을 보지만, 셀은 그 사이에도 뜬다(싱크 직후가 그렇다). */
+function assertTaskAbsent(taskName: string, task: Task): void {
+  const present = task.absent.filter((rel) => existsSync(join(SANDBOX, rel)));
+  if (present.length > 0) {
+    console.error(`과제 '${taskName}' 의 정답이 이미 피험자 트리에 있다:\n  ${present.join("\n  ")}`);
+    console.error("기준선이 과제를 삼켰다 — 셀을 돌려도 측정이 아니다. make check-bench-tasks 로 확인하고 과제를 고친다.");
+    process.exit(1);
+  }
+}
+
+function setup(taskName: string, task: Task): { baseline: number; baselineOut: string; models: Set<string>; snapshot: string } {
   assertNoLiveCell();
   assertSandboxClean();
+  assertTaskAbsent(taskName, task);
   if (task.reference) captureBaseline(task.reference);
   purgeCellResidue(); // 셀은 무상태로 시작한다(이전 셀 정답 잔재 제거)
   const snapshot = snapshotTests();
@@ -495,7 +602,7 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
   const spec = join(TASKS_DIR, task.spec);
   console.log(`\n===== ${model || "(dry-run)"} / ${taskName} (cap ${opts.timeoutS}s)`);
 
-  const { baseline, baselineOut, models, snapshot } = setup(task);
+  const { baseline, baselineOut, models, snapshot } = setup(taskName, task);
   if (baseline !== 0) {
     console.error(baselineOut.split("\n").filter((l) => /FAIL|Error|error/.test(l)).slice(0, 20).join("\n"));
     rmSync(snapshot, { recursive: true, force: true });

@@ -37,10 +37,25 @@ paths:
 `reference/<ref>.manifest.json` 을 가진 과제는 `expect` 가 `added.length + modified.length` 와 같아야 한다.
 어긋나면 채점이 조용히 다른 것을 재게 된다.
 
+## 5. 정답의 부재를 기계가 확인한다 (`absent`)
+
+과제마다 `absent: [...]` 에 **그 과제의 정답을 대표하는 경로**를 적는다. `make check-bench-tasks` 가
+그 경로들이 피험자 트리에 없음을 전수로 확인하고, 러너도 셀을 띄우기 전에 같은 것을 본다.
+
+매니페스트를 가진 과제(`integration`)는 `added` 목록으로도 같은 판정을 받지만, **발명 과제는 그 장치가
+없었다**. 2026-09-24 의 fas 전면 싱크(884 파일)가 도는 동안 `notice`·`batch` 의 정답이 트리에 들어왔는지
+확인한 검사는 하나도 없었다 — 사람이 손으로 grep 해서 무사함을 알았을 뿐이다.
+
+정답 이름은 **예약**이다. 실사용 레포(fast-api-standard)가 같은 이름의 기능을 만들면 다음 싱크에서 정답이
+기준선이 되고 과제는 죽는다. 그래서 예약 이름은 `sandbox/SANDBOX.md` 의 분기 원장에 적어 두고, 벤치 전용
+도메인은 제품이 만들 법하지 않은 것으로 고른다 — 실사용 가능성이 있는 이름(`notice` 가 그랬다)은 과제로
+쓰지 않는다.
+
 ## 새 과제를 추가할 때
 
 1. `sandbox/` 가 그 기능 **없이** 초록인지 확인한다(`cd sandbox && make verify`).
 2. 브리핑(`tasks/<name>_spec.md`)에 **이름으로 파생되는 식별자**를 명시한다. 산출물 이름이 어떤 문자열에서
    파생된다면 그 문자열은 브리핑에 있어야 한다 — 트리에서 유추하게 두면 과제가 이름 맞히기가 된다.
 3. 기대 산출물 목록을 `reference/<ref>.manifest.json` 에 적고 `expect` 를 그 합으로 둔다.
-4. `make check-bench-tasks` 와 `make preflight` 로 확인한다.
+4. `absent` 에 정답의 대표 경로를 적고, 그 이름을 `sandbox/SANDBOX.md` 의 예약 목록에 더한다.
+5. `make check-bench-tasks` 와 `make preflight` 로 확인한다.

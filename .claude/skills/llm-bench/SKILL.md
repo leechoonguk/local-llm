@@ -17,20 +17,30 @@ description: 로컬 모델에게 sandbox/(최소 FastAPI baseline)의 실제 CRU
 | `reference/a1aebf3.{manifest.json,parent.patch}` | integration(외부 연동 추가) 레퍼런스 산출물 목록 + 부모 상태로 되돌리는 역패치 |
 | `bench/` | 결과. 표준은 `bench/README.md` — 러너가 `<date>.s2.<campaign>.json` 을 쓰고, `.md` 는 사람이 쓴다 |
 
-## 과제 두 가지
+## 과제 일곱 — 난이도 사다리
 
-과제의 모양·이름·매니페스트 계약은 `.claude/rules/bench-tasks.md` 에 있고 `make check-bench-tasks` 가 집행한다 —
-새 과제를 만들 때는 그 규칙의 "새 과제를 추가할 때" 절을 따른다(둘 다 `shape: "greenfield"`, 정답은 트리 밖,
-글자가 아니라 이름으로 부른다).
+과제의 모양·이름·매니페스트·부재 계약은 `.claude/rules/bench-tasks.md` 에 있고 `make check-bench-tasks` 가
+집행한다 — 새 과제를 만들 때는 그 규칙의 "새 과제를 추가할 때" 절을 따른다(전부 `shape: "greenfield"`,
+정답은 트리 밖, 글자가 아니라 이름으로 부른다, `absent` 로 부재를 선언한다).
 
+| 과제 | 축 | 기대 산출물 | 캡 | 실측 |
+|---|---|---|---|---|
+| `batch` | 배치 잡 체인(잡·레지스트리·시드 행·테스트) | 5 | 60분 | n=3, 초록 3 |
+| `integration` | 외부 연동 규약 복제(측정은 스펙이 준다) | 6 | 60분 | n=33, 초록 21 |
+| `derived` | 원장들의 함수인 파생 테이블 | 7 | 60분 | 미측정(2026-09-24 등록) |
+| `probe` | 기존 층에 조회·삭제 능력을 더해 잡에 물린다 | 8 | 40분 | 미측정(2026-09-24 등록) |
+| `syncboard` | **프론트 단독** 화면(백엔드 0줄) | 10 | 45분 | 미측정(2026-09-24 등록) |
+| `ledger` | 피드 시드 + 원장 + 그 원장의 잡 | 15 | 90분 | 미측정(2026-09-24 등록) |
+| `vehicle` | 풀스택 CRUD + 화면(백엔드 14·배선 4·프론트 11) | 26 | 100분 | 구 `notice` n=16, 초록 1 |
 
-| | integration(외부 연동 추가) 재현 (`integration`) | notice(도메인+화면 풀스택) 적합성 (`notice`) |
-|---|---|---|
-| 과제 | 외부 API I2570 을 형제 `search-food-raw-material` 을 본떠 추가 | `notice` CRUD 를 형제 `batch` 를 본떠 신규 작성 |
-| 정답 | landed 산출물 6개(시드 마이그레이션 2 + `.http` + 픽스처 + 테스트 배선 2). 러너가 부모 상태 복원(레퍼런스 산출물 삭제 + 역패치)으로 숨긴다 | 없음 — 레포에 존재한 적 없어 누출 구조적 0, HEAD 에서 그대로 |
-| 채점 바닥 | `make verify` = 훅 스위트 + 100% 커버리지 (**두 모드 공통**) | 동일 |
-| integration(외부 연동 추가) 추가 | 레퍼런스 산출물 이름 재사용 감사(`reference_names_reused`), 시드 행 대조 | — |
-| 기대 산출물 | 6 | 13 |
+`integration` 만 정답 사본을 `reference/answers/` 에 두는 도려내기 과제다(그래서 싱크마다 재도려내기가
+필요하다). 나머지는 전부 **발명 과제**다 — 정답이 이 레포 역사에 존재한 적이 없어 누출이 구조적으로 0이고,
+fas 싱크에 영향을 받지 않는다. 그 대가로 부재를 기계가 확인해야 한다(`absent`).
+
+이름 이력: `rest`(백엔드 전용 13 산출물, n=94·초록 25)가 풀스택 `notice`(26)로 대체됐고, `notice` 는
+2026-09-24 에 `vehicle` 로 대체됐다 — 사용자가 공지 화면을 실제로 만들 수 있다고 판단해서다(예약 이름
+원칙, rule://bench-tasks 5). `vehicle` 은 `notice` 의 스펙·프롬프트(v1.3)를 이름만 바꿔 물려받았으므로
+옛 16셀과 같은 모양이되 같은 과제는 아니다 — 기록에서 둘을 합치지 않는다.
 
 합격 기준이 명령으로 계산되지 않는 과제는 벤치가 아니다. 새 과제는 `runner.ts` 의 `TASKS` 에 추가하고, integration(외부 연동 추가) 면 `reference/` 에 매니페스트+역패치를 만든다(`git -C <source> diff <ref> <ref>^ -- <modified files>`).
 

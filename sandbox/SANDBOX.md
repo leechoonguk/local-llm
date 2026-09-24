@@ -48,6 +48,7 @@ make db-init && make verify       # git 없이 exit 0 이어야 벤치 baseline
 | `SANDBOX.md` | 없음 | 이 파일 | 벤치 트리 설명 |
 | `hook-publish-consent.ts` | 있음(lib) | 없음 | fas 발행 동의 가드의 전용 lib |
 | `decks/package-lock.json` | 없음 | 있음 | 덱 빌드 로컬 산물 |
+| 벤치 예약 이름 | 만들지 않는다 | 비어 있다(= 과제의 정답) | 벤치 과제 일곱의 정답 이름이다. 실사용 레포가 같은 이름을 만들면 다음 싱크에서 정답이 기준선이 되고 과제가 죽는다 — `check-bench-tasks` 의 `absent` 와 러너의 셀 시작 가드가 집행한다(rule://bench-tasks 5). 목록: `vehicle`(업무 차량 도메인+화면), `syncboard`(원장 동기화 현황판 화면), `purge_stale_users`·`purge_old_integration_calls`(배치 잡), `search-barcode-linked-product`·`search-packaging-material`(연동 오퍼레이션), `food_ledger_packaging_material`(원장), `food_barcode_orphan`(파생) |
 | 벤치 과제 도려내기 | — | `search-barcode-linked-product` 산출물 부재(정답은 `.claude/skills/llm-bench/reference/answers/`) | 과제 성립 조건 — 현재 양쪽 다 부재라 코드 diff 는 없음 |
 | `decks/*/slides.md` | 각자 재생성 | 각자 재생성 | sync 해시·정책 가드 목록이 트리별 |
 | 배포·공급망 인프라 (2026-09-24) | `Jenkinsfile`, `ci/`, `docker-compose.ci.yml`, `docker-compose.qa.yml`, `.env.qa`, `.env.qa.example`, `.env.ci`, `.env.ci.example`, `.omp/skills/qa-deploy`, `.omp/rules/ci-jenkins.md`, `.omp/rules/dependency-audit.md`, `.omp/hooks/post/check-ci-jenkins.ts`, `.omp/hooks/post/check-dependency-audit.ts`, `.omp/hooks/lib/hook-audit-images.ts`, `.omp/hooks/lib/backend-batch-sequence.ts`, Makefile `qa-*`/`ci-*`/`check-ci-jenkins`/`check-dependency-audit`/`audit-images`/`batch-sequence` | 없음 | QA/CI 스택은 실서비스 운영이고, OSV 의존성 감사·이미지 다이제스트 감사는 네트워크에 기대 벤치 게이트의 hermetic 성을 깬다. `root-makefile.md`·`omp-hooks.md` 의 해당 행과 `.omp/config.yml` disabledExtensions 의 두 줄도 빠진다 |

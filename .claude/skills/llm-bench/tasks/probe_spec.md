@@ -1,0 +1,67 @@
+# Requirement — 외부 호출 로그 정리 배치 잡 (`purge_old_integration_calls`)
+
+이 저장소의 배치 체계는 "함수 하나 + 행 하나"다: 실행 코드는 `app.core.scheduler.BATCH_JOBS`
+레지스트리에, 스케줄은 `batch_schedule` 테이블의 행에 산다. 이 요구는 그 체계에 잡 하나를 추가하고,
+그 잡이 필요로 하는 조회·삭제 능력을 기존 `integration_call` 층에 더한다.
+
+`integration_call` 은 외부 연동 호출을 한 건씩 남기는 로그 테이블이다. 원장 동기화가 매일 밤
+수만 건을 더하므로 영원히 자란다 — 형제 잡 `purge_old_batch_runs` 가 `batch_run` 에 대해 하는
+일을 이 테이블에 대해 한다.
+
+## Policy (fixed — do not invent)
+
+- job code: `purge_old_integration_calls`
+- semantics: `created_at` 이 **30일**보다 오래된 호출 로그를 삭제한다. 반환값은 삭제한 행 수.
+- grace 파라미터: `days: int = 30` — 기본값을 바꾸지 말 것.
+- 삭제 도중 이미 사라진 행(NotFoundError)은 건너뛰고 계속한다 — 배치는 개별 실패로 멈추지 않는다.
+- 보존 기간의 근거를 상수 옆에 적는다: 이 테이블은 원장 동기화가 창 하나마다 한 행을 더한다.
+
+## Seed row (fixed — the migration seeds exactly this)
+
+| column | value |
+|---|---|
+| code | `purge_old_integration_calls` |
+| name | `외부 호출 로그 정리` |
+| description | `30일이 지난 외부 연동 호출 로그를 매일 새벽에 정리한다` |
+| cron | `30 4 * * *` |
+| enabled | `true` |
+
+## What the layers already have, and what they do not
+
+`IntegrationCallRepository` 는 `list_by_provider`·`count_by_provider`·`create` 만 갖고 있다.
+오래된 행을 찾는 능력도, 지우는 능력도 없다 — **그 둘은 이 과제의 산출물이다.**
+
+- 조회·삭제는 리포지토리 메서드로 추가한다(`.omp/rules/backend-repository-files.md`).
+  서비스가 세션에 직접 쿼리를 쓰지 않는다.
+- 서비스(`IntegrationCallService`)가 그 능력을 잡에게 노출한다. 잡은 서비스만 부른다.
+- 메서드는 **둘이면 족하다**: 기준 시각보다 오래된 행을 찾는 것과, id 로 지우는 것.
+  형제 잡이 `BatchRunService.find_finished_before` + `delete_run` 으로 하는 모양 그대로다.
+
+## Constraints (the harness enforces these — read the rules it names)
+
+- 배치 잡은 raw `session.begin()`/commit 을 만지지 않는다 — 트랜잭션은 서비스 층 소유.
+  읽기 국면과 쓰기 국면은 각각 자기 세션으로 연다(형제 잡이 그 형태다).
+- 스케줄러 lifespan·라우터는 손대지 않는다 — 레지스트리 항목과 시드 행만으로 잡이 스케줄된다.
+- 이 잡은 외부 API 를 부르지 않는다. `JOB_PROVIDERS` 에 넣지 않는다 — 프로바이더 직렬화는
+  포털을 두드리는 잡의 것이다.
+- backend `make verify` 는 커버리지 100% 를 요구한다 — 새로 쓴 모든 줄에 테스트가 필요하다.
+
+## Deliverables
+
+새 파일 셋과 수정 셋을 합쳐 여덟이다.
+
+| 파일 | 신규/수정 |
+|---|---|
+| `backend/app/repositories/integration/call.py` | 수정 — 조회·삭제 메서드 |
+| `backend/app/services/integration/call.py` | 수정 — 같은 능력을 잡에게 노출 |
+| `backend/app/batch/purge_old_integration_calls.py` | 신규 — 잡 |
+| `backend/app/core/scheduler.py` | 수정 — `BATCH_JOBS` 항목 |
+| `backend/alembic/versions/<n>_seed_purge_old_integration_calls_batch_job.py` | 신규 — 시드 행 |
+| `backend/tests/batch/test_purge_old_integration_calls.py` | 신규 |
+| `backend/tests/repositories/integration/test_call.py` | 수정 — 새 메서드 |
+| `backend/tests/services/integration/test_call.py` | 수정 — 새 메서드 |
+
+## Out of scope
+
+- 라우터·스키마·프론트엔드 없음. 이 잡은 화면에 나오지 않는다.
+- 다른 잡의 보존 기간을 건드리지 않는다.
