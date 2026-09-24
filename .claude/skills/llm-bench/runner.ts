@@ -99,18 +99,19 @@ const TASKS: Record<string, Task> = {
   syncboard: {
     shape: "greenfield",
     spec: "syncboard_spec.md",
-    absent: ["frontend/src/pages/SyncBoardPage.tsx", "frontend/src/sections/syncboard"],
-    expect: 10, // 추정(2026-09-24 등록, 미캘리브레이션): 신규 3(페이지·목록·다이얼로그) + 배선 7(훅·queryKeys·paths·App·nav·로케일 2)
-    capS: 2700, // 프론트 전용이라 게이트가 백엔드 스위트를 안 탄다 — notice 의 프론트 절반이 근거(45분)
+    absent: ["frontend/src/pages/SyncBoardPage.tsx", "frontend/src/sections/batch/BatchSyncBoard.tsx"],
+    expect: 10, // 실측(2026-09-24 레퍼런스 실행, reference/syncboard.manifest.json): 신규 3 + 수정 7
+    capS: 2700, // 레퍼런스 실행이 약 40분(프론트 계약 넷을 차례로 밟았다) — 45분으로 연다
     prompt: (spec) => `Add a \`syncboard\` (원장 동기화 현황판) screen to this repository — it is not there yet.
 This task is frontend only: every API it needs is already published.
 
 1. Read the frontend rules first: .omp/rules/frontend-domain.md and .omp/rules/frontend-screens.md.
 2. Read ${spec} — that is the requirement, including which existing endpoints the screen reads.
 3. Model every file on the existing \`batch\` domain: frontend/src/pages/BatchPage.tsx,
-   frontend/src/sections/batch/BatchList.tsx, frontend/src/sections/batch/BatchRunsDialog.tsx,
-   frontend/src/lib/api/hooks/useBatch.ts — and wire it everywhere batch is wired: routes/paths.ts,
-   the App route, the dashboard navigation, lib/api/queryKeys.ts, and BOTH locales.
+   frontend/src/sections/batch/BatchRunsDialog.tsx (its table, its status colours, its ClippedText cells),
+   frontend/src/lib/api/hooks/useBatch.ts (\`useBatchFailureFeed\` reads many schedules at once) — and
+   wire it everywhere batch is wired: routes/paths.ts, the App route, the dashboard navigation,
+   and BOTH locales.
 4. Reuse \`batchService\` and \`types/batch.ts\`. A second service file, a new endpoint entry or a
    duplicated type means you have solved a different problem than the one asked.
 5. Do not add, edit or delete a single file under backend/. The screen is complete when an operator
