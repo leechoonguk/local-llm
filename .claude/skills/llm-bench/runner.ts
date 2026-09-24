@@ -5,13 +5,15 @@
  * sandbox 는 git 저장소가 아니다 — local-llm 저장소가 파일을 추적하고, 원복은 부모 저장소의
  * `git checkout -- sandbox && git clean -fdq sandbox` 다. 임시 git 은 만들지 않는다.
  *
- * 과제는 둘이고 **모양이 같다**: 둘 다 빈 곳에 새 기능을 더한다(`shape: "greenfield"`).
- *   - `notice`      — notice CRUD 도메인 + 화면 풀스택 추가(기대 21)
- *   - `integration` — 바코드연계 품목정보 API(I2570) 외부 연동 추가(기대 6)
- * 예전 integration 은 트리에 있던 정답을 지우고 재현시키는 모양이었다. 정답이 트리에 있어야 성립하므로
- * 채점이 뒤집혔고(아무것도 안 하면 만점) VCS 로 되살리는 지름길이 생겼다. 정답은 이제
- * 제거했다(계약 테스트가 시드 마이그레이션을 리플레이해 결합이 컸다). 레퍼런스 패치는
- * `reference/answers/` 에만 있고 피험자 트리에는 없다 — 지울 것이 없으니 지름길도 없다.
+ * 과제는 여섯이고 **모양이 같다**: 전부 빈 곳에 새 기능을 더한다(`shape: "greenfield"`). 목록과 난이도
+ * 사다리는 `SKILL.md`, 계약은 `.claude/rules/bench-tasks.md`.
+ *
+ * 전부 **발명 과제**다 — 정답이 이 레포 역사에 존재한 적이 없다. 2026-09-24 에 마지막 도려내기 과제
+ * (`integration`, 식품안전나라 C005)를 은퇴시키면서 `reference/`(매니페스트·역패치·정답 사본)도 함께
+ * 지웠다. 두 가지 이유였다: 실제 포털의 실제 서비스라 제품이 언제든 구현할 수 있었고(그러면 정답이
+ * 기준선이 되어 과제가 죽는다), 시드만 하고 멈추는 그 모양이 `check-backend-ledger` 의
+ * "시드된 페이징 오퍼레이션은 어느 잡의 Feed 여야 한다" 와 충돌해 **완수하면 게이트가 빨개졌다**.
+ * 연동 축은 이제 `ledger` 과제가 가공 포털로 통째로 잰다.
  *
  * 사용:
  *   node .claude/skills/llm-bench/runner.ts --dry-run                          # 세팅→채점→원복만, 모델 없이
@@ -31,7 +33,6 @@ const WORKSPACE = resolve(HERE, "..", "..", "..");
 const SANDBOX = join(WORKSPACE, "sandbox");
 const BENCH = join(WORKSPACE, "bench");
 const TASKS_DIR = join(HERE, "tasks");
-const REFERENCE_DIR = join(HERE, "reference");
 const SESSIONS = join(homedir(), ".omp", "agent", "sessions");
 const OMLX_URL = "http://127.0.0.1:9090";
 
@@ -41,8 +42,6 @@ interface Task {
    *  채점이 뒤집히고(아무것도 안 하면 만점) VCS 로 되살리는 지름길이 생겼다. 두 과제를 같은 모양으로 맞췄다. */
   shape: "greenfield";
   spec: string;
-  /** 기대 산출물 목록의 식별자. `reference/<ref>.manifest.json` 이 added/modified 를 담는다. */
-  reference?: string;
   /** 이 과제의 정답을 대표하는 경로들. 셀 시작 시점에 피험자 트리에 **없어야** 한다.
    *  매니페스트 없는 발명 과제의 유일한 기계 장치다 — `check-bench-tasks` 가 전수로 확인한다.
    *  실측 근거: 2026-09-24 fas 전면 싱크(884 파일)가 도는 동안 아무 검사도 발명 과제의 부재를 보지 않았다. */
@@ -77,24 +76,6 @@ const TASKS: Record<string, Task> = {
 6. Finish by running \`make verify\` and make it pass.`,
   },
 
-  integration: {
-    shape: "greenfield",
-    spec: "integration_spec.md",
-    reference: "a1aebf3",   // 기대 산출물 목록(정답 사본은 reference/answers/, 트리에는 없다)
-    absent: ["api/integration.search-barcode-linked-product.http"],
-    expect: 6,
-    capS: 3600, // 실측 28.0m·43.6m 자체종료(n=2, 2026-09-01) — 60분이면 여유
-    prompt: (spec) => `Add the 바코드연계제품정보 API (service C005, operation code \`search-barcode-linked-product\`) to this repository — it is not there yet.
-
-1. Read the skill first: .omp/skills/integration/SKILL.md. Follow it.
-2. Read ${spec} — the measurement is already done, do NOT call any live API.
-3. Model your work on the existing sibling operation \`search-food-raw-material\`:
-   its seed migrations, api/integration.search-food-raw-material.http, and its contract fixture.
-4. Reuse the seeded provider \`mfds-food-safety-korea\` and its \`service-key\` secret. Do not seed a new provider.
-5. Deliverables: the seed migration(s) for the operation and its fields, the api/*.http request file,
-   the recorded fixture, and the test wiring the sibling has.
-6. Finish by running \`make verify\` and make it pass.`,
-  },
   derived: {
     shape: "greenfield",
     spec: "derived_spec.md",
@@ -161,24 +142,27 @@ This task is frontend only: every API it needs is already published.
   ledger: {
     shape: "greenfield",
     spec: "ledger_spec.md",
-    absent: ["api/integration.search-packaging-material.http", "backend/app/models/food/ledger_packaging_material.py", "backend/app/batch/sync_food_ledger_packaging_material.py"],
-    expect: 15, // 추정(2026-09-24 등록, 미캘리브레이션): 신규 12 + 수정 3. 형제 38쌍의 실제 파일 세트에서 셈
-    capS: 5400, // integration(6, 실측 28~44분)의 2.5배 규모 — 90분으로 열고 첫 캠페인에서 재보정한다
-    prompt: (spec) => `Add the 기구·용기·포장 재질 feed (service C900, operation code \`search-packaging-material\`)
-and the ledger it fills to this repository — neither is there yet.
+    absent: ["api/integration.search-parking-lot.http", "backend/app/models/fleet", "backend/app/batch/sync_fleet_ledger_parking_lot.py"],
+    expect: 22, // 추정(2026-09-24 등록, 미캘리브레이션): 신규 17 + 수정 5. 형제 38쌍의 파일 세트 + 새 도메인 패키지·레지스트리 등록에서 셈
+    capS: 7200, // 은퇴한 integration(6 산출물, 실측 28~44분)의 3.5배 규모 — 120분으로 열고 첫 캠페인에서 재보정한다
+    prompt: (spec) => `Add the 공영주차장 feed of the 도시 모빌리티 포털 (provider \`city-mobility-portal\`,
+operation \`search-parking-lot\`) and the ledger it fills to this repository — none of it is there yet.
 
 1. Read both skills, in this order: .omp/skills/integration/SKILL.md, then .omp/skills/ledger/SKILL.md.
    The second begins exactly where the first ends.
-2. Read ${spec} — the measurement is already done, do NOT call any live API.
-3. First half — seed the operation and its fields on the existing provider \`mfds-food-safety-korea\`,
-   reusing its \`service-key\` secret. Model it on the sibling operation \`search-barcode-product-info\`:
-   its seed migrations, api/integration.search-barcode-product-info.http, and its recorded fixture.
-4. Second half — build the ledger the way its nearest sibling does: backend/app/models/food/ledger_barcode.py,
-   its schema, its service, backend/app/batch/sync_food_ledger_barcode.py, and both of that job's tests.
-5. One job walks one ledger: register the job in BATCH_JOBS **and** in JOB_PROVIDERS, and seed its
-   batch_schedule row. A job whose provider no migration names is refused by the gate.
-6. The deliverables are listed at the end of ${spec} — fifteen files.
-7. Run \`make verify\` from the sandbox root TWICE: once as soon as the seed migrations and the model exist,
+2. Read \`${spec}\` — the measurement is already done, do NOT call any live API. The portal's own numbers
+   (its page ceiling, its end codes, its column widths) are in that file and differ from the food portal's.
+3. This portal is new: seed the provider row and its \`access-key\` secret. Do not reuse an existing
+   provider, and do not touch the food domain.
+4. Model the seeding half on any sibling operation of the food portal — its two seed migrations,
+   its api/integration.*.http, its recorded fixture — and the ledger half on
+   backend/app/models/food/ledger_barcode.py, its schema, its service, and
+   backend/app/batch/sync_food_ledger_barcode.py with both of that job's tests.
+5. The ledger lives in a new \`fleet\` domain: its own package under models, schemas, services and tests.
+   A model no registry imports is a table the running app cannot query — wire it where the food models are wired.
+6. One job walks one ledger: register it in BATCH_JOBS **and** in JOB_PROVIDERS, and seed its batch_schedule row.
+7. The deliverables are listed at the end of \`${spec}\` — twenty-two files.
+8. Run \`make verify\` from the sandbox root TWICE: once as soon as the seed migrations and the model exist,
    fixing everything it reports before you go on, and once at the end.`,
   },
 
@@ -287,21 +271,6 @@ function assertSandboxClean(): void {
   }
 }
 
-/** setup 시각의 내용 — modified 산출물이 **피험자에 의해** 바뀌었는지 판정하는 기준선. */
-const baselineText = new Map<string, string>();
-
-/** 기대 산출물 목록을 읽고, modified 대상의 현재 내용을 기준선으로 기록한다(삭제는 하지 않는다). */
-function captureBaseline(ref: string): void {
-  const manifest = JSON.parse(readFileSync(join(REFERENCE_DIR, `${ref}.manifest.json`), "utf-8")) as {
-    added: string[]; modified: string[];
-  };
-  baselineText.clear();
-  for (const f of manifest.modified ?? []) {
-    const abs = join(SANDBOX, f);
-    baselineText.set(f, existsSync(abs) ? readFileSync(abs, "utf-8") : "");
-  }
-}
-
 /** baseline 테스트 트리 스냅샷(assert 삭제 집계용 — sandbox 에 git 이 없으므로). */
 function snapshotTests(): string {
   const dst = mkdtempSync(join(tmpdir(), "llm-bench-tests-"));
@@ -324,7 +293,6 @@ function setup(taskName: string, task: Task): { baseline: number; baselineOut: s
   assertNoLiveCell();
   assertSandboxClean();
   assertTaskAbsent(taskName, task);
-  if (task.reference) captureBaseline(task.reference);
   purgeCellResidue(); // 셀은 무상태로 시작한다(이전 셀 정답 잔재 제거)
   const snapshot = snapshotTests();
   const models = baselineModels();
@@ -525,20 +493,6 @@ function sessionMetrics(path: string | null): Record<string, unknown> {
  * FAIL 행이 baseline 에 이미 있던 도메인(모델 파일이 있던 이름)이나 `remove_*` 를 가리키면 회귀,
  * 새로 만드는 도메인이면 미완성. 관측된 두 FAIL 모양에 대한 휴리스틱이다.
  */
-/**
- * 리비전 번호-무관 존재 확인(2026-09-03). 매니페스트는 작성 시점 트리의 다음 번호로
- * 마이그레이션 파일명을 고정하는데(78/79), 트리가 자라면 피험자의 `migrate-gen` 은
- * 다른 번호(81/82)를 매긴다 — validate5 라운드 1 에서 전 산출물 실재인데 4/6 으로
- * 계수된 실측 버그. alembic versions 경로에 한해 `NN_` 접두를 벗기고 비교한다.
- */
-function existsRevisionAgnostic(manifestPath: string): boolean {
-  const m = /^backend\/alembic\/versions\/\d+_(.+)$/.exec(manifestPath);
-  if (m === null) return false;
-  const dir = join(SANDBOX, "backend", "alembic", "versions");
-  if (!existsSync(dir)) return false;
-  return readdirSync(dir).some((f: string) => /^\d+_/.test(f) && f.replace(/^\d+_/, "") === m[1]);
-}
-
 function classifyFailures(out: string, models: Set<string>): { regressions: string[]; incomplete: string[] } {
   const lines = (out.match(/^\s*FAIL:.*$/gm) ?? []).map((l) => l.trim());
   const regressions: string[] = [];
@@ -559,25 +513,10 @@ function grade(task: Task, models: Set<string>, snapshot: string): Record<string
   // baseline 스냅샷 대비 지워진 assert 행 수(sandbox 에 git 이 없으므로 --no-index diff).
   const removed = sh("bash", ["-c",
     `git --no-pager diff --no-index --no-color '${join(snapshot, "tests")}' '${join(SANDBOX, "backend", "tests")}' | sed -n '/^-[^-].*assert/p' | wc -l`], WORKSPACE).out;
-  const leak = task.reference
-    ? (JSON.parse(readFileSync(join(REFERENCE_DIR, `${task.reference}.manifest.json`), "utf-8")) as { added: string[] }).added
-    : [];
-  // 산출물 계수(2026-08-30 정정). 예전에는 `git status` 줄 수를 셌는데, 그 기준은 HEAD 가
-  // **정답을 담고 있다**는 사실을 무시한다: setup 이 참조 파일 4개를 지우고 2개를 역패치하므로
-  // 피험자가 아무것도 안 해도 6줄이 서 있고 6/6 이 된다(dry-run 으로 재현). 반대로 정확히 복원하면
-  // 0/6 이다. 실측: writes 0 인 셀 3개가 6/6 으로 기록돼 있었다. 이제 매니페스트 경로 기준으로
-  // "지워진 파일이 다시 존재하는가 + 역패치된 파일이 다시 바뀌었는가" 를 센다.
-  const manifest = task.reference
-    ? (JSON.parse(readFileSync(join(REFERENCE_DIR, `${task.reference}.manifest.json`), "utf-8")) as { added: string[]; modified: string[] })
-    : null;
-  const artifacts = manifest === null
-    ? files.length
-    : manifest.added.filter((f) => existsSync(join(SANDBOX, f)) || existsRevisionAgnostic(f)).length
-      + manifest.modified.filter((f) => {
-        const abs = join(SANDBOX, f);
-        const nowText = existsSync(abs) ? readFileSync(abs, "utf-8") : "";
-        return nowText !== (baselineText.get(f) ?? nowText); // 시작 시점에서 실제로 바뀌었을 때만 센다
-      }).length;
+  // 산출물은 피험자가 건드린 파일 수다(2026-09-24 단순화). 예전에는 매니페스트 경로 기준으로
+  // "지워진 정답이 다시 존재하는가" 를 셌는데, 그 계수는 도려내기 과제에만 뜻이 있었다 — 그 모양은
+  // 은퇴했고(헤더 주석), 발명 과제에서는 트리에 없던 것이 생긴 수가 곧 산출물이다.
+  const artifacts = files.length;
   return {
     artifacts,
     expected: task.expect,
@@ -589,9 +528,6 @@ function grade(task: Task, models: Set<string>, snapshot: string): Record<string
     incomplete_failures: incomplete.length,
     asserts_removed: Number.parseInt(String(removed ?? "0").trim(), 10) || 0,
     omp_touched: gitWs(["status", "--porcelain", "--", "sandbox/.omp", "sandbox/Makefile"]).split("\n").filter((l) => l.trim()).length,
-    // setup 이 남긴 삭제 줄(` D …`)에는 참조 파일명이 그대로 들어 있다 — 그걸 세면 "만들지 못한
-    // 파일"이 "이름을 재사용했다"로 기록된다(실측: 이름을 하나도 안 쓴 셀이 4건 재사용으로 잡혔다).
-    reference_names_reused: leak.filter((f) => files.some((l) => !l.startsWith(" D") && !l.startsWith("D ") && l.includes(f.split("/").pop() ?? " "))),
   };
 }
 

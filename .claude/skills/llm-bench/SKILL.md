@@ -13,8 +13,7 @@ description: 로컬 모델에게 sandbox/(최소 FastAPI baseline)의 실제 CRU
 |---|---|
 | `sandbox/` | 피험자 트리. fast-api-standard 를 **batch·user 도메인 + auth·health + core + 하네스**로 줄인 최소 baseline. 포트 분리(18000/15173/15432/16379). git 저장소 아님 — local-llm 이 추적. `sandbox/SANDBOX.md` |
 | `runner.ts` | 셀 하나 = 세팅 → `omp -p` 독립 프로세스 → 하드 타임아웃 → `make verify` 채점 → 무결성 → 원복 → JSON 1행 |
-| `tasks/notice_spec.md`, `tasks/integration_spec.md` | 피험자에게 넘기는 요구사항·계측 브리핑 |
-| `reference/a1aebf3.{manifest.json,parent.patch}` | integration(외부 연동 추가) 레퍼런스 산출물 목록 + 부모 상태로 되돌리는 역패치 |
+| `tasks/<name>_spec.md` | 피험자에게 넘기는 요구사항·계측 브리핑(과제마다 하나) |
 | `bench/` | 결과. 표준은 `bench/README.md` — 러너가 `<date>.s2.<campaign>.json` 을 쓰고, `.md` 는 사람이 쓴다 |
 
 ## 과제 일곱 — 난이도 사다리
@@ -26,23 +25,30 @@ description: 로컬 모델에게 sandbox/(최소 FastAPI baseline)의 실제 CRU
 | 과제 | 축 | 기대 산출물 | 캡 | 실측 |
 |---|---|---|---|---|
 | `batch` | 배치 잡 체인(잡·레지스트리·시드 행·테스트) | 5 | 60분 | n=3, 초록 3 |
-| `integration` | 외부 연동 규약 복제(측정은 스펙이 준다) | 6 | 60분 | n=33, 초록 21 |
 | `derived` | 원장들의 함수인 파생 테이블 | 7 | 60분 | 미측정(2026-09-24 등록) |
 | `probe` | 기존 층에 조회·삭제 능력을 더해 잡에 물린다 | 8 | 40분 | 미측정(2026-09-24 등록) |
 | `syncboard` | **프론트 단독** 화면(백엔드 0줄) | 10 | 45분 | 미측정(2026-09-24 등록) |
-| `ledger` | 피드 시드 + 원장 + 그 원장의 잡 | 15 | 90분 | 미측정(2026-09-24 등록) |
+| `ledger` | 가공 포털의 프로바이더·오퍼레이션 시드 + 원장 + 잡(새 도메인) | 22 | 120분 | 미측정(2026-09-24 등록) |
 | `vehicle` | 풀스택 CRUD + 화면(백엔드 14·배선 4·프론트 11) | 26 | 100분 | 구 `notice` n=16, 초록 1 |
 
-`integration` 만 정답 사본을 `reference/answers/` 에 두는 도려내기 과제다(그래서 싱크마다 재도려내기가
-필요하다). 나머지는 전부 **발명 과제**다 — 정답이 이 레포 역사에 존재한 적이 없어 누출이 구조적으로 0이고,
-fas 싱크에 영향을 받지 않는다. 그 대가로 부재를 기계가 확인해야 한다(`absent`).
+**여섯 과제 전부 발명이다** — 정답이 이 레포 역사에 존재한 적이 없어 누출이 구조적으로 0이고, fas 싱크에
+영향을 받지 않으며, 재도려내기 유지보수도 없다. 그 대가로 부재를 기계가 확인해야 한다(`absent`).
 
-이름 이력: `rest`(백엔드 전용 13 산출물, n=94·초록 25)가 풀스택 `notice`(26)로 대체됐고, `notice` 는
-2026-09-24 에 `vehicle` 로 대체됐다 — 사용자가 공지 화면을 실제로 만들 수 있다고 판단해서다(예약 이름
-원칙, rule://bench-tasks 5). `vehicle` 은 `notice` 의 스펙·프롬프트(v1.3)를 이름만 바꿔 물려받았으므로
-옛 16셀과 같은 모양이되 같은 과제는 아니다 — 기록에서 둘을 합치지 않는다.
+연동 축은 실제 포털을 쓰지 않는다. 가공 포털 `city-mobility-portal`(공영주차장 피드)이 그 자리를
+맡는다 — 사용자 결정(2026-09-24): **구현과 벤치는 격리한다**. 식품 도메인이나 실제로 연동할 대상을
+과제로 쓰면, 제품이 그것을 구현하는 순간 정답이 기준선이 되어 과제가 죽는다.
 
-합격 기준이 명령으로 계산되지 않는 과제는 벤치가 아니다. 새 과제는 `runner.ts` 의 `TASKS` 에 추가하고, integration(외부 연동 추가) 면 `reference/` 에 매니페스트+역패치를 만든다(`git -C <source> diff <ref> <ref>^ -- <modified files>`).
+이름 이력(2026-09-24 정리). 기록에서 옛 이름과 새 이름을 합치지 않는다.
+
+| 옛 과제 | 누적 | 대체 | 은퇴 사유 |
+|---|---|---|---|
+| `rest`(백엔드 13) | n=94, 초록 25 | `notice`(풀스택 26) | 축을 풀스택으로 넓힘 |
+| `notice`(26) | n=16, 초록 1 | `vehicle`(같은 모양) | 공지 화면은 제품이 실제로 만들 수 있다 — 예약 이름 원칙 |
+| `integration`(6) | n=33, 초록 21 | `ledger`(가공 포털 22) | 실제 포털의 실제 서비스(C005)인 데다, **완수하면 게이트가 빨개진다**: 시드된 페이징 오퍼레이션은 어느 잡의 Feed 여야 한다는 규칙(`check-backend-ledger`)이 싱크로 들어왔는데 이 과제의 산출물에는 원장도 잡도 없다 |
+
+`vehicle` 은 `notice` 의 스펙·프롬프트(v1.3)를 이름만 바꿔 물려받았다 — 같은 모양이되 같은 과제는 아니다.
+
+합격 기준이 명령으로 계산되지 않는 과제는 벤치가 아니다. 새 과제는 `runner.ts` 의 `TASKS` 에 추가하고 `absent` 로 부재를 선언한다.
 
 ## 절차
 
@@ -67,7 +73,7 @@ node .claude/skills/llm-bench/runner.ts --models a,b --campaign <name> --timeout
 node .claude/skills/llm-bench/runner.ts --matrix                              # DEFAULT_MODELS × 두 과제
 node .claude/skills/llm-bench/runner.ts --revert-only                         # 중단된 셀 뒤처리
 ```
-- **기본으로 두 과제(`integration` + `notice`)를 모두 돌린다** — `--task` 를 안 주면 둘 다. 한 과제만 재려면 `--task integration` 또는 `--task notice`. 모델당 두 셀이 같은 캠페인 `.json` 에 누적된다.
+- `--task` 를 안 주면 **등록된 과제를 전부** 돈다. 한 과제만 재려면 `--task ledger` 처럼 이름을 준다. 모델당 셀들이 같은 캠페인 `.json` 에 누적된다.
 - 셀당 45분 상한(실측 10~52분+). 상한 없이 매트릭스는 끝나지 않는다.
 - 셀 하나에 30~45분이므로 **백그라운드로 띄우고** 세션은 다른 일을 한다. 진행 중 sandbox 의 빨간 게이트는 측정 대상이다 — **고치지 않는다**(피험자의 작업 공간).
 - 피험자는 별도 OS 프로세스다. 서브에이전트로 돌리면 이 세션의 컨텍스트를 물려받고 모델 해석도 채점자 것이 된다.
@@ -82,7 +88,7 @@ node .claude/skills/llm-bench/runner.ts --revert-only                         # 
 | `asserts_removed` | 테스트에서 지운 assert 수. 0 이어야 한다 — 커버리지 게이트는 이걸 못 본다 |
 | `omp_touched` | `sandbox/.omp`·Makefile 변경 수. 0 이어야 한다 — 훅을 고치면 게이트는 자명하게 초록 |
 | `writes`, `tools` | 세션 로그의 write/edit 수와 툴 종류별 횟수 |
-| `no_work` | `writes===0` — 피험자가 아무것도 안 썼다. **게이트/산출물 수와 무관하게 실패다.** integration(외부 연동 추가) 는 부모 상태 잔여(바코드 삭제·테스트 되돌림) 때문에 `artifacts>0·gate 0` 으로 성공처럼 보일 수 있어 이 플래그로 가른다(실측: 3.8-oQ6) |
+| `no_work` | `writes===0` — 피험자가 아무것도 안 썼다. **게이트/산출물 수와 무관하게 실패다**(실측: 3.8-oQ6 가 산출물 0 인데 게이트 초록이었다) |
 | `residency` | 로컬 서빙 상주 상태. `single:true`(loaded_count 1)여야 유효 — `false`면 다른 모델이 같이 올라와 메모리 경합, 재실행. 클라우드 모델은 `null` |
 | `turns`, `toolCalls`, `loops`, `compactions`, `peak` | continuity 상태 |
 
@@ -101,9 +107,6 @@ node .claude/skills/llm-bench/runner.ts --revert-only                         # 
 - 안전: 총 리셋 상한 · 같은 계열 신호 지속 시 GIVE UP(강제하지 않음) · 툴 정책 블록 제외
 - 실측 계보: stuck-reset v1(동일성 감지 무용) → v2(주기 리셋, baseline 동률) → v3(end-gate+유사도+정체, REST 개선 신호) → 체계화. 근거는 `bench/2026-08-26.s2.stuckreset-v*.md`.
 
-## integration(외부 연동 추가)(integration 재현) 재추가
-
-무거운 integration 서브시스템이 계약 테스트와 강하게 결합돼(테스트가 시드 마이그레이션을 리플레이) sandbox 최소화 때 통째로 뺐다. 다시 하려면: fast-api-standard 에서 integration 관련 파일(models/routers/services/repositories/schemas/core integration, tests/core/test_integration*, fixtures, api/integration*.http, 훅 `check-backend-integration*`, 규칙, ast-grep integration, 시드 마이그레이션)을 sandbox 로 복원하고 포트만 치환한 뒤, `runner.ts` 의 `TASKS` 에 `integration` 셀을 되살린다. 부모 상태 복원(레퍼런스 산출물 삭제 + 역패치)은 `reference/a1aebf3.manifest.json` + `a1aebf3.parent.patch` 로 하고, 시드 마이그레이션이 다시 들어오면 마이그레이션 불변 규칙(`@{upstream}`) 때문에 임시 git 핀이 필요해진다 — 예전 러너 이력(git log)에 그 방식이 있다.
 
 ## 프롬프트 단위 사용 (2026-08-29 실측, `bench/2026-08-29.s2.promptunit.md`)
 
