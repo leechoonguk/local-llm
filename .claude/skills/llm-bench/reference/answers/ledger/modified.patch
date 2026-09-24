@@ -1,0 +1,78 @@
+diff --git a/sandbox/backend/alembic/env.py b/sandbox/backend/alembic/env.py
+index 4cb8c4e..29ab782 100644
+--- a/sandbox/backend/alembic/env.py
++++ b/sandbox/backend/alembic/env.py
+@@ -13,6 +13,8 @@ from app.models.base import Base
+ from app.models.batch.run import BatchRun  # noqa: F401 — on metadata
+ from app.models.batch.schedule import BatchSchedule  # noqa: F401 — on metadata
+ from app.models.batch.step import BatchStep  # noqa: F401 — on metadata
++from app.models.fleet.ledger_parking_lot import FleetLedgerParkingLot  # noqa: F401 — on metadata
++from app.models.fleet.parking_contract import FleetParkingContract  # noqa: F401 — on metadata
+ from app.models.food.barcode import FoodBarcode  # noqa: F401 — on metadata
+ from app.models.food.business import FoodBusiness  # noqa: F401 — on metadata
+ from app.models.food.common_standard_exclusion import (  # noqa: F401 — on metadata
+diff --git a/sandbox/backend/app/core/scheduler.py b/sandbox/backend/app/core/scheduler.py
+index b2722ee..fb523a3 100644
+--- a/sandbox/backend/app/core/scheduler.py
++++ b/sandbox/backend/app/core/scheduler.py
+@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
+ from app.batch.derive_food_tables import derive_food_tables
+ from app.batch.purge_expired_refreshes import purge_expired_refreshes
+ from app.batch.purge_old_batch_runs import purge_old_batch_runs
++from app.batch.sync_fleet_ledger_parking_lot import sync_fleet_ledger_parking_lot
+ from app.batch.sync_food_ledger_additive_manufacturing_closure import (
+     sync_food_ledger_additive_manufacturing_closure,
+ )
+@@ -120,6 +121,7 @@ BATCH_JOBS: Mapping[str, BatchJob] = MappingProxyType(
+         "derive_food_tables": derive_food_tables,
+         "purge_expired_refreshes": purge_expired_refreshes,
+         "purge_old_batch_runs": purge_old_batch_runs,
++        "sync_fleet_ledger_parking_lot": sync_fleet_ledger_parking_lot,
+         "sync_food_ledger_barcode": sync_food_ledger_barcode,
+         "sync_food_ledger_additive_manufacturing_closure": (
+             sync_food_ledger_additive_manufacturing_closure
+@@ -178,6 +180,7 @@ BATCH_JOBS: Mapping[str, BatchJob] = MappingProxyType(
+ # the purges, the derive job - waits for nobody.
+ JOB_PROVIDERS: Mapping[str, str] = MappingProxyType(
+     {
++        "sync_fleet_ledger_parking_lot": "city-mobility-portal",
+         "sync_food_ledger_barcode": "mfds-food-safety-korea",
+         "sync_food_ledger_business": "mfds-food-safety-korea",
+         "sync_food_ledger_business_site": "mfds-food-safety-korea",
+diff --git a/sandbox/backend/tests/conftest.py b/sandbox/backend/tests/conftest.py
+index 5800beb..8146a6f 100644
+--- a/sandbox/backend/tests/conftest.py
++++ b/sandbox/backend/tests/conftest.py
+@@ -26,6 +26,8 @@ from app.models.base import Base
+ from app.models.batch.run import BatchRun  # noqa: F401 — on metadata
+ from app.models.batch.schedule import BatchSchedule  # noqa: F401 — on metadata
+ from app.models.batch.step import BatchStep  # noqa: F401 — on metadata
++from app.models.fleet.ledger_parking_lot import FleetLedgerParkingLot  # noqa: F401 — on metadata
++from app.models.fleet.parking_contract import FleetParkingContract  # noqa: F401 — on metadata
+ from app.models.food.barcode import FoodBarcode  # noqa: F401 — on metadata
+ from app.models.food.business import FoodBusiness  # noqa: F401 — on metadata
+ from app.models.food.common_standard_exclusion import (
+diff --git a/sandbox/backend/tests/core/test_integration_external_api.py b/sandbox/backend/tests/core/test_integration_external_api.py
+index 5327e81..dc78418 100644
+--- a/sandbox/backend/tests/core/test_integration_external_api.py
++++ b/sandbox/backend/tests/core/test_integration_external_api.py
+@@ -683,6 +683,7 @@ def test_every_seeded_operation_owns_a_request_file() -> None:
+ 
+     assert set(seed_of) == {
+         "search-barcode-product-info",
++        "search-parking-lot",
+         "search-common-standard",
+         "search-common-standard-exclusion",
+         "search-common-standard-type",
+diff --git a/sandbox/backend/tests/core/test_seed_api_actor.py b/sandbox/backend/tests/core/test_seed_api_actor.py
+index a4e553e..dd0980e 100644
+--- a/sandbox/backend/tests/core/test_seed_api_actor.py
++++ b/sandbox/backend/tests/core/test_seed_api_actor.py
+@@ -127,6 +127,7 @@ def test_http_files_send_the_seeded_credentials_verbatim() -> None:
+         "integration.search-individual-standard.http",
+         "integration.search-livestock-item-report-raw-material.http",
+         "integration.search-livestock-production.http",
++        "integration.search-parking-lot.http",
+         "integration.search-product-classification.http",
+         "integration.search-test-item.http",
+         "user.http",

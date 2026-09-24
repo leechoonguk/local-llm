@@ -1,10 +1,11 @@
-# Measured provider behaviour + ledger — 공영주차장 (city-mobility-portal)
+# Measured provider behaviour + ledger + 새 도메인 — 공영주차장 (city-mobility-portal)
 
 `skill://integration` 의 측정 단계(1~2)는 **끝났다**. 이 파일이 그 결과다.
 라이브 API 를 부르지 말 것. 다시 측정하지 말 것.
 
 이 요구는 한 사슬이다: 아직 없는 프로바이더를 시드하고, 그 오퍼레이션을 시드하고, 그 피드를
-원장 테이블로 받고, 그 원장을 매일 밤 다시 채우는 잡을 붙인다. `skill://integration` 이 끝나는
+원장 테이블로 받고, 그 원장을 매일 밤 다시 채우는 잡을 붙이고, 그 원장이 사는 **새 도메인을 연다** —
+사람이 고치는 표 하나와 함께. `skill://integration` 이 끝나는
 자리에서 `skill://ledger` 가 시작한다 — 둘 다 읽고 그 순서대로 한다.
 
 > **왜 한 과제인가.** 페이징하는 오퍼레이션을 시드해 놓고 원장을 만들지 않으면 게이트가 빨갛다:
@@ -67,11 +68,28 @@
 
 ## Domain (이 과제가 만든다 — 이 저장소에 없는 도메인이다)
 
-- 도메인 이름: `fleet`. 모델·스키마·서비스·테스트가 각각 자기 층의 `fleet/` 패키지에 산다
+- 도메인 이름: `fleet`. 모델·스키마·리포지토리·서비스·테스트가 각각 자기 층의 `fleet/` 패키지에 산다
   (형제는 `food` 다 — 같은 모양, 다른 이름).
-- 새 도메인의 모델은 **레지스트리에 등록돼야 산다**: `app/models/__init__.py` 와
-  `alembic/migration` 환경이 그 클래스를 import 하지 않으면, 테스트와 마이그레이션은 초록인데
-  실행 중인 앱이 첫 질의에서 죽는다(그 사고가 `app/models/__init__.py` 주석에 적혀 있다).
+- **원장만으로는 도메인이 서지 않는다.** `services/fleet/` 이 생기는 순간 도메인 검사는 그 도메인에
+  리포지토리 층과 완전한 스키마 가족 하나를 요구한다 — 원장의 스키마는 가족으로 치지 않는다
+  (`food` 가 통과하는 것은 원장 옆에 다른 표들이 있어서다). 그래서 이 도메인은 사람이 고치는 표
+  하나와 함께 연다(아래 "Contract").
+- 새 모델은 **두 곳에 등록돼야 산다**: `backend/alembic/env.py`(마이그레이션이 보는 메타데이터)와
+  `backend/tests/conftest.py`(테스트 DB 의 `create_all`). `app/models/__init__.py` 는 아니다 —
+  거기에는 food 모델도 없다.
+
+## Contract (이 과제가 만든다 — 사람이 고치는 표)
+
+fleet 이 주차장마다 맺는 월정기 주차 계약이다. 원장은 포털의 사본이고, 이 표는 사람이 쓴다.
+
+- 테이블명: `fleet_parking_contract`. 5층 CRUD(모델·스키마 가족·리포지토리·서비스)다 — 형제는
+  `batch` 의 **schedule** 하위 도메인이다.
+- 열: `parking_lot_code`(원장의 주차장코드), `holder_name`(계약 명의, 80자), `monthly_fee`(월 요금, 정수,
+  음수 불가), `active`(사용 여부, 기본 true).
+- `parking_lot_code` 는 원장을 **외래키로 잡지 않는다** — 원장은 매일 밤 통째로 갈리고, 포털이 뺀
+  주차장이 서명된 계약을 지우면 안 된다. 그 이유를 모델 docstring 에 남긴다. 폭은 원장의 같은 열을
+  그대로 따른다(상수를 import 한다 — 두 번 적으면 언젠가 어긋난다).
+- 라우터·http 파일 없음. 이 표는 아직 API 로 나가지 않는다.
 
 ## Ledger (이 과제가 만든다)
 
@@ -101,6 +119,12 @@
 
 - 라이브 호출 금지. 계약 테스트는 **녹화된 픽스처**로 한다 — 형제 오퍼레이션의 픽스처가 그 모양이다.
 - 식품 도메인의 파일을 고치지 않는다. 이 사슬은 자기 도메인 안에서 자족한다.
+- 이 포털의 레코드는 자기 **와이어 방언**(`schemas/mobility.py`)으로 읽는다 — 식약처 방언 `MfdsRecord` 는
+  그 포털 전용이라고 docstring 이 말한다.
+- REQUEST 필드의 `wire_path` 는 평문(`PKLT_KND`), RESPONSE 필드는 JSON 포인터(`/PKLT_CD`)다.
+- 오퍼레이션 시드는 `page_size` 를 명시한다(열의 기본값은 100 이다).
+- 녹화 픽스처에는 재생할 `expect` 블록이 있어야 한다. 시드된 오퍼레이션 목록을 하드코딩한
+  `backend/tests/core/test_integration_external_api.py` 에 새 코드를 더한다.
 - 배치 잡은 raw `session.begin()`/commit 을 만지지 않는다. 트랜잭션은 서비스 층 소유.
 - `api/*.http` 를 더하면 `backend/tests/core/test_seed_api_actor.py` 의 기대 목록에도 더한다 —
   그 테스트가 http 파일 전수를 센다.
@@ -108,35 +132,36 @@
 
 ## Deliverables
 
-신규 열일곱과 수정 다섯, 합쳐 스물둘이다.
+신규 서른과 수정 다섯, 합쳐 서른다섯이다(2026-09-24 레퍼런스 실행으로 실측).
 
 | 파일 | 신규/수정 |
 |---|---|
-| `backend/alembic/versions/<n>_seed_city_mobility_integration_provider.py` | 신규 — 프로바이더와 그 시크릿 |
+| `backend/alembic/versions/<n>_seed_city_mobility_portal_integration_provider.py` | 신규 — 프로바이더 |
+| `backend/alembic/versions/<n>_seed_city_mobility_portal_integration_secret.py` | 신규 — 그 시크릿 |
 | `backend/alembic/versions/<n>_seed_parking_lot_integration_operation.py` | 신규 |
 | `backend/alembic/versions/<n>_seed_parking_lot_integration_field.py` | 신규 |
 | `backend/alembic/versions/<n>_add_fleet_ledger_parking_lot_table.py` | 신규 |
-| `backend/alembic/versions/<n>_seed_sync_fleet_ledger_parking_lot_batch_job.py` | 신규 |
-| `backend/app/models/fleet/__init__.py` | 신규 |
-| `backend/app/models/fleet/ledger_parking_lot.py` | 신규 |
-| `backend/app/schemas/fleet/__init__.py` | 신규 |
-| `backend/app/schemas/fleet/ledger_parking_lot.py` | 신규 |
-| `backend/app/services/fleet/__init__.py` | 신규 |
-| `backend/app/services/fleet/ledger_parking_lot.py` | 신규 |
+| `backend/alembic/versions/<n>_seed_fleet_parking_lot_sync_batch_job.py` | 신규 — 잡 시드(`_integration_` 토큰을 쓰지 않는다) |
+| `backend/alembic/versions/<n>_add_fleet_parking_contract_table.py` | 신규 |
+| `backend/app/schemas/mobility.py` | 신규 — 이 포털의 와이어 방언 |
+| `backend/app/models/fleet/{__init__,ledger_parking_lot,parking_contract}.py` | 신규 3 |
+| `backend/app/schemas/fleet/{__init__,ledger_parking_lot,parking_contract}.py` | 신규 3 |
+| `backend/app/repositories/fleet/{__init__,parking_contract}.py` | 신규 2 |
+| `backend/app/services/fleet/{__init__,ledger_parking_lot,parking_contract}.py` | 신규 3 |
 | `backend/app/batch/sync_fleet_ledger_parking_lot.py` | 신규 |
-| `backend/tests/services/fleet/__init__.py` | 신규 |
-| `backend/tests/services/fleet/test_ledger_parking_lot.py` | 신규 |
+| `backend/tests/services/fleet/{__init__,conftest,test_ledger_parking_lot,test_mobility_dialect,test_parking_contract}.py` | 신규 5 |
+| `backend/tests/repositories/fleet/{__init__,test_parking_contract}.py` | 신규 2 |
 | `backend/tests/batch/test_sync_fleet_ledger_parking_lot.py` | 신규 |
 | `api/integration.search-parking-lot.http` | 신규 |
 | `backend/tests/core/fixtures/integration/search-parking-lot.json` | 신규 |
 | `backend/app/core/scheduler.py` | 수정 — `BATCH_JOBS` + `JOB_PROVIDERS` |
-| `backend/app/models/__init__.py` | 수정 — 모델 등록 |
-| `backend/alembic/env.py` | 수정 — 메타데이터 등록 |
+| `backend/alembic/env.py` | 수정 — 모델 등록(마이그레이션) |
+| `backend/tests/conftest.py` | 수정 — 모델 등록(테스트 DB) |
 | `backend/tests/core/test_seed_api_actor.py` | 수정 — http 파일 목록 |
-| `backend/tests/core/test_integration_external_api.py` | 수정 — 픽스처 계약 |
+| `backend/tests/core/test_integration_external_api.py` | 수정 — 오퍼레이션 목록 |
 
 ## Out of scope
 
 - 파생 테이블 없음. 이 원장을 읽는 두 번째 테이블은 이 과제가 아니다.
-- 라우터·프론트엔드 없음. 원장은 아직 화면에 나오지 않는다.
+- 라우터·프론트엔드 없음. 원장도 계약 표도 아직 화면·API 에 나오지 않는다.
 - 식품 도메인·기존 프로바이더를 건드리지 않는다.

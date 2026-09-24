@@ -1,0 +1,76 @@
+{
+ "why": "One measured page of the 공영주차장 service (M120): the key and the page travel as path segments, the page root is /M120/row, and each record is one parking lot as the portal publishes it.",
+ "secrets": {
+  "access-key": "issued-key"
+ },
+ "inputs": {
+  "page_no": 1,
+  "num_of_rows": 2
+ },
+ "response": {
+  "status": 200,
+  "json": {
+   "M120": {
+    "total_count": "4820",
+    "RESULT": {
+     "CODE": "INFO-000",
+     "MSG": "정상 처리되었습니다."
+    },
+    "row": [
+     {
+      "PKLT_CD": "SEOUL-0001",
+      "PKLT_NM": "시청 앞 공영주차장",
+      "ADDR": "서울특별시 중구 세종대로 110",
+      "PKLT_KND": "공영",
+      "TOT_PKLT_CNT": "120",
+      "CHRGE_INFO": "최초 30분 1,000원, 이후 10분당 500원",
+      "OPER_INSTT_NM": "서울특별시",
+      "LAST_UPDT_DT": "20260901"
+     },
+     {
+      "PKLT_CD": "SEOUL-0002",
+      "PKLT_NM": "남산도서관 부설주차장",
+      "ADDR": "서울특별시 용산구 소월로 109",
+      "PKLT_KND": "부설",
+      "TOT_PKLT_CNT": "",
+      "CHRGE_INFO": "무료",
+      "OPER_INSTT_NM": "서울특별시교육청",
+      "LAST_UPDT_DT": "20260815"
+     }
+    ]
+   }
+  }
+ },
+ "expect": {
+  "path": "/mobility/issued-key/M120/json/1/2",
+  "query": {},
+  "status_code": 200,
+  "canonical_payload": [
+   {
+    "parking_lot_code": "SEOUL-0001",
+    "parking_lot_name": "시청 앞 공영주차장",
+    "address": "서울특별시 중구 세종대로 110",
+    "parking_kind": "공영",
+    "total_slots": "120",
+    "charge_info": "최초 30분 1,000원, 이후 10분당 500원",
+    "operator_name": "서울특별시",
+    "last_updated_date": "20260901"
+   },
+   {
+    "parking_lot_code": "SEOUL-0002",
+    "parking_lot_name": "남산도서관 부설주차장",
+    "address": "서울특별시 용산구 소월로 109",
+    "parking_kind": "부설",
+    "total_slots": "",
+    "charge_info": "무료",
+    "operator_name": "서울특별시교육청",
+    "last_updated_date": "20260815"
+   }
+  ],
+  "metadata": {
+   "result_code": "INFO-000",
+   "result_message": "정상 처리되었습니다.",
+   "total_count": "4820"
+  }
+ }
+}

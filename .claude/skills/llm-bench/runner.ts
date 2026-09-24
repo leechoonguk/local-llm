@@ -46,6 +46,9 @@ interface Task {
    *  매니페스트 없는 발명 과제의 유일한 기계 장치다 — `check-bench-tasks` 가 전수로 확인한다.
    *  실측 근거: 2026-09-24 fas 전면 싱크(884 파일)가 도는 동안 아무 검사도 발명 과제의 부재를 보지 않았다. */
   absent: string[];
+  /** 레퍼런스 정답의 이름 — `reference/<이름>.manifest.json`. 있으면 `check-bench-tasks` 가 `expect` 를
+   *  그 매니페스트의 added+modified 와 대조한다(과제를 한 번 직접 풀어 얻은 실측, 2026-09-24). */
+  reference?: string;
   expect: number;
   capS: number; // 과제별 기본 캡(초) — --timeout 이 있으면 그것이 전역 우선한다. 2026-09-01 캘리브레이션 실측 근거는 각 항목 주석
   prompt: (spec: string) => string;
@@ -56,6 +59,7 @@ const TASKS: Record<string, Task> = {
   derived: {
     shape: "greenfield",
     spec: "derived_spec.md",
+    reference: "derived",
     absent: ["backend/app/models/food/barcode_conflict.py", "backend/app/services/food/barcode_conflict.py"],
     expect: 7, // 실측(2026-09-24 레퍼런스 실행, reference/derived.manifest.json): 신규 4 + 수정 3
     capS: 3600, // 레퍼런스 실행이 약 30분 — 파생 규약(LedgerStage·pinned 세션·등록 두 곳)이 값의 대부분이다
@@ -78,6 +82,7 @@ const TASKS: Record<string, Task> = {
   probe: {
     shape: "greenfield",
     spec: "probe_spec.md",
+    reference: "probe",
     absent: ["backend/app/batch/purge_old_integration_calls.py"],
     expect: 7, // 실측(2026-09-24 레퍼런스 실행, reference/probe.manifest.json): 신규 3 + 수정 4
     capS: 2400, // 레퍼런스 실행(클라우드 모델)이 게이트 초록까지 약 25분 — 로컬 코더는 3~10배라 40분으로 연다
@@ -99,6 +104,7 @@ const TASKS: Record<string, Task> = {
   syncboard: {
     shape: "greenfield",
     spec: "syncboard_spec.md",
+    reference: "syncboard",
     absent: ["frontend/src/pages/SyncBoardPage.tsx", "frontend/src/sections/batch/BatchSyncBoard.tsx"],
     expect: 10, // 실측(2026-09-24 레퍼런스 실행, reference/syncboard.manifest.json): 신규 3 + 수정 7
     capS: 2700, // 레퍼런스 실행이 약 40분(프론트 계약 넷을 차례로 밟았다) — 45분으로 연다
@@ -121,11 +127,13 @@ This task is frontend only: every API it needs is already published.
   ledger: {
     shape: "greenfield",
     spec: "ledger_spec.md",
+    reference: "ledger",
     absent: ["api/integration.search-parking-lot.http", "backend/app/models/fleet", "backend/app/batch/sync_fleet_ledger_parking_lot.py"],
-    expect: 22, // 추정(2026-09-24 등록, 미캘리브레이션): 신규 17 + 수정 5. 형제 38쌍의 파일 세트 + 새 도메인 패키지·레지스트리 등록에서 셈
-    capS: 7200, // 은퇴한 integration(6 산출물, 실측 28~44분)의 3.5배 규모 — 120분으로 열고 첫 캠페인에서 재보정한다
+    expect: 35, // 레퍼런스 실측(2026-09-24): 신규 30 + 수정 5 — 원장만으로는 도메인이 서지 않아 계약 표(CRUD)가 함께 든다
+    capS: 9000, // 추정: 22 산출물 120분 추정을 35 로 늘린 만큼(vehicle 26 = 100분 실측 보정과 같은 밀도) — 첫 캠페인에서 재보정한다
     prompt: (spec) => `Add the 공영주차장 feed of the 도시 모빌리티 포털 (provider \`city-mobility-portal\`,
-operation \`search-parking-lot\`) and the ledger it fills to this repository — none of it is there yet.
+operation \`search-parking-lot\`), the ledger it fills, and the new \`fleet\` domain that holds both
+that ledger and a hand-edited contract table to this repository — none of it is there yet.
 
 1. Read both skills, in this order: .omp/skills/integration/SKILL.md, then .omp/skills/ledger/SKILL.md.
    The second begins exactly where the first ends.
@@ -137,10 +145,13 @@ operation \`search-parking-lot\`) and the ledger it fills to this repository —
    its api/integration.*.http, its recorded fixture — and the ledger half on
    backend/app/models/food/ledger_barcode.py, its schema, its service, and
    backend/app/batch/sync_food_ledger_barcode.py with both of that job's tests.
-5. The ledger lives in a new \`fleet\` domain: its own package under models, schemas, services and tests.
-   A model no registry imports is a table the running app cannot query — wire it where the food models are wired.
+5. The ledger lives in a new \`fleet\` domain: its own package under models, schemas, repositories, services
+   and tests. A ledger alone does not make a domain here — the domain rule wants one table people edit, so the
+   domain also gets \`fleet_parking_contract\` (a 5-layer CRUD table, modelled on the \`batch\` schedule
+   sub-domain; the spec fixes its columns). A model no registry imports is a table the running app cannot
+   query — wire both models where the food models are wired.
 6. One job walks one ledger: register it in BATCH_JOBS **and** in JOB_PROVIDERS, and seed its batch_schedule row.
-7. The deliverables are listed at the end of \`${spec}\` — twenty-two files.
+7. The deliverables are listed at the end of \`${spec}\` — thirty-five files.
 8. Run \`make verify\` from the sandbox root TWICE: once as soon as the seed migrations and the model exist,
    fixing everything it reports before you go on, and once at the end.`,
   },
