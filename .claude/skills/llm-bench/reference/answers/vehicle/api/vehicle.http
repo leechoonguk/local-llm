@@ -1,0 +1,107 @@
+### Vehicle API — 업무 차량 CRUD (plate = 번호판(고유), note = 메모, grounded = 운행 중지, inspected_at = 최근 점검)
+### 전제: backend 서버 실행 중 (cd backend && make dev) + 시드 계정 적용 (`make db-init`)
+### 순차 실행: 1번부터 아래로 그대로 실행한다. 2번이 만든 차량은 9번이 지운다.
+###           계정은 만들지 않는다 — 공용 계정으로 로그인만 한다(api/auth.http 가 계정을 맡는다).
+###           실행이 끝나면 DB는 실행 전과 같다. id는 손으로 넣지 않는다 — 모두 응답에서 이어받는다.
+@base = {{$dotenv API_ORIGIN}}/api/v1
+# 존재하지 않는 id — 404 경로 검증용
+@missingId = 00000000-0000-0000-0000-000000000000
+# 체이닝 변수는 요청 블록 밖에 둔다 — 바디 뒤에 두면 REST Client가 JSON에 붙여 보내 422가 된다
+@vehicleId = {{createVehicle.response.body.id}}
+
+### 1. 로그인 — 200 (공용 계정으로 인증 — access_token이 이후 블록에 주입된다)
+# @name login
+POST {{base}}/auth/login
+Content-Type: application/x-www-form-urlencoded
+
+username=api-actor&password=api-actor-secret
+
+### 2. 차량 등록 — 201 (이후 블록이 쓰는 id를 만든다; grounded 기본값 false)
+# @name createVehicle
+POST {{base}}/vehicle/
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "plate": "{{$guid}}",
+  "note": "api/vehicle.http 실행용 차량"
+}
+
+### 3. 차량 목록 — 200 (운행 중지 차량이 먼저 온다)
+GET {{base}}/vehicle/?offset=0&limit=100
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 4. 차량 목록 필터 — 200 (plate 부분일치 — 2번이 만든 차량만 남는다)
+GET {{base}}/vehicle/?offset=0&limit=100&plate={{createVehicle.response.body.plate}}
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 5. 차량 목록 필터 — 422 (plate=빈 문자열 — 필터 없음은 파라미터 생략으로 표현한다)
+GET {{base}}/vehicle/?offset=0&limit=100&plate=
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 6. 차량 단건 조회 — 200 (version=1)
+GET {{base}}/vehicle/{{vehicleId}}
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 7. 운행 중지 + 점검 기록 — 200 (version=2 — 낙관적 락 카운터가 1 증가한다)
+PATCH {{base}}/vehicle/{{vehicleId}}
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "grounded": true,
+  "inspected_at": "2026-09-24T09:00:00+09:00"
+}
+
+### 8. 차량 등록 — 409 (같은 번호판 — plate 는 고유하다, code=plate_taken)
+POST {{base}}/vehicle/
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "plate": "{{createVehicle.response.body.plate}}",
+  "note": "중복 번호판"
+}
+
+### 9. 차량 삭제 — 200 ({"ok": true})
+DELETE {{base}}/vehicle/{{vehicleId}}
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 10. 차량 단건 조회 — 404 (9번 삭제가 실제로 반영됐음을 증명한다)
+GET {{base}}/vehicle/{{vehicleId}}
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 11. 차량 수정 — 404 (없는 리소스 수정)
+PATCH {{base}}/vehicle/{{missingId}}
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "grounded": false
+}
+
+### 12. 차량 삭제 — 404 (없는 리소스 삭제)
+DELETE {{base}}/vehicle/{{missingId}}
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 13. 차량 등록 — 422 (필수 필드 note 누락)
+POST {{base}}/vehicle/
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "plate": "88하8888"
+}
+
+### 14. 차량 등록 — 422 (번호판이 40자를 넘는다 — 열이 담을 수 없는 값은 경계에서 거절한다)
+POST {{base}}/vehicle/
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "plate": "12345678901234567890123456789012345678901",
+  "note": "너무 긴 번호판"
+}
+
+### 15. 차량 목록 — 401 (토큰 없음 — 의도적으로 헤더를 생략)
+GET {{base}}/vehicle/?offset=0&limit=100

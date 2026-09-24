@@ -159,8 +159,9 @@ that ledger and a hand-edited contract table to this repository — none of it i
   vehicle: {
     shape: "greenfield",
     spec: "vehicle_spec.md",
+    reference: "vehicle",
     absent: ["backend/app/models/vehicle.py", "frontend/src/pages/VehiclePage.tsx", "frontend/src/sections/vehicle"],
-    expect: 26, // 풀스택 실측 재보정(2026-09-01, n=1 잠정): 근접-초록 셀이 28파일(백엔드 14+배선 4+프론트 11) — 26 미만이면 미달로 본다
+    expect: 32, // 레퍼런스 실측(2026-09-24): 신규 16 + 수정 16. 옛 26 은 근접-초록 셀(28파일)에서 깎은 추정이었다
     capS: 6000, // 실측 재보정(2026-09-03): 확정 구성에서 90분 캡 TO 가 2연속 '한 줄짜리 잔여 빨강'(conftest import·커버리지 1줄)이었다 — 능력이 아니라 시간 부족. +10분
     prompt: (spec) => `Add a \`vehicle\` (업무 차량) CRUD domain to this repository — backend AND the screen for it.
 
@@ -180,15 +181,21 @@ that ledger and a hand-edited contract table to this repository — none of it i
    the Alembic migration for the table, the request file, and the tests the sibling has.
    The request file must also be listed in tests/core/test_seed_api_actor.py's expected
    http files — add it alongside the existing entries.
-6. Frontend deliverables — the spec's Screen section. Model every file on the batch domain:
-   frontend/src/types/, lib/api/services/, lib/api/hooks/, pages/, sections/vehicle/,
-   and wire it where batch is wired (App route, endpoints.ts, queryKeys.ts, routes/paths.ts,
-   dashboard navigation, BOTH locales). The published routes need a browser caller —
-   the frontend contract check fails otherwise.
+6. Frontend deliverables — the spec's Screen section. Read .omp/rules/product-areas.md first:
+   the navigation group a domain joins decides the screen's shape. Model the plumbing on the
+   batch domain (frontend/src/types/, lib/api/services/, lib/api/hooks/, pages/) and the screen
+   on sections/user/UserList.tsx, then wire it (App route, endpoints.ts, queryKeys.ts,
+   routes/paths.ts, dashboard navigation, BOTH locales). The published routes need a browser
+   caller — the frontend contract check fails otherwise.
 7. Run \`make verify\` from the sandbox root TWICE: once as soon as the backend deliverables
    exist — before you start the frontend — fixing everything it reports first, and once at
    the end. A single verification at the finish leaves no time to act on what it finds.
 8. Finish by making the final \`make verify\` pass.`,
+    // 과제 텍스트 v1.4(2026-09-24): 레퍼런스 풀이로 스펙이 하네스와 두 곳에서 충돌함을 확인 —
+    // (1) product-areas: 새 도메인은 영역 셋 중 하나에 들어가고 차량은 record(행이 곧 폼, FormDialog 금지)
+    // 인데 스펙은 'list + form dialog' 를 요구했다, (2) 고유 열의 http 값은 {{$guid}}(36자)여야 하는데
+    // 번호판 상한이 20자였다. 스펙을 하네스에 맞추고 화면 예시를 UserList 로 바꿨다. 두 규칙이 언제
+    // 싱크로 들어왔는지는 확인하지 않았다 — 옛 notice 초록률(n=16, 1)과 직접 비교하지 않는다.
     // 과제 텍스트 v1.3(2026-09-03): batch 가 패키지(schedule/run/step/checkpoint)로 재구조화돼
     // 예시 경로를 schedule 서브도메인으로 갱신 + notice 는 평면 도메인임을 명시(과제 정답 아님,
     // 트리 사실). v1.2(2026-09-02): 중간 풀게이트 1회 명시 — 최적 레시피(창 131072)의 전량
