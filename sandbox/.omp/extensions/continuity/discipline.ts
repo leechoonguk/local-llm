@@ -204,7 +204,7 @@ export function registerDiscipline(pi: any): void {
           const why = noticeStanding
             ? "a harness check notice was raised after your last successful verification"
             : "nothing has verified your last change";
-          let bmsg = `You are finishing, but ${why}. Run the tests, lint or typecheck that cover what you changed (e.g. \`make lint\`, \`make typecheck\`, the affected pytest files, or the relevant \`make check-*\`), address what they or a standing system-notice report, and only then finish. The full root \`make verify\` runs once after you hand the work off — do not run it here.`;
+          let bmsg = `You are finishing, but ${why}. Run the tests, lint or typecheck that cover what you changed (e.g. \`make lint\`, \`make typecheck\`, the affected pytest files, and \`make check-changed\` for the harness checks that cover your changed files), address what they or a standing system-notice report, and only then finish. The full root \`make verify\` runs once after you hand the work off — do not run it here.`;
           if (gateBlocks >= 3) bmsg += ` The single next action is exactly: run the tests covering the files you changed`;
           pi.sendUserMessage(bmsg);
           log(`FINISH-BLOCK #${gateBlocks}`);

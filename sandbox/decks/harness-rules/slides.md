@@ -113,7 +113,7 @@ style: |
 <!-- sync: omp-skills.md=565606e45030ad9c -->
 <!-- sync: product-areas.md=daf6251211cf9e2a -->
 <!-- sync: root-git-workflow.md=f0426b4545558ce8 -->
-<!-- sync: root-makefile.md=71aadf5558caeae5 -->
+<!-- sync: root-makefile.md=457438749fe00732 -->
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
 <!-- sync: strict-additive-writes.ts=0e318ce25f5fb130 -->
 <!-- sync: strict-backend-app-structure.ts=78a545055f47d91c -->
@@ -216,6 +216,7 @@ style: |
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
+<!-- sync: lib/hook-changed-checks.ts=ba8cd4024cd8d09d -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
 <!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->
@@ -256,7 +257,7 @@ style: |
 <!-- sync: ast-grep/rules/sse/=4783690ba4800aa2 -->
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/continuity/=c1ac5eec61b63f02 -->
+<!-- sync: extensions/continuity/=0a284f0e3440435f -->
 
 # 하네스 룰 & 훅 아키텍처
 

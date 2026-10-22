@@ -96,7 +96,7 @@ style: |
 <!-- sync: omp-skills.md=565606e45030ad9c -->
 <!-- sync: product-areas.md=daf6251211cf9e2a -->
 <!-- sync: root-git-workflow.md=f0426b4545558ce8 -->
-<!-- sync: root-makefile.md=71aadf5558caeae5 -->
+<!-- sync: root-makefile.md=457438749fe00732 -->
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
 <!-- sync: strict-additive-writes.ts=0e318ce25f5fb130 -->
 <!-- sync: strict-backend-app-structure.ts=78a545055f47d91c -->
@@ -199,6 +199,7 @@ style: |
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
+<!-- sync: lib/hook-changed-checks.ts=ba8cd4024cd8d09d -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
 <!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->
@@ -239,7 +240,7 @@ style: |
 <!-- sync: ast-grep/rules/sse/=4783690ba4800aa2 -->
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/continuity/=c1ac5eec61b63f02 -->
+<!-- sync: extensions/continuity/=0a284f0e3440435f -->
 
 # 하네스 실측 & 판단 이력
 
@@ -314,6 +315,7 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-09-02 | 퇴행 루프에 무제한 게이트: 차단 104회 × ~25s, 차단 프롬프트가 ctx 91k → 창 초과 종료 | `FINISH_BLOCK_MAX = 8`, 이후 빨간 종료가 곧 측정 |
 | 2026-09-17 | 비례 규칙(작은 변경 = 타깃 검증 마감) 철회 — post 훅 자동 실행을 끈 뒤(`disabledExtensions`, 변이 1건당 3.8s·세션 ~570s) 전제가 사라짐 | 마감 조건은 루트 `make verify` 하나 |
 | 2026-10-22 | 작업 하나에 전수 게이트(회당 수 분)가 서너 번 돌았다 | 마감은 변경을 덮는 단위 검증, 전수 `make verify` 는 넘긴 뒤 1회 |
+| 2026-10-23 | 단위 검증 정책의 첫 셀: 피험자가 check 7개를 골라 돌리고 `check-backend-tests` 를 빠뜨려 새 엔티티 라우트 3개가 API 테스트 없이 넘어감(n=2 동일) — post 훅은 꺼져 있고 커밋 게이트가 없어 루트 전용 검사는 작업 중 신호 0 | `make check-changed` — 훅이 선언한 범위가 바뀐 파일을 덮는 검사만 돈다(`check-verify` 제외), 마감 메시지가 가리킨다 |
 
 ---
 
