@@ -114,7 +114,7 @@ class IntegrationOperation(Base, AuditMixin):
     # How many records one window of this operation asks for - the service's own
     # measured ceiling, not the job's. It was a job constant until 2026-09-14,
     # when one gateway's narrowest service (B553748, 100) was making its widest
-    # (IprtFoodPrdtKoreanLabelingText, 500) walk 10,878 windows instead of 2,176;
+    # (500) walk 10,878 windows instead of 2,176;
     # and because a window's cost grows with its page number on that gateway
     # (measured: 363 ms at page 1-200, 1,441 ms at 1,400), the narrow width cost
     # 13 hours against 66 minutes for the same rows.
@@ -146,7 +146,7 @@ class IntegrationOperation(Base, AuditMixin):
     # Envelope values that mean "not this credential right now", not "this
     # answer is wrong", each with how long the key sits out in seconds: the
     # client tries the next key of the pool before it raises. Measured on
-    # mfds-food-safety-korea: INFO-320 (hour's quota spent) recovers within
+    # one upstream portal: INFO-320 (hour's quota spent) recovers within
     # the hour, INFO-500 (key busy - "잠시 후에 다시") within seconds. Empty
     # when the provider has no per-key state. Disjoint from the ENVELOPE row's
     # accepted values by construction (service and check refuse the overlap).

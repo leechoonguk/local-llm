@@ -66,7 +66,7 @@ type FilterField = (typeof FILTER_FIELDS)[number]
 /**
  * Every column has a **floor** and a **share** (rule://frontend-screens, Column
  * Width). Floors are the widest measured value: a 22-character provider code
- * (`mfds-food-safety-korea`), a 34-character base URL, a one-word badge, a
+ * (`library-union-portal` is 20), a 34-character base URL, a one-word badge, a
  * two-digit count; the URL earns the most attention, the name next.
  */
 const COLUMN: Record<string, { floor: number; share: number }> = {

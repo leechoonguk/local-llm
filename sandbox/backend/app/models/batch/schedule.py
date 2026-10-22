@@ -24,7 +24,7 @@ class BatchSchedule(Base, AuditMixin):
     added by writing one function and one row — never by editing the lifespan.
     It is also the row's only name: a `name` column stood here until
     2026-09-22, and on all 33 rows it was the code restyled
-    (`sync_food_ledger_recall` → "Sync food_ledger_recall"), so it read like a
+    (`sync_library_ledger_title` → "Sync library_ledger_title"), so it read like a
     second identity while carrying no fact the code did not.
 
     `code` is deliberately **not** unique: the same job may be scheduled twice

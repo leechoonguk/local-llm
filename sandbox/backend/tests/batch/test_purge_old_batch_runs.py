@@ -13,7 +13,7 @@ from app.models.batch.run import BatchRun
 from app.services.batch.run import BatchRunService
 
 
-CODE = "sync_mfds_ledgers"
+CODE = "sync_library_ledger_title"
 
 
 @pytest.fixture()

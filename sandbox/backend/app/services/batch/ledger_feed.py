@@ -44,10 +44,11 @@ async def sync_ledger(
 
     This is the body every ledger job shares, and all a job adds is which
     provider, which operation, which ledger and how wide a window
-    (rule://backend-ledger). One job is one ledger because 식품안전나라 is shut
-    09:00-19:00 KST: 18 hours of walking does not fit one night, so the feeds
-    are laid across the nights of a weekend as separate schedule rows rather
-    than queued inside one run.
+    (rule://backend-ledger). One job is one ledger because a portal may be shut
+    for part of the day (one measured upstream closed 09:00-19:00 KST): 18
+    hours of walking does not fit one night, so the feeds are laid across the
+    nights of a weekend as separate schedule rows rather than queued inside one
+    run.
 
     The ledger session is pinned to one connection because the stage a pass
     fills is a TEMP table, and a TEMP table lives on the connection that

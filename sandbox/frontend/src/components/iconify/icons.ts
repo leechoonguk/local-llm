@@ -63,14 +63,6 @@ export const NAV_ICONS = {
   llm: `${NAV_ICON_ROOT}/ic_llm.svg`,
   component: `${NAV_ICON_ROOT}/ic_component.svg`,
   agent: `${NAV_ICON_ROOT}/ic_agent.svg`,
-  // One glyph per destination. Four food screens shared `ic_food.svg`, so half
-  // the sidebar was the same drawing and the icon column said nothing about
-  // which row it was; the name stays with the screen it means.
-  food_chat: `${NAV_ICON_ROOT}/ic_chat.svg`,
-  food_item_report: `${NAV_ICON_ROOT}/ic_item_report.svg`,
-  food_event: `${NAV_ICON_ROOT}/ic_event.svg`,
-  food_raw_material: `${NAV_ICON_ROOT}/ic_food.svg`,
-  food_business: `${NAV_ICON_ROOT}/ic_business.svg`,
   library_chat: `${NAV_ICON_ROOT}/ic_chat.svg`,
   library_title: `${NAV_ICON_ROOT}/ic_library.svg`,
 } as const

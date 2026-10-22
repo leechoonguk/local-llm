@@ -18,64 +18,13 @@ from __future__ import annotations
 # copy of its model's widths - one name for two widths, and two places for one
 # (rule://backend-code-hygiene, H1).
 
-# An identifier a registry issues - a report, licence, barcode or class code.
-# 19 characters at the widest measured (품목보고번호), 14 for a class code.
+# An identifier a registry issues - an ISBN, a branch code, a class code.
+# 19 characters at the widest measured, 14 for a class code.
 CODE_LENGTH = 32
 
-# A short name or closed vocabulary the portal answers with (`혼합간장`,
-# `식품제조가공업`): 27 characters at the widest. Free text is `Text`.
+# A short name or closed vocabulary the portal answers with (`정보과학`,
+# `국립중앙도서관분관`): 27 characters at the widest. Free text is `Text`.
 NAME_LENGTH = 120
-
-# The production ledgers' 식품유형 and 소재지, which run longer than the other
-# feeds' names.
-LONG_NAME_LENGTH = 200
-
-# A portal date as the ledger receives it (`20030825`); a derive brings it to
-# the 8 digits a `_date` holds (rule://backend-field-naming).
-DATE_LENGTH = 20
-
-# A portal date range as one text (`20180810 ~ 20280809`, 19 measured).
-DATE_TEXT_LENGTH = 40
-
-# A `Y`/`N` flag.
-FLAG_LENGTH = 4
-
-# A standard's short cell: the microbe n/c/m values (`5000000`, 7 at the
-# widest) and the flags the documentation types beside them at the same width.
-CELL_LENGTH = 20
-
-# Which registry a row belongs to (`health_functional`, 17).
-KIND_LENGTH = 32
-
-# A report year (`2025`).
-YEAR_LENGTH = 8
-
-# A tree depth (`1`..`8`).
-LEVEL_LENGTH = 20
-
-# A quantity as the feed sends it, a digit string (`29.339`, 9 at the widest).
-QUANTITY_LENGTH = 32
-
-# A production figure read into `Numeric`, kg as the registry publishes it
-# (옹기류 counts pieces): 11 digits at the widest, three decimals on the 축산물
-# feed (`29.339`), so 18 and 3 hold every value measured 2026-09-15.
-QUANTITY_PRECISION = 18
-QUANTITY_SCALE = 3
-
-# A standard's limit kept as text: ratios and powers ride with the decimals
-# (`15:1`, `1.0*10^10`), 15 at the widest.
-VALUE_LENGTH = 120
-
-# A nutrient panel's number as the publisher printed it (`215.000`, 14).
-AMOUNT_LENGTH = 32
-
-# A nutrient amount read into `Numeric`: 12 integer digits and 6 decimals, far
-# past the 13 characters measured (`1,000.000`).
-AMOUNT_PRECISION = 18
-AMOUNT_SCALE = 6
-
-# A sha256 in hex - a key computed from a record that publishes none.
-DIGEST_LENGTH = 64
 
 # An operator-chosen code a seeded row is addressed by (`sync-library-ledger-title`,
 # `omlx-qwen`, `DataTable`) - a batch job, a model row, a component.
@@ -88,7 +37,7 @@ RUN_ACTOR_LENGTH = 50
 ERROR_CODE_LENGTH = 64
 ERROR_DETAIL_LENGTH = 512
 
-# What a finished unit says besides its outcome (`본문 미제공 2건: 2100000270000, …`).
+# What a finished unit says besides its outcome (`본문 미제공 2건: 9788937460005, …`).
 NOTE_LENGTH = 512
 
 # A chat thread's client-made id.

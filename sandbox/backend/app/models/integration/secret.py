@@ -51,7 +51,7 @@ class IntegrationSecret(Base, AuditMixin):
     provider that share a `rotation_group` are interchangeable: a field bound to
     any of them may be sent with any other, and the client picks. The group
     lives here because the keys are the portal's and so is their quota - the
-    six operations under `mfds-food-safety-korea` would otherwise each carry a
+    six operations of one provider would otherwise each carry a
     list of the same three keys, and the list that missed the fourth key would
     be the one running that night.
 

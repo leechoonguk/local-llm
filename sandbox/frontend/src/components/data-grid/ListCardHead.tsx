@@ -21,7 +21,7 @@
  * Add is an icon, not a labelled button: it adds a row *to this table*, and the
  * table's own operations are icons on the table's own row.
  *
- * **A derived table has no add.** The `food_*` collections are rebuilt off the
+ * **A derived table has no add.** The `library_title`/`library_holding` collections are rebuilt off the
  * ledgers by a nightly job and read here; a row a user typed would be gone by
  * morning, and the backend has no verb to receive it. So `add` is one optional object — the
  * label and the handler travel together, because an add button with a handler

@@ -97,7 +97,10 @@ lines-after-imports = 2
 # block, so there is nothing for isort to decide here. `S105`: the seeded
 # actor's password hash is the data the revision exists to insert, and a pushed
 # revision cannot be edited to carry a `noqa` (backend-migrations.md).
-"alembic/versions/*.py" = ["E501", "W292", "I001", "S105"]
+# `PLR0915`: the squashed baseline (revision 1) creates every table in one
+# `upgrade()`, one statement per table - its length is the schema's size, not
+# a function's complexity.
+"alembic/versions/*.py" = ["E501", "W292", "I001", "S105", "PLR0915"]
 # Docstrings are required in tests only: every test states why its case is a
 # contract. Elsewhere the section-banner standard (code-layout.md) applies.
 "!tests/**.py" = ["D"]

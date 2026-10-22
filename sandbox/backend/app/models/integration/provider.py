@@ -60,7 +60,7 @@ class Integration(Base, AuditMixin):
     base_url: Mapped[str] = mapped_column(String(2048))
     # How the portal answers, which is the whole decoder choice. `HTTP_JSON` is an
     # API: a credential in the request, a JSON (or XML) body back. `HTML_FORM` is a
-    # public screen with no API at all — measured 2026-09-13 on impfood.mfds.go.kr:
+    # public screen with no API at all — measured 2026-09-13 on one such portal:
     # the list is `POST /CFCCC01F01/getList` as multipart with a session cookie and a
     # Referer, and the answer is the 658 KB screen, rows in `table.board_list`.
     transport: Mapped[str] = mapped_column(
@@ -71,7 +71,7 @@ class Integration(Base, AuditMixin):
     bootstrap_path: Mapped[str | None] = mapped_column(String(512), default=None)
     # The floor on the gap between two calls to this host, in milliseconds. A
     # host's rate is the host's, not an operation's: measured 2026-09-13 on
-    # impfood, 2 calls a second were answered and 3 were not - and the refusal
+    # that portal, 2 calls a second were answered and 3 were not - and the refusal
     # was a dropped connection on *every* path of the host, the nightly list
     # screen included, for about fifteen minutes. 0 is "as fast as the caller
     # asks", which is every API provider here.

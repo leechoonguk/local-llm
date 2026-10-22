@@ -42,7 +42,6 @@ from app.routers import (
     auth,
     batch,
     component,
-    food,
     health,
     integration,
     library,
@@ -336,7 +335,6 @@ app.include_router(health.router)
 
 api_router = APIRouter(prefix=API_V1_PREFIX)
 api_router.include_router(batch.router)
-api_router.include_router(food.router)
 api_router.include_router(integration.router)
 api_router.include_router(library.router)
 api_router.include_router(agent_library.router)

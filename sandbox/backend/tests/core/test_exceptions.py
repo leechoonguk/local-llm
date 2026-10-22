@@ -63,7 +63,7 @@ def test_setup_exception_handler_registers_handlers() -> None:
 
     @app.get("/skipped")
     async def skipped() -> None:
-        raise BatchSkippedError("ledger jobs are still walking: sync_food_ledger_recall")
+        raise BatchSkippedError("ledger jobs are still walking: sync_library_ledger_title")
 
     setup_exception_handler(app)
 
@@ -82,7 +82,7 @@ def test_setup_exception_handler_registers_handlers() -> None:
         # hand: the request was fine and the moment was not.
         assert r.status_code == 409
         assert r.json() == {
-            "detail": "ledger jobs are still walking: sync_food_ledger_recall",
+            "detail": "ledger jobs are still walking: sync_library_ledger_title",
             "code": "batch_skipped",
             "request_id": "test-request",
         }

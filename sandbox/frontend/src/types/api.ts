@@ -106,36 +106,6 @@ export interface IntegrationFilterParams {
   display_name?: string
 }
 
-export interface FoodItemReportFilterParams {
-  report_kind?: string
-  item_report_no?: string
-  license_no?: string
-  business_name?: string
-  product_name?: string
-  product_type_name?: string
-  /** Only the products something was published about - 161 of 1.07M domestic rows. */
-  has_events?: string
-}
-
-export interface FoodRawMaterialFilterParams {
-  raw_material_code?: string
-  representative_raw_material_name?: string
-  raw_material_alias?: string
-  raw_material_large_class?: string
-  raw_material_medium_class?: string
-  raw_material_status_code_name?: string
-  use_yn?: string
-}
-
-export interface FoodBusinessFilterParams {
-  business_name?: string
-  license_no?: string
-  district?: string
-  industry_name?: string
-  /** Which ledger the row came from - `ACTIVE` master, `CLOSED` closure feed. */
-  status?: string
-}
-
 export interface LlmFilterParams {
   code?: string
 }

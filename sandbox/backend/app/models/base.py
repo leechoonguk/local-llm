@@ -20,7 +20,7 @@ CHILD_CASCADE = "all, delete-orphan"
 
 # How wide an actor's name may be. The widest writer is a batch job, which signs
 # its rows `batch:<job code>`, and a job is named after the ledger it fills:
-# `batch:sync_food_ledger_livestock_item_report_raw_material` is 57 characters.
+# the longest measured, `batch:` plus a 51-character job code, is 57 characters.
 # Measured 2026-09-15 at 50: the first call log of that job and of two others
 # was refused mid-run (StringDataRightTruncationError) after the walk had
 # started - the portal was never called, and the run failed with no window.

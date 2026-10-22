@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     # branch on `env` (environment.md), the decision gets its own switch.
     cookie_secure: bool = True
     algorithm: str = "HS256"
-    cors_origins: list[str] = ["http://localhost:25173"]
+    cors_origins: list[str] = ["http://localhost:5173"]
     # Required, not defaulted: a Host allowlist that falls back to "accept
     # anything" is the vulnerability it exists to close, and a missing value
     # must stop startup instead of opening the app.

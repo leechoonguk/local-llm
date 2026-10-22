@@ -7,8 +7,8 @@
 ###           code에 {{$guid}}를 쓴다 — {{$timestamp}}는 초 단위라 같은 초에
 ###           재실행하면 unique 충돌(409)이 난다.
 @base = {{$dotenv API_ORIGIN}}/api/v1
-# 시드 마이그레이션(20_replace_mfds_integration_provider)이 만든 고정 provider UUID
-@seededProviderId = bdbbe05a-4966-523b-83f8-fa28606f402c
+# 시드 마이그레이션(4_seed_library_union_portal_integration_provider)이 만든 고정 provider UUID
+@seededProviderId = 3b7b93ee-ee8d-5136-9b16-16c4d70efd6e
 # 존재하지 않는 id — 404 경로 검증용
 @missingId = 00000000-0000-0000-0000-000000000000
 # 체이닝 변수는 요청 블록 밖에 둔다 — 바디 뒤에 두면 REST Client가 JSON에 붙여 보내 422가 된다
@@ -131,13 +131,13 @@ Content-Type: application/json
         {
           "direction": "REQUEST",
           "location": "PATH_QUERY",
-          "key": "product_name",
-          "wire_path": "PRDLST_NM",
+          "key": "item_title",
+          "wire_path": "ITEM_TITLE",
           "value_source": "CALLER",
           "value_type": "STRING",
           "required": false,
           "ordinal": 1,
-          "description": "제품명 필터 — 쿼리스트링이 아니라 경로 세그먼트로 실린다"
+          "description": "아이템 제목 필터 — 쿼리스트링이 아니라 경로 세그먼트로 실린다"
         },
         {
           "direction": "RESPONSE",

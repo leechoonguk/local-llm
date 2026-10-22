@@ -36,7 +36,7 @@ def test_settings_defaults() -> None:
     s = _settings()
     assert s.access_token_expire_minutes == 30
     assert s.algorithm == "HS256"
-    assert s.cors_origins == ["http://localhost:25173"]
+    assert s.cors_origins == ["http://localhost:5173"]
     assert s.redis_url is None
     assert s.integration_timeout_seconds == 30.0
     assert s.integration_connect_timeout_seconds == 5.0
@@ -50,13 +50,13 @@ def test_settings_overrides() -> None:
     s = _settings(
         access_token_expire_minutes=60,
         algorithm="HS512",
-        redis_url="redis://localhost:26379/0",
+        redis_url="redis://localhost:6379/0",
         integration_timeout_seconds=60.0,
         integration_max_retries=5,
     )
     assert s.access_token_expire_minutes == 60
     assert s.algorithm == "HS512"
-    assert s.redis_url == "redis://localhost:26379/0"
+    assert s.redis_url == "redis://localhost:6379/0"
     assert s.integration_timeout_seconds == 60.0
     assert s.integration_max_retries == 5
 
@@ -128,7 +128,7 @@ def test_an_exported_variable_outranks_the_dotenv_file(
         "ADMIN_EMAIL = file@example.com\n"
         "ITEMS_PER_USER = 1\n"
         "ENV = local\n"
-        "DATABASE_URL = postgresql+asyncpg://app:app@localhost:25432/file\n"
+        "DATABASE_URL = postgresql+asyncpg://app:app@localhost:5432/file\n"
         "SECRET_KEY = file-secret\n"
         'ALLOWED_HOSTS = ["localhost"]\n'
         "INTEGRATION_TIMEOUT_SECONDS = 1.0\n"

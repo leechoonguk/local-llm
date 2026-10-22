@@ -16,12 +16,6 @@ from app.services.batch.run import BatchRunService
 from app.services.batch.schedule import BatchScheduleService
 from app.services.batch.step import BatchStepService
 from app.services.component import ComponentService
-from app.services.food.business import FoodBusinessService
-from app.services.food.chat import FoodChatService
-from app.services.food.item_report import FoodItemReportService
-from app.services.food.item_report_declaration import FoodItemReportDeclarationService
-from app.services.food.raw_material import FoodRawMaterialService
-from app.services.food.safety_record import FoodSafetyRecordService
 from app.services.integration.call import IntegrationCallService
 from app.services.integration.operation import IntegrationOperationService
 from app.services.integration.provider import IntegrationProviderService
@@ -49,22 +43,6 @@ def get_batch_run_service(session: SessionDep) -> BatchRunService:
 
 def get_batch_schedule_service(session: SessionDep) -> BatchScheduleService:
     return BatchScheduleService(session)
-
-
-def get_food_chat_service(session: SessionDep) -> FoodChatService:
-    return FoodChatService(session)
-
-
-def get_food_item_report_service(session: SessionDep) -> FoodItemReportService:
-    return FoodItemReportService(session)
-
-
-def get_food_raw_material_service(session: SessionDep) -> FoodRawMaterialService:
-    return FoodRawMaterialService(session)
-
-
-def get_food_business_service(session: SessionDep) -> FoodBusinessService:
-    return FoodBusinessService(session)
 
 
 def get_library_title_service(session: SessionDep) -> LibraryTitleService:
@@ -119,16 +97,6 @@ def get_refresh_service(session: SessionDep) -> RefreshService:
     return RefreshService(session)
 
 
-def get_food_safety_record_service(session: SessionDep) -> FoodSafetyRecordService:
-    return FoodSafetyRecordService(session)
-
-
-def get_food_item_report_declaration_service(
-    session: SessionDep,
-) -> FoodItemReportDeclarationService:
-    return FoodItemReportDeclarationService(session)
-
-
 def get_user_service(session: SessionDep) -> UserService:
     return UserService(session)
 
@@ -152,18 +120,6 @@ IntegrationOperationServiceDep = Annotated[
 ]
 RefreshServiceDep = Annotated[RefreshService, Depends(get_refresh_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
-FoodChatServiceDep = Annotated[FoodChatService, Depends(get_food_chat_service)]
-FoodItemReportServiceDep = Annotated[FoodItemReportService, Depends(get_food_item_report_service)]
-FoodSafetyRecordServiceDep = Annotated[
-    FoodSafetyRecordService, Depends(get_food_safety_record_service)
-]
-FoodItemReportDeclarationServiceDep = Annotated[
-    FoodItemReportDeclarationService, Depends(get_food_item_report_declaration_service)
-]
-FoodRawMaterialServiceDep = Annotated[
-    FoodRawMaterialService, Depends(get_food_raw_material_service)
-]
-FoodBusinessServiceDep = Annotated[FoodBusinessService, Depends(get_food_business_service)]
 LibraryTitleServiceDep = Annotated[LibraryTitleService, Depends(get_library_title_service)]
 LibraryHoldingServiceDep = Annotated[LibraryHoldingService, Depends(get_library_holding_service)]
 LibraryRelationServiceDep = Annotated[LibraryRelationService, Depends(get_library_relation_service)]

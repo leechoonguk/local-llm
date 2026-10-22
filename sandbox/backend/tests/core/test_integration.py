@@ -1056,13 +1056,53 @@ def test_integration_http_client_dependency_and_pointer_failure() -> None:
 
 
 @pytest.mark.asyncio
+async def test_path_query_filters_travel_as_one_path_segment() -> None:
+    """A provider that reads its filters only as a path segment gets them joined there.
+
+    Sent as `?k=v` such a provider answers the unfiltered feed (measured), so every
+    PATH_QUERY field is appended to the path as one `k=v&k=v` segment.
+    """
+    seen: list[httpx2.Request] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request)
+        return httpx2.Response(200, json={})
+
+    configured = client(
+        handler,
+        path_template="/titles/",
+        fields=[
+            request_field(
+                location="PATH_QUERY", key="title", wire_path="TITLE_NM", value_source="CALLER"
+            ),
+            request_field(
+                location="PATH_QUERY",
+                key="author",
+                wire_path="AUTHR_NM",
+                value_source="CALLER",
+                ordinal=1,
+            ),
+        ],
+    )
+    try:
+        await configured.execute({"title": "토지", "author": "박경리"})
+    finally:
+        await configured.aclose()
+
+    assert seen[0].url.raw_path.decode() == (
+        "/titles/TITLE_NM=%ED%86%A0%EC%A7%80&AUTHR_NM=%EB%B0%95%EA%B2%BD%EB%A6%AC"
+    )
+    assert seen[0].url.params == httpx2.QueryParams()
+
+
+@pytest.mark.asyncio
 async def test_execute_decodes_xml_response_format() -> None:
     """XML providers map to the same JSON Pointer shape as JSON providers."""
     xml_body = (
         "<response><header><resultCode>00</resultCode></header>"
         "<body><items>"
-        "<item><FOOD_NM_KR>신라면</FOOD_NM_KR><AMT_NUM3>8.33</AMT_NUM3></item>"
-        "<item><FOOD_NM_KR>진라면</FOOD_NM_KR><AMT_NUM3>7.10</AMT_NUM3></item>"
+        "<item><TITLE_NM>토지</TITLE_NM><LON_CO>8.33</LON_CO></item>"
+        "<item><TITLE_NM>태백산맥</TITLE_NM><LON_CO>7.10</LON_CO></item>"
         "</items></body></response>"
     )
 
@@ -1071,14 +1111,14 @@ async def test_execute_decodes_xml_response_format() -> None:
         response_format="XML",
         fields=[
             response_field(
-                wire_path="/body/items/item/0/FOOD_NM_KR",
-                key="food_name",
+                wire_path="/body/items/item/0/TITLE_NM",
+                key="title",
                 value_type="STRING",
                 required=True,
             ),
             response_field(
-                wire_path="/body/items/item/0/AMT_NUM3",
-                key="protein_g",
+                wire_path="/body/items/item/0/LON_CO",
+                key="loan_rate",
                 value_type="NUMBER",
                 required=True,
                 ordinal=1,
@@ -1090,7 +1130,7 @@ async def test_execute_decodes_xml_response_format() -> None:
     finally:
         await configured.aclose()
 
-    assert result.canonical_payload == {"food_name": "신라면", "protein_g": 8.33}
+    assert result.canonical_payload == {"title": "토지", "loan_rate": 8.33}
     assert result.status_code == 200
 
 
@@ -1206,10 +1246,10 @@ SCREEN = """
 <html><body>
   <p>총 213,690건</p>
   <table class="board_list"><tbody>
-    <tr><td><a href="javascript:fnFoodDetail('1');">가공식품</a></td>
-        <td>수입사</td><td>커피원두</td></tr>
-    <tr><td><a href="javascript:fnFoodDetail('2');">축산물</a></td>
-        <td>다른 수입사</td><td>치즈</td></tr>
+    <tr><td><a href="javascript:fnTitleDetail('1');">단행본</a></td>
+        <td>출판사</td><td>토지</td></tr>
+    <tr><td><a href="javascript:fnTitleDetail('2');">연속간행물</a></td>
+        <td>다른 출판사</td><td>문학과지성</td></tr>
     <tr><td colspan="3"><span class="nodata">조회 결과가 없습니다.</span></td></tr>
   </tbody></table>
 </body></html>
@@ -1221,7 +1261,7 @@ ERROR_SCREEN = "<html><head><title>Error</title></head><body>오류</body></html
 
 DETAIL_SCREEN = """
 <html><body><table>
-  <tr><th>제품명(한글)</th><td>커피원두</td></tr>
+  <tr><th>서명</th><td>토지</td></tr>
   <tr><th>부적합내용</th><td></td></tr>
   <tr><th>제조국</th>
       <td>케냐</td></tr>
@@ -1283,7 +1323,7 @@ def screen_fields() -> list[IntegrationField]:
 async def test_execute_reads_rows_off_an_html_screen() -> None:
     """A form screen is one operation: cookie, multipart body, rows by selector.
 
-    Measured on impfood.mfds.go.kr (2026-09-13): the list is a multipart POST that
+    Measured on an HTML_FORM portal (2026-09-13): the list is a multipart POST that
     only answers behind the screen's own cookie and Referer, the rows live in
     `table.board_list`, and the total is printed in the page text.
     """
@@ -1313,14 +1353,14 @@ async def test_execute_reads_rows_off_an_html_screen() -> None:
     assert b"3" in listing.content
     assert result.canonical_payload == [
         {
-            "kind": "가공식품",
-            "product_name": "커피원두",
-            "detail_link": "javascript:fnFoodDetail('1');",
+            "kind": "단행본",
+            "product_name": "토지",
+            "detail_link": "javascript:fnTitleDetail('1');",
         },
         {
-            "kind": "축산물",
-            "product_name": "치즈",
-            "detail_link": "javascript:fnFoodDetail('2');",
+            "kind": "연속간행물",
+            "product_name": "문학과지성",
+            "detail_link": "javascript:fnTitleDetail('2');",
         },
     ]
     assert result.metadata["total_count"] == 213690
@@ -1376,7 +1416,7 @@ async def test_label_locator_reads_the_cell_beside_its_header() -> None:
         lambda request: httpx2.Response(200, text=DETAIL_SCREEN),
         **screen_operation(response_root=None, bootstrap_path=None),
         fields=[
-            response_field(locator_kind="LABEL", key="product_name", wire_path="제품명(한글)"),
+            response_field(locator_kind="LABEL", key="product_name", wire_path="서명"),
             response_field(locator_kind="LABEL", key="origin", wire_path="제조국", ordinal=1),
             response_field(
                 locator_kind="LABEL", key="violation", wire_path="부적합내용", ordinal=2
@@ -1389,7 +1429,7 @@ async def test_label_locator_reads_the_cell_beside_its_header() -> None:
     finally:
         await configured.aclose()
 
-    assert result.canonical_payload == {"product_name": "커피원두", "origin": "케냐"}
+    assert result.canonical_payload == {"product_name": "토지", "origin": "케냐"}
 
 
 @pytest.mark.asyncio
@@ -1431,7 +1471,7 @@ async def test_form_body_travels_urlencoded_when_the_operation_says_so() -> None
 async def test_html_locator_against_a_json_response_is_a_configuration_error() -> None:
     """A CSS locator on a JSON operation is a seed that cannot be read, not a 502."""
     configured = client(
-        lambda request: httpx2.Response(200, json={"name": "라면"}),
+        lambda request: httpx2.Response(200, json={"name": "태백산맥"}),
         fields=[response_field(locator_kind="CSS", key="name", wire_path="td")],
     )
     with pytest.raises(IntegrationConfigurationError, match="needs an HTML response"):
@@ -1463,7 +1503,7 @@ async def test_a_screen_number_that_is_not_a_number_blames_the_portal() -> None:
 async def test_a_paced_provider_waits_between_calls() -> None:
     """The host's minimum interval holds across the calls of one client.
 
-    Measured 2026-09-13 on impfood: two calls a second were answered and three
+    Measured 2026-09-13 on an HTML_FORM portal: two calls a second were answered and three
     got every connection to the host refused for about fifteen minutes, the
     nightly list job included. The pace is the provider's, so it holds whatever
     the operation - and it is only a rate because one client makes a pass's calls.
@@ -1472,7 +1512,7 @@ async def test_a_paced_provider_waits_between_calls() -> None:
 
     def handler(request: httpx2.Request) -> httpx2.Response:
         sent.append(perf_counter())
-        return httpx2.Response(200, json={"name": "라면"})
+        return httpx2.Response(200, json={"name": "태백산맥"})
 
     configured = client(
         handler,
@@ -1549,13 +1589,13 @@ async def test_section_locator_reads_the_block_its_heading_introduces() -> None:
 async def test_an_optional_body_field_missing_on_one_record_keeps_the_page() -> None:
     """A sparse record is one record, not a refused window.
 
-    Measured 2026-09-14 on the first live 500-row window of 수입신고별 한글표시사항:
-    one of the 500 carries an empty 수입업체, and with that column `required` the
+    Measured 2026-09-14 on the first live 500-row window of one portal feed:
+    one of the 500 carries an empty maker column, and with that column `required` the
     whole window was refused - the 100-row windows that had passed before simply
     held other rows. So a verdict belongs to the ENVELOPE row and a BODY row is
     optional; the record arrives with the key absent and the ledger drops it.
     """
-    page = {"rows": [{"name": "김치", "maker": "대한식품"}, {"name": "라면"}]}
+    page = {"rows": [{"name": "토지", "maker": "대한출판"}, {"name": "태백산맥"}]}
     configured = client(
         lambda request: httpx2.Response(200, json=page),
         response_root="/rows",
@@ -1569,4 +1609,4 @@ async def test_an_optional_body_field_missing_on_one_record_keeps_the_page() -> 
     finally:
         await configured.aclose()
 
-    assert result.canonical_payload == [{"name": "김치", "maker": "대한식품"}, {"name": "라면"}]
+    assert result.canonical_payload == [{"name": "토지", "maker": "대한출판"}, {"name": "태백산맥"}]

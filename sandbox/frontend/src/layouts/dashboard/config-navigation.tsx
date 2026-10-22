@@ -84,20 +84,6 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    subheaderKey: 'group.food',
-    items: [
-      { titleKey: 'food_chat', path: PATHS.food.chat, icon: 'food_chat' },
-      { titleKey: 'food_item_report', path: PATHS.food.itemReport, icon: 'food_item_report' },
-      { titleKey: 'food_raw_material', path: PATHS.food.rawMaterial, icon: 'food_raw_material' },
-      { titleKey: 'food_business', path: PATHS.food.business, icon: 'food_business' },
-      {
-        titleKey: 'food_safety_record',
-        path: PATHS.food.safetyRecord,
-        icon: 'food_event',
-      },
-    ],
-  },
-  {
     subheaderKey: 'group.library',
     items: [
       { titleKey: 'library_chat', path: PATHS.library.chat, icon: 'library_chat' },

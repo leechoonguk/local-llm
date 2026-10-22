@@ -18,72 +18,9 @@ from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.date import DateTrigger
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.batch.derive_food_tables import derive_food_tables
 from app.batch.derive_library_tables import derive_library_tables
 from app.batch.purge_expired_refreshes import purge_expired_refreshes
 from app.batch.purge_old_batch_runs import purge_old_batch_runs
-from app.batch.sync_food_ledger_additive_manufacturing_closure import (
-    sync_food_ledger_additive_manufacturing_closure,
-)
-from app.batch.sync_food_ledger_admin_disposition import sync_food_ledger_admin_disposition
-from app.batch.sync_food_ledger_barcode import sync_food_ledger_barcode
-from app.batch.sync_food_ledger_business import sync_food_ledger_business
-from app.batch.sync_food_ledger_business_site import sync_food_ledger_business_site
-from app.batch.sync_food_ledger_collection_inspection import (
-    sync_food_ledger_collection_inspection,
-)
-from app.batch.sync_food_ledger_common_standard import sync_food_ledger_common_standard
-from app.batch.sync_food_ledger_common_standard_exclusion import (
-    sync_food_ledger_common_standard_exclusion,
-)
-from app.batch.sync_food_ledger_common_standard_type import sync_food_ledger_common_standard_type
-from app.batch.sync_food_ledger_haccp_label import sync_food_ledger_haccp_label
-from app.batch.sync_food_ledger_health_functional_closure import (
-    sync_food_ledger_health_functional_closure,
-)
-from app.batch.sync_food_ledger_health_functional_item_report import (
-    sync_food_ledger_health_functional_item_report,
-)
-from app.batch.sync_food_ledger_health_functional_production import (
-    sync_food_ledger_health_functional_production,
-)
-from app.batch.sync_food_ledger_import_business_closure import (
-    sync_food_ledger_import_business_closure,
-)
-from app.batch.sync_food_ledger_import_food_label import sync_food_ledger_import_food_label
-from app.batch.sync_food_ledger_individual_standard import sync_food_ledger_individual_standard
-from app.batch.sync_food_ledger_inspection_failure import sync_food_ledger_inspection_failure
-from app.batch.sync_food_ledger_item_report import sync_food_ledger_item_report
-from app.batch.sync_food_ledger_item_report_raw_material import (
-    sync_food_ledger_item_report_raw_material,
-)
-from app.batch.sync_food_ledger_livestock_item_report_raw_material import (
-    sync_food_ledger_livestock_item_report_raw_material,
-)
-from app.batch.sync_food_ledger_livestock_processing_closure import (
-    sync_food_ledger_livestock_processing_closure,
-)
-from app.batch.sync_food_ledger_livestock_production import sync_food_ledger_livestock_production
-from app.batch.sync_food_ledger_manufacturing_closure import sync_food_ledger_manufacturing_closure
-from app.batch.sync_food_ledger_meat_packaging_closure import (
-    sync_food_ledger_meat_packaging_closure,
-)
-from app.batch.sync_food_ledger_nutrition import sync_food_ledger_nutrition
-from app.batch.sync_food_ledger_product_classification import (
-    sync_food_ledger_product_classification,
-)
-from app.batch.sync_food_ledger_production import sync_food_ledger_production
-from app.batch.sync_food_ledger_qr_allergy import sync_food_ledger_qr_allergy
-from app.batch.sync_food_ledger_qr_caution import sync_food_ledger_qr_caution
-from app.batch.sync_food_ledger_qr_label import sync_food_ledger_qr_label
-from app.batch.sync_food_ledger_qr_manufacture import sync_food_ledger_qr_manufacture
-from app.batch.sync_food_ledger_qr_nutrition import sync_food_ledger_qr_nutrition
-from app.batch.sync_food_ledger_qr_packaging import sync_food_ledger_qr_packaging
-from app.batch.sync_food_ledger_qr_raw_material import sync_food_ledger_qr_raw_material
-from app.batch.sync_food_ledger_qr_storage import sync_food_ledger_qr_storage
-from app.batch.sync_food_ledger_raw_material import sync_food_ledger_raw_material
-from app.batch.sync_food_ledger_recall import sync_food_ledger_recall
-from app.batch.sync_food_ledger_test_item import sync_food_ledger_test_item
 from app.batch.sync_library_ledger_holding import sync_library_ledger_holding
 from app.batch.sync_library_ledger_loan_stat import sync_library_ledger_loan_stat
 from app.batch.sync_library_ledger_title import sync_library_ledger_title
@@ -121,58 +58,9 @@ SCHEDULER_UNAVAILABLE_CODE = "scheduler_unavailable"
 # instead of failing silently at 03:00.
 BATCH_JOBS: Mapping[str, BatchJob] = MappingProxyType(
     {
-        "derive_food_tables": derive_food_tables,
         "derive_library_tables": derive_library_tables,
         "purge_expired_refreshes": purge_expired_refreshes,
         "purge_old_batch_runs": purge_old_batch_runs,
-        "sync_food_ledger_barcode": sync_food_ledger_barcode,
-        "sync_food_ledger_additive_manufacturing_closure": (
-            sync_food_ledger_additive_manufacturing_closure
-        ),
-        "sync_food_ledger_business": sync_food_ledger_business,
-        "sync_food_ledger_business_site": sync_food_ledger_business_site,
-        "sync_food_ledger_collection_inspection": sync_food_ledger_collection_inspection,
-        "sync_food_ledger_common_standard": sync_food_ledger_common_standard,
-        "sync_food_ledger_common_standard_exclusion": sync_food_ledger_common_standard_exclusion,
-        "sync_food_ledger_common_standard_type": sync_food_ledger_common_standard_type,
-        "sync_food_ledger_haccp_label": sync_food_ledger_haccp_label,
-        "sync_food_ledger_health_functional_closure": sync_food_ledger_health_functional_closure,
-        "sync_food_ledger_health_functional_item_report": (
-            sync_food_ledger_health_functional_item_report
-        ),
-        "sync_food_ledger_health_functional_production": (
-            sync_food_ledger_health_functional_production
-        ),
-        "sync_food_ledger_import_food_label": sync_food_ledger_import_food_label,
-        "sync_food_ledger_import_business_closure": sync_food_ledger_import_business_closure,
-        "sync_food_ledger_individual_standard": sync_food_ledger_individual_standard,
-        "sync_food_ledger_admin_disposition": sync_food_ledger_admin_disposition,
-        "sync_food_ledger_inspection_failure": sync_food_ledger_inspection_failure,
-        "sync_food_ledger_item_report": sync_food_ledger_item_report,
-        "sync_food_ledger_item_report_raw_material": sync_food_ledger_item_report_raw_material,
-        "sync_food_ledger_livestock_item_report_raw_material": (
-            sync_food_ledger_livestock_item_report_raw_material
-        ),
-        "sync_food_ledger_livestock_production": sync_food_ledger_livestock_production,
-        "sync_food_ledger_livestock_processing_closure": (
-            sync_food_ledger_livestock_processing_closure
-        ),
-        "sync_food_ledger_manufacturing_closure": sync_food_ledger_manufacturing_closure,
-        "sync_food_ledger_meat_packaging_closure": sync_food_ledger_meat_packaging_closure,
-        "sync_food_ledger_nutrition": sync_food_ledger_nutrition,
-        "sync_food_ledger_product_classification": sync_food_ledger_product_classification,
-        "sync_food_ledger_production": sync_food_ledger_production,
-        "sync_food_ledger_qr_allergy": sync_food_ledger_qr_allergy,
-        "sync_food_ledger_qr_caution": sync_food_ledger_qr_caution,
-        "sync_food_ledger_qr_label": sync_food_ledger_qr_label,
-        "sync_food_ledger_qr_manufacture": sync_food_ledger_qr_manufacture,
-        "sync_food_ledger_qr_nutrition": sync_food_ledger_qr_nutrition,
-        "sync_food_ledger_qr_packaging": sync_food_ledger_qr_packaging,
-        "sync_food_ledger_qr_raw_material": sync_food_ledger_qr_raw_material,
-        "sync_food_ledger_qr_storage": sync_food_ledger_qr_storage,
-        "sync_food_ledger_raw_material": sync_food_ledger_raw_material,
-        "sync_food_ledger_recall": sync_food_ledger_recall,
-        "sync_food_ledger_test_item": sync_food_ledger_test_item,
         "sync_library_ledger_holding": sync_library_ledger_holding,
         "sync_library_ledger_loan_stat": sync_library_ledger_loan_stat,
         "sync_library_ledger_title": sync_library_ledger_title,
@@ -186,44 +74,6 @@ BATCH_JOBS: Mapping[str, BatchJob] = MappingProxyType(
 # the purges, the derive job - waits for nobody.
 JOB_PROVIDERS: Mapping[str, str] = MappingProxyType(
     {
-        "sync_food_ledger_barcode": "mfds-food-safety-korea",
-        "sync_food_ledger_business": "mfds-food-safety-korea",
-        "sync_food_ledger_business_site": "mfds-food-safety-korea",
-        "sync_food_ledger_manufacturing_closure": "mfds-food-safety-korea",
-        "sync_food_ledger_additive_manufacturing_closure": "mfds-food-safety-korea",
-        "sync_food_ledger_import_business_closure": "mfds-food-safety-korea",
-        "sync_food_ledger_health_functional_closure": "mfds-food-safety-korea",
-        "sync_food_ledger_livestock_processing_closure": "mfds-food-safety-korea",
-        "sync_food_ledger_meat_packaging_closure": "mfds-food-safety-korea",
-        "sync_food_ledger_collection_inspection": "mfds-food-safety-korea",
-        "sync_food_ledger_common_standard": "mfds-food-safety-korea",
-        "sync_food_ledger_common_standard_exclusion": "mfds-food-safety-korea",
-        "sync_food_ledger_common_standard_type": "mfds-food-safety-korea",
-        "sync_food_ledger_haccp_label": "data-go-kr",
-        "sync_food_ledger_health_functional_item_report": "mfds-food-safety-korea",
-        "sync_food_ledger_health_functional_production": "mfds-food-safety-korea",
-        "sync_food_ledger_import_food_label": "data-go-kr",
-        "sync_food_ledger_individual_standard": "mfds-food-safety-korea",
-        "sync_food_ledger_admin_disposition": "mfds-food-safety-korea",
-        "sync_food_ledger_inspection_failure": "mfds-food-safety-korea",
-        "sync_food_ledger_item_report": "mfds-food-safety-korea",
-        "sync_food_ledger_item_report_raw_material": "mfds-food-safety-korea",
-        "sync_food_ledger_livestock_item_report_raw_material": "mfds-food-safety-korea",
-        "sync_food_ledger_livestock_production": "mfds-food-safety-korea",
-        "sync_food_ledger_nutrition": "data-go-kr",
-        "sync_food_ledger_product_classification": "mfds-food-safety-korea",
-        "sync_food_ledger_production": "mfds-food-safety-korea",
-        "sync_food_ledger_qr_allergy": "data-go-kr",
-        "sync_food_ledger_qr_caution": "data-go-kr",
-        "sync_food_ledger_qr_label": "data-go-kr",
-        "sync_food_ledger_qr_manufacture": "data-go-kr",
-        "sync_food_ledger_qr_nutrition": "data-go-kr",
-        "sync_food_ledger_qr_packaging": "data-go-kr",
-        "sync_food_ledger_qr_raw_material": "data-go-kr",
-        "sync_food_ledger_qr_storage": "data-go-kr",
-        "sync_food_ledger_raw_material": "mfds-food-safety-korea",
-        "sync_food_ledger_recall": "mfds-food-safety-korea",
-        "sync_food_ledger_test_item": "mfds-food-safety-korea",
         "sync_library_ledger_holding": "library-union-portal",
         "sync_library_ledger_loan_stat": "library-union-portal",
         "sync_library_ledger_title": "library-union-portal",

@@ -1,4 +1,4 @@
-"""Seed migration 57 — the account every api/*.http file logs in as.
+"""Seed migration 2 — the account every api/*.http file logs in as.
 
 The .http suite is only runnable from an editor because this row exists after
 `make db-init`. Two things must therefore hold, and neither is visible from the
@@ -18,7 +18,7 @@ from app.models.base import Base
 from app.models.user import User  # noqa: F401 — register the table on metadata
 
 
-SEED_MIGRATION = Path(__file__).parents[2] / "alembic" / "versions" / "57_seed_api_actor_user.py"
+SEED_MIGRATION = Path(__file__).parents[2] / "alembic" / "versions" / "2_seed_api_actor_user.py"
 ACTOR_USERNAME = "api-actor"
 
 

@@ -83,7 +83,7 @@ async def test_derive_stands_down_while_a_ledger_job_is_running() -> None:
 
     async with swapped_engine(derive) as engine:
         await _ledgers(engine)
-        await _start_run(engine, "sync_food_ledger_recall")
+        await _start_run(engine, "purge_old_batch_runs")
         own = await _start_run(engine, "derive_library_tables")
 
         token = current_run_id.set(own)

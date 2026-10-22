@@ -122,9 +122,9 @@ YEARS_MAX = 100
 
 #: The first year a span may start at. The tables hold the source's typos as
 #: they were published - a report year `0000`, seven reports dated 2103 - and a
-#: span read off their keys said "0000~2103년 누적" under a ranking of 식품유형
-#: (measured on the chat, 2026-10-07). A span is the years a reader can believe:
-#: from this one to today's.
+#: span read off their keys said "0000~2103년 누적" under a ranking of one
+#: classification column (measured on the chat, 2026-10-07). A span is the
+#: years a reader can believe: from this one to today's.
 YEAR_FLOOR = 1900
 
 #: The calendar the publishers date their rows in. The container runs in UTC,
@@ -171,7 +171,7 @@ TRIGRAM_WIDTH = 3
 
 #: The most values one multi-select filter sends. The screen disables the rest
 #: of the options at this count. Each value is one `&name=value` on the request
-#: line, and a 식품유형 is 16 characters at the median (≈160 bytes percent-encoded,
+#: line, and a classification name is 16 characters at the median (≈160 bytes percent-encoded,
 #: 2026-09-26), so twenty stay well inside a proxy's 8 KB request line; an
 #: uncapped list is a request line that a proxy, not the router, refuses.
 FILTER_VALUES_MAX = 20
@@ -181,8 +181,8 @@ FACET_MATCH_LIMIT = 50
 
 #: What a folded text match reads past, on both sides: the space and the middle
 #: dots the 공전 and the registries type and retype (`시안화 수소` / `시안화수소`,
-#: `속대·포엽` / `속대‧포엽`). Measured 2026-10-18: 341 of 5,687 식품유형 names and
-#: 893,417 of 1,856,644 product names hold a space; the dots are rarer (15 / 662).
+#: `속대·포엽` / `속대‧포엽`). Measured 2026-10-18: 341 of 5,687 classification names and
+#: 893,417 of 1,856,644 item names hold a space; the dots are rarer (15 / 662).
 #: Nothing else is folded - a dot, a hyphen, a bracket or a Greek letter in a
 #: name tells it from another (`2-1` / `21`, `B. breve`), and a fragment match
 #: already finds `breve` or `BBR` without them.

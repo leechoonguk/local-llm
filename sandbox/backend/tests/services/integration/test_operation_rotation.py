@@ -28,8 +28,8 @@ from tests.services.integration.helpers import configured_integration, configure
 
 QUOTA_CODE = "INFO-320"
 
-# What 식품안전나라 answers between 09:00 and 19:00 KST, and the window revision
-# 258 seeds for it: ten hours, the length of the shut period.
+# What a measured upstream portal answered between 09:00 and 19:00 KST, and the
+# window seeded for it: ten hours, the length of the shut period.
 DAYTIME_BLOCK_CODE = "ERROR-503"
 DAYTIME_BLOCK_SECONDS = 36000
 KEYS = {"key-a": "value-a", "key-b": "value-b", "key-c": "value-c"}
@@ -272,7 +272,7 @@ async def test_the_sit_out_is_the_code_s_own(factory) -> None:
 
 @pytest.mark.asyncio
 async def test_a_service_shut_for_the_day_is_waited_out_not_failed(factory) -> None:
-    """식품안전나라 answers ERROR-503 from 09:00 to 19:00 KST; that is a wait, not a failure.
+    """A portal shut 09:00-19:00 KST answers ERROR-503; that is a wait, not a failure.
 
     Measured 2026-09-15: a run that met it mid-walk failed the feed it was on
     and nine more inside two seconds. Seeded as a quota code, the same refusal

@@ -106,7 +106,7 @@ class LedgerStage:
     reference from elsewhere finds the same row after every pass.
 
     A derived table is written the same way, by the job that rebuilds it off
-    the ledgers (`derive_food_tables`): read in keyed pages (`scan_table`),
+    the ledgers (`derive_library_tables`): read in keyed pages (`scan_table`),
     staged, written over whole. No floor there - the ledgers' own floors
     already vouched for the rows it reads - and no slice: a derived table is a
     function of the ledgers as they stand, and the whole of it is that function.
@@ -229,7 +229,7 @@ class LedgerStage:
         table. An empty ledger has no floor, or the first load could never
         run; but an empty *pass* is refused whatever the ledger holds, because
         a feed that answered no rows at all is the shape of a window past the
-        provider's ceiling (measured on data.go.kr, 2026-09-05: `num_of_rows`
+        provider's ceiling (measured on one gateway, 2026-09-05: `num_of_rows`
         of 501 answers 200 with an empty list), and the first night is the
         one nothing else would catch.
 
@@ -323,9 +323,9 @@ async def scan_table(
     derivation stages what it read without instantiating the ORM.
 
     `where` narrows the walk to the rows a derivation is about, when the ledger
-    holds more than that: the 수입신고 ledger is every crossing and a product
-    derivation reads the three 제품구분 that are products. The narrowing is
-    the model's own constant, so four readers of one ledger agree on it.
+    holds more than that: a ledger of several record kinds, read by a
+    derivation about one of them. The narrowing is the model's own constant,
+    so every reader of one ledger agrees on it.
     """
     table: Table = model.__table__  # type: ignore[assignment]
     keys = tuple(table.c[name] for name in key)

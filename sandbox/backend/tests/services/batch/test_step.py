@@ -12,9 +12,9 @@ from app.services.batch.run import BatchRunService
 from app.services.batch.step import BatchStepService
 
 
-CODE = "sync_mfds_ledgers"
+CODE = "sync_library_ledger_title"
 
-ACTOR = "batch:sync_mfds_ledgers"
+ACTOR = "batch:sync_library_ledger_title"
 
 
 async def _run_id(factory) -> UUID:

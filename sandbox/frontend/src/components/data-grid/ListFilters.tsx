@@ -21,8 +21,8 @@
  * select filters also reads a `facets` endpoint, and passes what it answers.
  *
  * **A select is typed into, not only scrolled.** The vocabularies are the
- * columns' own values and some are long - 814 식품유형 on the item report
- * list, 85 상태 on the raw material one (measured 2026-09-09) - and a reader
+ * columns' own values and some are long - 814 values on one
+ * classification column, 85 on a status one (measured 2026-09-09) - and a reader
  * who knows the value they want should not hunt for it in a list that height.
  * So the box is an `Autocomplete`: typing narrows the options by contains,
  * and what it sends is still one of them, so the router's equals holds. A
@@ -58,7 +58,7 @@ export interface ListFilterField {
   options?: readonly string[]
   /**
    * How an option reads. A facets value is the row's own text and reads as
-   * itself; a *code* the schema closes (`food` / `livestock`) is not a word a
+   * itself; a *code* the schema closes (`ACTIVE` / `CLOSED`) is not a word a
    * reader knows, so a field whose options are codes owes the translation here.
    * `check-frontend-screens` demands it wherever `options` is not a facets read.
    */

@@ -13,7 +13,7 @@ from app.schemas.batch.run import BatchRunUpdateRequest, to_read, to_read_list
 from app.services.batch.run import BatchRunService
 
 
-CODE = "sync_mfds_ledgers"
+CODE = "sync_library_ledger_title"
 
 
 @pytest.mark.asyncio

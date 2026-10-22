@@ -113,8 +113,8 @@ FILE_SPOOL_BYTES = 32 << 20
 
 # The transport's own loggers, named here beside the transport and held to
 # WARNING by `configure_logging`: at INFO the client prints every request's
-# full URL, and a provider's key travels in the URL (식품안전나라 in the path,
-# data.go.kr as `serviceKey`) — measured 2026-09-08, 7,152 such lines in one
+# full URL, and a provider's key travels in the URL (one measured provider in the path,
+# another as `serviceKey`) — measured 2026-09-08, 7,152 such lines in one
 # night's stdout. `integration_response` and `integration_call` already record
 # every exchange without the URL, so silencing the client loses nothing.
 TRANSPORT_LOGGERS = (httpx2.__name__, "httpcore")
@@ -506,7 +506,7 @@ class IntegrationClient:
         """Read a CSV operation's file from the wire in chunks of `page_size` records.
 
         The file door of a portal answers the whole feed in one request - measured
-        on 식품안전나라 I0460 (2026-09-19): 2,046,504 rows, 62.8 MB of gzip, four
+        on one upstream feed (2026-09-19): 2,046,504 rows, 62.8 MB of gzip, four
         seconds, where the paged API of the same feed needs 2,047 windows against
         a daily ceiling of ~500 calls a key and cannot finish. So the answer is
         never held whole: the bytes are inflated and decoded as they arrive, cut
@@ -818,7 +818,7 @@ class IntegrationClient:
     async def _ensure_session(self, headers: dict[str, str], timeout: httpx2.Timeout) -> None:
         """Fetch the screen that mints this portal's session cookie, once per client.
 
-        Measured 2026-09-13 on impfood.mfds.go.kr: the list POST answers a 5 KB
+        Measured 2026-09-13 on an HTML_FORM portal: the list POST answers a 5 KB
         `<title>Error</title>` page with no cookie jar, and the search screen's own
         GET sets `elevisor_for_j2ee_uid` and `HOMESESSION`. The jar lives on the
         client, not in a table: a cookie that expires in minutes is not configuration,
@@ -838,7 +838,7 @@ class IntegrationClient:
     async def _pace(self) -> None:
         """Wait out the provider's minimum interval between calls.
 
-        Measured 2026-09-13 on impfood: 40 calls a second apart and 60 calls half
+        Measured 2026-09-13 on an HTML_FORM portal: 40 calls a second apart and 60 calls half
         a second apart were answered; at a quarter of a second the host stopped
         answering after 38 calls, and every connection - including the list
         screen the nightly job reads - was refused for the next ~15 minutes. So
@@ -1223,7 +1223,7 @@ class IntegrationClient:
         A detail screen states several repeating groups (원재료 정보, 세부품목(유형)
         정보, 회수판매중지 정보) in tables that share one class and sit in anonymous
         divs, so a positional selector picks a different group per record kind -
-        measured 2026-09-13, the set of tables differs between 가공식품 and 축산물.
+        measured 2026-09-13, the set of tables differs between two record kinds.
         What is stable is the `h3` above each group, and that is the only anchor the
         screen offers. The heading is matched on its text, and the block is the first
         sibling after it that contains a table.

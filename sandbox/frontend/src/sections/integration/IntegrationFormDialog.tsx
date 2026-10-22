@@ -26,7 +26,7 @@ import { applyServerError } from '@/lib/api/formErrors'
  * `IntegrationService._validate_provider`, which is where this API's real
  * shape rules live — not in the Pydantic schema. Reading only the schema is how
  * this form ended up with `^[a-z][a-z0-9_]*$`: underscores the server refuses
- * and no hyphen, so it could not create `mfds-food-safety-korea`, the provider
+ * and no hyphen, so it could not create `library-union-portal`, the provider
  * the app itself seeds.
  */
 const CODE_MAX_LENGTH = 64

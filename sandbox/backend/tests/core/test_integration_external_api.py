@@ -29,7 +29,6 @@ from app.models.base import Base
 from app.models.integration.field import IntegrationField
 from app.models.integration.operation import IntegrationOperation
 from app.models.integration.provider import Integration
-from app.models.integration.secret import IntegrationSecret
 from app.schemas.integration.field import IntegrationFieldCreateRequest
 from app.schemas.integration.operation import IntegrationOperationCreateRequest
 from app.schemas.integration.provider import IntegrationCreateRequest
@@ -83,7 +82,7 @@ def client(handler, **overrides) -> IntegrationClient:
 
 
 @pytest.mark.asyncio
-async def test_execute_rejects_mfds_error_response() -> None:
+async def test_execute_answers_an_error_envelope_with_an_empty_page() -> None:
     """An error body carries no page, and a page that carries nothing maps nothing.
 
     The provider answers HTTP 200 with `resultCode ERROR-300` and an empty body, so
@@ -105,8 +104,8 @@ async def test_execute_rejects_mfds_error_response() -> None:
             IntegrationField(
                 direction="RESPONSE",
                 location="BODY",
-                key="food_name",
-                wire_path="/FOOD_NM_KR",
+                key="title",
+                wire_path="/TITLE_NM",
                 value_type="STRING",
                 required=True,
             )
@@ -128,7 +127,7 @@ async def test_execute_rejects_a_body_that_is_not_a_page() -> None:
     """
 
     def handler(request: httpx2.Request) -> httpx2.Response:
-        return httpx2.Response(200, json={"body": {"items": {"FOOD_NM_KR": "김치"}}})
+        return httpx2.Response(200, json={"body": {"items": {"TITLE_NM": "토지"}}})
 
     configured = client(
         handler,
@@ -137,8 +136,8 @@ async def test_execute_rejects_a_body_that_is_not_a_page() -> None:
             IntegrationField(
                 direction="RESPONSE",
                 location="BODY",
-                key="food_name",
-                wire_path="/FOOD_NM_KR",
+                key="title",
+                wire_path="/TITLE_NM",
                 value_type="STRING",
                 required=True,
             )
@@ -151,193 +150,12 @@ async def test_execute_rejects_a_body_that_is_not_a_page() -> None:
         await configured.aclose()
 
 
-ITEM_REPORT_RECORD = {
-    "LCNS_NO": "19550509001",
-    "BSSH_NM": "매일식품주식회사",
-    "PRDLST_REPORT_NO": "1955050900169",
-    "PRMS_DT": "20030825",
-    "PRDLST_NM": "진미순간장",
-    "PRDLST_DCNM": "혼합간장",
-    "PRODUCTION": "아니오",
-    "HIENG_LNTRT_DVS_NM": "해당없음",
-    "CHILD_CRTFC_YN": "",
-    "POG_DAYCNT": "제조일로부터 2년",
-    "LAST_UPDT_DTM": "20260701",
-    "INDUTY_CD_NM": "식품제조가공업",
-    "QLITY_MNTNC_TMLMT_DAYCNT": "",
-    "USAGE": "조리시 적절하게 첨가하여 이용한다",
-    "PRPOS": "",
-    "DISPOS": "진한 적갈색의 액상으로, 간장 특유의 향미가 있음",
-    "FRMLC_MTRQLT": "",
-    "ETQTY_XPORT_PRDLST_YN": "O",
-}
-
-
-def _item_report_client(handler: object, **updates: object) -> IntegrationClient:
-    """A client shaped like the seeded I1250 operation: path key, window, filters."""
-    service_key = IntegrationSecret(name="service-key", value="issued-key", enabled=True)
-    fields = [
-        IntegrationField(
-            direction="REQUEST",
-            location="PATH",
-            key="service_key",
-            wire_path="service_key",
-            value_source="SECRET",
-            secret=service_key,
-            value_type="STRING",
-            required=True,
-            sensitive=True,
-        ),
-        IntegrationField(
-            direction="REQUEST",
-            location="PATH",
-            key="service_id",
-            wire_path="service_id",
-            value_source="LITERAL",
-            value="I1250",
-            value_type="STRING",
-            required=True,
-            ordinal=1,
-        ),
-        IntegrationField(
-            direction="REQUEST",
-            location="PATH",
-            key="data_type",
-            wire_path="data_type",
-            value_source="LITERAL",
-            value="json",
-            value_type="STRING",
-            required=True,
-            ordinal=2,
-        ),
-        IntegrationField(
-            direction="REQUEST",
-            location="PATH",
-            key="range_start",
-            wire_path="range_start",
-            value_source="CALLER",
-            value_type="INTEGER",
-            required=True,
-            ordinal=1,
-        ),
-        IntegrationField(
-            direction="REQUEST",
-            location="PATH",
-            key="range_end",
-            wire_path="range_end",
-            value_source="CALLER",
-            value_type="INTEGER",
-            required=True,
-            ordinal=2,
-        ),
-        IntegrationField(
-            direction="REQUEST",
-            location="PATH_QUERY",
-            key="product_name",
-            wire_path="PRDLST_NM",
-            value_source="CALLER",
-            value_type="STRING",
-            required=False,
-            ordinal=3,
-        ),
-        IntegrationField(
-            direction="RESPONSE",
-            location="ENVELOPE",
-            key="result_code",
-            wire_path="/I1250/RESULT/CODE",
-            value_type="STRING",
-            required=True,
-            match_mode="ONE_OF",
-            expected_values=["INFO-000", "INFO-200"],
-        ),
-        IntegrationField(
-            direction="RESPONSE",
-            location="ENVELOPE",
-            key="total_count",
-            wire_path="/I1250/total_count",
-            value_type="STRING",
-            required=False,
-            ordinal=1,
-        ),
-        IntegrationField(
-            direction="RESPONSE",
-            location="BODY",
-            key="product_name",
-            wire_path="/PRDLST_NM",
-            value_type="STRING",
-            required=True,
-        ),
-        IntegrationField(
-            direction="RESPONSE",
-            location="BODY",
-            key="business_name",
-            wire_path="/BSSH_NM",
-            value_type="STRING",
-            required=False,
-            ordinal=1,
-        ),
-    ]
-    return client(
-        handler,
-        path_template="/api/{service_key}/{service_id}/{data_type}/{range_start}/{range_end}",
-        response_root="/I1250/row",
-        fields=fields,
-        **updates,
-    )
-
-
-CLASSIFICATION_RECORD = {
-    "LV": "1",
-    "PRDLST_CD": "A0000000000000",
-    "KOR_NM": "식물성",
-    "ENG_NM": "",
-    "DFN": "",
-    "VALD_BEGN_DT": "20140101",
-    "VALD_END_DT": "99991231",
-    "HRNK_PRDLST_CD": "",
-    "HTRK_PRDLST_CD": "A0000000000000",
-    "MXTR_PRDLST_YN": "N",
-    "ATTRB_SEQ": "",
-    "PIAM_KOR_NM": "",
-    "PRDLST_YN": "N",
-    "UPDT_PRVNS": "최초등록",
-    "USE_YN": "Y",
-    "RM": "",
-    "FDGRP_YN": "N",
-    "LAST_UPDT_DTM": "2021-06-18 11:15:36.860505",
-    "CHD_SMBL_FD_YN": "N",
-}
-
-
-# The first row the live service returns for `RPRSNT_RAWMTRL_NM=김치` (measured), all
-# 17 documented columns as the provider sends them - empty strings included.
-RAW_MATERIAL_RECORD = {
-    "RAWMTRL_CD": "A5000122007714",
-    "RAWMTRL_LCLAS_NM": "식품원료(A코드)",
-    "RAWMTRL_MLSFC_NM": "미생물",
-    "RPRSNT_RAWMTRL_NM": "김치유산균배양액",
-    "RAWMTRL_NCKNM": "",
-    "ENG_NM": "",
-    "SCNM": "",
-    "REGN_CD": "00",
-    "REGN_CD_NM": "-",
-    "PRCSS_PROCS_CD": "77",
-    "PRCSS_PROCS_CD_NM": "배양",
-    "RAWMTRL_STATS_CD": "14",
-    "RAWMTRL_STATS_CD_NM": "액",
-    "VALD_BGN_DT": "20150603",
-    "VALD_END_DT": "20150605",
-    "USE_YN": "N",
-    "LAST_UPDT_DTM": "2016-01-11 21:00:00.0",
-}
-
-
 def _revision(migration_path: Path) -> int:
     return int(migration_path.name.split("_", 1)[0])
 
 
 def _seeded_table(migration_path: Path) -> str:
-    """`53_seed_mfds_integration_field.py` -> `integration_field`."""
+    """`7_seed_library_title_integration_field.py` -> `integration_field`."""
     return "integration_" + migration_path.stem.split("_integration_", 1)[1]
 
 
@@ -357,7 +175,7 @@ def _way_up(source: str) -> str:
 
     Wider than `_upgrade_body` on purpose — seeds build their rows in module
     constants and helpers above `upgrade()`, and a code literal there is a row
-    the upgrade inserts. What lies below is the reverse path: revision 119's
+    the upgrade inserts. What lies below is the reverse path: a retiring revision's
     downgrade re-seeds the operation row its upgrade retired, and reading that
     literal would have kept the operation alive at the very revision that
     removed it (`lib/backend-migration-policy.ts` skips the same calls).
@@ -391,8 +209,8 @@ def _live_seed_owners(migrations_dir: Path) -> set[str]:
     operation seeded before it — for that provider only. An operation erased that way
     has no row in any database, so replaying its seed describes a state that does not
     exist. An operation retired on its own — a revision that deletes its row by
-    `OPERATION_ID` on the way up and seeds nothing in its place (119 for
-    `search-barcode-item-info`) — is gone the same way.
+    `OPERATION_ID` on the way up and seeds nothing in its place (measured
+    in the pre-squash history) — is gone the same way.
     """
     owners: set[str] = set()
     provider_of: dict[str, str] = {}
@@ -432,12 +250,6 @@ def _live_seed_owners(migrations_dir: Path) -> set[str]:
         if seeded_at[owner]
         >= max(replaced_at.get(provider_of.get(owner, owner), 0), retired_at.get(owner, 0))
     }
-
-
-def _seed_family(migration_path: Path) -> str:
-    """`67_seed_food_safety_korea_integration_field.py` -> `food_safety_korea`."""
-    head = migration_path.stem.split("_integration_", 1)[0]
-    return head.split("_", 2)[2]
 
 
 def test_seed_migration_persists_executable_configuration() -> None:
@@ -572,180 +384,6 @@ def test_seed_migration_persists_executable_configuration() -> None:
             assert re.fullmatch(r"[a-z][a-z0-9_]*", key), f"{key} is not snake case"
 
 
-def test_nutrition_seed_persists_its_field_sheet() -> None:
-    """Replay the live seeds, then assert the nutrition provider's configuration.
-
-    Scope is deliberate: this test describes **the configuration the app executes
-    today**, so it replays the newest live seed per owner and table (the shared
-    `_replay_newest_integration_seeds`, which is also what the paging standard reads).
-    It is not a history replay — revisions 29/31/32 write a column revision 50
-    dropped, and an operation the provider cascade erased is not part of today's
-    configuration. Those are covered by `test_every_seeded_operation_owns_a_request_file`.
-
-    The replay is shared on purpose: this test used to carry its own copy, and the
-    copy read "newest per table". The moment a second provider seeded the same tables,
-    the copy replayed only the newer integration and this test asserted against a
-    database where the nutrition provider had never been seeded.
-    """
-    engine = sa.create_engine("sqlite://")
-    try:
-        with engine.begin() as connection:
-            Base.metadata.create_all(connection)
-            _replay_newest_integration_seeds(connection)
-
-            seeded = (
-                connection.execute(
-                    sa.text(
-                        "SELECT p.code AS provider_code, o.code AS operation_code, "
-                        "o.response_root, "
-                        "(SELECT count(*) FROM integration_secret WHERE provider_id = p.id) "
-                        "AS secret_count, "
-                        "(SELECT count(*) FROM integration_field "
-                        "WHERE operation_id = o.id AND direction = 'REQUEST') "
-                        "AS request_field_count, "
-                        "(SELECT count(*) FROM integration_field "
-                        "WHERE operation_id = o.id AND direction = 'RESPONSE') "
-                        "AS response_field_count "
-                        "FROM integration_provider AS p "
-                        "JOIN integration_operation AS o ON o.provider_id = p.id "
-                        "WHERE p.code = 'data-go-kr' "
-                        "AND o.code = 'search-food-nutrition'"
-                    )
-                )
-                .mappings()
-                .one()
-            )
-            secret = (
-                connection.execute(
-                    sa.text(
-                        "SELECT s.name, s.value, s.enabled FROM integration_secret AS s "
-                        "JOIN integration_provider AS p ON p.id = s.provider_id "
-                        "WHERE p.code = 'data-go-kr' AND s.name = 'service-key'"
-                    )
-                )
-                .mappings()
-                .one()
-            )
-            request_fields = (
-                connection.execute(
-                    sa.text(
-                        "SELECT key, value_source, required, description, "
-                        "secret_id IS NULL AS no_secret "
-                        "FROM integration_field "
-                        "WHERE direction = 'REQUEST' AND operation_id = "
-                        "(SELECT id FROM integration_operation "
-                        "WHERE code = 'search-food-nutrition') "
-                        "ORDER BY ordinal"
-                    )
-                )
-                .mappings()
-                .all()
-            )
-            response_fields = (
-                connection.execute(
-                    sa.text(
-                        "SELECT key, wire_path, value_type, required, description "
-                        "FROM integration_field "
-                        "WHERE direction = 'RESPONSE' AND operation_id = "
-                        "(SELECT id FROM integration_operation "
-                        "WHERE code = 'search-food-nutrition') "
-                        "ORDER BY ordinal"
-                    )
-                )
-                .mappings()
-                .all()
-            )
-
-        assert dict(seeded) == {
-            # Revision 74: one identity across all three columns - the portal
-            # `apis.data.go.kr` is, and the dataset it serves.
-            "provider_code": "data-go-kr",
-            "operation_code": "search-food-nutrition",
-            # The page, not its first record: /body/items/0 truncated every answer
-            # to one row and made num_of_rows unobservable (58_replace_…_operation).
-            "response_root": "/body/items",
-            # Two credentials, not a pool: measured 2026-09-13, the first key
-            # answers SERVICE_KEY_IS_NOT_REGISTERED_ERROR on the 수입식품 services
-            # and the second answers them - a data.go.kr key carries the datasets
-            # its own account applied for, so a field names the one its dataset
-            # was approved under (revision 216).
-            "secret_count": 2,
-            "request_field_count": 11,
-            "response_field_count": 193,
-        }
-        assert secret["name"] == "service-key"
-        assert secret["enabled"] == 1
-        assert len(secret["value"]) == 64
-        assert [
-            (field["key"], field["value_source"], field["required"], field["no_secret"])
-            for field in request_fields
-        ] == [
-            ("service_key", "SECRET", 1, 0),
-            # Paging is the caller's obligation, with no default anywhere:
-            # 58_replace_mfds_integration_field made the pair CALLER + required,
-            # and `_resolve_value` neither falls back to the field's value nor
-            # lets the provider's default decide the window.
-            ("page_no", "CALLER", 1, 1),
-            ("num_of_rows", "CALLER", 1, 1),
-            ("type", "LITERAL", 0, 1),
-            ("food_name", "CALLER", 0, 1),
-            ("research_ymd", "CALLER", 0, 1),
-            ("maker_name", "CALLER", 0, 1),
-            ("category_major_name", "CALLER", 0, 1),
-            ("item_report_no", "CALLER", 0, 1),
-            ("update_date", "CALLER", 0, 1),
-            ("item_class_name", "CALLER", 0, 1),
-        ]
-        assert [field["description"] for field in request_fields[:2]] == [
-            "인증키 (URL Encode) — 공공데이터포털에서 발급 받은 인증키",
-            "페이지 번호 (예: 1) — 호출자가 반드시 전달한다",
-        ]
-        # Every provider column is configuration: the sheet's 193 rows, each with the
-        # provider's own description. `wire_path` is relative to one element of the
-        # page — the position is the operation's `response_root`, so no row repeats it
-        # and no row pins an index. The key comes from the description, not the wire
-        # name: 157 columns are `AMT_NUM<n>`, which names nothing.
-        assert len(response_fields) == 193
-        assert [field for field in response_fields if not field["description"]] == []
-        assert [field["key"] for field in response_fields if field["required"]] == ["food_name"]
-        for field in response_fields:
-            assert field["value_type"] == "STRING", f"{field['key']} is not the sheet's 문자열"
-            assert re.fullmatch(r"/[A-Z][A-Z0-9_]*", field["wire_path"]), (
-                f"{field['key']} points at {field['wire_path']} — not an element-relative pointer"
-            )
-            assert re.fullmatch(r"[a-z][a-z0-9_]*", field["key"]), (
-                f"{field['key']} is not snake case"
-            )
-            assert not field["key"].startswith("amt_num"), (
-                f"{field['key']} carries the wire name: AMT_NUM<n> names nothing, the sheet does"
-            )
-        assert [
-            (field["key"], field["wire_path"], field["description"])
-            for field in response_fields[:3]
-        ] == [
-            ("row_no", "/NUM", "번호"),
-            ("food_code", "/FOOD_CD", "식품코드"),
-            ("food_name", "/FOOD_NM_KR", "식품명"),
-        ]
-        # The unit the sheet prints is the suffix, which is what keeps the pairs
-        # apart: 리놀레산 ships in both (g) and (mg), 비타민 A in (μg RAE) and (μg).
-        assert {
-            field["wire_path"]: (field["key"], field["description"])
-            for field in response_fields
-            if field["wire_path"]
-            in {"/AMT_NUM1", "/AMT_NUM13", "/AMT_NUM14", "/AMT_NUM15", "/AMT_NUM74", "/AMT_NUM75"}
-        } == {
-            "/AMT_NUM1": ("energy_kcal", "에너지(kcal)"),
-            "/AMT_NUM13": ("sodium_mg", "나트륨(mg)"),
-            "/AMT_NUM14": ("vitamin_a_ug_rae", "비타민 A(μg RAE)"),
-            "/AMT_NUM15": ("vitamin_a_ug", "비타민 A(μg)"),
-            "/AMT_NUM74": ("linoleic_acid_g", "리놀레산(18:2(n-6)c)(g)"),
-            "/AMT_NUM75": ("linoleic_acid_mg", "리놀레산(18:2(n-6)c)(mg)"),
-        }
-    finally:
-        engine.dispose()
-
-
 def test_every_seeded_operation_owns_a_request_file() -> None:
     """A migration that seeds a **surviving** operation brings its request file.
 
@@ -761,15 +399,15 @@ def test_every_seeded_operation_owns_a_request_file() -> None:
       - honouring the provider cascade **per provider**, and only when the upgrade
         replaces the row: `integration_operation.provider_id` is ON DELETE CASCADE, so
         an operation seeded before its own provider's `_replace_` is gone. Measured
-        twice: `search-domestic-food-products` (revision 16) was erased by the
-        nutrition provider replace at revision 20 and answers exactly like an
-        operation that never existed; and reading `.delete()` anywhere in the file —
+        twice in the pre-squash history: an operation seeded before its provider's
+        replace was erased by it and answered exactly like an operation that never
+        existed; and reading `.delete()` anywhere in the file —
         including a `downgrade` that only cleans up — made the second provider's seed
         look like a replace that erased the first provider's operations;
       - honouring an operation's own retirement: a revision binding
         `integration_operation` whose upgrade deletes by `OPERATION_ID` ends every
-        seed of that operation older than itself (revision 119 retired
-        `search-barcode-item-info`, seeded at 72). A `_replace_` deletes and
+        seed of that operation older than itself (measured in the pre-squash history:
+        a retired operation still read as seeded). A `_replace_` deletes and
         re-inserts in one upgrade, so its row is seeded *at* the retiring revision
         and survives the same `<`. Code literals are read from the way up only —
         the retiring revision's downgrade re-seeds the very row it took.
@@ -814,44 +452,6 @@ def test_every_seeded_operation_owns_a_request_file() -> None:
             seed_of.pop(code, None)
 
     assert set(seed_of) == {
-        "search-barcode-product-info",
-        "search-common-standard",
-        "search-common-standard-exclusion",
-        "search-common-standard-type",
-        "search-food-admin-disposition",
-        "search-food-collection-inspection",
-        "search-food-nutrition",
-        "search-food-recall",
-        "search-food-production",
-        "search-livestock-production",
-        "search-health-functional-production",
-        "search-health-functional-item-report",
-        "search-food-inspection-failure",
-        "search-food-item-report",
-        "search-food-qr-label",
-        "search-food-qr-caution",
-        "search-food-qr-manufacture",
-        "search-food-qr-packaging",
-        "search-food-qr-raw-material",
-        "search-food-qr-storage",
-        "search-haccp-label",
-        "search-import-food-label",
-        "search-food-qr-nutrition",
-        "search-food-qr-allergy",
-        "search-food-item-report-raw-material",
-        "search-individual-standard",
-        "search-livestock-item-report-raw-material",
-        "search-product-classification",
-        "search-food-raw-material",
-        "search-test-item",
-        "search-food-business",
-        "search-food-business-site",
-        "search-food-manufacturing-closure",
-        "search-food-additive-manufacturing-closure",
-        "search-food-import-business-closure",
-        "search-food-health-functional-closure",
-        "search-food-livestock-processing-closure",
-        "search-food-meat-packaging-closure",
         "search-library-title",
         "search-library-holding",
         "search-library-loan-stat",
@@ -966,7 +566,7 @@ def _client_from_seeds(code: str, fixture: dict[str, object]) -> IntegrationClie
     recorded = cast(dict[str, object], fixture["response"])
     query = cast(dict[str, str], expected.get("query", {}))
     # A form screen's contract is its form: every part the browser posts, by name
-    # and value, in a multipart body. Measured 2026-09-13 on impfood: one part
+    # and value, in a multipart body. Measured 2026-09-13 on an HTML_FORM portal: one part
     # more or less than the screen's own JS sends is `302 -> /error/error`.
     form = cast(dict[str, str], expected.get("form", {}))
     bootstrap = cast(str | None, expected.get("bootstrap_path"))
@@ -1046,20 +646,19 @@ def _replay_newest_integration_seeds(connection: sa.Connection) -> None:
 
     Both halves were measured. Keeping the newest file per *table* replayed one
     integration and erased the other the moment a second provider landed. Keeping the
-    newest per filename family resurrected `search-domestic-food-products` (revision
-    16), an operation the provider replace at revision 20 had already cascaded away —
-    and its row still writes a column revision 50 dropped.
+    newest per filename family resurrected an operation a provider replace had
+    already cascaded away (pre-squash history) — and its row wrote a column a later
+    revision dropped.
 
     A `_correct_` revision is the third kind and is **cumulative**, not superseding: it
     UPDATEs columns of a row a seed already wrote, because a provider `_replace_`
     would cascade the operations away. Taking only the newest file per (owner, table)
     would therefore replay the correction *instead of* the seed and leave the row
     absent, so corrections are merged into the same revision-ordered run: newest seed
-    first, then the corrections that landed after it. Revision 74 renamed this
-    provider's `code` and `display_name`; without this the replayed database still
-    answered `mfds-food-nutrition` while every real database answered
-    `data-go-kr`, and the assertion below would have been green about a
-    configuration that no longer exists.
+    first, then the corrections that landed after it. Measured in the pre-squash
+    history: a correction renamed a provider's `code`, and without this the replayed
+    database still answered the old code while every real database answered the new
+    one - a green assertion about a configuration that no longer exists.
     """
     migrations_dir = Path(__file__).parents[2] / "alembic" / "versions"
     live = _live_seed_owners(migrations_dir)
@@ -1103,7 +702,7 @@ def _replay_newest_integration_seeds(connection: sa.Connection) -> None:
 # The canonical paging inputs by family, mirroring PAGING_FAMILIES in
 # app/core/integration.py and in .omp/hooks/lib/backend-migration-policy.ts. Wire names
 # stay the provider's (`pageNo`/`numOfRows`, `startIdx`/`endIdx`); the caller-facing
-# keys are ours. RANGE arrived with I1250, which has no page number at all — a second
+# keys are ours. RANGE serves a provider that pages by row index with no page number — a second
 # family is added by the first live operation that needs it, never before.
 PAGING_FAMILIES = {
     "PAGE": frozenset({"page_no", "num_of_rows"}),

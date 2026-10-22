@@ -171,6 +171,25 @@ async def test_a_table_scans_back_in_key_order_by_pages(engine) -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_scan_reads_only_the_rows_its_where_names(engine) -> None:
+    """A derivation that is about some of a ledger's rows walks only those, still keyed."""
+    async with _pinned(engine) as session:
+        await _replace(session, [_row("A"), _row("B"), _row("C"), _row("D")], actor="pass")
+        pages = [
+            [row["isbn"] for row in page]
+            async for page in scan_table(
+                session,
+                LibraryLedgerTitle,
+                NATURAL_KEY,
+                SYNCED_COLUMNS,
+                2,
+                where=LibraryLedgerTitle.isbn != "B",
+            )
+        ]
+        assert pages == [["A", "C"], ["D"]]
+
+
+@pytest.mark.asyncio
 async def test_a_pass_under_the_floor_leaves_the_ledger_untouched(engine) -> None:
     """A feed that lost half its rows overnight is a provider's bad night, not news."""
     async with _pinned(engine) as session:
