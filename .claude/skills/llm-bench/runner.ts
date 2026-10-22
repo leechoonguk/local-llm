@@ -274,7 +274,7 @@ row holds. It is not there yet.
     spec: "agent-role_spec.md",
     reference: "agent-role",
     absent: ["backend/alembic/versions/15_add_summary_agent_prompt_code.py", "backend/alembic/versions/16_seed_summary_agent_prompt_rule.py"],
-    expect: 14, // 계획(2026-10-23): 신규 2 + 수정 12 — 닫힌 어휘 네 곳(모델 CHECK·Literal·TS 미러·DB 리비전) + 역할 배선. 캡처로 확정
+    expect: 14, // 실측(2026-10-23 레퍼런스, reference/agent-role.manifest.json): 신규 2 + 수정 12
     capS: 4500, // 추정: 14 산출물이지만 ScriptedModel 흐름 테스트와 CHECK 리비전이 무겁다 — 75분. 첫 캠페인에서 재보정한다
     prompt: (spec) => `Add a \`SUMMARY\` role to the background report: a \`summarizer\` subagent the report writer hands a bound
 result to, which reads it and answers with a short interpretation in words. It is not there yet.

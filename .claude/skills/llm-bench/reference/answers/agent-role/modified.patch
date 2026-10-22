@@ -1,0 +1,539 @@
+diff --git a/sandbox/backend/app/agent/roles/prompt.py b/sandbox/backend/app/agent/roles/prompt.py
+index 28b1163..4003276 100644
+--- a/sandbox/backend/app/agent/roles/prompt.py
++++ b/sandbox/backend/app/agent/roles/prompt.py
+@@ -67,7 +67,7 @@ RESULT_SHAPE: dict[str, Any] = {
+ REFUSAL_SHAPE: dict[str, Any] = {"status": "error", "code": ""}
+ 
+ #: The row every agent's prompt opens with: what an agent of this app is, how
+-#: it reads and how it reads an answer. A role row (CHAT, REPORT, COLLECTOR)
++#: it reads and how it reads an answer. A role row (CHAT, REPORT, COLLECTOR, SUMMARY)
+ #: adds only what that role does differently - measured before the split, the
+ #: CHAT and COLLECTOR rows carried the same reading rules word for word, and
+ #: three revisions edited them in two places each.
+@@ -191,6 +191,16 @@ def collector_prompt(rules: str, tools: Sequence[Tool], today: date) -> str:
+     return "\n".join([rules, _today(today), *_reference([], tools)])
+ 
+ 
++def summary_prompt(rules: str, tools: Sequence[Tool], today: date) -> str:
++    """The summarizer's system prompt: the rules, today and the tools' result models, no catalog.
++
++    It reads results the writer hands it by ref and draws nothing, so it is
++    told what a result holds and which day the periods count back from - as
++    the collector is - and never which components there are.
++    """
++    return "\n".join([rules, _today(today), *_reference([], tools)])
++
++
+ def assembled_prompt(
+     prompt: AgentPrompt,
+     rules: str,
+@@ -212,6 +222,8 @@ def assembled_prompt(
+         return report_prompt(written, catalog, tools, today)
+     if prompt.code == "COLLECTOR":
+         return collector_prompt(written, tools, today)
++    if prompt.code == "SUMMARY":
++        return summary_prompt(written, tools, today)
+     opening = turn_context({}, {}, today, tools, None)
+     return f"{system_prompt(written, catalog, tools)}\n\n{opening}"
+ 
+diff --git a/sandbox/backend/app/agent/roles/report.py b/sandbox/backend/app/agent/roles/report.py
+index 907ac1d..0cc6f7e 100644
+--- a/sandbox/backend/app/agent/roles/report.py
++++ b/sandbox/backend/app/agent/roles/report.py
+@@ -20,7 +20,7 @@ from app.agent.harness.role import TASK_TOOL_NAME, TODOS_TOOL_NAME, Accepted, An
+ from app.agent.memory.state import ConversationMemory
+ from app.agent.reads.toolkit import INSPECT_TOOL_NAME, Toolkit
+ from app.agent.registry import DOMAIN
+-from app.agent.roles.prompt import collector_prompt, composed, report_prompt
++from app.agent.roles.prompt import collector_prompt, composed, report_prompt, summary_prompt
+ from app.agent.screen.catalog import COMPONENTS_TOOL_NAME, describe_tool
+ from app.agent.screen.place import ELEMENTS_SCHEMA, Screen, place_elements
+ from app.core.widths import TITLE_LENGTH
+@@ -40,6 +40,15 @@ COLLECTOR = "general-purpose"
+ 
+ COLLECTOR_DESCRIPTION = DOMAIN.collector_description
+ 
++#: The summarizer's name: the writer hands it a bound result's ref with `task`,
++#: and it answers with what that result means, in words.
++SUMMARIZER = "summarizer"
++
++SUMMARIZER_DESCRIPTION = (
++    "결과 요약 담당. 수집 담당이 받아 온 결과의 ref 와 무엇을 해석할지 지시하면 그 결과를 "
++    "읽고 한두 문단의 해석을 말로 돌려준다. 새로 조회하지 않는다 - 조회는 수집 담당에게 맡긴다."
++)
++
+ SUBMIT_TOOL_NAME = "submit_report"
+ 
+ SUBMIT_DESCRIPTION = (
+@@ -78,9 +87,12 @@ COLLECT_TOOLS = (TASK_TOOL_NAME,)
+ WRITE_TOOLS = (TASK_TOOL_NAME, INSPECT_TOOL_NAME, COMPONENTS_TOOL_NAME, SUBMIT_TOOL_NAME)
+ 
+ # Model calls a report may make: the planner's plan, hand-offs, looks and the
+-# submit; the collector's reads per hand-off. Past either, that agent ends.
++# submit; the collector's reads per hand-off; the summarizer's looks and its
++# answer per hand-off - it reads what is bound and speaks, so it needs fewer.
++# Past any of them, that agent ends.
+ PLANNER_MODEL_CALLS = 30
+ COLLECTOR_MODEL_CALLS = 12
++SUMMARIZER_MODEL_CALLS = 6
+ 
+ # A report is a dozen model calls in a minute or two, and a provider's rate
+ # limit is per minute: measured on gemini-2.5-flash's free tier, the fifth call
+@@ -182,12 +194,15 @@ def report_agent(
+     agent_prompt: AgentPrompt,
+     planner: AgentPrompt,
+     collector: AgentPrompt,
++    summarizer: AgentPrompt,
+ ) -> CompiledStateGraph[Any, Any, Any, Any]:
+     """The report writer: plans with todos, reads through the collector, submits once.
+ 
+-    `planner` and `collector` are the `REPORT` and `COLLECTOR` rows, each
+-    read after the common `AGENT` row - two agents, each stamped with its own
+-    role's row on every model call it makes. No checkpointer: a report is one
++    `planner`, `collector` and `summarizer` are the `REPORT`, `COLLECTOR` and
++    `SUMMARY` rows, each read after the common `AGENT` row - three agents, each
++    stamped with its own role's row on every model call it makes. The
++    summarizer is handed a bound result's ref and answers what it means; it
++    only inspects, so it reads nothing new. No checkpointer: a report is one
+     run, and its refs live in that run's state alone - the collector's merged
+     into the planner's as each hand-off returns (`ConversationMemory`).
+     """
+@@ -206,6 +221,18 @@ def report_agent(
+         middleware=[ConversationMemory(toolkit), _rate_limit_retry()],
+     )
+     inspect = [tool for tool in toolkit.tools() if tool.name == INSPECT_TOOL_NAME]
++    interpreter = subagent(
++        name=SUMMARIZER,
++        description=SUMMARIZER_DESCRIPTION,
++        prompt=summarizer,
++        system_prompt=summary_prompt(composed(agent_prompt, summarizer), declared, today),
++        tools=inspect,
++        offered=[INSPECT_TOOL_NAME],
++        # The summarizer hands back in words: what the result it read means.
++        answer=None,
++        model_calls=SUMMARIZER_MODEL_CALLS,
++        middleware=[ConversationMemory(toolkit), _rate_limit_retry()],
++    )
+     return deep_agent(
+         model=model,
+         tools=[*inspect, describe_tool(catalog)],
+@@ -216,7 +243,7 @@ def report_agent(
+         answer=desk.answer(),
+         model_calls=PLANNER_MODEL_CALLS,
+         middleware=[ConversationMemory(toolkit), TodoListMiddleware(), _rate_limit_retry()],
+-        subagents=[reader],
++        subagents=[reader, interpreter],
+     )
+ 
+ 
+diff --git a/sandbox/backend/app/agent/roles/runner.py b/sandbox/backend/app/agent/roles/runner.py
+index 89e380e..542337d 100644
+--- a/sandbox/backend/app/agent/roles/runner.py
++++ b/sandbox/backend/app/agent/roles/runner.py
+@@ -60,9 +60,11 @@ RUNNER_ACTOR = "agent-runner"
+ # slow model and still an answer the same coffee break.
+ RUN_TIMEOUT_SECONDS = 600
+ 
+-# The `agent_prompt` rows a report runs with: the writer's and the collector's.
++# The `agent_prompt` rows a report runs with: the writer's, the collector's and
++# the summarizer's.
+ REPORT_PROMPT = "REPORT"
+ COLLECTOR_PROMPT = "COLLECTOR"
++SUMMARY_PROMPT = "SUMMARY"
+ 
+ # How a run ended badly - `errors.<code>` on the screen that shows it.
+ TIMEOUT_CODE = "agent_run_timeout"
+@@ -200,6 +202,7 @@ class AgentRunner:
+             agent_prompt = await prompts.get_active_prompt(AGENT_PROMPT)
+             planner = await prompts.get_active_prompt(REPORT_PROMPT)
+             collector = await prompts.get_active_prompt(COLLECTOR_PROMPT)
++            summarizer = await prompts.get_active_prompt(SUMMARY_PROMPT)
+             asker = await UserService(session).get_by_username(actor)
+         if asker is None:
+             # The run reads as nobody: no bearer can be minted, so it fails as a run does.
+@@ -224,6 +227,7 @@ class AgentRunner:
+             agent_prompt=agent_prompt,
+             planner=planner,
+             collector=collector,
++            summarizer=summarizer,
+         )
+         progress = _Progress(run.id, self.session_factory, toolkit)
+         report: Report | None = None
+diff --git a/sandbox/backend/app/models/agent/prompt.py b/sandbox/backend/app/models/agent/prompt.py
+index 378a5f3..92d06b9 100644
+--- a/sandbox/backend/app/models/agent/prompt.py
++++ b/sandbox/backend/app/models/agent/prompt.py
+@@ -21,8 +21,9 @@ from app.models.base import AuditMixin, Base
+ class AgentPrompt(Base, AuditMixin):
+     """One wording of the standing instructions an agent is given - the part a person writes.
+ 
+-    Three agents: `CHAT` answers a turn, `REPORT` plans and writes a background
+-    report, `COLLECTOR` reads the data a report needs. Each may hold several
++    Four agents: `CHAT` answers a turn, `REPORT` plans and writes a background
++    report, `COLLECTOR` reads the data a report needs, `SUMMARY` reads a result
++    the writer hands it and says what it means. Each may hold several
+     wordings; `active` marks the one it runs with, and the service keeps that
+     to at most one per agent by clearing the others in the same transaction. A
+     new wording is a new row, so going back is marking the old one active.
+@@ -40,7 +41,8 @@ class AgentPrompt(Base, AuditMixin):
+     __tablename__ = "agent_prompt"
+     __table_args__ = (
+         CheckConstraint(
+-            "code IN ('AGENT', 'CHAT', 'REPORT', 'COLLECTOR')", name="ck_agent_prompt_code"
++            "code IN ('AGENT', 'CHAT', 'REPORT', 'COLLECTOR', 'SUMMARY')",
++            name="ck_agent_prompt_code",
+         ),
+     )
+ 
+diff --git a/sandbox/backend/app/schemas/agent/prompt.py b/sandbox/backend/app/schemas/agent/prompt.py
+index ce6d62f..2a9fbc1 100644
+--- a/sandbox/backend/app/schemas/agent/prompt.py
++++ b/sandbox/backend/app/schemas/agent/prompt.py
+@@ -27,7 +27,7 @@ RULES_MAX_LENGTH = 20000
+ 
+ #: `ck_agent_prompt_code` - which agent the rules instruct. `AGENT` is what every
+ #: agent is: the common half, written once and read by each role's prompt first.
+-AgentCode = Literal["AGENT", "CHAT", "REPORT", "COLLECTOR"]
++AgentCode = Literal["AGENT", "CHAT", "REPORT", "COLLECTOR", "SUMMARY"]
+ 
+ 
+ # ============================================================
+diff --git a/sandbox/backend/tests/agent/roles/test_prompt.py b/sandbox/backend/tests/agent/roles/test_prompt.py
+index 30b5a1f..3592506 100644
+--- a/sandbox/backend/tests/agent/roles/test_prompt.py
++++ b/sandbox/backend/tests/agent/roles/test_prompt.py
+@@ -15,11 +15,13 @@ from app.agent.roles.prompt import (
+     check_rules,
+     collector_prompt,
+     report_prompt,
++    summary_prompt,
+     system_prompt,
+     turn_context,
+ )
+ from app.agent.tools.library import TOOLS
+ from app.core.exceptions import AgentPromptError
++from app.engine.query import today_kst
+ from app.models.component import Component
+ from tests.agent.prompts import prompt_row
+ 
+@@ -158,11 +160,16 @@ def test_the_report_prompts_count_periods_from_today_and_only_the_writer_gets_th
+ 
+     writer = report_prompt("작성 규칙", catalog, TOOLS, TODAY)
+     collector = collector_prompt("수집 규칙", TOOLS, TODAY)
++    summarizer = summary_prompt("요약 규칙", TOOLS, TODAY)
+ 
+-    assert "오늘은 2026-09-27" in writer and "오늘은 2026-09-27" in collector
++    assert all("오늘은 2026-09-27" in prompt for prompt in (writer, collector, summarizer))
+     assert '"code": "Table"' in writer and '"code": "Table"' not in collector
++    assert '"code": "Table"' not in summarizer
++    # The summarizer reads results by ref, so it is told what each entity's result holds.
+     assert any(line.startswith("- holding: ") for line in collector.splitlines())
++    assert any(line.startswith("- holding: ") for line in summarizer.splitlines())
+     assert writer.startswith("작성 규칙") and collector.startswith("수집 규칙")
++    assert summarizer.startswith("요약 규칙")
+ 
+ 
+ def test_a_preview_assembles_the_prompt_the_rows_agent_is_given() -> None:
+@@ -178,18 +185,17 @@ def test_a_preview_assembles_the_prompt_the_rows_agent_is_given() -> None:
+ 
+     shapes = {
+         code: assembled_prompt(prompt_row(code), "초안", agent, catalog, TOOLS)
+-        for code in ("AGENT", "CHAT", "REPORT", "COLLECTOR")
++        for code in ("AGENT", "CHAT", "REPORT", "COLLECTOR", "SUMMARY")
+     }
++    roles = ("CHAT", "REPORT", "COLLECTOR", "SUMMARY")
+ 
+     assert shapes["AGENT"].startswith("초안\n")
+-    assert all(shapes[code].startswith("공통\n\n초안") for code in ("CHAT", "REPORT", "COLLECTOR"))
+-    assert ['"code": "Table"' in shapes[code] for code in ("CHAT", "REPORT", "COLLECTOR")] == [
+-        True,
+-        True,
+-        False,
+-    ]
++    assert all(shapes[code].startswith("공통\n\n초안") for code in roles)
++    assert ['"code": "Table"' in shapes[code] for code in roles] == [True, True, False, False]
+     assert TURN_CONTEXT_HEADING in shapes["CHAT"] and TURN_CONTEXT_HEADING in shapes["AGENT"]
+     assert TURN_CONTEXT_HEADING not in shapes["REPORT"]
++    # The summarizer's preview is the prompt its agent is given: the common rules, then its own.
++    assert shapes["SUMMARY"] == summary_prompt("공통\n\n초안", TOOLS, today_kst())
+ 
+ 
+ @pytest.mark.parametrize(
+diff --git a/sandbox/backend/tests/agent/roles/test_report.py b/sandbox/backend/tests/agent/roles/test_report.py
+index a74ef8e..f348767 100644
+--- a/sandbox/backend/tests/agent/roles/test_report.py
++++ b/sandbox/backend/tests/agent/roles/test_report.py
+@@ -1,7 +1,8 @@
+-"""The report desk: what `submit_report` accepts, refuses, and stores."""
++"""The report agent's subagents, and the desk: what `submit_report` accepts, refuses, and stores."""
+ 
+ from __future__ import annotations
+ 
++from typing import Any
+ from uuid import uuid4
+ 
+ import pytest
+@@ -12,10 +13,20 @@ from app.agent.reads.api import AgentApi
+ from app.agent.reads.executor import Executor, TurnContext
+ from app.agent.reads.store import ToolStore
+ from app.agent.reads.toolkit import Toolkit
+-from app.agent.roles.report import SUBMIT_TOOL_NAME, Report, ReportDesk
++from app.agent.roles import report as report_module
++from app.agent.roles.report import (
++    COLLECTOR,
++    SUBMIT_TOOL_NAME,
++    SUMMARIZER,
++    Report,
++    ReportDesk,
++    report_agent,
++)
+ from app.agent.tools.library import TOOLS
+ from app.main import app
+ from app.models.component import Component
++from tests.agent.prompts import prompt_row
++from tests.agent.scripted import ScriptedModel
+ 
+ 
+ CATALOG = [
+@@ -46,6 +57,42 @@ def _desk(factory) -> ReportDesk:
+     return ReportDesk(CATALOG, tracer, toolkit)
+ 
+ 
++def test_the_writer_mounts_the_collector_and_the_summarizer(
++    factory, monkeypatch: pytest.MonkeyPatch
++) -> None:
++    """Two subagents: the collector reads with the declared tools, the summarizer only looks.
++
++    Each opens with the common rules and then its own role's row; the
++    summarizer is offered `inspect_ref` alone - reading anew is the collector's.
++    """
++    built: dict[str, Any] = {}
++    real = report_module.deep_agent
++
++    def recorded(**kwargs: Any) -> Any:
++        built.update(kwargs)
++        return real(**kwargs)
++
++    monkeypatch.setattr(report_module, "deep_agent", recorded)
++    desk = _desk(factory)
++    report_agent(
++        model=ScriptedModel(replies=[]),
++        toolkit=desk.toolkit,
++        desk=desk,
++        catalog=CATALOG,
++        agent_prompt=prompt_row("AGENT", rules="공통"),
++        planner=prompt_row("REPORT", rules="작성"),
++        collector=prompt_row("COLLECTOR", rules="수집"),
++        summarizer=prompt_row("SUMMARY", rules="요약"),
++    )
++
++    reader, interpreter = built["subagents"]
++    assert (reader["name"], interpreter["name"]) == (COLLECTOR, SUMMARIZER)
++    assert reader["system_prompt"].startswith("공통\n\n수집")
++    assert interpreter["system_prompt"].startswith("공통\n\n요약")
++    assert "query_entity" in [tool.name for tool in reader["tools"]]
++    assert [tool.name for tool in interpreter["tools"]] == ["inspect_ref"]
++
++
+ @pytest.mark.asyncio
+ async def test_a_submitted_screen_is_repaired_and_stored_with_the_runs_data(factory) -> None:
+     """A composite becomes primitives and its slot children stay; the title is bounded."""
+diff --git a/sandbox/backend/tests/agent/roles/test_runner.py b/sandbox/backend/tests/agent/roles/test_runner.py
+index c2504d5..830a841 100644
+--- a/sandbox/backend/tests/agent/roles/test_runner.py
++++ b/sandbox/backend/tests/agent/roles/test_runner.py
+@@ -4,7 +4,7 @@ from __future__ import annotations
+ 
+ import asyncio
+ import json
+-from collections.abc import AsyncIterator, Awaitable, Callable
++from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+ from contextlib import asynccontextmanager
+ from typing import Any
+ from uuid import UUID
+@@ -23,7 +23,7 @@ from app.agent.reads.api import AgentApi
+ from app.agent.reads.store import ToolStore
+ from app.agent.roles import report as report_module
+ from app.agent.roles import runner as runner_module
+-from app.agent.roles.report import COLLECTOR
++from app.agent.roles.report import COLLECTOR, SUMMARIZER
+ from app.agent.roles.runner import AgentRunner
+ from app.core.llm import LlmConnection
+ from app.dependencies.core import get_session
+@@ -103,15 +103,22 @@ class _Models:
+         return self.chat
+ 
+ 
+-async def _seed(factory, *, active: bool = True, prompts: bool = True) -> None:
++#: The active wording of each code a report runs with - the common half, then each role's.
++PROMPTS = {
++    "AGENT": "공통 규칙",
++    "REPORT": "작성 규칙",
++    "COLLECTOR": "수집 규칙",
++    "SUMMARY": "요약 규칙",
++}
++
++
++async def _seed(factory, *, active: bool = True, prompts: Sequence[str] = tuple(PROMPTS)) -> None:
+     async with factory() as session:
+         session.add(title_row(title="우리책"))
+         # The asker a run reads as: its reads carry a token minted for this user.
+         session.add(User(username="api-actor", email="actor@example.com", hashed_password="x"))
+-        if prompts:
+-            rows = (("AGENT", "공통 규칙"), ("REPORT", "작성 규칙"), ("COLLECTOR", "수집 규칙"))
+-            for code, rules in rows:
+-                session.add(AgentPrompt(code=code, title="t", rules=rules, active=True))
++        for code in prompts:
++            session.add(AgentPrompt(code=code, title="t", rules=PROMPTS[code], active=True))
+         session.add(
+             Component(
+                 code="Table",
+@@ -121,6 +128,15 @@ async def _seed(factory, *, active: bool = True, prompts: bool = True) -> None:
+                 slots=[],
+             )
+         )
++        session.add(
++            Component(
++                code="Text",
++                kind="PRIMITIVE",
++                description="본문",
++                props_schema={"type": "object"},
++                slots=[],
++            )
++        )
+         session.add(
+             Component(
+                 code="Metric",
+@@ -263,6 +279,57 @@ async def test_a_report_plans_delegates_the_reading_and_stores_its_screen_with_i
+     ]
+ 
+ 
++@pytest.mark.asyncio
++async def test_a_report_hands_a_bound_result_to_the_summarizer_and_writes_its_words(
++    factory, agent_api
++) -> None:
++    """After the collector reads, the planner hands r1's ref to the summarizer and keeps its words.
++
++    The summarizer is offered `inspect_ref` alone - reading anew is the
++    collector's - and opens with the common rules, then its own role's. What
++    it says comes back as the hand-off's note, and the writer places it as a
++    text element of the report.
++    """
++    await _seed(factory)
++    meaning = "r1 의 서지는 우리책 1건이다."
++    words = {
++        "title": "우리책",
++        "root": "t",
++        "elements": [{"id": "t", "type": "Text", "props": json.dumps({"text": meaning})}],
++    }
++    run, model, _ = await _report(
++        factory,
++        agent_api,
++        PLAN,
++        HAND_OFF,
++        *COLLECT,
++        Reply(calls=[("task", {"description": "r1 을 해석해 줘", "subagent_type": SUMMARIZER})]),
++        Reply(calls=[("inspect_ref", {"ref": "r1"})]),
++        Reply([meaning]),
++        Reply(calls=[("submit_report", words)]),
++    )
++
++    assert (run.status, run.title) == ("SUCCEEDED", "우리책")
++    assert len(model.seen) == 8, "no model call after the accepted submit"
++    # The summarizer's two calls: offered the one tool it has, opening with its own rules.
++    assert [sorted(model.offers[call]) for call in (5, 6)] == [["inspect_ref"]] * 2
++    assert model.seen[5][0].text.split("\n")[:3] == ["공통 규칙", "", "요약 규칙"]
++    looked = json.loads([m for m in model.seen[6] if isinstance(m, ToolMessage)][-1].text)
++    assert (looked["status"], looked["ref"]) == ("ok", "r1")
++    # The planner reads the summarizer's words as that hand-off's note, and writes them.
++    task = json.loads([m for m in model.seen[7] if isinstance(m, ToolMessage)][-1].text)
++    assert (task["tool"], task["result"]["note"]) == ("task", meaning)
++    spec: dict[str, Any] = run.report_spec or {}
++    assert spec["elements"]["t"] == {"type": "Text", "props": {"text": meaning}}
++    async with factory() as session:
++        steps = await AgentRunService(session).list_run_steps(run.id)
++    assert [(s.kind, s.name, s.summary) for s in steps] == [
++        ("TASK", "general-purpose", "조회"),
++        ("TOOL", "library_search_titles", "r1 · total 1"),
++        ("TASK", "summarizer", "r1 을 해석해 줘"),
++    ]
++
++
+ @pytest.mark.asyncio
+ async def test_a_report_is_handed_its_ask_alone_the_subject_beside_the_question(
+     factory, agent_api
+@@ -467,7 +534,16 @@ async def test_no_active_model_fails_the_run_as_the_chat_would(factory, agent_ap
+ @pytest.mark.asyncio
+ async def test_no_prompt_rows_fail_the_run_as_no_model_does(factory, agent_api) -> None:
+     """A writer with no rules is not asked at all: the same `service_unavailable` ending."""
+-    await _seed(factory, prompts=False)
++    await _seed(factory, prompts=())
++    unwritten, model, _ = await _report(factory, agent_api, Reply(["쓰지 않는다"]))
++    assert (unwritten.status, unwritten.error_code) == ("FAILED", "service_unavailable")
++    assert model.seen == []
++
++
++@pytest.mark.asyncio
++async def test_no_summary_row_fails_the_run_as_any_missing_role_does(factory, agent_api) -> None:
++    """The summarizer's wording is read with the others as the run starts; none is no report."""
++    await _seed(factory, prompts=("AGENT", "REPORT", "COLLECTOR"))
+     unwritten, model, _ = await _report(factory, agent_api, Reply(["쓰지 않는다"]))
+     assert (unwritten.status, unwritten.error_code) == ("FAILED", "service_unavailable")
+     assert model.seen == []
+diff --git a/sandbox/frontend/src/locales/en.ts b/sandbox/frontend/src/locales/en.ts
+index 1915c14..73fc71c 100644
+--- a/sandbox/frontend/src/locales/en.ts
++++ b/sandbox/frontend/src/locales/en.ts
+@@ -443,6 +443,7 @@ export const en = {
+       CHAT: 'Chat',
+       REPORT: 'Report writer',
+       COLLECTOR: 'Collector',
++      SUMMARY: 'Summarizer',
+     },
+     status: {
+       active: 'In use',
+diff --git a/sandbox/frontend/src/locales/ko.ts b/sandbox/frontend/src/locales/ko.ts
+index 36db2df..bfff9a2 100644
+--- a/sandbox/frontend/src/locales/ko.ts
++++ b/sandbox/frontend/src/locales/ko.ts
+@@ -448,6 +448,7 @@ export const ko = {
+       CHAT: '채팅',
+       REPORT: '보고서 작성',
+       COLLECTOR: '수집 담당',
++      SUMMARY: '요약 담당',
+     },
+     status: {
+       active: '사용 중',
+diff --git a/sandbox/frontend/src/sections/agent/AgentFormDialog.tsx b/sandbox/frontend/src/sections/agent/AgentFormDialog.tsx
+index 0d0493b..c6cad9a 100644
+--- a/sandbox/frontend/src/sections/agent/AgentFormDialog.tsx
++++ b/sandbox/frontend/src/sections/agent/AgentFormDialog.tsx
+@@ -29,7 +29,13 @@ export const TITLE_MAX_LENGTH = 120
+ 
+ export const RULES_MAX_LENGTH = 20000
+ 
+-export const AGENT_CODES: readonly AgentCode[] = ['AGENT', 'CHAT', 'REPORT', 'COLLECTOR']
++export const AGENT_CODES: readonly AgentCode[] = [
++  'AGENT',
++  'CHAT',
++  'REPORT',
++  'COLLECTOR',
++  'SUMMARY',
++]
+ 
+ /**
+  * The rules box's rows: it opens at the first and scrolls past the second. The
+diff --git a/sandbox/frontend/src/types/agent.ts b/sandbox/frontend/src/types/agent.ts
+index b31e79b..116acb9 100644
+--- a/sandbox/frontend/src/types/agent.ts
++++ b/sandbox/frontend/src/types/agent.ts
+@@ -15,7 +15,7 @@ import type { AgentSpec } from '@/types/component'
+  * `ck_agent_prompt_code`, verbatim — which agent the rules instruct. `AGENT` is
+  * the common half every role's prompt opens with.
+  */
+-export type AgentCode = 'AGENT' | 'CHAT' | 'REPORT' | 'COLLECTOR'
++export type AgentCode = 'AGENT' | 'CHAT' | 'REPORT' | 'COLLECTOR' | 'SUMMARY'
+ 
+ /** How a traced model call ended, in Phoenix's words. */
+ export type AgentCallStatus = 'OK' | 'ERROR' | 'UNSET'

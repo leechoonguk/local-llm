@@ -1,0 +1,35 @@
+{
+ "task": "agent-role",
+ "source": "Claude Opus 5.5 subagent, 2026-10-23",
+ "added": [
+  "backend/alembic/versions/15_add_summary_agent_prompt_code.py",
+  "backend/alembic/versions/16_seed_summary_agent_prompt_rule.py"
+ ],
+ "modified": [
+  "backend/app/agent/roles/prompt.py",
+  "backend/app/agent/roles/report.py",
+  "backend/app/agent/roles/runner.py",
+  "backend/app/models/agent/prompt.py",
+  "backend/app/schemas/agent/prompt.py",
+  "backend/tests/agent/roles/test_prompt.py",
+  "backend/tests/agent/roles/test_report.py",
+  "backend/tests/agent/roles/test_runner.py",
+  "frontend/src/locales/en.ts",
+  "frontend/src/locales/ko.ts",
+  "frontend/src/sections/agent/AgentFormDialog.tsx",
+  "frontend/src/types/agent.ts"
+ ],
+ "gate": "sandbox make verify exit 0 — node .omp/hooks/post/check-verify.ts | ==> check-verify |     PASS: backend + frontend make verify passed",
+ "notes": [
+  "check-backend-migrations' one-table rule reads table names only as string literals inside op.* calls (TABLE_PATTERNS): op.drop_constraint(CONSTRAINT, TABLE, ...) with a TABLE constant reads as 'found none' and fails — write \"agent_prompt\" literally in the op calls (a constant for the constraint name is fine).",
+  "Risk (a) resolved: the CHECK-vocabulary rule compares against `git show origin/main:backend/app/models/agent/prompt.py`, a path relative to the parent repo root, so in the sandbox it exits 128 and the rule is dormant — it neither fails nor guards. A missing revision 15 is still caught by check-backend-domain (model CHECK vs the running DB's pg_constraint) once `make migrate` has run, and by the DB refusing the seed in revision 16.",
+  "Revision 15/16 names do not collide with origin/main (its 15/16 are mfds seeds under other filenames), so both are 'unpushed' and the layout/one-table rules apply to them.",
+  "No harness edit needed: the summarizer is built with the existing subagent() and passed as a second entry of deep_agent(subagents=[reader, interpreter]); the planner's WRITE step already offers `task`, so _planner_steps does not change and no new *_TOOL_NAME exists.",
+  "The summarizer must share the planner's Toolkit (and take ConversationMemory(toolkit)) so inspect_ref resolves r1 bound by the collector — Toolkit.resume merges refs, so mounting it does not wipe them.",
+  "test_runner: the scripted flow is 8 calls (plan, hand-off, collector query, collector note, hand-off to summarizer, summarizer inspect_ref, summarizer words, submit); the summarizer's offers are exactly ['inspect_ref'], and inspect_ref adds no TOOL step — only a third TASK step named 'summarizer'.",
+  "Every existing runner test seeds the active rows; without SUMMARY in _seed the runner's get_active_prompt('SUMMARY') fails every run as service_unavailable — the seed dict must grow, not one test.",
+  "A Text component had to be added to the runner test's seeded catalog to let the writer place the summarizer's words as a text element; Table/Metric were the only ones there.",
+  "Preview: assembled_prompt needs its own SUMMARY branch, else the SUMMARY row previews as the chat's prompt (catalog + turn context) — the test asserts the preview equals summary_prompt(common + draft).",
+  "ruff E501 (100 cols) hit the one-line PROMPTS dict of Korean wordings in test_runner; the only lint fix needed."
+ ]
+}

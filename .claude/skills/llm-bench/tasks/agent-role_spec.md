@@ -60,7 +60,7 @@
 
 ## Deliverables
 
-신규 둘과 수정 열둘, 합쳐 열넷이다(계획 — 레퍼런스 풀이로 확정한다).
+신규 둘과 수정 열둘, 합쳐 열넷이다(레퍼런스 풀이로 확정, 2026-10-23).
 
 | 파일 | 신규/수정 |
 |---|---|
@@ -76,7 +76,8 @@
 | `backend/tests/agent/roles/test_report.py` | 수정 |
 | `frontend/src/types/agent.ts` | 수정 — 미러 |
 | `frontend/src/sections/agent/AgentFormDialog.tsx` | 수정 — `AGENT_CODES` |
-| `frontend/src/locales/en.ts`, `frontend/src/locales/ko.ts` | 수정 — `agent.code.SUMMARY` |
+| `frontend/src/locales/en.ts` | 수정 — agent.code.SUMMARY |
+| `frontend/src/locales/ko.ts` | 수정 — agent.code.SUMMARY |
 
 ## Out of scope
 
