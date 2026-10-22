@@ -183,6 +183,7 @@ function checkDomainTypes(domain: string, sharedTs: string): string[] {
           isResponse,
           pyAliases,
           tsAliases,
+          tsTypes,
         }),
       );
     }
@@ -206,12 +207,17 @@ function compareField(context: {
   isResponse: boolean;
   pyAliases: Map<string, string>;
   tsAliases: Map<string, string>;
+  tsTypes: Map<string, unknown>;
 }): string[] {
-  const { label, target, model, field, py, ts, isResponse, pyAliases, tsAliases } = context;
+  const { label, target, model, field, py, ts, isResponse, pyAliases, tsAliases, tsTypes } = context;
   const issues: string[] = [];
   const where = `${label}: ${target}.${field}`;
 
-  const expected = expectedTsType(py.base, pyAliases, modelToInterface);
+  // A nested value model with neither suffix (`AgentRunSubject`, a part of a
+  // read) is mirrored under its own name: it is read, never sent on its own.
+  const nested = (name: string): string | null =>
+    modelToInterface(name) ?? (tsTypes.has(name) ? name : null);
+  const expected = expectedTsType(py.base, pyAliases, nested);
   if (expected === null) {
     issues.push(
       `${where}: cannot read the server annotation \`${py.base}\` — teach the parser or ` +

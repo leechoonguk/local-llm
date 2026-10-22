@@ -80,50 +80,6 @@ const NOT_FROM_BROWSER: Record<string, string> = {
     ".http scenarios; a second read path in the UI would be two sources for one table",
 };
 
-/**
- * The agent's routes whose screens are not built yet: the chat, its
- * conversation history and reports, and the admin screens for the agent's
- * prompts, the chat models and the component catalog. The backend half landed
- * first; until a screen calls one, it is reached through its `.http` scenarios
- * and the API tests. Not an exemption by reason, as `NOT_FROM_BROWSER` is - a
- * debt with an end: each route leaves this list in the change that gives it a
- * caller, and one that has a caller and is still listed fails, as does one no
- * router serves.
- */
-const AGENT_UI_PENDING: readonly string[] = [
-  "POST /agent/",
-  "GET /agent/",
-  "GET /agent/{}",
-  "PATCH /agent/{}",
-  "DELETE /agent/{}",
-  "POST /agent/{}/preview",
-  "GET /agent/{}/calls",
-  "POST /component/",
-  "GET /component/",
-  "GET /component/{}",
-  "PATCH /component/{}",
-  "DELETE /component/{}",
-  "POST /component/{}/preview",
-  "GET /component/{}/uses",
-  "POST /library/chat",
-  "GET /library/chat/turns/{}",
-  "DELETE /library/chat/turns/{}",
-  "GET /library/chat/reports/{}",
-  "PATCH /library/chat/reports/{}",
-  "POST /library/chat/exports",
-  "GET /library/chat/conversations",
-  "GET /library/chat/conversations/by-key/{}",
-  "GET /library/chat/conversations/{}",
-  "DELETE /library/chat/conversations/{}",
-  "POST /llm/",
-  "GET /llm/",
-  "GET /llm/{}",
-  "PATCH /llm/{}",
-  "DELETE /llm/{}",
-  "POST /llm/{}/test",
-  "GET /llm/{}/calls",
-];
-
 export default function checkFrontendContract(pi: ExtensionAPI): void {
   pi.on("tool_result", (event: { toolName?: string; content?: Array<{ type: string; text?: string }> }) => guarded("check-frontend-contract", event, () => {
     if (!touchesPath(event, ["frontend/"])) return;
@@ -326,16 +282,9 @@ function checkRouteCoverage(): string[] {
   }
 
   const exempt = new Set(Object.keys(NOT_FROM_BROWSER));
-  const pending = new Set(AGENT_UI_PENDING);
   const agentReads = agentToolEndpoints();
   for (const route of routes) {
-    if (pending.has(route.signature) && calls.has(route.signature)) {
-      issues.push(
-        `.omp/hooks/post/check-frontend-contract.ts: AGENT_UI_PENDING lists ${route.signature}, ` +
-          "which a screen now calls — remove it from the list",
-      );
-    }
-    if (calls.has(route.signature) || exempt.has(route.signature) || pending.has(route.signature) || agentReads.has(route.signature)) continue;
+    if (calls.has(route.signature) || exempt.has(route.signature) || agentReads.has(route.signature)) continue;
     issues.push(
       `${route.source}: ${route.signature} has no frontend caller — either a screen is ` +
         "missing or the route should not be published (declare it in NOT_FROM_BROWSER with " +
@@ -347,15 +296,6 @@ function checkRouteCoverage(): string[] {
   for (const [signature, source] of calls) {
     if (served.has(signature)) continue;
     issues.push(`${source}: calls ${signature}, which no router serves — 404 or 405 at runtime`);
-  }
-
-  for (const signature of pending) {
-    if (!served.has(signature)) {
-      issues.push(
-        `.omp/hooks/post/check-frontend-contract.ts: AGENT_UI_PENDING lists ${signature}, ` +
-          "which no router serves — remove it with the route",
-      );
-    }
   }
 
   for (const signature of exempt) {

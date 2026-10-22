@@ -94,6 +94,7 @@ style: |
 <!-- sync: decks-sync.md=e003ffe7cce93087 -->
 <!-- sync: duplicate-blocks.md=8a290f55aa993b55 -->
 <!-- sync: environment.md=f48ad596abcecab8 -->
+<!-- sync: frontend-agent-ui.md=183d424835775511 -->
 <!-- sync: frontend-api-layer.md=47ea05ad8c2b8d4d -->
 <!-- sync: frontend-code-conventions.md=6b4773fce1f1884c -->
 <!-- sync: frontend-components.md=7ee4b218f49d81b6 -->
@@ -107,12 +108,12 @@ style: |
 <!-- sync: omp-ast-rules.md=0c012436afb7797a -->
 <!-- sync: omp-conventions.md=aeb17a00b82c1ee4 -->
 <!-- sync: omp-hook-crash-guard.md=a738e96b64572770 -->
-<!-- sync: omp-hooks.md=855c786af124082b -->
+<!-- sync: omp-hooks.md=936e89e942555191 -->
 <!-- sync: omp-naming-consistency.md=0517ece90d59ff30 -->
 <!-- sync: omp-skills.md=565606e45030ad9c -->
 <!-- sync: product-areas.md=e6eb731c0bf54c22 -->
 <!-- sync: root-git-workflow.md=f0426b4545558ce8 -->
-<!-- sync: root-makefile.md=55780e89a151b248 -->
+<!-- sync: root-makefile.md=71aadf5558caeae5 -->
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
 <!-- sync: strict-additive-writes.ts=0e318ce25f5fb130 -->
 <!-- sync: strict-backend-app-structure.ts=78a545055f47d91c -->
@@ -159,16 +160,17 @@ style: |
 <!-- sync: check-decks-sync.ts=3aa02d4778e4b828 -->
 <!-- sync: check-duplicate-blocks.ts=4c03b54946771f2b -->
 <!-- sync: check-environment.ts=e5be35a0c4df4958 -->
+<!-- sync: check-frontend-agent-ui.ts=61b5a60bf0e61fdd -->
 <!-- sync: check-frontend-api-layer.ts=4038458acebdf783 -->
 <!-- sync: check-frontend-code.ts=1bc3d307fdaef446 -->
 <!-- sync: check-frontend-components.ts=3785d33d702d0e62 -->
-<!-- sync: check-frontend-contract.ts=8fd60554f0fd7234 -->
+<!-- sync: check-frontend-contract.ts=cbbcf54a6eaf6c12 -->
 <!-- sync: check-frontend-design.ts=7972bf12bf2a32d7 -->
-<!-- sync: check-frontend-domain.ts=8cc4e64303de315c -->
+<!-- sync: check-frontend-domain.ts=04900bf8f7fec015 -->
 <!-- sync: check-frontend-i18n.ts=8eb8db6d586b60e6 -->
 <!-- sync: check-frontend-routing.ts=0012c29f0d99d8fe -->
 <!-- sync: check-frontend-screens.ts=bb669c18d6be3275 -->
-<!-- sync: check-frontend-types.ts=9b5dc67623a0882f -->
+<!-- sync: check-frontend-types.ts=370c153e1c03d342 -->
 <!-- sync: check-makefiles.ts=30bc1f153b716e01 -->
 <!-- sync: check-omp-hooks.ts=1db35cba05aaa853 -->
 <!-- sync: check-omp-rules.ts=6779c4993c170bd6 -->
@@ -201,13 +203,14 @@ style: |
 <!-- sync: lib/backend-relations.ts=ebf2e04e089ecd5c -->
 <!-- sync: lib/backend-repository-files.ts=3b8f01867ced3273 -->
 <!-- sync: lib/backend-service-injection.ts=71cea573cfeb3db8 -->
+<!-- sync: lib/frontend-agent-ui.ts=fbd594364e6693d6 -->
 <!-- sync: lib/frontend-component-split.ts=1dd21be763173f9c -->
 <!-- sync: lib/frontend-contract.ts=03387111242d2452 -->
-<!-- sync: lib/frontend-grid-width.ts=a873bc74d50b12b1 -->
+<!-- sync: lib/frontend-grid-width.ts=c1743ba46157596b -->
 <!-- sync: lib/frontend-i18n.ts=6d311e5592da6d1f -->
 <!-- sync: lib/frontend-record-dialog.ts=bc487b108a11b247 -->
 <!-- sync: lib/frontend-request-contract.ts=2686edaea1005aa5 -->
-<!-- sync: lib/frontend-routes.ts=f0adf8485fc4777d -->
+<!-- sync: lib/frontend-routes.ts=4beb10e0df2073be -->
 <!-- sync: lib/frontend-screen-probe.ts=7812dffbc3e11bb0 -->
 <!-- sync: lib/frontend-source.ts=15398f35008f4fd9 -->
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
@@ -218,8 +221,8 @@ style: |
 <!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->
 <!-- sync: lib/hook-metrics.ts=0e383f687f1c56da -->
 <!-- sync: lib/hook-mutating-tools.ts=55386356bae189c9 -->
-<!-- sync: lib/hook-postgres.ts=3828add20fb653ac -->
-<!-- sync: lib/hook-product-areas.ts=5cf66c7d3a5ad1aa -->
+<!-- sync: lib/hook-postgres.ts=ee4a36f6831e2144 -->
+<!-- sync: lib/hook-product-areas.ts=2129812d96bb398c -->
 <!-- sync: lib/hook-project-root.ts=f1a57dc21fa5af5b -->
 <!-- sync: lib/hook-rule-hint.ts=a9e6b3b9f9262179 -->
 <!-- sync: lib/hook-safety-guard.ts=6d23050389a76a12 -->
@@ -389,6 +392,7 @@ flowchart LR
 | `backend-identity-tokens.md` (TTSR) | — | `check-backend-auth` |
 | `frontend-makefile.md` | `strict-command-routing` | `check-makefiles` |
 | `frontend-code-conventions.md` | — | `check-frontend-code` |
+| `frontend-agent-ui.md` | — | `check-frontend-agent-ui` |
 | `code-layout.md` | — | `check-duplicate-blocks` | 방금 쓴 파일 안의 중복 블록 런(24줄+ 동일 연속, 비중첩) — 삭제를 지시하고 재번호를 금지 (stale 재작성 사고 예방) |
 | `check-code-layout` |
 | `duplicate-blocks.md` | — | `check-duplicate-blocks` |
@@ -458,6 +462,7 @@ flowchart LR
 | 훅 | 검사 내용 |
 |---|---|
 | `check-frontend-code` | React 19 함수형, `@/` alias, fetch + res.ok, 하드코딩 포트 금지 |
+| `check-frontend-agent-ui` | 에이전트 프리미티브 — DB 의 PRIMITIVE 행 ↔ `primitives/<Code>.tsx` ↔ `PRIMITIVES` 키 양방향, 파일별 `<Code>Props` ↔ 행의 `props_schema`·`slots`, 프리미티브마다 폰 폼(`PHONE_FORMS`), 저장된 COMPOSITE 템플릿 재검사 — DB 가 없거나 head 뒤면 사유와 함께 휴면 |
 | `check-code-layout` | 모든 코드의 배치 — 주석(죽은 코드/작업 마커 금지), 섹션 배너, 상수 위치(`let` 금지), 클래스 멤버 순서 (Python·TS 공통) |
 | `check-tooling` | 스크립트 언어 정책 — 파이썬은 `backend/app|tests|alembic` 전용, 셸은 `start.sh` 하나, `.omp/hooks/`는 TS만, 모든 `check-*` 타겟은 `node .omp/hooks/...` |
 | `check-omp-rules` | 동적 로딩 계약 — `@rules/` import 금지, frontmatter 유효, always-apply ≤ 2 |

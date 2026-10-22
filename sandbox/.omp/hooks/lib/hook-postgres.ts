@@ -1,5 +1,5 @@
 // @ts-expect-error — Node builtin, not project-compiled
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 // @ts-expect-error — Node builtin, not project-compiled
 import { join } from "node:path";
 // @ts-expect-error — Node builtin, not project-compiled
@@ -16,14 +16,27 @@ import { resolveProjectRoot } from "./hook-project-root.ts";
  * spawning psql are two places to keep the container path and the credentials
  * correct in.
  *
- * Throws when the database cannot be reached, so a caller says *why* it
- * compared nothing instead of reporting a pass it never earned.
+ * Throws `DatabaseUnavailable` when the database cannot be reached, so a caller
+ * says *why* it compared nothing instead of reporting a pass it never earned.
+ * That class is the one database failure a check may call dormancy
+ * (rule://omp-hooks, Dormant Checks); a caller catches it alone and lets any other
+ * error - a row that does not parse - fail the check.
  */
 
 const projectRoot = resolveProjectRoot();
 
+/** Where the migrations live - the head a database at `make migrate` has applied. */
+const VERSIONS_DIR = join(projectRoot, "backend", "alembic", "versions");
+
 /** Long enough for a container round trip, short enough not to stall a gate. */
 const PSQL_TIMEOUT_MS = 30_000;
+
+// ============================================================
+// Classes
+// ============================================================
+
+/** This environment has no database to ask - a clean clone, or the stack down. */
+export class DatabaseUnavailable extends Error {}
 
 // ============================================================
 // Functions
@@ -35,7 +48,7 @@ export function queryDatabase(sql: string, timeoutMs: number = PSQL_TIMEOUT_MS):
   const user = env.get("POSTGRES_USER");
   const database = env.get("POSTGRES_DB");
   if (user === undefined || database === undefined) {
-    throw new Error("POSTGRES_USER / POSTGRES_DB missing from .env — cannot query the database");
+    throw new DatabaseUnavailable("POSTGRES_USER / POSTGRES_DB missing from .env — cannot query the database");
   }
   const result = spawnSync(
     "docker",
@@ -44,7 +57,7 @@ export function queryDatabase(sql: string, timeoutMs: number = PSQL_TIMEOUT_MS):
   );
   if (result.status !== 0) {
     const reason = String(result.stderr ?? "").trim().split("\n")[0];
-    throw new Error(
+    throw new DatabaseUnavailable(
       `postgres unreachable (${reason || "docker compose exec failed"}) — start it with make infra-up`,
     );
   }
@@ -52,6 +65,16 @@ export function queryDatabase(sql: string, timeoutMs: number = PSQL_TIMEOUT_MS):
     .split("\n")
     .map((line: string) => line.trim())
     .filter((line: string) => line !== "");
+}
+
+/** The newest revision on disk — what a database at head has applied; `""` with none. */
+export function headRevision(): string {
+  if (!existsSync(VERSIONS_DIR)) return "";
+  const numbers = readdirSync(VERSIONS_DIR)
+    .map((file: string) => /^(\d+)_.*\.py$/.exec(file)?.[1])
+    .filter((value: string | undefined): value is string => value !== undefined)
+    .map(Number);
+  return numbers.length === 0 ? "" : String(Math.max(...numbers));
 }
 
 /** The `.env` pairs, as docker compose reads them. */

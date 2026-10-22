@@ -20,6 +20,7 @@ export type AreaPattern = "record" | "operations" | "derived";
 export const AREA_PATTERNS: Record<string, AreaPattern> = {
   "group.user": "record",
   "group.batch": "operations",
+  "group.agent": "operations",
   "group.food": "derived",
   "group.library": "derived",
 };
@@ -44,6 +45,9 @@ export interface ExecutionLog {
 export const EXECUTION_LOG: Record<string, ExecutionLog> = {
   batch: { collection: "runs", hook: "useBatchRunList" },
   integration: { collection: "calls", hook: "useIntegrationCallList" },
+  llm: { collection: "calls", hook: "useLlmCallList" },
+  component: { collection: "uses", hook: "useComponentUseList" },
+  agent: { collection: "calls", hook: "useAgentCallList" },
 };
 
 export interface NavEntry {

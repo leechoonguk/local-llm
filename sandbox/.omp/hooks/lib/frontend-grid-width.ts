@@ -386,10 +386,11 @@ function localeValuesByLocale(): Map<string, Map<string, string>> {
 /** Every column whose floor is narrower than what the column prints. */
 export function checkGridColumnWidths(): string[] {
   if (!existsSync(sectionsDir) || !existsSync(localesDir)) return [];
-  const labels = localeValues();
+  const full = localeValues(false);
   const issues: string[] = [];
   for (const path of sourceFiles(sectionsDir)) {
     const content = readFileSync(path, "utf-8");
+    const labels = labelsFor(full, content);
     const floors = columnFloors(content);
     if (floors.size === 0) continue;
     const file = `src/sections/${relative(sectionsDir, path)}`;
@@ -434,7 +435,7 @@ export function checkGridColumnWidths(): string[] {
       }
     }
   }
-  issues.push(...checkDialogTableWidths(labels));
+  issues.push(...checkDialogTableWidths(full));
   return issues;
 }
 
@@ -446,11 +447,12 @@ export function checkGridColumnWidths(): string[] {
  * prints belongs to the column at its index. The paper is a fixed width, which
  * is what turns a percentage back into the pixels a reader gets.
  */
-function checkDialogTableWidths(labels: Map<string, string>): string[] {
+function checkDialogTableWidths(full: Map<string, string>): string[] {
   const issues: string[] = [];
   for (const path of sourceFiles(sectionsDir)) {
     const content = readFileSync(path, "utf-8");
     const file = `src/sections/${relative(sectionsDir, path)}`;
+    const labels = labelsFor(full, content);
     // The key is camelCase as often as it is snake (`rotationGroup`, `createdAt`,
     // `fieldCount`): reading only the lower-case form dropped three columns from
     // two tables, silently, and the pairing check below is what said so.
@@ -634,23 +636,53 @@ function columnDefinitions(content: string): ColumnDefinition[] {
 }
 
 /** Every locale value, by key, taking the widest reading of the two locales. */
-function localeValues(): Map<string, string> {
+function localeValues(tails = true): Map<string, string> {
   const values = new Map<string, string>();
   for (const file of readdirSync(localesDir)) {
     if (!file.endsWith(".ts")) continue;
     for (const [key, value] of parseLocaleValues(readFileSync(join(localesDir, file), "utf-8"))) {
       // Indexed under the key as written *and* under every tail of it: a screen
-      // calls `t('item_report.kind.domestic')` inside its namespace, and the
-      // locale file holds `food.item_report.kind.domestic`.
+      // calls `t('title.table.isbn')` inside its namespace, and the locale file
+      // holds `library.title.table.isbn`.
       const parts = key.split(".");
-      for (let index = 0; index < parts.length; index += 1) {
-        const tail = parts.slice(index).join(".");
-        const seen = values.get(tail);
-        if (seen === undefined || ink(value, HEADER_INK) > ink(seen, HEADER_INK)) values.set(tail, value);
+      for (let index = 0; index < (tails ? parts.length : 1); index += 1) {
+        widen(values, parts.slice(index).join("."), value);
       }
     }
   }
   return values;
+}
+
+/**
+ * The labels one screen can print: the tails of the keys under the namespaces
+ * its `t` aliases are bound to, and no other.
+ *
+ * Indexing every namespace's tails into one map let a key answer for a screen
+ * that never reads it. Measured when the component catalog screen landed: its
+ * `component.table.enabled` ("Status") became the header the batch and
+ * integration lists were measured by, and another namespace's `table.kind`
+ * the component list's - failures about text none of those screens shows. A
+ * file that binds no namespace keeps the global reading.
+ */
+function labelsFor(full: Map<string, string>, content: string): Map<string, string> {
+  const namespaces = boundNamespaces(content);
+  if (namespaces.length === 0) return localeValues();
+  const values = new Map<string, string>();
+  for (const [key, value] of full) {
+    const namespace = namespaces.find((bound) => key.startsWith(`${bound}.`));
+    if (namespace === undefined) continue;
+    const parts = key.slice(namespace.length + 1).split(".");
+    for (let index = 0; index < parts.length; index += 1) {
+      widen(values, parts.slice(index).join("."), value);
+    }
+  }
+  return values;
+}
+
+/** Keep the wider of what a key already reads and a new reading. */
+function widen(values: Map<string, string>, key: string, value: string): void {
+  const seen = values.get(key);
+  if (seen === undefined || ink(value, HEADER_INK) > ink(seen, HEADER_INK)) values.set(key, value);
 }
 
 /** The keys one level under a prefix - the vocabulary a badge column prints. */

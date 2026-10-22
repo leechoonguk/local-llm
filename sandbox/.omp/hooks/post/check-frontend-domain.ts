@@ -141,8 +141,19 @@ function checkLedgerDomain(domain: string, name: string, queryKeys: string): str
   const hooks = readIfPresent(hooksPath) ?? "";
   if (hooks === "") issues.push(`${label(hooksPath)}: missing — the ${domain} domain is incomplete`);
   const servicePath = join(SRC_DIRECTORIES.services, `${domain}.service.ts`);
-  const service = readIfPresent(servicePath) ?? "";
+  const fullService = readIfPresent(servicePath) ?? "";
   const types = readIfPresent(typesPath) ?? "";
+  // The chat is served under the domain's router but writes no derived row:
+  // a conversation, its messages and a report are the agent's own rows
+  // (`agent_*`), which the reader deletes or stops. Its service entries - the
+  // ones addressing `<DOMAIN>_ENDPOINTS.CHAT*` - and the hooks that call them
+  // are the chat's, not the ledger's, and are left out of the refusal below.
+  const chatEntries = serviceEntries(fullService).filter(([, body]) => /_ENDPOINTS\.CHAT\w*/.test(body));
+  const chatMethods = new Set(chatEntries.map(([method]) => method));
+  const service = chatEntries.reduce((text, [, body]) => text.replace(body, ""), fullService);
+  const ledgerHooks = hookBlocks(hooks)
+    .filter((block) => ![...chatMethods].some((method) => new RegExp(`\\.${method}\\(`).test(block)))
+    .join("\n");
 
   for (const screen of screens) {
     const table = screen.replace(/DerivedList\.tsx$/, "").replace(new RegExp(`^${name}`), "");
@@ -165,7 +176,7 @@ function checkLedgerDomain(domain: string, name: string, queryKeys: string): str
     }
   }
   for (const hook of [`useCreate${name}`, `useUpdate${name}`, `useDelete${name}`]) {
-    if (new RegExp(`export function ${hook}\\w*\\b`).test(hooks)) {
+    if (new RegExp(`export function ${hook}\\w*\\b`).test(ledgerHooks)) {
       issues.push(`${label(hooksPath)}: exports ${hook}* on a ledger domain — no mutation may exist for rows a sync owns`);
     }
   }
@@ -179,6 +190,16 @@ function checkLedgerDomain(domain: string, name: string, queryKeys: string): str
     issues.push(`${label(join(sectionDir, dialog))}: a form dialog on a ledger domain — nothing here may write a row`);
   }
   return issues;
+}
+
+/** A service object's entries, `name: (...) => ...`, as [name, whole entry text]. */
+function serviceEntries(service: string): Array<[string, string]> {
+  return [...service.matchAll(/^ {2}(\w+):[\s\S]*?(?=^ {2}\w+:|^\}|^ {2}\/\*\*)/gm)].map((match) => [match[1], match[0]]);
+}
+
+/** Each exported hook of a hooks module, as its whole text up to the next export. */
+function hookBlocks(hooks: string): string[] {
+  return hooks.split(/(?=^export function )/m).filter((block: string) => block.startsWith("export function "));
 }
 
 /**

@@ -58,12 +58,15 @@ const SERVICE_CALL =
 /**
  * `api.stream(FOOD_ENDPOINTS.CHAT, …)` - the one verb with no response
  * generic, because a server-sent stream's events are not one model: the
- * endpoint answers many `token` frames and one `end`. It is always a POST
- * (the question is a body, and the browser's own `EventSource` cannot carry a
- * bearer token), so the signature it covers is spelled here rather than read
- * off the call.
+ * endpoint answers many `patch` frames and one `end`. It is a POST (the
+ * question is a body, and the browser's own `EventSource` cannot carry a
+ * bearer token) unless the call's fourth argument names the verb:
+ * `api.stream(…, 'GET')` takes a running turn up again by its id.
+ * `api.download(LIBRARY_ENDPOINTS.CHAT_EXPORTS, …)` is the same shape - a file
+ * and its name, no model - and always a POST.
  */
-const STREAM_CALL = /api\.stream\(\s*(\w+_ENDPOINTS\.\w+)/g;
+const STREAM_CALL =
+  /api\.(?:stream|download)\(\s*(\w+_ENDPOINTS\.\w+)(?:\([^)]*\))?[^)]*?(?:,\s*'(GET|POST)')?\s*\)/g;
 
 /** `-> IntegrationReadResponse:` at the end of a handler signature. */
 const RETURN_ANNOTATION = /->\s*([^:]+):\s*$/m;
@@ -158,7 +161,7 @@ export function collectServiceCalls(
       if (path === undefined) continue;
       const symbol = `${service}.${functionAt(source, match.index ?? 0)}`;
       if (reachable !== undefined && !reachable.has(symbol)) continue;
-      calls.set(`POST ${path}`, `frontend/src/lib/api/services/${file}`);
+      calls.set(`${(match[2] ?? "POST").toUpperCase()} ${path}`, `frontend/src/lib/api/services/${file}`);
     }
     SERVICE_CALL.lastIndex = 0;
     for (const match of source.matchAll(SERVICE_CALL)) {

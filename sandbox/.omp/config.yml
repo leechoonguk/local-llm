@@ -63,6 +63,7 @@ disabledExtensions:
   - hook:post:check-environment:check-environment.ts
   - hook:post:check-frontend-api-layer:check-frontend-api-layer.ts
   - hook:post:check-frontend-code:check-frontend-code.ts
+  - hook:post:check-frontend-agent-ui:check-frontend-agent-ui.ts
   - hook:post:check-frontend-components:check-frontend-components.ts
   - hook:post:check-frontend-contract:check-frontend-contract.ts
   - hook:post:check-frontend-design:check-frontend-design.ts
