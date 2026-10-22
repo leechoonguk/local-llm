@@ -1,0 +1,616 @@
+diff --git a/sandbox/api/agent_library.http b/sandbox/api/agent_library.http
+index eb493a6..fe448cb 100644
+--- a/sandbox/api/agent_library.http
++++ b/sandbox/api/agent_library.http
+@@ -59,3 +59,15 @@ Authorization: Bearer {{login.response.body.access_token}}
+ 
+ ### 12. 소장 목록 — 401 (토큰 없음 — 에이전트 API 도 인증 뒤에 있다)
+ GET {{base}}/agent/library/holding/
++
++### 13. 소장 공백 목록 — 200 (items + total; 최근 달에 대출·예약이 있는데 어느 지점도 사본이 없는 판, 예약 수 내림차순)
++GET {{base}}/agent/library/title-shortage/?sort=reservation_count&order=desc&offset=0&limit=5
++Authorization: Bearer {{login.response.body.access_token}}
++
++### 14. 소장 공백 패싯 — 200 (집계 월 — 행이 실제로 가진 값, 기준 월 하나)
++GET {{base}}/agent/library/title-shortage/facets
++Authorization: Bearer {{login.response.body.access_token}}
++
++### 15. 소장 공백 랭킹 — 200 (저자별 예약 수 합 — measure=reservation_count, aggregate 기본 sum)
++GET {{base}}/agent/library/title-shortage/rank?group_by=author&measure=reservation_count&sort=value&order=desc
++Authorization: Bearer {{login.response.body.access_token}}
+diff --git a/sandbox/backend/alembic/env.py b/sandbox/backend/alembic/env.py
+index 66cbcb2..b2bfe92 100644
+--- a/sandbox/backend/alembic/env.py
++++ b/sandbox/backend/alembic/env.py
+@@ -29,6 +29,7 @@ from app.models.library.ledger_holding import LibraryLedgerHolding  # noqa: F401
+ from app.models.library.ledger_loan_stat import LibraryLedgerLoanStat  # noqa: F401 — on metadata
+ from app.models.library.ledger_title import LibraryLedgerTitle  # noqa: F401 — on metadata
+ from app.models.library.title import LibraryTitle  # noqa: F401 — on metadata
++from app.models.library.title_shortage import LibraryTitleShortage  # noqa: F401 — on metadata
+ from app.models.llm import Llm  # noqa: F401 — on metadata
+ from app.models.refresh import Refresh  # noqa: F401 — on metadata
+ from app.models.user import User  # noqa: F401 — on metadata
+diff --git a/sandbox/backend/app/agent/domains/library.py b/sandbox/backend/app/agent/domains/library.py
+index 1a46999..e52df3e 100644
+--- a/sandbox/backend/app/agent/domains/library.py
++++ b/sandbox/backend/app/agent/domains/library.py
+@@ -32,9 +32,10 @@ def _claimed() -> dict[str, tuple[tuple[str, Any], ...]]:
+     return {word: tuple(conditions) for word, conditions in sorted(claimed.items())}
+ 
+ 
+-#: The library the agent serves (rule://backend-agent, The Domain): two query
+-#: entities - the catalogue's titles and the branches' holdings - joined by one
+-#: edge, the seven tools over them, and the words a sentence claims by.
++#: The library the agent serves (rule://backend-agent, The Domain): three query
++#: entities - the catalogue's titles, the branches' holdings, and the titles
++#: asked for and held nowhere - the first two joined by one edge, the ten tools
++#: over them, and the words a sentence claims by.
+ LIBRARY = Domain(
+     name="library",
+     entities=ENTITIES,
+@@ -55,7 +56,10 @@ LIBRARY = Domain(
+         '{"entity":"title","where":[...],"group_by":"subject_code"}. '
+         "'지점별 대출 가능 사본 수' → "
+         '{"entity":"holding","group_by":"branch_name","measure":"available_count"} '
+-        "(사본 수는 holding 에서 센다 - 서지의 행 수는 사본 수가 아니다)."
++        "(사본 수는 holding 에서 센다 - 서지의 행 수는 사본 수가 아니다). "
++        "'찾는 사람은 있는데 어느 지점에도 없는 책' → "
++        '{"entity":"title_shortage","sort":"reservation_count","order":"desc"} '
++        "(최근 달은 포털이 마지막으로 공표한 달 하나다 - 판마다의 최근 달이 아니다)."
+     ),
+     where_example='["title~역사", "available_count>=1", "language_code=kor"]',
+     related_example=(
+diff --git a/sandbox/backend/app/agent/tools/library.py b/sandbox/backend/app/agent/tools/library.py
+index 8c8f633..d85651e 100644
+--- a/sandbox/backend/app/agent/tools/library.py
++++ b/sandbox/backend/app/agent/tools/library.py
+@@ -8,6 +8,7 @@ from app.agent.reads.tool import Tool, ValueSource
+ from app.dependencies.query import (
+     LibraryHoldingSortQuery,
+     LibraryTitleQuerySortQuery,
++    LibraryTitleShortageSortQuery,
+     RankSortQuery,
+ )
+ from app.engine.query import RankRow
+@@ -23,6 +24,12 @@ from app.schemas.library.title import (
+     LibraryTitleRankFilter,
+     LibraryTitleReadResponse,
+ )
++from app.schemas.library.title_shortage import (
++    LibraryTitleShortageFacets,
++    LibraryTitleShortageQueryFilter,
++    LibraryTitleShortageRankFilter,
++    LibraryTitleShortageReadResponse,
++)
+ 
+ 
+ # ============================================================
+@@ -33,7 +40,7 @@ from app.schemas.library.title import (
+ # guessed. One per entity an edge leaves from: an edge tool's path names it.
+ TITLE_ID = ValueSource("library_title_id", "library_search_titles", "id")
+ 
+-# An ISBN is matched whole on a holding: its values are the catalogue's.
++# An ISBN is matched whole on a holding or a shortage: its values are the catalogue's.
+ ISBN = ValueSource("isbn", "library_search_titles", "isbn")
+ 
+ TITLE_FACETS = tuple(
+@@ -44,9 +51,14 @@ HOLDING_FACETS = tuple(
+     ValueSource(field, "library_list_holding_facets", field)
+     for field in LibraryHoldingFacets.model_fields
+ )
++TITLE_SHORTAGE_FACETS = tuple(
++    ValueSource(field, "library_list_title_shortage_facets", field)
++    for field in LibraryTitleShortageFacets.model_fields
++)
+ 
+ TITLE_SUMMARY = ("id", "isbn", "title", "author", "branch_count")
+ HOLDING_SUMMARY = ("id", "isbn", "branch_name", "title", "available_count")
++TITLE_SHORTAGE_SUMMARY = ("id", "isbn", "title", "loan_count", "reservation_count")
+ 
+ #: Every tool the agent may call over the library's agent API - each the view of
+ #: one GET route of `routers/agent_library.py` (rule://backend-agent).
+@@ -91,6 +103,20 @@ TOOLS: tuple[Tool, ...] = (
+         sort_query=LibraryHoldingSortQuery,
+         sources=(TITLE_ID, *HOLDING_FACETS, ISBN),
+     ),
++    Tool(
++        name="library_search_title_shortages",
++        purpose=(
++            "소장 공백 - 가장 최근 달에 대출·예약이 있었는데 어느 지점도 사본을 갖지 않은 판(ISBN) "
++            "하나가 한 행, 서명·저자와 그 달의 대출·예약 수."
++        ),
++        kind="search",
++        endpoint="GET /agent/library/title-shortage/",
++        filter_model=LibraryTitleShortageQueryFilter,
++        item_model=LibraryTitleShortageReadResponse,
++        summary_fields=TITLE_SHORTAGE_SUMMARY,
++        sort_query=LibraryTitleShortageSortQuery,
++        sources=(*TITLE_SHORTAGE_FACETS, ISBN),
++    ),
+     # --- rank: a ranking's groups, bound into /state --------------------
+     Tool(
+         name="library_rank_titles",
+@@ -112,6 +138,16 @@ TOOLS: tuple[Tool, ...] = (
+         sort_query=RankSortQuery,
+         sources=(*HOLDING_FACETS, ISBN),
+     ),
++    Tool(
++        name="library_rank_title_shortages",
++        purpose="저자별·집계 월별 소장 공백 판 수와 대출·예약 수 집계.",
++        kind="rank",
++        endpoint="GET /agent/library/title-shortage/rank",
++        filter_model=LibraryTitleShortageRankFilter,
++        item_model=RankRow,
++        sort_query=RankSortQuery,
++        sources=(*TITLE_SHORTAGE_FACETS, ISBN),
++    ),
+     # --- lookup: an exact filter's values, handed to the model ----------
+     Tool(
+         name="library_list_title_facets",
+@@ -129,4 +165,12 @@ TOOLS: tuple[Tool, ...] = (
+         item_model=LibraryHoldingFacets,
+         paged=False,
+     ),
++    Tool(
++        name="library_list_title_shortage_facets",
++        purpose="소장 공백 목록의 선택지 - 집계 월.",
++        kind="lookup",
++        endpoint="GET /agent/library/title-shortage/facets",
++        item_model=LibraryTitleShortageFacets,
++        paged=False,
++    ),
+ )
+diff --git a/sandbox/backend/app/batch/derive_library_tables.py b/sandbox/backend/app/batch/derive_library_tables.py
+index 403f856..6ac0b1c 100644
+--- a/sandbox/backend/app/batch/derive_library_tables.py
++++ b/sandbox/backend/app/batch/derive_library_tables.py
+@@ -15,6 +15,7 @@ from app.core.ledger import Derivation
+ from app.services.batch.run import BatchRunService, current_run_id, run_start_gate
+ from app.services.library.holding import LibraryHoldingService
+ from app.services.library.title import LibraryTitleService
++from app.services.library.title_shortage import LibraryTitleShortageService
+ 
+ 
+ # ============================================================
+@@ -49,6 +50,7 @@ DEPENDENCIES: tuple[str, ...] = (
+ DERIVATIONS: tuple[Derivation, ...] = (
+     Derivation(LibraryHoldingService, LibraryHoldingService.rebuild_holding),
+     Derivation(LibraryTitleService, LibraryTitleService.rebuild_title),
++    Derivation(LibraryTitleShortageService, LibraryTitleShortageService.rebuild_title_shortage),
+ )
+ 
+ 
+diff --git a/sandbox/backend/app/dependencies/entity.py b/sandbox/backend/app/dependencies/entity.py
+index 6ad0b5a..4df906b 100644
+--- a/sandbox/backend/app/dependencies/entity.py
++++ b/sandbox/backend/app/dependencies/entity.py
+@@ -12,11 +12,12 @@ from sqlalchemy.orm import DeclarativeBase
+ 
+ from app.engine.query import EntityReads, Query
+ from app.engine.relations import Edge
+-from app.schemas.library import holding, title
++from app.schemas.library import holding, title, title_shortage
+ from app.schemas.library.query import EDGES
+ from app.services.library.holding import LibraryHoldingService
+ from app.services.library.relation import QUERIES
+ from app.services.library.title import LibraryTitleService
++from app.services.library.title_shortage import LibraryTitleShortageService
+ 
+ 
+ # ============================================================
+@@ -42,6 +43,14 @@ ENTITY_READS: dict[str, EntityReads] = {
+         count_groups=LibraryHoldingService.count_holding_groups,
+         row_model=holding.LibraryHoldingReadResponse,
+     ),
++    "title_shortage": EntityReads(
++        entity=title_shortage.ENTITY,
++        list=LibraryTitleShortageService.list_title_shortages,
++        count=LibraryTitleShortageService.count_title_shortages,
++        list_groups=LibraryTitleShortageService.list_title_shortage_groups,
++        count_groups=LibraryTitleShortageService.count_title_shortage_groups,
++        row_model=title_shortage.LibraryTitleShortageReadResponse,
++    ),
+ }
+ 
+ #: Every edge as the agent API serves it, by its source entity's name and the
+diff --git a/sandbox/backend/app/dependencies/query.py b/sandbox/backend/app/dependencies/query.py
+index 82567f1..89abd86 100644
+--- a/sandbox/backend/app/dependencies/query.py
++++ b/sandbox/backend/app/dependencies/query.py
+@@ -11,6 +11,11 @@ from app.schemas.library.holding import ENTITY as HOLDING
+ from app.schemas.library.holding import LibraryHoldingQueryFilter, LibraryHoldingRankFilter
+ from app.schemas.library.title import ENTITY as TITLE
+ from app.schemas.library.title import LibraryTitleQueryFilter, LibraryTitleRankFilter
++from app.schemas.library.title_shortage import ENTITY as TITLE_SHORTAGE
++from app.schemas.library.title_shortage import (
++    LibraryTitleShortageQueryFilter,
++    LibraryTitleShortageRankFilter,
++)
+ 
+ 
+ # Pagination query params — Annotated aliases so routers never use inline
+@@ -120,3 +125,10 @@ LibraryHoldingRankQueryDep = Annotated[
+     LibraryHoldingRankFilter, Depends(as_dependency(LibraryHoldingRankFilter))
+ ]
+ LibraryHoldingSortQuery = Annotated[HOLDING.sort_literal() | None, Query()]
++LibraryTitleShortageQueryDep = Annotated[
++    LibraryTitleShortageQueryFilter, Depends(as_dependency(LibraryTitleShortageQueryFilter))
++]
++LibraryTitleShortageRankQueryDep = Annotated[
++    LibraryTitleShortageRankFilter, Depends(as_dependency(LibraryTitleShortageRankFilter))
++]
++LibraryTitleShortageSortQuery = Annotated[TITLE_SHORTAGE.sort_literal() | None, Query()]
+diff --git a/sandbox/backend/app/dependencies/services.py b/sandbox/backend/app/dependencies/services.py
+index 48b9c57..7ac9fc9 100644
+--- a/sandbox/backend/app/dependencies/services.py
++++ b/sandbox/backend/app/dependencies/services.py
+@@ -23,6 +23,7 @@ from app.services.integration.secret import IntegrationSecretService
+ from app.services.library.holding import LibraryHoldingService
+ from app.services.library.relation import LibraryRelationService
+ from app.services.library.title import LibraryTitleService
++from app.services.library.title_shortage import LibraryTitleShortageService
+ from app.services.llm import LlmService
+ from app.services.refresh import RefreshService
+ from app.services.user import UserService
+@@ -53,6 +54,10 @@ def get_library_holding_service(session: SessionDep) -> LibraryHoldingService:
+     return LibraryHoldingService(session)
+ 
+ 
++def get_library_title_shortage_service(session: SessionDep) -> LibraryTitleShortageService:
++    return LibraryTitleShortageService(session)
++
++
+ def get_library_relation_service(session: SessionDep) -> LibraryRelationService:
+     return LibraryRelationService(session)
+ 
+@@ -122,6 +127,9 @@ RefreshServiceDep = Annotated[RefreshService, Depends(get_refresh_service)]
+ UserServiceDep = Annotated[UserService, Depends(get_user_service)]
+ LibraryTitleServiceDep = Annotated[LibraryTitleService, Depends(get_library_title_service)]
+ LibraryHoldingServiceDep = Annotated[LibraryHoldingService, Depends(get_library_holding_service)]
++LibraryTitleShortageServiceDep = Annotated[
++    LibraryTitleShortageService, Depends(get_library_title_shortage_service)
++]
+ LibraryRelationServiceDep = Annotated[LibraryRelationService, Depends(get_library_relation_service)]
+ LlmServiceDep = Annotated[LlmService, Depends(get_llm_service)]
+ ComponentServiceDep = Annotated[ComponentService, Depends(get_component_service)]
+diff --git a/sandbox/backend/app/routers/agent_library.py b/sandbox/backend/app/routers/agent_library.py
+index 02067fc..7c57c56 100644
+--- a/sandbox/backend/app/routers/agent_library.py
++++ b/sandbox/backend/app/routers/agent_library.py
+@@ -24,6 +24,9 @@ from app.dependencies.query import (
+     LibraryTitleQueryDep,
+     LibraryTitleQuerySortQuery,
+     LibraryTitleRankQueryDep,
++    LibraryTitleShortageQueryDep,
++    LibraryTitleShortageRankQueryDep,
++    LibraryTitleShortageSortQuery,
+     OffsetQuery,
+     OrderQuery,
+     RankSortQuery,
+@@ -32,6 +35,7 @@ from app.dependencies.services import (
+     LibraryHoldingServiceDep,
+     LibraryRelationServiceDep,
+     LibraryTitleServiceDep,
++    LibraryTitleShortageServiceDep,
+ )
+ from app.engine.query import (
+     YEARS_MAX,
+@@ -44,6 +48,10 @@ from app.engine.query import (
+ from app.engine.relations import Edge
+ from app.schemas.library.holding import LibraryHoldingFacets, LibraryHoldingReadResponse
+ from app.schemas.library.title import LibraryTitleQueryFacets, LibraryTitleReadResponse
++from app.schemas.library.title_shortage import (
++    LibraryTitleShortageFacets,
++    LibraryTitleShortageReadResponse,
++)
+ from app.schemas.page import Page
+ 
+ 
+@@ -189,6 +197,56 @@ async def agent_rank_holding(
+     )
+ 
+ 
++@router.get("/title-shortage/")
++async def agent_list_title_shortage(
++    library_title_shortage_service: LibraryTitleShortageServiceDep,
++    current_user: CurrentUserDep,
++    filters: LibraryTitleShortageQueryDep,
++    offset: OffsetQuery = 0,
++    limit: AgentLimitQuery = TOOL_PAGE_DEFAULT,
++    sort: LibraryTitleShortageSortQuery = None,
++    order: OrderQuery = "asc",
++) -> Page[LibraryTitleShortageReadResponse]:
++    return await _page(
++        ENTITY_READS["title_shortage"],
++        library_title_shortage_service,
++        filters,
++        offset,
++        limit,
++        sort,
++        order,
++    )
++
++
++@router.get("/title-shortage/facets")
++async def agent_list_title_shortage_facets(
++    library_title_shortage_service: LibraryTitleShortageServiceDep,
++    current_user: CurrentUserDep,
++) -> LibraryTitleShortageFacets:
++    return await library_title_shortage_service.list_title_shortage_facets()
++
++
++@router.get("/title-shortage/rank")
++async def agent_rank_title_shortage(
++    library_title_shortage_service: LibraryTitleShortageServiceDep,
++    current_user: CurrentUserDep,
++    filters: LibraryTitleShortageRankQueryDep,
++    offset: OffsetQuery = 0,
++    limit: AgentLimitQuery = TOOL_PAGE_DEFAULT,
++    sort: RankSortQuery = None,
++    order: OrderQuery = "asc",
++) -> RankPage:
++    return await _rank(
++        ENTITY_READS["title_shortage"],
++        library_title_shortage_service,
++        filters,
++        offset,
++        limit,
++        sort,
++        order,
++    )
++
++
+ # ============================================================
+ # Functions
+ # ============================================================
+diff --git a/sandbox/backend/app/schemas/library/query.py b/sandbox/backend/app/schemas/library/query.py
+index 024fd40..6afa48f 100644
+--- a/sandbox/backend/app/schemas/library/query.py
++++ b/sandbox/backend/app/schemas/library/query.py
+@@ -6,7 +6,7 @@ from __future__ import annotations
+ 
+ from app.engine.query import Entity
+ from app.engine.relations import Edge, edges_of
+-from app.schemas.library import holding, title
++from app.schemas.library import holding, title, title_shortage
+ 
+ 
+ # ============================================================
+@@ -20,6 +20,7 @@ from app.schemas.library import holding, title
+ ENTITIES: tuple[Entity, ...] = (
+     title.ENTITY,
+     holding.ENTITY,
++    title_shortage.ENTITY,
+ )
+ 
+ #: The entity each derived model is declared as - how an edge's far end is named.
+diff --git a/sandbox/backend/app/services/library/relation.py b/sandbox/backend/app/services/library/relation.py
+index 65ccc25..bd0a5e3 100644
+--- a/sandbox/backend/app/services/library/relation.py
++++ b/sandbox/backend/app/services/library/relation.py
+@@ -15,7 +15,7 @@ from sqlalchemy.orm import DeclarativeBase
+ from app.core.exceptions import NotFoundError
+ from app.engine.query import Query
+ from app.engine.relations import Edge
+-from app.repositories.library import holding, title
++from app.repositories.library import holding, title, title_shortage
+ 
+ 
+ # ============================================================
+@@ -26,7 +26,7 @@ from app.repositories.library import holding, title
+ #: an edge is a model, and its rows are read by that table's own query
+ #: (rule://backend-repository-files: no second select of another table here).
+ QUERIES: dict[type[DeclarativeBase], Query] = {
+-    module.QUERY.entity.model: module.QUERY for module in (title, holding)
++    module.QUERY.entity.model: module.QUERY for module in (title, holding, title_shortage)
+ }
+ 
+ 
+diff --git a/sandbox/backend/tests/agent/reads/test_entity.py b/sandbox/backend/tests/agent/reads/test_entity.py
+index 059e95e..e204aef 100644
+--- a/sandbox/backend/tests/agent/reads/test_entity.py
++++ b/sandbox/backend/tests/agent/reads/test_entity.py
+@@ -350,13 +350,18 @@ def test_the_schemas_offer_the_entities_their_edges_and_their_facets() -> None:
+ 
+     assert schema["required"] == ["entity"]
+     assert "continues" in schema["properties"]
+-    assert schema["properties"]["entity"]["enum"] == ["holding", "title"]
++    assert schema["properties"]["entity"]["enum"] == ["holding", "title", "title_shortage"]
+     related = CATALOG.related_schema()
+     assert related["properties"]["entity"]["enum"] == ["title"]
+-    assert CATALOG.facets_schema()["properties"]["entity"]["enum"] == ["holding", "title"]
++    assert CATALOG.facets_schema()["properties"]["entity"]["enum"] == [
++        "holding",
++        "title",
++        "title_shortage",
++    ]
+     assert CATALOG.describe_schema()["properties"]["entities"]["items"]["enum"] == [
+         "holding",
+         "title",
++        "title_shortage",
+     ]
+     assert CATALOG.facets("title") is not None and CATALOG.facets("ghost") is None
+ 
+diff --git a/sandbox/backend/tests/api/test_agent_library.py b/sandbox/backend/tests/api/test_agent_library.py
+index ac7da64..c5abdf5 100644
+--- a/sandbox/backend/tests/api/test_agent_library.py
++++ b/sandbox/backend/tests/api/test_agent_library.py
+@@ -11,6 +11,7 @@ import pytest
+ from fastapi.testclient import TestClient
+ 
+ from app.dependencies import core as deps_core
++from app.models.library.title_shortage import LibraryTitleShortage
+ from tests.agent.rows import holding_row, title_row
+ 
+ 
+@@ -179,3 +180,46 @@ async def test_holdings_list_and_the_edge_from_one_title(
+     assert [row["branch_name"] for row in shelved["items"]] == ["중앙도서관"]
+     missing = client.get(f"/api/v1/agent/library/title/{uuid4()}/holdings", headers=auth_headers)
+     assert missing.status_code == 404
++
++
++@pytest.mark.asyncio
++async def test_title_shortages_list_offer_their_month_and_rank_by_author(
++    client: TestClient, auth_headers: dict[str, str]
++) -> None:
++    """The shortage list narrows by its month, offers the months it holds, and folds per author."""
++    await _seed(
++        LibraryTitleShortage(
++            isbn="9788900000001",
++            title="바다의 지도",
++            author="한서윤",
++            period="202609",
++            loan_count=3,
++        ),
++        LibraryTitleShortage(
++            isbn="9788900000002", author="한서윤", period="202609", reservation_count=5
++        ),
++        LibraryTitleShortage(isbn="9788900000003", author="이도현", period="202609"),
++    )
++
++    page = client.get(
++        "/api/v1/agent/library/title-shortage/",
++        params={"period": "202609", "sort": "reservation_count", "order": "desc"},
++        headers=auth_headers,
++    ).json()
++    assert page["total"] == 3
++    assert [row["isbn"] for row in page["items"]][0] == "9788900000002"
++    facets = client.get(
++        "/api/v1/agent/library/title-shortage/facets", headers=auth_headers
++    ).json()
++    assert facets == {"period": ["202609"]}
++    by_author = client.get(
++        "/api/v1/agent/library/title-shortage/rank",
++        params={"group_by": "author", "measure": "reservation_count", "sort": "value"},
++        headers=auth_headers,
++    ).json()
++    assert [(row["key"], row["value"]) for row in by_author["items"]] == [
++        ("이도현", 0),
++        ("한서윤", 5),
++    ]
++    for path in ("/title-shortage/", "/title-shortage/facets", "/title-shortage/rank"):
++        assert client.get(f"{BASE}{path}").status_code == 401
+diff --git a/sandbox/backend/tests/batch/test_derive_library_tables.py b/sandbox/backend/tests/batch/test_derive_library_tables.py
+index bc031e3..d51844c 100644
+--- a/sandbox/backend/tests/batch/test_derive_library_tables.py
++++ b/sandbox/backend/tests/batch/test_derive_library_tables.py
+@@ -12,12 +12,13 @@ from app.models.library.ledger_holding import LibraryLedgerHolding
+ from app.models.library.ledger_loan_stat import LibraryLedgerLoanStat
+ from app.models.library.ledger_title import LibraryLedgerTitle
+ from app.models.library.title import LibraryTitle
++from app.models.library.title_shortage import LibraryTitleShortage
+ from app.services.batch.run import BatchRunService, current_run_id
+ from tests.batch.scripted import rows, swapped_engine
+ 
+ 
+ async def _ledgers(engine) -> None:
+-    """Two titles, one held and borrowed - enough to see the derived table filled."""
++    """Two titles: one held and borrowed, one asked for and held nowhere - every table filled."""
+     factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+     async with factory() as session:
+         session.add_all(
+@@ -26,6 +27,7 @@ async def _ledgers(engine) -> None:
+                 LibraryLedgerTitle(isbn="9788900000024", title="별을 세는 밤"),
+                 LibraryLedgerHolding(isbn="9788900000017", branch_code="B001", copy_count=3),
+                 LibraryLedgerLoanStat(isbn="9788900000017", period="202609", loan_count=9),
++                LibraryLedgerLoanStat(isbn="9788900000024", period="202609", reservation_count=2),
+             ]
+         )
+         await session.commit()
+@@ -39,12 +41,12 @@ async def _start_run(engine, code: str) -> UUID:
+ 
+ 
+ @pytest.mark.asyncio
+-async def test_derive_rebuilds_the_holding_and_title_tables_off_the_ledgers() -> None:
+-    """One run fills both derived tables and reports the rows it wrote over both."""
++async def test_derive_rebuilds_every_derived_table_off_the_ledgers() -> None:
++    """One run fills every derived table and reports the rows it wrote over all of them."""
+     async with swapped_engine(derive) as engine:
+         await _ledgers(engine)
+ 
+-        assert await derive.derive_library_tables() == 3
++        assert await derive.derive_library_tables() == 4
+ 
+         (holding,) = await rows(engine, LibraryHolding)
+         assert (holding.isbn, holding.title, holding.copy_count) == (
+@@ -58,6 +60,14 @@ async def test_derive_rebuilds_the_holding_and_title_tables_off_the_ledgers() ->
+         assert titles["9788900000017"].latest_loan_count == 9
+         assert titles["9788900000024"].branch_count == 0
+ 
++        (shortage,) = await rows(engine, LibraryTitleShortage)
++        assert (shortage.isbn, shortage.title, shortage.period) == (
++            "9788900000024",
++            "별을 세는 밤",
++            "202609",
++        )
++        assert (shortage.loan_count, shortage.reservation_count) == (0, 2)
++
+ 
+ @pytest.mark.asyncio
+ async def test_derive_stands_down_while_a_ledger_job_is_running() -> None:
+@@ -88,6 +98,6 @@ async def test_derive_stands_down_while_a_ledger_job_is_running() -> None:
+ 
+         token = current_run_id.set(own)
+         try:
+-            assert await derive.derive_library_tables() == 3
++            assert await derive.derive_library_tables() == 4
+         finally:
+             current_run_id.reset(token)
+diff --git a/sandbox/backend/tests/conftest.py b/sandbox/backend/tests/conftest.py
+index dec877f..d1a8870 100644
+--- a/sandbox/backend/tests/conftest.py
++++ b/sandbox/backend/tests/conftest.py
+@@ -45,6 +45,7 @@ from app.models.library.ledger_holding import LibraryLedgerHolding  # noqa: F401
+ from app.models.library.ledger_loan_stat import LibraryLedgerLoanStat  # noqa: F401 — on metadata
+ from app.models.library.ledger_title import LibraryLedgerTitle  # noqa: F401 — on metadata
+ from app.models.library.title import LibraryTitle  # noqa: F401 — on metadata
++from app.models.library.title_shortage import LibraryTitleShortage  # noqa: F401 — on metadata
+ from app.models.llm import Llm  # noqa: F401 — on metadata
+ from app.models.refresh import Refresh  # noqa: F401 — on metadata
+ from app.models.user import User  # noqa: F401 — on metadata
+diff --git a/sandbox/backend/tests/services/library/test_relation.py b/sandbox/backend/tests/services/library/test_relation.py
+index 1e9eca7..5072c59 100644
+--- a/sandbox/backend/tests/services/library/test_relation.py
++++ b/sandbox/backend/tests/services/library/test_relation.py
+@@ -36,6 +36,6 @@ async def test_an_edge_reaches_the_parent_s_own_rows_narrowed_and_paged(factory)
+ 
+ def test_every_entity_is_read_and_queried_by_its_own_table() -> None:
+     """The reads, the edges and the compiled queries name the same entities."""
+-    assert set(ENTITY_READS) == {"title", "holding"}
++    assert set(ENTITY_READS) == {"title", "holding", "title_shortage"}
+     assert {reads.entity.model for reads in ENTITY_READS.values()} == set(QUERIES)
+     assert get_entity_queries() is QUERIES
+diff --git a/sandbox/frontend/src/types/library.ts b/sandbox/frontend/src/types/library.ts
+index fcf8dfd..2f217ac 100644
+--- a/sandbox/frontend/src/types/library.ts
++++ b/sandbox/frontend/src/types/library.ts
+@@ -1,6 +1,6 @@
+ /**
+- * Library domain types — mirror of `backend/app/schemas/library/title.py` and
+- * `holding.py`.
++ * Library domain types — mirror of `backend/app/schemas/library/title.py`,
++ * `holding.py` and `title_shortage.py`.
+  *
+  * Read side only. The `library_*` tables the API serves are derived: the derive
+  * job rebuilds them whole off the ledgers every night, so there is no create or
+@@ -49,6 +49,20 @@ export interface LibraryHolding extends AuditedResource {
+   available_count: number
+ }
+ 
++/**
++ * One catalogued edition asked for in the latest month and held by no branch -
++ * the agent API's shortage row (the title_shortage entity). No screen lists it
++ * yet; the chat's tables bind it.
++ */
++export interface LibraryTitleShortage extends AuditedResource {
++  isbn: string
++  title: string | null
++  author: string | null
++  period: string
++  loan_count: number
++  reservation_count: number
++}
++
+ export type LibraryTitleListParams = PageParams & LibraryTitleFilterParams
+ 
+ /** The subject and language selects' options: the table's own distinct values. */

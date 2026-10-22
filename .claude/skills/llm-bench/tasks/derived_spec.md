@@ -59,26 +59,65 @@
   픽스처에 이 표의 행이 하나 생기게 원장 행을 더하고 합계를 고친다.
 - backend 커버리지는 100% 여야 한다.
 
+## 조회 엔티티 (fixed — 하네스가 요구한다)
+
+`.omp/rules/backend-agent.md` 의 *Tool Contract* 는 **도메인이 선언한 파생 테이블은 모두 조회 엔티티**라고
+정한다 — `backend/tests/engine/test_query.py` 가 원장이 아닌 `library_*` 표 전부와 `ENTITIES` 를 대조한다.
+화면은 없어도 챗 에이전트는 이 표를 읽을 수 있어야 한다. 형제는 **`holding` 의 엔티티 층**이다.
+
+- 이름 `title_shortage` — 에이전트 API 의 경로 조각은 `title-shortage` 이 된다(`_` → `-`).
+  선언은 `backend/app/schemas/library/title_shortage.py` 의 `ENTITY`, 등재는
+  `backend/app/schemas/library/query.py` 의 `ENTITIES` 끝.
+- 조건: `isbn` 은 통째로 맞추고 값은 서지 엔티티의 것(`"library_title.isbn"`), `period` 는 표 자신의 값에서
+  고르는 선택(`FACETS`). 묶음(`groups`): `period`, `author`. 키 `("isbn",)`, 기본 순서 ISBN 오름차순.
+- 스키마 넷: `LibraryTitleShortageReadResponse`, `LibraryTitleShortageQueryFilter`,
+  `LibraryTitleShortageRankFilter`, `LibraryTitleShortageFacets`(`period` 하나) — 형제 `schemas/library/holding.py`
+  와 같은 모양. 리포지토리 `backend/app/repositories/library/title_shortage.py` 는 읽기만 한다.
+- 서비스에 엔티티의 네 읽기(`list_title_shortages`, `count_title_shortages`, `list_title_shortage_groups`,
+  `count_title_shortage_groups`)와 패싯 읽기(`list_title_shortage_facets`)를 더한다.
+- 배선: `dependencies/entity.py` 의 `ENTITY_READS["title_shortage"]`, `services/library/relation.py` 의 `QUERIES`,
+  `dependencies/query.py` 의 쿼리 의존성 셋, `dependencies/services.py` 의 `LibraryTitleShortageServiceDep`.
+- 라우트(`routers/agent_library.py`): `GET /agent/library/title-shortage/`, `/title-shortage/facets`,
+  `/title-shortage/rank`. 툴(`agent/tools/library.py`) 셋: `library_search_title_shortages`(search),
+  `library_rank_title_shortages`(rank), `library_list_title_shortage_facets`(lookup) — `period` 의 `ValueSource` 는
+  패싯 툴, `isbn` 은 이미 있는 `ISBN`.
+- 도메인 선언(`agent/domains/library.py`)의 엔티티·툴 수 주석과 예시 하나, `api/agent_library.http` 의 세 블록,
+  프런트 타입 미러(`frontend/src/types/library.ts` 의 `LibraryTitleShortage` — `check-frontend-types`).
+- 엔티티 목록을 열거하는 기존 테스트 둘(`tests/agent/reads/test_entity.py`, `tests/services/library/test_relation.py`)
+  과 API 테스트(`tests/api/test_agent_library.py`)를 고친다. 하네스(`app/agent/reads/`, `app/agent/harness/`)는
+  고치지 않는다.
+
 ## Deliverables
 
-신규 넷과 수정 넷, 합쳐 여덟이다(계획 — 레퍼런스 풀이로 확정한다).
+신규 여섯과 수정 열일곱, 합쳐 스물셋이다(2026-10-23 레퍼런스 풀이로 확정).
 
 | 파일 | 신규/수정 |
 |---|---|
 | `backend/app/models/library/title_shortage.py` | 신규 |
-| `backend/app/services/library/title_shortage.py` | 신규 — `rebuild_title_shortage` |
+| `backend/app/services/library/title_shortage.py` | 신규 — `rebuild_title_shortage` + 엔티티 읽기 |
+| `backend/app/schemas/library/title_shortage.py` | 신규 — `ENTITY` + 네 클래스 |
+| `backend/app/repositories/library/title_shortage.py` | 신규 — 읽기 |
 | `backend/alembic/versions/15_add_library_title_shortage_derived_table.py` | 신규 |
 | `backend/tests/services/library/test_title_shortage.py` | 신규 |
 | `backend/app/batch/derive_library_tables.py` | 수정 — import + `Derivation` 등록 |
 | `backend/alembic/env.py` | 수정 — 모델 등록(마이그레이션) |
 | `backend/tests/conftest.py` | 수정 — 모델 등록(테스트 DB) |
 | `backend/tests/batch/test_derive_library_tables.py` | 수정 — 픽스처 행과 합계 |
-
-파생 테이블이라도 화면·API 에 나가지 않으면 스키마 파일이 없다 — 이 표는 아직 `schemas/library/` 에
-나타나지 않는다.
+| `backend/app/schemas/library/query.py` | 수정 — `ENTITIES` |
+| `backend/app/dependencies/entity.py` | 수정 — `ENTITY_READS` |
+| `backend/app/dependencies/query.py`, `backend/app/dependencies/services.py` | 수정 |
+| `backend/app/services/library/relation.py` | 수정 — `QUERIES` |
+| `backend/app/routers/agent_library.py` | 수정 — 세 라우트 |
+| `backend/app/agent/tools/library.py` | 수정 — 세 툴 |
+| `backend/app/agent/domains/library.py` | 수정 — 주석·예시 |
+| `api/agent_library.http` | 수정 — 세 블록 |
+| `frontend/src/types/library.ts` | 수정 — 읽기 타입 미러 |
+| `backend/tests/api/test_agent_library.py` | 수정 |
+| `backend/tests/agent/reads/test_entity.py`, `backend/tests/services/library/test_relation.py` | 수정 — 엔티티 열거 |
 
 ## Out of scope
 
-- 라우터·스키마·에이전트 엔티티·프론트엔드 없음. 이 테이블은 아직 화면에 나오지 않는다.
+- 화면(`/library/*` 라우트·페이지)·엣지 없음. 이 테이블은 아직 화면에 나오지 않는다 — 에이전트 API 의
+  라우트는 브라우저 호출자를 요구하지 않는다.
 - 새 원장·새 피드·새 잡 없음. 읽는 원장 셋은 이미 있고 이미 자기 잡이 채운다.
 - 외부 API 호출 없음.

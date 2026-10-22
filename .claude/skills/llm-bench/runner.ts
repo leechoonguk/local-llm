@@ -74,8 +74,8 @@ const TASKS: Record<string, Task> = {
     spec: "derived_spec.md",
     reference: "derived",
     absent: ["backend/app/models/library/title_shortage.py", "backend/app/services/library/title_shortage.py"],
-    expect: 8, // 계획(2026-10-23): 신규 4 + 수정 4 — 잡 테스트가 모든 파생의 행 수를 세서 수정 대상이다. 캡처로 확정
-    capS: 3600, // 옛 판(식품) 레퍼런스 실행 약 30분 — 같은 모양(LedgerStage·pinned 세션·등록 두 곳)이라 60분 유지
+    expect: 23, // 실측(2026-10-23 레퍼런스, reference/derived.manifest.json): 신규 6 + 수정 17
+    capS: 5400, // 2026-10-23 레퍼런스: 파생 표에 조회 엔티티 층(23 산출물, agent-entity 와 같은 밀도)이 붙어 90분. 첫 캠페인에서 재보정한다
     prompt: (spec) => `Add the \`library_title_shortage\` derived table to this repository — it is not there yet.
 
 1. Read the ledger skill first: .omp/skills/ledger/SKILL.md — its "Derived tables" section, and rule://backend-ledger.
@@ -88,9 +88,18 @@ const TASKS: Record<string, Task> = {
    backend/tests/services/library/test_title.py and backend/tests/batch/test_derive_library_tables.py.
 4. The ledgers it reads are already there and already filled by their own jobs — do not add a feed,
    a job or a schedule row, do not write to a ledger, and do not read another derived table.
-5. Deliverables: the model, the service rebuild method, the table migration, the Derivation
-   registration, the model's two registrations, and the tests — the spec lists all eight files.
-6. ${FINISH}`,
+5. Every derived table is a query entity of the chat agent (rule://backend-agent, "Tool Contract"), so the
+   table is also declared as the entity \`title_shortage\`. The sibling in that layer is \`holding\`:
+   backend/app/schemas/library/holding.py (its ENTITY and four classes), backend/app/repositories/library/holding.py,
+   the entity reads in backend/app/services/library/holding.py, its lines in backend/app/schemas/library/query.py,
+   backend/app/dependencies/entity.py, backend/app/dependencies/query.py, backend/app/dependencies/services.py and
+   backend/app/services/library/relation.py, its routes in backend/app/routers/agent_library.py, its tools in
+   backend/app/agent/tools/library.py, its blocks in api/agent_library.http, its type in frontend/src/types/library.ts,
+   and backend/tests/api/test_agent_library.py. Do not touch the agent harness (backend/app/agent/harness/,
+   backend/app/agent/reads/).
+6. Deliverables: the derived table (model, rebuild, migration, Derivation, two registrations, tests) and its
+   entity layer — the spec lists all twenty-three files.
+7. ${FINISH}`,
   },
   probe: {
     shape: "greenfield",

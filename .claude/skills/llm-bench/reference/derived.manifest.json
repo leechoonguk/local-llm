@@ -1,0 +1,40 @@
+{
+ "task": "derived",
+ "source": "Claude Opus 5.5 subagent, 2026-10-23",
+ "added": [
+  "backend/alembic/versions/15_add_library_title_shortage_derived_table.py",
+  "backend/app/models/library/title_shortage.py",
+  "backend/app/repositories/library/title_shortage.py",
+  "backend/app/schemas/library/title_shortage.py",
+  "backend/app/services/library/title_shortage.py",
+  "backend/tests/services/library/test_title_shortage.py"
+ ],
+ "modified": [
+  "api/agent_library.http",
+  "backend/alembic/env.py",
+  "backend/app/agent/domains/library.py",
+  "backend/app/agent/tools/library.py",
+  "backend/app/batch/derive_library_tables.py",
+  "backend/app/dependencies/entity.py",
+  "backend/app/dependencies/query.py",
+  "backend/app/dependencies/services.py",
+  "backend/app/routers/agent_library.py",
+  "backend/app/schemas/library/query.py",
+  "backend/app/services/library/relation.py",
+  "backend/tests/agent/reads/test_entity.py",
+  "backend/tests/api/test_agent_library.py",
+  "backend/tests/batch/test_derive_library_tables.py",
+  "backend/tests/conftest.py",
+  "backend/tests/services/library/test_relation.py",
+  "frontend/src/types/library.ts"
+ ],
+ "gate": "sandbox make verify exit 0 — node .omp/hooks/post/check-verify.ts | ==> check-verify |     PASS: backend + frontend make verify passed",
+ "notes": [
+  "스펙 원판은 '에이전트 엔티티 없음'이었으나 .omp/rules/backend-agent.md (Tool Contract: 도메인의 파생 테이블은 모두 조회 엔티티)와 tests/engine/test_query.py 가 그것을 금지한다 — 파생만 더하면 make verify 가 빨갛다. 스펙·프롬프트를 엔티티 층 포함으로 고쳤다(8 → 23 파일)",
+  "기준 월은 대출 원장 전체의 max(period)다 — (isbn, period) 순 keyed scan 이라 행 순서가 기간 순이 아니므로 running max 로 더 큰 달이 오면 모은 행을 버린다. 판마다의 최근 달(library_title.latest_period)을 쓰거나 library_title 을 읽으면 틀린다(check-backend-ledger 가 다른 파생 import 를 거부)",
+  "copy_count 합 > 0 이고 available_count 합 = 0 인 판(전부 대출 중)은 공백이 아니다 — 사본 합만 보면 자연히 빠지지만 docstring 에 한 줄 남긴다",
+  "잡 테스트의 합계가 3 → 4 로 바뀐다(두 테스트 모두). 일괄 치환으로 copy_count == 3 까지 바꾸는 실수를 했다 — 단언 단위로 고칠 것",
+  "엔티티를 더하면 엔티티 목록을 열거하는 기존 테스트 둘(tests/agent/reads/test_entity.py, tests/services/library/test_relation.py)이 빨개지고, check-backend-tests 가 새 서비스 읽기 다섯과 세 라우트의 테스트를 요구하며(경로는 문자열 리터럴로 — f-string BASE 로는 인식 못 함), check-frontend-types 가 frontend/src/types/library.ts 의 미러 인터페이스를 요구한다",
+  "ruff E501(100자)이 docstring·테스트 생성자 줄에서 다섯 번 걸렸다 — make fix 로는 안 고쳐진다"
+ ]
+}
