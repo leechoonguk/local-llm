@@ -4,13 +4,13 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-import app.batch.sync_food_ledger_production as production_job
-import app.batch.sync_food_ledger_recall as recall_job
+import app.batch.sync_library_ledger_loan_stat as loan_stat_job
+import app.batch.sync_library_ledger_title as title_job
 import app.services.batch.ledger_feed as ledger_feed
 from app.core.exceptions import IntegrationError
 from app.models.batch.step import BatchStep
-from app.models.food.ledger_production import FoodLedgerProduction
-from app.models.food.ledger_recall import FoodLedgerRecall
+from app.models.library.ledger_loan_stat import LibraryLedgerLoanStat
+from app.models.library.ledger_title import LibraryLedgerTitle
 from tests.batch.ledger_job import canonical_records
 from tests.batch.scripted import (
     rows,
@@ -22,9 +22,9 @@ from tests.batch.scripted import (
 )
 
 
-RECORDS = canonical_records("search-food-recall")
+RECORDS = canonical_records("search-library-title")
 
-PRODUCTION = canonical_records("search-food-production")
+LOAN_STATS = canonical_records("search-library-loan-stat")
 
 
 @pytest.mark.asyncio
@@ -36,71 +36,69 @@ async def test_a_refused_window_is_recorded_and_raised(monkeypatch: pytest.Monke
     last week's: a pass that did not finish replaces nothing.
     """
     async with swapped_engine(ledger_feed) as engine:
-        page = RECORDS * 34
+        page = [record | {"isbn": f"97889{index:08d}"} for index, record in enumerate(RECORDS * 34)]
         script_walk(
             monkeypatch,
-            "RANGE",
+            "PAGE",
             {
-                "search-food-recall": [
+                "search-library-title": [
                     page,
-                    IntegrationError("mfds-food-safety-korea", "search-food-recall", "HTTP 503"),
+                    IntegrationError("library-union-portal", "search-library-title", "HTTP 503"),
                 ]
             },
             page_size=len(page),
         )
-        await run_in_context(engine, recall_job.SYNCED_BY)
+        await run_in_context(engine, title_job.SYNCED_BY)
 
         with pytest.raises(IntegrationError):
-            await recall_job.sync_food_ledger_recall()
+            await title_job.sync_library_ledger_title()
 
         recorded = await steps(engine)
         assert [step.sequence for step in recorded] == [1, 2]
         assert recorded[1].error_code == "IntegrationError"
         assert recorded[0].range_end is not None
         assert recorded[1].range_start == recorded[0].range_end + 1
-        assert await rows(engine, FoodLedgerRecall) == []
+        assert await rows(engine, LibraryLedgerTitle) == []
 
 
 @pytest.mark.asyncio
 async def test_a_segmented_feed_walks_every_value_into_one_ledger(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """생산실적 is published per 보고년도, and the years are how the feed is addressed.
+    """A feed published one set per coordinate is walked value by value into one stage.
 
-    The coordinate comes off the operation row, not the job: every year the
+    The coordinate comes off the operation row, not the job - so the test
+    scripts it, here as the month a loan statistic counts. Every value the
     provider answers for is walked from its own first window, and every page
     lands in one stage - so the ledger after the pass is the whole feed, not the
-    last year of it. A year the provider answers nothing for is not walked at
-    all, which is how next January's year arrives without an edit, and a year
-    older than the configured first one is never asked about.
+    last month of it. A value the provider answers nothing for is not walked at
+    all, which is how next month arrives without an edit.
     """
-    # The years are the test's own, not the fixture's: 생산실적 reads its feed
-    # from a file now (revisions 291-296) and the recorded rows carry whatever
-    # year the portal's file opens with. What is under test is the walk that a
-    # coordinate addresses, so the rows state their year here.
-    years = {"2023": 1, "2024": 1, "2025": 1}
+    months = {"202607": 1, "202608": 1, "202609": 1}
     async with swapped_engine(ledger_feed) as engine:
-        script_segments(monkeypatch, {"search-food-production": years})
+        script_segments(monkeypatch, {"search-library-loan-stat": months})
         asked = script_walk(
             monkeypatch,
-            "RANGE",
+            "PAGE",
             {
-                "search-food-production": {
-                    "2024": [[PRODUCTION[0] | {"report_year": "2024"}]],
-                    "2025": [[record | {"report_year": "2025"} for record in PRODUCTION]],
+                "search-library-loan-stat": {
+                    "202608": [[LOAN_STATS[0] | {"period": "202608"}]],
+                    "202609": [[record | {"period": "202609"} for record in LOAN_STATS]],
                 }
             },
-            page_size=production_job.PAGE_SIZE,
-            segmentation=("report_year", ["2024", "2025", "2026"]),
+            page_size=loan_stat_job.PAGE_SIZE,
+            segmentation=("period", ["202608", "202609", "202610"]),
         )
 
-        written = await production_job.sync_food_ledger_production()
+        written = await loan_stat_job.sync_library_ledger_loan_stat()
 
-        assert [window.get("report_year") for _, window in asked] == ["2024", "2025"]
-        assert written == len(PRODUCTION) + 1
-        assert {row.report_year for row in await rows(engine, FoodLedgerProduction)} == {
-            "2024",
-            "2025",
+        assert [window.get("period") for _, window in asked] == ["202608", "202609"]
+        # 202609 carries three records over two ISBNs, one of them twice: the
+        # stage keeps one row per (ISBN, month).
+        assert written == 1 + 2
+        assert {row.period for row in await rows(engine, LibraryLedgerLoanStat)} == {
+            "202608",
+            "202609",
         }
 
 
@@ -108,10 +106,10 @@ async def test_a_segmented_feed_walks_every_value_into_one_ledger(
 async def test_a_job_run_by_hand_writes_no_steps(monkeypatch: pytest.MonkeyPatch) -> None:
     """A step belongs to a run, and a hand-started job has none to belong to."""
     async with swapped_engine(ledger_feed) as engine:
-        script_walk(monkeypatch, "RANGE", {"search-food-recall": [RECORDS]}, page_size=len(RECORDS))
+        script_walk(monkeypatch, "PAGE", {"search-library-title": [RECORDS]}, page_size=500)
         ledger_feed.current_run_id.set(None)
 
-        assert await recall_job.sync_food_ledger_recall() == len(RECORDS)
+        assert await title_job.sync_library_ledger_title() == len(RECORDS)
 
         factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
         async with factory() as session:

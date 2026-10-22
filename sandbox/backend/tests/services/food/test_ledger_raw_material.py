@@ -4,7 +4,7 @@ import pytest
 
 from app.models.food.ledger_raw_material import FoodLedgerRawMaterial
 from app.services.food.ledger_raw_material import FoodLedgerRawMaterialService
-from tests.services.food.helpers import ledger_rows, pages
+from tests.services.ledger_helpers import ledger_rows, pages
 
 
 RAW_MATERIAL_CODE = "M000012345"

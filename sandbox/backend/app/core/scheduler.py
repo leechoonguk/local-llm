@@ -19,6 +19,7 @@ from apscheduler.triggers.date import DateTrigger
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.batch.derive_food_tables import derive_food_tables
+from app.batch.derive_library_tables import derive_library_tables
 from app.batch.purge_expired_refreshes import purge_expired_refreshes
 from app.batch.purge_old_batch_runs import purge_old_batch_runs
 from app.batch.sync_food_ledger_additive_manufacturing_closure import (
@@ -83,6 +84,9 @@ from app.batch.sync_food_ledger_qr_storage import sync_food_ledger_qr_storage
 from app.batch.sync_food_ledger_raw_material import sync_food_ledger_raw_material
 from app.batch.sync_food_ledger_recall import sync_food_ledger_recall
 from app.batch.sync_food_ledger_test_item import sync_food_ledger_test_item
+from app.batch.sync_library_ledger_holding import sync_library_ledger_holding
+from app.batch.sync_library_ledger_loan_stat import sync_library_ledger_loan_stat
+from app.batch.sync_library_ledger_title import sync_library_ledger_title
 from app.core.database import engine
 from app.core.exceptions import BatchSkippedError, ConflictError
 from app.core.settings import settings
@@ -118,6 +122,7 @@ SCHEDULER_UNAVAILABLE_CODE = "scheduler_unavailable"
 BATCH_JOBS: Mapping[str, BatchJob] = MappingProxyType(
     {
         "derive_food_tables": derive_food_tables,
+        "derive_library_tables": derive_library_tables,
         "purge_expired_refreshes": purge_expired_refreshes,
         "purge_old_batch_runs": purge_old_batch_runs,
         "sync_food_ledger_barcode": sync_food_ledger_barcode,
@@ -168,6 +173,9 @@ BATCH_JOBS: Mapping[str, BatchJob] = MappingProxyType(
         "sync_food_ledger_raw_material": sync_food_ledger_raw_material,
         "sync_food_ledger_recall": sync_food_ledger_recall,
         "sync_food_ledger_test_item": sync_food_ledger_test_item,
+        "sync_library_ledger_holding": sync_library_ledger_holding,
+        "sync_library_ledger_loan_stat": sync_library_ledger_loan_stat,
+        "sync_library_ledger_title": sync_library_ledger_title,
     }
 )
 
@@ -216,6 +224,9 @@ JOB_PROVIDERS: Mapping[str, str] = MappingProxyType(
         "sync_food_ledger_raw_material": "mfds-food-safety-korea",
         "sync_food_ledger_recall": "mfds-food-safety-korea",
         "sync_food_ledger_test_item": "mfds-food-safety-korea",
+        "sync_library_ledger_holding": "library-union-portal",
+        "sync_library_ledger_loan_stat": "library-union-portal",
+        "sync_library_ledger_title": "library-union-portal",
     }
 )
 

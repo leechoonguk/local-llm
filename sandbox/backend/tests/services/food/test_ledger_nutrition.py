@@ -6,7 +6,7 @@ import pytest
 
 from app.models.food.ledger_nutrition import FoodLedgerNutrition
 from app.services.food.ledger_nutrition import FoodLedgerNutritionService
-from tests.services.food.helpers import ledger_rows, pages
+from tests.services.ledger_helpers import ledger_rows, pages
 
 
 FOOD_CODE = "D101-004160000-0001"

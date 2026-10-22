@@ -4,7 +4,7 @@ import pytest
 
 from app.models.food.ledger_item_report_raw_material import FoodLedgerItemReportRawMaterial
 from app.services.food.ledger_item_report_raw_material import FoodLedgerItemReportRawMaterialService
-from tests.services.food.helpers import ledger_rows, pages
+from tests.services.ledger_helpers import ledger_rows, pages
 
 
 ITEM_REPORT_NO = "1997040105528"

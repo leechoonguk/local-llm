@@ -22,6 +22,7 @@ from app.services.integration.call import IntegrationCallService
 from app.services.integration.operation import IntegrationOperationService
 from app.services.integration.provider import IntegrationProviderService
 from app.services.integration.secret import IntegrationSecretService
+from app.services.library.title import LibraryTitleService
 from app.services.refresh import RefreshService
 from app.services.user import UserService
 
@@ -57,6 +58,10 @@ def get_food_raw_material_service(session: SessionDep) -> FoodRawMaterialService
 
 def get_food_business_service(session: SessionDep) -> FoodBusinessService:
     return FoodBusinessService(session)
+
+
+def get_library_title_service(session: SessionDep) -> LibraryTitleService:
+    return LibraryTitleService(session)
 
 
 def get_integration_provider_service(session: SessionDep) -> IntegrationProviderService:
@@ -124,3 +129,4 @@ FoodRawMaterialServiceDep = Annotated[
     FoodRawMaterialService, Depends(get_food_raw_material_service)
 ]
 FoodBusinessServiceDep = Annotated[FoodBusinessService, Depends(get_food_business_service)]
+LibraryTitleServiceDep = Annotated[LibraryTitleService, Depends(get_library_title_service)]

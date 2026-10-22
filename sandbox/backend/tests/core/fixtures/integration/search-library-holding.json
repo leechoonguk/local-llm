@@ -1,0 +1,97 @@
+{
+  "why": "One page of the library union portal's branch holdings (fictional portal - written in its documented shape, not measured). The two counts are INTEGER rows, so they arrive typed.",
+  "secrets": {
+    "service-key": "issued-key"
+  },
+  "inputs": {
+    "page_no": 1,
+    "num_of_rows": 3
+  },
+  "response": {
+    "status": 200,
+    "json": {
+      "header": {
+        "resultCode": "00",
+        "resultMsg": "NORMAL SERVICE."
+      },
+      "body": {
+        "pageNo": 1,
+        "numOfRows": 3,
+        "totalCount": 3410,
+        "items": [
+          {
+            "ISBN": "9788900000017",
+            "BRNCH_CD": "B001",
+            "BRNCH_NM": "중앙도서관",
+            "CALL_NO": "813.7-한54바",
+            "HOLD_CO": 3,
+            "LON_POSBL_CO": 1,
+            "LAST_UPDT_DT": "2026-10-01 02:00:00"
+          },
+          {
+            "ISBN": "9788900000017",
+            "BRNCH_CD": "B002",
+            "BRNCH_NM": "강변분관",
+            "CALL_NO": "813.7-한54바",
+            "HOLD_CO": 1,
+            "LON_POSBL_CO": 0,
+            "LAST_UPDT_DT": "2026-10-01 02:00:00"
+          },
+          {
+            "ISBN": "9788900000031",
+            "BRNCH_CD": "B001",
+            "BRNCH_NM": "중앙도서관",
+            "CALL_NO": "525-P895",
+            "HOLD_CO": 2,
+            "LON_POSBL_CO": 2,
+            "LAST_UPDT_DT": "2026-10-01 02:00:00"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "path": "/openapi/v1/holdings",
+    "query": {
+      "apiKey": "issued-key",
+      "pageNo": "1",
+      "numOfRows": "3",
+      "type": "json"
+    },
+    "status_code": 200,
+    "canonical_payload": [
+      {
+        "isbn": "9788900000017",
+        "branch_code": "B001",
+        "branch_name": "중앙도서관",
+        "call_number": "813.7-한54바",
+        "copy_count": 3,
+        "available_count": 1,
+        "source_updated_at": "2026-10-01 02:00:00"
+      },
+      {
+        "isbn": "9788900000017",
+        "branch_code": "B002",
+        "branch_name": "강변분관",
+        "call_number": "813.7-한54바",
+        "copy_count": 1,
+        "available_count": 0,
+        "source_updated_at": "2026-10-01 02:00:00"
+      },
+      {
+        "isbn": "9788900000031",
+        "branch_code": "B001",
+        "branch_name": "중앙도서관",
+        "call_number": "525-P895",
+        "copy_count": 2,
+        "available_count": 2,
+        "source_updated_at": "2026-10-01 02:00:00"
+      }
+    ],
+    "metadata": {
+      "result_code": "00",
+      "result_message": "NORMAL SERVICE.",
+      "total_count": 3410
+    }
+  }
+}

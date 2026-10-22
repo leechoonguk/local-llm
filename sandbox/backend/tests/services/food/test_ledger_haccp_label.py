@@ -4,7 +4,7 @@ import pytest
 
 from app.models.food.ledger_haccp_label import FoodLedgerHaccpLabel
 from app.services.food.ledger_haccp_label import FoodLedgerHaccpLabelService
-from tests.services.food.helpers import ledger_rows, pages
+from tests.services.ledger_helpers import ledger_rows, pages
 
 
 SYNCED_BY = "batch:sync_data_go_kr_ledgers"

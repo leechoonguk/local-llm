@@ -10,7 +10,7 @@ import pytest
 
 from app.models.food.ledger_common_standard_type import FoodLedgerCommonStandardType
 from app.services.food.ledger_common_standard_type import FoodLedgerCommonStandardTypeService
-from tests.services.food.helpers import ledger_rows, pages
+from tests.services.ledger_helpers import ledger_rows, pages
 
 
 COMMON_STANDARD_TYPE_CODE = "000075"

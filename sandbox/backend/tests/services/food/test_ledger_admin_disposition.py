@@ -4,7 +4,7 @@ import pytest
 
 from app.models.food.ledger_admin_disposition import FoodLedgerAdminDisposition
 from app.services.food.ledger_admin_disposition import FoodLedgerAdminDispositionService
-from tests.services.food.helpers import ledger_rows, pages
+from tests.services.ledger_helpers import ledger_rows, pages
 
 
 SYNCED_BY = "batch:sync_food_ledger_admin_disposition"

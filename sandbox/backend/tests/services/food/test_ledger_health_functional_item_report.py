@@ -8,7 +8,7 @@ from app.models.food.ledger_health_functional_item_report import (
 from app.services.food.ledger_health_functional_item_report import (
     FoodLedgerHealthFunctionalItemReportService,
 )
-from tests.services.food.helpers import ledger_rows, pages
+from tests.services.ledger_helpers import ledger_rows, pages
 
 
 SYNCED_BY = "batch:sync_mfds_ledgers"

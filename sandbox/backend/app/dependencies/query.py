@@ -173,3 +173,21 @@ FoodBusinessSortQuery = Annotated[
     | None,
     Query(),
 ]
+LibraryTitleSortQuery = Annotated[
+    Literal[
+        "isbn",
+        "title",
+        "author",
+        "publisher",
+        "published_year",
+        "subject_code",
+        "language_code",
+        "branch_count",
+        "copy_count",
+        "available_count",
+        "latest_period",
+        "latest_loan_count",
+    ]
+    | None,
+    Query(),
+]

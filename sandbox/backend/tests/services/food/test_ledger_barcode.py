@@ -4,7 +4,7 @@ import pytest
 
 from app.models.food.ledger_barcode import FoodLedgerBarcode
 from app.services.food.ledger_barcode import FoodLedgerBarcodeService
-from tests.services.food.helpers import ledger_rows, pages
+from tests.services.ledger_helpers import ledger_rows, pages
 
 
 BARCODE_NO = "8805522061018"

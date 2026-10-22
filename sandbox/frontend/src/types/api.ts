@@ -136,6 +136,15 @@ export interface FoodBusinessFilterParams {
   status?: string
 }
 
+export interface LibraryTitleFilterParams {
+  title?: string
+  author?: string
+  publisher?: string
+  isbn?: string
+  subject_code?: string
+  language_code?: string
+}
+
 /** `DELETE` endpoints answer `{"ok": true}` rather than 204. */
 export interface OkResponse {
   ok: boolean

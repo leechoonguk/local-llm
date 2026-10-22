@@ -87,50 +87,16 @@ def test_http_files_send_the_seeded_credentials_verbatim() -> None:
         for path in sorted(api_dir.glob("*.http"))
         if login_line in path.read_text(encoding="utf-8")
     ]
-    assert [path.name for path in domain_files] == [
-        "batch.http",
-        "food.http",
-        "integration.http",
-        "integration.search-barcode-product-info.http",
-        "integration.search-common-standard-exclusion.http",
-        "integration.search-common-standard-type.http",
-        "integration.search-common-standard.http",
-        "integration.search-food-additive-manufacturing-closure.http",
-        "integration.search-food-admin-disposition.http",
-        "integration.search-food-business-site.http",
-        "integration.search-food-business.http",
-        "integration.search-food-collection-inspection.http",
-        "integration.search-food-health-functional-closure.http",
-        "integration.search-food-import-business-closure.http",
-        "integration.search-food-inspection-failure.http",
-        "integration.search-food-item-report-raw-material.http",
-        "integration.search-food-item-report.http",
-        "integration.search-food-livestock-processing-closure.http",
-        "integration.search-food-manufacturing-closure.http",
-        "integration.search-food-meat-packaging-closure.http",
-        "integration.search-food-nutrition.http",
-        "integration.search-food-production.http",
-        "integration.search-food-qr-allergy.http",
-        "integration.search-food-qr-caution.http",
-        "integration.search-food-qr-label.http",
-        "integration.search-food-qr-manufacture.http",
-        "integration.search-food-qr-nutrition.http",
-        "integration.search-food-qr-packaging.http",
-        "integration.search-food-qr-raw-material.http",
-        "integration.search-food-qr-storage.http",
-        "integration.search-food-raw-material.http",
-        "integration.search-food-recall.http",
-        "integration.search-haccp-label.http",
-        "integration.search-health-functional-item-report.http",
-        "integration.search-health-functional-production.http",
-        "integration.search-import-food-label.http",
-        "integration.search-individual-standard.http",
-        "integration.search-livestock-item-report-raw-material.http",
-        "integration.search-livestock-production.http",
-        "integration.search-product-classification.http",
-        "integration.search-test-item.http",
-        "user.http",
+    # Every file that sends a bearer token logs in as the seeded actor - read off
+    # the files themselves, so a new domain's file is held to it the day it lands.
+    # `auth.http` owns the actor's lifecycle and `health.http` sends no token.
+    authenticated = [
+        path.name
+        for path in sorted(api_dir.glob("*.http"))
+        if "Authorization: Bearer" in path.read_text(encoding="utf-8") and path.name != "auth.http"
     ]
+    assert [path.name for path in domain_files] == authenticated
+    assert {"batch.http", "integration.http", "user.http"} <= set(authenticated)
     for path in domain_files:
         content = path.read_text(encoding="utf-8")
         assert "{{actorUsername}}" not in content

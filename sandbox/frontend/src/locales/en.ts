@@ -95,6 +95,7 @@ export const en = {
     food_safety_record: 'Inspections & actions',
     food_raw_material: 'Raw materials',
     food_business: 'Businesses',
+    library_title: 'Titles',
     open_menu: 'Open menu',
     nav_collapse: 'Collapse the menu',
     nav_expand: 'Expand the menu',
@@ -119,6 +120,7 @@ export const en = {
       user: 'Users',
       batch: 'Operations',
       food: 'Food',
+      library: 'Library',
     },
   },
   auth: {
@@ -394,6 +396,47 @@ export const en = {
     },
     messages: {
       delete_confirm: 'Deleting the provider {{name}} cannot be undone.',
+    },
+  },
+  library: {
+    title: {
+      title: 'Titles',
+      description: 'The union catalogue with holdings and the latest loans · derived nightly from the ledgers (read only)',
+      list_title: 'Titles',
+      record_title: 'Title',
+      detail_audit: 'Derived {{derived}}',
+      held: '{{copies}} copies held',
+      tabs: {
+        record: 'Title',
+        same_author: 'Same author',
+      },
+      filter: {
+        title: 'Title',
+        author: 'Author',
+        publisher: 'Publisher',
+        isbn: 'ISBN',
+        subject_code: 'KDC subject',
+        language_code: 'Language',
+      },
+      table: {
+        isbn: 'ISBN',
+        title: 'Title',
+        author: 'Author',
+        publisher: 'Publisher',
+        subject_code: 'Subject',
+        copy_count: 'Copies',
+        latest_period: 'Month',
+        latest_loan_count: 'Loans',
+      },
+      field: {
+        publisher: 'Publisher',
+        published_year: 'Published',
+        language_code: 'Language',
+        branch_count: 'Branches holding',
+        available_count: 'Copies on the shelf',
+        latest_reservation_count: 'Latest reservations',
+      },
+      relation_caveat: 'Only the author string is shared - not necessarily the same person',
     },
   },
   food: {

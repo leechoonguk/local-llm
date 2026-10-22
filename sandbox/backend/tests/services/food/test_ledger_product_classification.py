@@ -4,7 +4,7 @@ import pytest
 
 from app.models.food.ledger_product_classification import FoodLedgerProductClassification
 from app.services.food.ledger_product_classification import FoodLedgerProductClassificationService
-from tests.services.food.helpers import ledger_rows, pages
+from tests.services.ledger_helpers import ledger_rows, pages
 
 
 PRODUCT_CODE = "A0100000000000"

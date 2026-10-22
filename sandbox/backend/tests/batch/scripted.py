@@ -24,7 +24,12 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.pool import StaticPool
 
-from app.core.integration import IntegrationExecutionResult, IntegrationPage, paging_window
+from app.core.integration import (
+    PAGING_KEYS,
+    IntegrationExecutionResult,
+    IntegrationPage,
+    paging_window,
+)
 from app.models.base import Base
 from app.models.batch.step import BatchStep
 from app.services.batch.run import BatchRunService, current_run_id
@@ -138,7 +143,9 @@ def script_segments(
     """
 
     async def _execute(self, provider_code, operation_code, inputs, *, actor, client=None):
-        value = str(inputs.get("report_year"))
+        # The probe is one window plus the segment: the value is whichever input
+        # is not a paging key, so the script names no coordinate of its own.
+        value = next(str(v) for k, v in inputs.items() if k not in PAGING_KEYS)
         total = counts.get(operation_code, {}).get(value, 0)
         result = IntegrationExecutionResult(
             canonical_payload=[],

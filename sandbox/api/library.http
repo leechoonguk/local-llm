@@ -1,0 +1,49 @@
+### Library API — 파생 테이블 조회 (읽기 전용)
+### 전제: backend 서버 실행 중 (cd backend && make dev) + 시드 계정 적용 (`make db-init`)
+###           + 파생 잡이 한 번 이상 돈 뒤 (`derive_library_tables`, cron 또는 `POST /batch/{id}/run`)
+### 순차 실행: 1번이 로그인하고, 2번의 첫 행 id를 4번이 읽는다. DB는 바뀌지 않는다.
+# 읽기 전용인 이유: API가 내는 library_* 테이블은 파생 테이블이다 — 파생 잡이 매일 밤 원장을 읽어
+# 통째로 다시 쓴다(rule://backend-ledger). 손으로 쓴 행은 아침이면 없다. 그래서 POST/PATCH/DELETE가
+# 없고, check-backend-domain 은 파생 테이블의 쓰기 엔드포인트를 요구하는 대신 거부한다. 원장은 라우트가 없다.
+@base = {{$dotenv API_ORIGIN}}/api/v1
+# 존재하지 않는 id — 404 경로 검증용
+@missingId = 00000000-0000-0000-0000-000000000000
+
+### 1. 로그인 — 200 (공용 계정으로 인증 — access_token이 이후 블록에 주입된다)
+# @name login
+POST {{base}}/auth/login
+Content-Type: application/x-www-form-urlencoded
+
+username=api-actor&password=api-actor-secret
+
+### 2. 서지 목록 — 200 (items + total; ISBN순. 소장 0 인 서지도 행이다 — branch_count 0)
+# @name listTitles
+GET {{base}}/library/title/?offset=0&limit=20
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 3. 서지 패싯 — 200 (KDC 주제·언어 셀렉트의 선택지 — 이 표가 가진 값, 이름순)
+GET {{base}}/library/title/facets
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 4. 서지 상세 — 200 (2번 목록의 첫 행. same_author: 같은 저자 문자열의 다른 판 — 후보이지 한 사람이 아니다)
+GET {{base}}/library/title/{{listTitles.response.body.items[0].id}}
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 5. 서지 목록 필터 — 200 (title 부분일치 + subject_code 정확 일치 — 패싯에서 고른 값, AND)
+GET {{base}}/library/title/?offset=0&limit=20&title=지도&subject_code=813
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 6. 서지 목록 정렬 — 200 (최근 대출 건수 내림차순 — 그리드 헤더가 보내는 sort/order)
+GET {{base}}/library/title/?offset=0&limit=20&sort=latest_loan_count&order=desc
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 7. 서지 목록 정렬 — 422 (sort 는 닫힌 열 목록 — 목록에 없는 열은 경계에서 거부한다)
+GET {{base}}/library/title/?sort=hashed_password
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 8. 서지 목록 — 401 (토큰 없음 — 읽기도 인증을 요구한다)
+GET {{base}}/library/title/
+
+### 9. 서지 상세 — 404 (없는 id)
+GET {{base}}/library/title/{{missingId}}
+Authorization: Bearer {{login.response.body.access_token}}

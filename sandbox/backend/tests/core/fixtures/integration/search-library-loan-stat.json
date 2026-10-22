@@ -1,0 +1,85 @@
+{
+  "why": "One page of the library union portal's monthly loan statistics (fictional portal - written in its documented shape, not measured): one record per (ISBN, month), summed over every branch.",
+  "secrets": {
+    "service-key": "issued-key"
+  },
+  "inputs": {
+    "page_no": 1,
+    "num_of_rows": 3
+  },
+  "response": {
+    "status": 200,
+    "json": {
+      "header": {
+        "resultCode": "00",
+        "resultMsg": "NORMAL SERVICE."
+      },
+      "body": {
+        "pageNo": 1,
+        "numOfRows": 3,
+        "totalCount": 8820,
+        "items": [
+          {
+            "ISBN": "9788900000017",
+            "STAT_YM": "202608",
+            "LON_CO": 12,
+            "RSVT_CO": 4,
+            "LAST_UPDT_DT": "2026-09-01 03:00:00"
+          },
+          {
+            "ISBN": "9788900000017",
+            "STAT_YM": "202609",
+            "LON_CO": 9,
+            "RSVT_CO": 6,
+            "LAST_UPDT_DT": "2026-10-01 03:00:00"
+          },
+          {
+            "ISBN": "9788900000024",
+            "STAT_YM": "202609",
+            "LON_CO": 5,
+            "RSVT_CO": 2,
+            "LAST_UPDT_DT": "2026-10-01 03:00:00"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "path": "/openapi/v1/loan-stats",
+    "query": {
+      "apiKey": "issued-key",
+      "pageNo": "1",
+      "numOfRows": "3",
+      "type": "json"
+    },
+    "status_code": 200,
+    "canonical_payload": [
+      {
+        "isbn": "9788900000017",
+        "period": "202608",
+        "loan_count": 12,
+        "reservation_count": 4,
+        "source_updated_at": "2026-09-01 03:00:00"
+      },
+      {
+        "isbn": "9788900000017",
+        "period": "202609",
+        "loan_count": 9,
+        "reservation_count": 6,
+        "source_updated_at": "2026-10-01 03:00:00"
+      },
+      {
+        "isbn": "9788900000024",
+        "period": "202609",
+        "loan_count": 5,
+        "reservation_count": 2,
+        "source_updated_at": "2026-10-01 03:00:00"
+      }
+    ],
+    "metadata": {
+      "result_code": "00",
+      "result_message": "NORMAL SERVICE.",
+      "total_count": 8820
+    }
+  }
+}

@@ -46,6 +46,12 @@ export const INTEGRATION_ENDPOINTS = {
   CALLS: (id: string) => `/integration/${id}/calls`,
 } as const
 
+export const LIBRARY_ENDPOINTS = {
+  TITLE_LIST: '/library/title/',
+  TITLE_FACETS: '/library/title/facets',
+  TITLE_DETAIL: (id: string) => `/library/title/${id}`,
+} as const
+
 export const FOOD_ENDPOINTS = {
   ITEM_REPORT_LIST: '/food/item-report/',
   SAFETY_RECORD_LIST: '/food/safety-record/',

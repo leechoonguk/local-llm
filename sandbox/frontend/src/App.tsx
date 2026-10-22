@@ -27,6 +27,7 @@ const FoodSafetyRecordPage = lazy(() => import('@/pages/FoodSafetyRecordPage'))
 const FoodRawMaterialPage = lazy(() => import('@/pages/FoodRawMaterialPage'))
 const FoodBusinessPage = lazy(() => import('@/pages/FoodBusinessPage'))
 const FoodChatPage = lazy(() => import('@/pages/FoodChatPage'))
+const LibraryTitlePage = lazy(() => import('@/pages/LibraryTitlePage'))
 
 const BatchPage = lazy(() => import('@/pages/BatchPage'))
 
@@ -51,6 +52,7 @@ export default function App() {
           <Route path={PATHS.food.rawMaterial} element={<FoodRawMaterialPage />} />
           <Route path={PATHS.food.business} element={<FoodBusinessPage />} />
           <Route path={PATHS.food.chat} element={<FoodChatPage />} />
+          <Route path={PATHS.library.title} element={<LibraryTitlePage />} />
           <Route path={PATHS.batch} element={<BatchPage />} />
           <Route path={PATHS.integration} element={<IntegrationPage />} />
         </Route>

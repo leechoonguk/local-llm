@@ -80,4 +80,8 @@ export const NAV_GROUPS: NavGroup[] = [
       },
     ],
   },
+  {
+    subheaderKey: 'group.library',
+    items: [{ titleKey: 'library_title', path: PATHS.library.title, icon: 'library_title' }],
+  },
 ]

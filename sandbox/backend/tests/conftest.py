@@ -142,6 +142,10 @@ from app.models.integration.field import IntegrationField  # noqa: F401 — on m
 from app.models.integration.operation import IntegrationOperation  # noqa: F401 — on metadata
 from app.models.integration.provider import Integration  # noqa: F401 — on metadata
 from app.models.integration.secret import IntegrationSecret  # noqa: F401 — on metadata
+from app.models.library.ledger_holding import LibraryLedgerHolding  # noqa: F401 — on metadata
+from app.models.library.ledger_loan_stat import LibraryLedgerLoanStat  # noqa: F401 — on metadata
+from app.models.library.ledger_title import LibraryLedgerTitle  # noqa: F401 — on metadata
+from app.models.library.title import LibraryTitle  # noqa: F401 — on metadata
 from app.models.refresh import Refresh  # noqa: F401 — on metadata
 from app.models.user import User  # noqa: F401 — on metadata
 

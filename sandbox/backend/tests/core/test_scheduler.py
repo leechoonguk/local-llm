@@ -564,8 +564,8 @@ async def test_two_jobs_of_different_providers_overlap() -> None:
     started: list[str] = []
     release = asyncio.Event()
 
-    async def _mfds() -> int:
-        started.append("mfds")
+    async def _portal() -> int:
+        started.append("portal")
         await release.wait()
         return 1
 
@@ -574,15 +574,15 @@ async def test_two_jobs_of_different_providers_overlap() -> None:
         return 2
 
     scheduler = BatchScheduler(
-        jobs={"mfds": _mfds, "gateway": _gateway},
-        providers={"mfds": "mfds-food-safety-korea", "gateway": "data-go-kr"},
+        jobs={"portal": _portal, "gateway": _gateway},
+        providers={"portal": "library-union-portal", "gateway": "another-portal"},
     )
 
     running = asyncio.gather(
-        scheduler._run(uuid4(), "mfds", _mfds),
+        scheduler._run(uuid4(), "portal", _portal),
         scheduler._run(uuid4(), "gateway", _gateway),
     )
-    await _until(lambda: started == ["mfds", "gateway"])
+    await _until(lambda: started == ["portal", "gateway"])
 
     release.set()
     await running
@@ -598,7 +598,7 @@ async def test_a_job_that_stands_down_is_recorded_as_skipped(run_log_engine) -> 
     """
 
     async def _job() -> int:
-        raise BatchSkippedError("ledger jobs are still walking: sync_food_ledger_recall")
+        raise BatchSkippedError("ledger jobs are still walking: sync_library_ledger_title")
 
     scheduler = BatchScheduler(jobs={JOB_CODE: _job}, providers={})
     batch_id = uuid4()
@@ -615,4 +615,4 @@ async def test_a_job_that_stands_down_is_recorded_as_skipped(run_log_engine) -> 
     # blocked by its own ghost.
     assert run.finished_at is not None
     assert run.error_detail is not None
-    assert "sync_food_ledger_recall" in run.error_detail
+    assert "sync_library_ledger_title" in run.error_detail

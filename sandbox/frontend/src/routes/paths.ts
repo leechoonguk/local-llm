@@ -18,6 +18,9 @@ export const PATHS = {
   user: '/user',
   batch: '/batch',
   integration: '/integration',
+  library: {
+    title: '/library/title',
+  },
   food: {
     itemReport: '/food/item-report',
     safetyRecord: '/food/safety-record',

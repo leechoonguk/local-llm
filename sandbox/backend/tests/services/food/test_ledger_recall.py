@@ -4,7 +4,7 @@ import pytest
 
 from app.models.food.ledger_recall import FoodLedgerRecall
 from app.services.food.ledger_recall import FoodLedgerRecallService
-from tests.services.food.helpers import ledger_rows, pages
+from tests.services.ledger_helpers import ledger_rows, pages
 
 
 SYNCED_BY = "batch:sync_mfds_ledgers"

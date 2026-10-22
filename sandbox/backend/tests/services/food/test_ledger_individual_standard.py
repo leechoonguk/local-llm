@@ -11,7 +11,7 @@ import pytest
 
 from app.models.food.ledger_individual_standard import FoodLedgerIndividualStandard
 from app.services.food.ledger_individual_standard import FoodLedgerIndividualStandardService
-from tests.services.food.helpers import ledger_rows, pages
+from tests.services.ledger_helpers import ledger_rows, pages
 
 
 INDIVIDUAL_STANDARD_SEQ = "2017001103"

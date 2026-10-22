@@ -1,0 +1,103 @@
+{
+  "why": "One page of the library union portal's title catalogue (the portal is fictional - the exchange is written in its documented shape, not measured): inputs travel in the query string and `items` is a plain array, so an element is the record itself.",
+  "secrets": {
+    "service-key": "issued-key"
+  },
+  "inputs": {
+    "page_no": 1,
+    "num_of_rows": 3
+  },
+  "response": {
+    "status": 200,
+    "json": {
+      "header": {
+        "resultCode": "00",
+        "resultMsg": "NORMAL SERVICE."
+      },
+      "body": {
+        "pageNo": 1,
+        "numOfRows": 3,
+        "totalCount": 1250,
+        "items": [
+          {
+            "ISBN": "9788900000017",
+            "TITLE_NM": "바다의 지도",
+            "AUTHR_NM": "한서윤",
+            "PBLSHR_NM": "물결출판",
+            "PBLICTE_YEAR": "2021",
+            "KDC_CD": "813",
+            "LANG_CD": "kor",
+            "LAST_UPDT_DT": "2026-09-30 21:04:11"
+          },
+          {
+            "ISBN": "9788900000024",
+            "TITLE_NM": "별을 세는 밤",
+            "AUTHR_NM": "한서윤",
+            "PBLSHR_NM": "물결출판",
+            "PBLICTE_YEAR": "2023",
+            "KDC_CD": "813",
+            "LANG_CD": "kor",
+            "LAST_UPDT_DT": "2026-09-30 21:04:11"
+          },
+          {
+            "ISBN": "9788900000031",
+            "TITLE_NM": "Practical Gardening",
+            "AUTHR_NM": "",
+            "PBLSHR_NM": "Greenleaf",
+            "PBLICTE_YEAR": "2019",
+            "KDC_CD": "525",
+            "LANG_CD": "eng",
+            "LAST_UPDT_DT": "2026-10-01 08:15:00"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "path": "/openapi/v1/titles",
+    "query": {
+      "apiKey": "issued-key",
+      "pageNo": "1",
+      "numOfRows": "3",
+      "type": "json"
+    },
+    "status_code": 200,
+    "canonical_payload": [
+      {
+        "isbn": "9788900000017",
+        "title": "바다의 지도",
+        "author": "한서윤",
+        "publisher": "물결출판",
+        "published_year": "2021",
+        "subject_code": "813",
+        "language_code": "kor",
+        "source_updated_at": "2026-09-30 21:04:11"
+      },
+      {
+        "isbn": "9788900000024",
+        "title": "별을 세는 밤",
+        "author": "한서윤",
+        "publisher": "물결출판",
+        "published_year": "2023",
+        "subject_code": "813",
+        "language_code": "kor",
+        "source_updated_at": "2026-09-30 21:04:11"
+      },
+      {
+        "isbn": "9788900000031",
+        "title": "Practical Gardening",
+        "author": "",
+        "publisher": "Greenleaf",
+        "published_year": "2019",
+        "subject_code": "525",
+        "language_code": "eng",
+        "source_updated_at": "2026-10-01 08:15:00"
+      }
+    ],
+    "metadata": {
+      "result_code": "00",
+      "result_message": "NORMAL SERVICE.",
+      "total_count": 1250
+    }
+  }
+}

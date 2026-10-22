@@ -1,4 +1,4 @@
-"""What the food ledger tests share: a feed as the walk hands it over.
+"""What the ledger tests share: a feed as the walk hands it over.
 
 A `replace_*_ledger` reads pages, one `Sequence` of records per yield, the
 way `IntegrationOperationService.walk_operation` yields them - a test that

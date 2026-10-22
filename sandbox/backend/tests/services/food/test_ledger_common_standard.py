@@ -11,7 +11,7 @@ import pytest
 
 from app.models.food.ledger_common_standard import FoodLedgerCommonStandard
 from app.services.food.ledger_common_standard import FoodLedgerCommonStandardService
-from tests.services.food.helpers import ledger_rows, pages
+from tests.services.ledger_helpers import ledger_rows, pages
 
 
 COMMON_STANDARD_SEQ = "2017016593"

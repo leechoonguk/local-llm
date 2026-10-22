@@ -4,7 +4,7 @@ import pytest
 
 from app.models.food.ledger_qr_raw_material import FoodLedgerQrRawMaterial
 from app.services.food.ledger_qr_raw_material import FoodLedgerQrRawMaterialService
-from tests.services.food.helpers import ledger_rows, pages
+from tests.services.ledger_helpers import ledger_rows, pages
 
 
 SYNCED_BY = "batch:sync_data_go_kr_ledgers"

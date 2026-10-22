@@ -4,7 +4,7 @@ import pytest
 
 from app.models.food.ledger_test_item import FoodLedgerTestItem
 from app.services.food.ledger_test_item import FoodLedgerTestItemService
-from tests.services.food.helpers import ledger_rows, pages
+from tests.services.ledger_helpers import ledger_rows, pages
 
 
 TEST_ITEM_CODE = "A10001"

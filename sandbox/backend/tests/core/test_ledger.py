@@ -16,19 +16,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import LedgerFloorError
 from app.core.ledger import LedgerStage, scan_table
-from app.models.food.ledger_livestock_item_report_raw_material import (
-    FoodLedgerLivestockItemReportRawMaterial as FoodLivestock,
-)
-from app.schemas.food.ledger_livestock_item_report_raw_material import (
-    FoodLedgerLivestockItemReportRawMaterialCreateRequest,
-)
-from app.services.food.ledger_livestock_item_report_raw_material import NATURAL_KEY, SYNCED_COLUMNS
+from app.models.library.ledger_title import LibraryLedgerTitle
+from app.schemas.library.ledger_title import LibraryLedgerTitleCreateRequest
+from app.services.library.ledger_title import NATURAL_KEY, SYNCED_COLUMNS
 
 
-def _row(item_report_no: str, product_name: str = "닭꼬치", changed: str = "") -> dict[str, object]:
+def _row(isbn: str, title: str = "바다의 지도", changed: str = "") -> dict[str, object]:
     """A staged row in the ledger's own column names, as the service builds it."""
-    request = FoodLedgerLivestockItemReportRawMaterialCreateRequest.from_record(
-        {"item_report_no": item_report_no, "product_name": product_name, "changed_date": changed}
+    request = LibraryLedgerTitleCreateRequest.from_record(
+        {"isbn": isbn, "title": title, "source_updated_at": changed}
     )
     assert request is not None
     return request.model_dump()
@@ -47,7 +43,7 @@ async def _replace(
     session: AsyncSession, *pages: list[dict[str, object]], actor: str, newest: str | None = None
 ) -> int:
     """One pass: create, stage every page, replace, drop - the service's own sequence."""
-    stage = LedgerStage(session, FoodLivestock, NATURAL_KEY, SYNCED_COLUMNS, newest=newest)
+    stage = LedgerStage(session, LibraryLedgerTitle, NATURAL_KEY, SYNCED_COLUMNS, newest=newest)
     async with session.begin():
         await stage.create()
     for page in pages:
@@ -60,10 +56,10 @@ async def _replace(
     return written
 
 
-async def _ledger(session: AsyncSession) -> dict[str, FoodLivestock]:
+async def _ledger(session: AsyncSession) -> dict[str, LibraryLedgerTitle]:
     async with session.begin():
-        rows = (await session.execute(select(FoodLivestock))).scalars().all()
-        return {row.item_report_no: row for row in rows}
+        rows = (await session.execute(select(LibraryLedgerTitle))).scalars().all()
+        return {row.isbn: row for row in rows}
 
 
 @pytest.mark.asyncio
@@ -79,7 +75,9 @@ async def test_the_ledger_after_a_pass_is_the_pass(engine) -> None:
     async with _pinned(engine) as session:
         # A unchanged, B changed, C gone, D new.
         assert (
-            await _replace(session, [_row("A"), _row("B", "닭날개"), _row("D")], actor="night-2")
+            await _replace(
+                session, [_row("A"), _row("B", "별을 세는 밤"), _row("D")], actor="night-2"
+            )
             == 3
         )
         after = await _ledger(session)
@@ -87,7 +85,7 @@ async def test_the_ledger_after_a_pass_is_the_pass(engine) -> None:
         assert {row.version for row in after.values()} == {1}
         assert {row.created_by for row in after.values()} == {"night-2"}
         assert {row.updated_by for row in after.values()} == {"night-2"}
-        assert after["B"].product_name == "닭날개"
+        assert after["B"].title == "별을 세는 밤"
         # The id is the record's, not the night's: minted from the natural key.
         assert after["A"].id == ids["A"] and after["B"].id == ids["B"]
         assert after["D"].id not in ids.values()
@@ -96,10 +94,10 @@ async def test_the_ledger_after_a_pass_is_the_pass(engine) -> None:
 def test_a_row_id_is_the_natural_key_and_nothing_else() -> None:
     """The same key gives the same id on any host; a different table or key does not."""
     stage = LedgerStage.__new__(LedgerStage)
-    stage.live = FoodLivestock.__table__  # type: ignore[assignment]
-    stage.natural_key = ("item_report_no",)
-    assert stage._row_id({"item_report_no": "A"}) == stage._row_id({"item_report_no": "A"})
-    assert stage._row_id({"item_report_no": "A"}) != stage._row_id({"item_report_no": "B"})
+    stage.live = LibraryLedgerTitle.__table__  # type: ignore[assignment]
+    stage.natural_key = ("isbn",)
+    assert stage._row_id({"isbn": "A"}) == stage._row_id({"isbn": "A"})
+    assert stage._row_id({"isbn": "A"}) != stage._row_id({"isbn": "B"})
     stage.natural_key = ("a", "b")
     # Unit-separated, so ("ab", "c") is not ("a", "bc").
     assert stage._row_id({"a": "ab", "b": "c"}) != stage._row_id({"a": "a", "b": "bc"})
@@ -113,7 +111,7 @@ async def test_a_key_the_pass_already_staged_is_skipped(engine) -> None:
             session, [_row("A", "first"), _row("A", "again")], [_row("A", "later")], actor="t"
         )
         assert written == 1
-        assert (await _ledger(session))["A"].product_name == "first"
+        assert (await _ledger(session))["A"].title == "first"
 
 
 @pytest.mark.asyncio
@@ -128,23 +126,23 @@ async def test_with_a_newest_column_the_latest_reading_stands(engine) -> None:
         written = await _replace(
             session,
             [
-                _row("A", "old", "20161023"),
-                _row("A", "new", "20231016"),
+                _row("A", "old", "2016-10-23"),
+                _row("A", "new", "2023-10-16"),
                 _row("A", "unstamped"),
-                _row("A", "older", "20191202"),
+                _row("A", "older", "2019-12-02"),
                 _row("B", "unstamped"),
-                _row("B", "stamped", "20200101"),
+                _row("B", "stamped", "2020-01-01"),
                 _row("C", "first"),
                 _row("C", "second"),
             ],
-            [_row("A", "late-older", "20200101"), _row("B", "late-unstamped")],
-            [_row("B", "late-newer", "20210101"), _row("C", "late-unstamped")],
+            [_row("A", "late-older", "2020-01-01"), _row("B", "late-unstamped")],
+            [_row("B", "late-newer", "2021-01-01"), _row("C", "late-unstamped")],
             actor="t",
             newest="source_updated_at",
         )
         assert written == 3
         ledger = await _ledger(session)
-        assert {name: row.product_name for name, row in ledger.items()} == {
+        assert {name: row.title for name, row in ledger.items()} == {
             "A": "new",
             "B": "late-newer",
             "C": "first",
@@ -158,13 +156,17 @@ async def test_a_table_scans_back_in_key_order_by_pages(engine) -> None:
         rows = [_row("C"), _row("A"), _row("E"), _row("B"), _row("D")]
         await _replace(session, rows, actor="pass")
         pages = [
-            [row["item_report_no"] for row in page]
-            async for page in scan_table(session, FoodLivestock, NATURAL_KEY, SYNCED_COLUMNS, 2)
+            [row["isbn"] for row in page]
+            async for page in scan_table(
+                session, LibraryLedgerTitle, NATURAL_KEY, SYNCED_COLUMNS, 2
+            )
         ]
         assert pages == [["A", "B"], ["C", "D"], ["E"]]
         assert [
             len(page)
-            async for page in scan_table(session, FoodLivestock, NATURAL_KEY, SYNCED_COLUMNS, 5)
+            async for page in scan_table(
+                session, LibraryLedgerTitle, NATURAL_KEY, SYNCED_COLUMNS, 5
+            )
         ] == [5]
 
 
@@ -175,7 +177,7 @@ async def test_a_pass_under_the_floor_leaves_the_ledger_untouched(engine) -> Non
         await _replace(session, [_row("A"), _row("B"), _row("C"), _row("D")], actor="t")
 
     async with _pinned(engine) as session:
-        stage = LedgerStage(session, FoodLivestock, NATURAL_KEY, SYNCED_COLUMNS)
+        stage = LedgerStage(session, LibraryLedgerTitle, NATURAL_KEY, SYNCED_COLUMNS)
         async with session.begin():
             await stage.create()
             await stage.add([_row("A")])
@@ -210,7 +212,7 @@ async def test_an_empty_pass_is_refused_even_into_an_empty_ledger(engine) -> Non
 async def test_create_starts_empty_whatever_the_connection_holds(engine) -> None:
     """A pass that died mid-way leaves its stage on the pooled connection."""
     async with _pinned(engine) as session:
-        stage = LedgerStage(session, FoodLivestock, NATURAL_KEY, SYNCED_COLUMNS)
+        stage = LedgerStage(session, LibraryLedgerTitle, NATURAL_KEY, SYNCED_COLUMNS)
         async with session.begin():
             await stage.create()
             await stage.add([_row("A"), _row("B")])

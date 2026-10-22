@@ -67,6 +67,7 @@ export const NAV_ICONS = {
   food_event: `${NAV_ICON_ROOT}/ic_event.svg`,
   food_raw_material: `${NAV_ICON_ROOT}/ic_food.svg`,
   food_business: `${NAV_ICON_ROOT}/ic_business.svg`,
+  library_title: `${NAV_ICON_ROOT}/ic_library.svg`,
 } as const
 
 /** The brand mark, drawn like a nav glyph so it inherits the primary colour. */

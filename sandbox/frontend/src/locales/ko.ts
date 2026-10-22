@@ -100,6 +100,7 @@ export const ko = {
     food_safety_record: '검사·조치 이력',
     food_raw_material: '원재료',
     food_business: '업소',
+    library_title: '서지',
     open_menu: '메뉴 열기',
     nav_collapse: '메뉴 접기',
     nav_expand: '메뉴 펼치기',
@@ -124,6 +125,7 @@ export const ko = {
       user: '사용자',
       batch: '배치',
       food: '식품',
+      library: '도서관',
     },
   },
   auth: {
@@ -399,6 +401,47 @@ export const ko = {
     },
     messages: {
       delete_confirm: '{{name}} 공급자를 삭제하면 되돌릴 수 없습니다.',
+    },
+  },
+  library: {
+    title: {
+      title: '서지',
+      description: '연합 목록의 서지와 소장·최근 대출 · 원장에서 매일 밤 파생 (읽기 전용)',
+      list_title: '서지 목록',
+      record_title: '서지',
+      detail_audit: '파생 {{derived}}',
+      held: '소장 {{copies}}권',
+      tabs: {
+        record: '서지 정보',
+        same_author: '같은 저자',
+      },
+      filter: {
+        title: '서명',
+        author: '저자',
+        publisher: '발행처',
+        isbn: 'ISBN',
+        subject_code: 'KDC 주제',
+        language_code: '언어',
+      },
+      table: {
+        isbn: 'ISBN',
+        title: '서명',
+        author: '저자',
+        publisher: '발행처',
+        subject_code: 'KDC 주제',
+        copy_count: '소장',
+        latest_period: '최근 대출월',
+        latest_loan_count: '최근 대출',
+      },
+      field: {
+        publisher: '발행처',
+        published_year: '발행연도',
+        language_code: '언어',
+        branch_count: '소장 지점 수',
+        available_count: '대출 가능 권수',
+        latest_reservation_count: '최근 예약 건수',
+      },
+      relation_caveat: '저자 문자열이 같다는 사실일 뿐, 같은 사람이라는 뜻은 아닙니다',
     },
   },
   food: {

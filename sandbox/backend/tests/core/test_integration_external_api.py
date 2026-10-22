@@ -440,7 +440,139 @@ def _seed_family(migration_path: Path) -> str:
     return head.split("_", 2)[2]
 
 
-def test_mfds_seed_migration_persists_executable_configuration() -> None:
+def test_seed_migration_persists_executable_configuration() -> None:
+    """Replay the live seeds, then assert the library union portal's configuration.
+
+    Scope is deliberate: this test describes **the configuration the app executes
+    today**, so it replays the newest live seed per owner and table (the shared
+    `_replay_newest_integration_seeds`, which is also what the paging standard
+    reads). Every operation of the portal is asserted the same way - one provider,
+    one key, a PAGE window the caller must state, a root at the page and one
+    element-relative row per published column, each with its description - because
+    the portal is the domain-neutral provider every generic test reads.
+    """
+    engine = sa.create_engine("sqlite://")
+    try:
+        with engine.begin() as connection:
+            Base.metadata.create_all(connection)
+            _replay_newest_integration_seeds(connection)
+
+            provider = (
+                connection.execute(
+                    sa.text(
+                        "SELECT p.code, p.base_url, p.transport, "
+                        "(SELECT count(*) FROM integration_secret WHERE provider_id = p.id) "
+                        "AS secret_count "
+                        "FROM integration_provider AS p WHERE p.code = 'library-union-portal'"
+                    )
+                )
+                .mappings()
+                .one()
+            )
+            secret = (
+                connection.execute(
+                    sa.text(
+                        "SELECT s.name, s.enabled FROM integration_secret AS s "
+                        "JOIN integration_provider AS p ON p.id = s.provider_id "
+                        "WHERE p.code = 'library-union-portal'"
+                    )
+                )
+                .mappings()
+                .one()
+            )
+            operations = (
+                connection.execute(
+                    sa.text(
+                        "SELECT o.code, o.path_template, o.response_root, o.page_size "
+                        "FROM integration_operation AS o "
+                        "JOIN integration_provider AS p ON p.id = o.provider_id "
+                        "WHERE p.code = 'library-union-portal' ORDER BY o.code"
+                    )
+                )
+                .mappings()
+                .all()
+            )
+            fields = (
+                connection.execute(
+                    sa.text(
+                        "SELECT o.code AS operation_code, f.direction, f.location, f.key, "
+                        "f.wire_path, f.value_source, f.value_type, f.required, f.sensitive, "
+                        "f.description, f.secret_id IS NULL AS no_secret "
+                        "FROM integration_field AS f "
+                        "JOIN integration_operation AS o ON o.id = f.operation_id "
+                        "JOIN integration_provider AS p ON p.id = o.provider_id "
+                        "WHERE p.code = 'library-union-portal' ORDER BY o.code, f.ordinal"
+                    )
+                )
+                .mappings()
+                .all()
+            )
+    finally:
+        engine.dispose()
+
+    assert dict(provider) == {
+        "code": "library-union-portal",
+        # Fictional on purpose (RFC 2606): nothing a test runs can reach it.
+        "base_url": "https://api.library-union.example",
+        "transport": "HTTP_JSON",
+        "secret_count": 1,
+    }
+    assert (secret["name"], secret["enabled"]) == ("service-key", 1)
+    assert [
+        (o["code"], o["path_template"], o["response_root"], o["page_size"]) for o in operations
+    ] == [
+        ("search-library-holding", "/openapi/v1/holdings", "/body/items", 500),
+        ("search-library-loan-stat", "/openapi/v1/loan-stats", "/body/items", 500),
+        ("search-library-title", "/openapi/v1/titles", "/body/items", 500),
+    ]
+    assert [field for field in fields if not field["description"]] == []
+    requests = {
+        code: [
+            (
+                f["key"],
+                f["location"],
+                f["value_source"],
+                f["required"],
+                f["sensitive"],
+                f["no_secret"],
+            )
+            for f in fields
+            if f["operation_code"] == code and f["direction"] == "REQUEST"
+        ]
+        for code in {f["operation_code"] for f in fields}
+    }
+    # The key travels as a sensitive SECRET row bound to the provider's one
+    # secret; the window is the caller's obligation with no default anywhere.
+    for code, rows in requests.items():
+        assert rows == [
+            ("service_key", "QUERY", "SECRET", 1, 1, 0),
+            ("page_no", "QUERY", "CALLER", 1, 0, 1),
+            ("num_of_rows", "QUERY", "CALLER", 1, 0, 1),
+            ("type", "QUERY", "LITERAL", 0, 0, 1),
+        ], code
+    body = {
+        code: {
+            f["key"]: (f["wire_path"], f["value_type"], f["required"])
+            for f in fields
+            if f["operation_code"] == code and f["location"] == "BODY"
+        }
+        for code in requests
+    }
+    # The natural key is the only required body row, and the counts are typed.
+    assert {code: sorted(k for k, v in rows.items() if v[2]) for code, rows in body.items()} == {
+        "search-library-holding": ["branch_code", "isbn"],
+        "search-library-loan-stat": ["isbn", "period"],
+        "search-library-title": ["isbn"],
+    }
+    assert body["search-library-holding"]["copy_count"] == ("/HOLD_CO", "INTEGER", 0)
+    assert body["search-library-loan-stat"]["loan_count"] == ("/LON_CO", "INTEGER", 0)
+    for rows in body.values():
+        for key, (wire_path, _, _) in rows.items():
+            assert re.fullmatch(r"/[A-Z][A-Z0-9_]*", wire_path), f"{key} points at {wire_path}"
+            assert re.fullmatch(r"[a-z][a-z0-9_]*", key), f"{key} is not snake case"
+
+
+def test_nutrition_seed_persists_its_field_sheet() -> None:
     """Replay the live seeds, then assert the nutrition provider's configuration.
 
     Scope is deliberate: this test describes **the configuration the app executes
@@ -720,6 +852,9 @@ def test_every_seeded_operation_owns_a_request_file() -> None:
         "search-food-health-functional-closure",
         "search-food-livestock-processing-closure",
         "search-food-meat-packaging-closure",
+        "search-library-title",
+        "search-library-holding",
+        "search-library-loan-stat",
     }
     for code, seed in seed_of.items():
         request_file = api_dir / f"integration.{code}.http"
