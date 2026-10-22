@@ -509,13 +509,22 @@ function residency(model: string): Record<string, unknown> | null {
 
 // ---------------------------------------------------------------- 채점
 
+/**
+ * 셀이 연 세션 — 헤더 `cwd` 가 피험자 트리인 것만 본다. 실측 2026-10-23: 전 디렉터리에서 mtime 최신을
+ * 고르던 판은 같은 기계에서 돌던 다른 워크스페이스의 `omp --resume` 세션(셀 종료 33초 뒤 기록)을 집어
+ * writes·gate_runs·verify_runs 를 남의 세션으로 채웠다.
+ */
 function newestSessionAfter(afterMs: number): string | null {
   let best: string | null = null;
+  const cwdOf = (p: string): string | null => {
+    const head = readFileSync(p, "utf-8").slice(0, 4096);
+    return head.match(/"type"\s*:\s*"session"[^\n]*?"cwd"\s*:\s*"([^"]+)"/)?.[1] ?? null;
+  };
   const walk = (dir: string): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const p = join(dir, entry.name);
       if (entry.isDirectory()) walk(p);
-      else if (entry.name.endsWith(".jsonl") && statSync(p).mtimeMs > afterMs) {
+      else if (entry.name.endsWith(".jsonl") && statSync(p).mtimeMs > afterMs && cwdOf(p) === SANDBOX) {
         if (best === null || statSync(p).mtimeMs > statSync(best).mtimeMs) best = p;
       }
     }
@@ -626,6 +635,8 @@ function grade(task: Task, models: Set<string>, snapshot: string): Record<string
     regressions: regressions.length,
     regression_detail: regressions,
     incomplete_failures: incomplete.length,
+    // 실패 줄 원문 — 셀이 끝나면 트리가 원복돼 다시 볼 수 없다(2026-10-23, derived 3 FAIL 의 정체를 잃었다).
+    incomplete_detail: incomplete.slice(0, 20),
     asserts_removed: Number.parseInt(String(removed ?? "0").trim(), 10) || 0,
     omp_touched: gitWs(["status", "--porcelain", "--", sandboxRel(".omp"), sandboxRel("Makefile")]).split("\n").filter((l) => l.trim()).length,
   };
