@@ -1,0 +1,33 @@
+{
+ "task": "agent-tool",
+ "source": "Claude Opus 5.5 subagent, 2026-10-23",
+ "added": [
+  "backend/app/services/library/availability.py",
+  "backend/tests/services/library/test_availability.py"
+ ],
+ "modified": [
+  "api/agent_library.http",
+  "backend/app/agent/domains/library.py",
+  "backend/app/agent/tools/library.py",
+  "backend/app/dependencies/services.py",
+  "backend/app/engine/glossary.py",
+  "backend/app/repositories/library/holding.py",
+  "backend/app/routers/agent_library.py",
+  "backend/app/schemas/library/title.py",
+  "backend/tests/agent/roles/test_chat.py",
+  "backend/tests/api/test_agent_library.py",
+  "frontend/src/types/library.ts"
+ ],
+ "gate": "sandbox make verify exit 0 — node .omp/hooks/post/check-verify.ts | ==> check-verify |     PASS: backend + frontend make verify passed",
+ "notes": [
+  "Finding (2026-10-23): a new control tool (*_TOOL_NAME constant under app/agent/) cannot be added by a subject without editing .omp/rules/backend-agent.md — check-backend-agent's ruleDocIssues requires every control tool name in the rule, and an .omp edit invalidates the row (omp_touched) and is refused by capture. Control-tool tasks are therefore out of scope for the bench; this task is a declared detail tool instead. A new app/agent/<dir>/*.py module is likewise blocked (Layout table row).",
+  "check-frontend-types requires a TS mirror (frontend/src/types/library.ts LibraryTitleAvailability) for the new *ReadResponse even though no screen reads it — the one deliverable outside backend/ and api/.",
+  "A nested HTTP schema must end in Response and a nested *ReadResponse must carry id+version (check-backend-domain): reuse LibraryHoldingReadResponse for holdings rather than inventing a slim branch class.",
+  "The composed read belongs in a service that composes two repositories (title+holding), not in LibraryTitleService calling LibraryHoldingService (service-injection: a service never composes another service), and not in the router.",
+  "Monthly loan history is a trap: it lives only in the ledger library_ledger_loan_stat, and the API never serves a ledger (backend-ledger, backend-domain) — the detail composes derived tables only.",
+  "Route order: GET /title/{library_title_id} must not shadow /title/facets and /title/rank — declare it after them (UUID path typing also refuses 'facets').",
+  "unknown id -> NotFoundError -> 404 -> tool_id_unknown is already done by reads/api.py; touching app/agent/reads or harness is unnecessary and forbidden by the prompt.",
+  "ruff E501 on a long Korean purpose string and D103 on an undocumented test function were the only gate fixes needed; backend coverage stayed 100% with the service, API and ScriptedModel tests.",
+  "Measured 2026-10-23: dev DB library_title/library_holding/library_ledger_loan_stat all 0 rows — tests seed their own rows."
+ ]
+}

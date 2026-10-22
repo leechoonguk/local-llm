@@ -55,7 +55,7 @@ export function run(root: string): Issue[] {
   // --- 1. 모든 과제가 greenfield ---
   // TASKS 블록 안의 과제 항목마다 shape 선언을 확인한다.
   const tasksBlock = /const TASKS: Record<string, Task> = \{([\s\S]*?)\n\};/.exec(runner)?.[1] ?? "";
-  // 과제 이름은 식별자이거나 따옴표 친 하이픈 이름이다(`"agent-entity": {`).
+  // 과제 이름은 식별자이거나 따옴표 친 하이픈 이름이다(`"agent-tool": {`).
   const taskNames = [...tasksBlock.matchAll(/^ {2}"?([a-z][a-z0-9_-]*)"?:\s*\{/gm)].map((m) => m[1]);
   const bodyOf = (name: string): string =>
     new RegExp(`^ {2}"?${name}"?:\\s*\\{([\\s\\S]*?)^ {2}\\},`, "m").exec(tasksBlock)?.[1] ?? "";

@@ -1,0 +1,327 @@
+diff --git a/sandbox/api/agent_library.http b/sandbox/api/agent_library.http
+index eb493a6..d9f2c42 100644
+--- a/sandbox/api/agent_library.http
++++ b/sandbox/api/agent_library.http
+@@ -1,7 +1,7 @@
+ ### Agent Library API — 챗 툴이 부르는 에이전트 API (읽기 전용; 조회 엔티티마다 목록·패싯·랭킹, 파생 테이블 사이의 엣지마다 이어진 행)
+ ### 전제: backend 서버 실행 중 (cd backend && make dev) + 시드 계정 적용 (`make db-init`)
+ ###           + 파생 잡이 한 번 이상 돈 뒤 (`derive_library_tables`, cron 또는 `POST /batch/{id}/run`)
+-### 순차 실행: 1번이 로그인하고, 2번 서지 목록의 첫 행 id 를 5번 엣지 블록이 읽는다. 파생 테이블은 바뀌지 않는다.
++### 순차 실행: 1번이 로그인하고, 2번 서지 목록의 첫 행 id 를 5번 엣지 블록과 13번 상세 블록이 읽는다. 파생 테이블은 바뀌지 않는다.
+ # 툴은 이 API 의 뷰다 (rule://backend-agent, Tools Are The Agent API): 챗의 한 툴 호출은 같은 프로세스의
+ # ASGI 로 여기의 GET 하나를 그 턴의 토큰으로 부른다. 화면이 쓰는 /library/* 와 같은 파생 테이블을 읽되
+ # 툴의 페이지(20)로 매기고 내보내기 창(5000)까지 한 요청에 읽는다.
+@@ -59,3 +59,11 @@ Authorization: Bearer {{login.response.body.access_token}}
+ 
+ ### 12. 소장 목록 — 401 (토큰 없음 — 에이전트 API 도 인증 뒤에 있다)
+ GET {{base}}/agent/library/holding/
++
++### 13. 서지의 대출 가능 현황 — 200 (2번 목록의 첫 행 — 서지 한 행에 소장 지점 전부(대출 가능 지점 먼저)·대출 가능 지점 수·대출할 수 없는 사본 수)
++GET {{base}}/agent/library/title/{{agentListTitle.response.body.items[0].id}}
++Authorization: Bearer {{login.response.body.access_token}}
++
++### 14. 서지의 대출 가능 현황 — 404 (없는 id)
++GET {{base}}/agent/library/title/{{missingId}}
++Authorization: Bearer {{login.response.body.access_token}}
+diff --git a/sandbox/backend/app/agent/domains/library.py b/sandbox/backend/app/agent/domains/library.py
+index 1a46999..f418382 100644
+--- a/sandbox/backend/app/agent/domains/library.py
++++ b/sandbox/backend/app/agent/domains/library.py
+@@ -34,7 +34,8 @@ def _claimed() -> dict[str, tuple[tuple[str, Any], ...]]:
+ 
+ #: The library the agent serves (rule://backend-agent, The Domain): two query
+ #: entities - the catalogue's titles and the branches' holdings - joined by one
+-#: edge, the seven tools over them, and the words a sentence claims by.
++#: edge, the seven tools over them and one title's lending state composed over
++#: both (`detail`), and the words a sentence claims by.
+ LIBRARY = Domain(
+     name="library",
+     entities=ENTITIES,
+diff --git a/sandbox/backend/app/agent/tools/library.py b/sandbox/backend/app/agent/tools/library.py
+index 8c8f633..fd9959e 100644
+--- a/sandbox/backend/app/agent/tools/library.py
++++ b/sandbox/backend/app/agent/tools/library.py
+@@ -18,6 +18,7 @@ from app.schemas.library.holding import (
+     LibraryHoldingReadResponse,
+ )
+ from app.schemas.library.title import (
++    LibraryTitleAvailabilityReadResponse,
+     LibraryTitleQueryFacets,
+     LibraryTitleQueryFilter,
+     LibraryTitleRankFilter,
+@@ -129,4 +130,18 @@ TOOLS: tuple[Tool, ...] = (
+         item_model=LibraryHoldingFacets,
+         paged=False,
+     ),
++    # --- detail: one object no row holds, handed to the model -----------
++    Tool(
++        name="library_get_title",
++        purpose=(
++            "한 서지의 대출 가능 현황 - 서지 한 행에 그 판을 가진 지점 전부"
++            "(대출 가능한 지점 먼저)와 지금 빌려줄 수 있는 지점 수·지금 대출할 수 없는 "
++            "사본 수를 한 객체로."
++        ),
++        kind="detail",
++        endpoint="GET /agent/library/title/{library_title_id}",
++        item_model=LibraryTitleAvailabilityReadResponse,
++        paged=False,
++        sources=(TITLE_ID,),
++    ),
+ )
+diff --git a/sandbox/backend/app/dependencies/services.py b/sandbox/backend/app/dependencies/services.py
+index 48b9c57..78bd4ad 100644
+--- a/sandbox/backend/app/dependencies/services.py
++++ b/sandbox/backend/app/dependencies/services.py
+@@ -20,6 +20,7 @@ from app.services.integration.call import IntegrationCallService
+ from app.services.integration.operation import IntegrationOperationService
+ from app.services.integration.provider import IntegrationProviderService
+ from app.services.integration.secret import IntegrationSecretService
++from app.services.library.availability import LibraryAvailabilityService
+ from app.services.library.holding import LibraryHoldingService
+ from app.services.library.relation import LibraryRelationService
+ from app.services.library.title import LibraryTitleService
+@@ -57,6 +58,10 @@ def get_library_relation_service(session: SessionDep) -> LibraryRelationService:
+     return LibraryRelationService(session)
+ 
+ 
++def get_library_availability_service(session: SessionDep) -> LibraryAvailabilityService:
++    return LibraryAvailabilityService(session)
++
++
+ def get_llm_service(session: SessionDep) -> LlmService:
+     return LlmService(session)
+ 
+@@ -123,6 +128,9 @@ UserServiceDep = Annotated[UserService, Depends(get_user_service)]
+ LibraryTitleServiceDep = Annotated[LibraryTitleService, Depends(get_library_title_service)]
+ LibraryHoldingServiceDep = Annotated[LibraryHoldingService, Depends(get_library_holding_service)]
+ LibraryRelationServiceDep = Annotated[LibraryRelationService, Depends(get_library_relation_service)]
++LibraryAvailabilityServiceDep = Annotated[
++    LibraryAvailabilityService, Depends(get_library_availability_service)
++]
+ LlmServiceDep = Annotated[LlmService, Depends(get_llm_service)]
+ ComponentServiceDep = Annotated[ComponentService, Depends(get_component_service)]
+ AgentConversationServiceDep = Annotated[
+diff --git a/sandbox/backend/app/engine/glossary.py b/sandbox/backend/app/engine/glossary.py
+index 7f6cec3..98c6c0b 100644
+--- a/sandbox/backend/app/engine/glossary.py
++++ b/sandbox/backend/app/engine/glossary.py
+@@ -60,6 +60,7 @@ LABELS: dict[str, str] = {
+     "arguments": "툴 인자",
+     "attempts": "시도 횟수",
+     "author": "저자",
++    "available_branch_count": "대출 가능 사본이 있는 지점 수",
+     "available_count": "대출 가능 사본 수",
+     "base_url": "기준 URL",
+     "body": "알림 본문",
+@@ -232,6 +233,7 @@ LABELS: dict[str, str] = {
+     "triggered_by": "실행한 사용자",
+     "turn_key": "챗 턴 키",
+     "types": "유형",
++    "unavailable_count": "지금 대출할 수 없는 사본 수 (사본 수 - 대출 가능 사본 수)",
+     "unread": "안 읽은 알림만 보기",
+     "updated_at": "수정일시",
+     "updated_by": "수정한 사용자",
+diff --git a/sandbox/backend/app/repositories/library/holding.py b/sandbox/backend/app/repositories/library/holding.py
+index 73ec95b..b754a06 100644
+--- a/sandbox/backend/app/repositories/library/holding.py
++++ b/sandbox/backend/app/repositories/library/holding.py
+@@ -62,3 +62,12 @@ class LibraryHoldingRepository:
+ 
+     async def facets(self) -> dict[str, list[str]]:
+         return await QUERY.facets(self.session)
++
++    async def list_by_isbn(self, isbn: str) -> Sequence[LibraryHolding]:
++        """Every branch's row of one edition - the branches with copies to lend first."""
++        result = await self.session.execute(
++            select(LibraryHolding)
++            .where(LibraryHolding.isbn == isbn)
++            .order_by(LibraryHolding.available_count.desc(), LibraryHolding.branch_code)
++        )
++        return result.scalars().all()
+diff --git a/sandbox/backend/app/routers/agent_library.py b/sandbox/backend/app/routers/agent_library.py
+index 02067fc..2289ba8 100644
+--- a/sandbox/backend/app/routers/agent_library.py
++++ b/sandbox/backend/app/routers/agent_library.py
+@@ -29,6 +29,7 @@ from app.dependencies.query import (
+     RankSortQuery,
+ )
+ from app.dependencies.services import (
++    LibraryAvailabilityServiceDep,
+     LibraryHoldingServiceDep,
+     LibraryRelationServiceDep,
+     LibraryTitleServiceDep,
+@@ -43,7 +44,11 @@ from app.engine.query import (
+ )
+ from app.engine.relations import Edge
+ from app.schemas.library.holding import LibraryHoldingFacets, LibraryHoldingReadResponse
+-from app.schemas.library.title import LibraryTitleQueryFacets, LibraryTitleReadResponse
++from app.schemas.library.title import (
++    LibraryTitleAvailabilityReadResponse,
++    LibraryTitleQueryFacets,
++    LibraryTitleReadResponse,
++)
+ from app.schemas.page import Page
+ 
+ 
+@@ -116,6 +121,15 @@ async def agent_rank_title(
+     )
+ 
+ 
++@router.get("/title/{library_title_id}")
++async def agent_get_title(
++    library_title_id: UUID,
++    library_availability_service: LibraryAvailabilityServiceDep,
++    current_user: CurrentUserDep,
++) -> LibraryTitleAvailabilityReadResponse:
++    return await library_availability_service.get_title_availability(library_title_id)
++
++
+ @router.get("/title/{library_title_id}/holdings")
+ async def agent_list_title_holdings(
+     library_title_id: UUID,
+diff --git a/sandbox/backend/app/schemas/library/title.py b/sandbox/backend/app/schemas/library/title.py
+index a33c648..24c7f8d 100644
+--- a/sandbox/backend/app/schemas/library/title.py
++++ b/sandbox/backend/app/schemas/library/title.py
+@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict
+ 
+ from app.engine.query import FACETS, Entity
+ from app.models.library.title import LibraryTitle
++from app.schemas.library.holding import LibraryHoldingReadResponse
+ 
+ 
+ # ============================================================
+@@ -91,6 +92,20 @@ class LibraryTitleDetailReadResponse(LibraryTitleReadResponse):
+     same_author: list[LibraryTitleReadResponse]
+ 
+ 
++class LibraryTitleAvailabilityReadResponse(LibraryTitleReadResponse):
++    """One edition's lending state in one object - the agent's `detail` read of a title.
++
++    The title row with every branch holding it (`holdings`, the branches with a
++    copy to lend first) and what neither row holds: how many branches can lend
++    it now (`available_branch_count`) and how many copies cannot be lent now
++    (`unavailable_count`, the copies less the lendable, never below zero).
++    """
++
++    available_branch_count: int
++    unavailable_count: int
++    holdings: list[LibraryHoldingReadResponse]
++
++
+ class LibraryTitleFilter(BaseModel):
+     """What a list may be narrowed by - the query parameters, as one object.
+ 
+diff --git a/sandbox/backend/tests/agent/roles/test_chat.py b/sandbox/backend/tests/agent/roles/test_chat.py
+index b9edc05..6b6fd84 100644
+--- a/sandbox/backend/tests/agent/roles/test_chat.py
++++ b/sandbox/backend/tests/agent/roles/test_chat.py
+@@ -45,7 +45,7 @@ from app.core.llm import LlmModels
+ from app.models.agent.run import AgentRun
+ from app.models.component import Component
+ from tests.agent.prompts import prompt_row
+-from tests.agent.rows import seed, title_row
++from tests.agent.rows import holding_row, seed, title_row
+ from tests.agent.scripted import SAID_TITLE, Reply, ScriptedModel, said
+ 
+ 
+@@ -257,6 +257,49 @@ async def test_a_tool_result_goes_to_the_screen_and_only_its_envelope_to_the_mod
+     assert settled.spec["state"]["r1"]["data"]["items"][0]["title"] == "우리책"
+ 
+ 
++@pytest.mark.asyncio
++async def test_a_title_detail_reaches_the_model_and_an_unknown_id_is_named(
++    factory, agent_api, asker_token
++) -> None:
++    """`library_get_title` is offered by name, and its one object is handed to the model.
++
++    A detail is no entity's own read, so `query_entity` never stands for it: the
++    model calls it with a row's id and reads the values - the branches and the
++    two counts - in the answer itself, nothing bound. An id no row has is
++    refused as `tool_id_unknown`, never a blank success.
++    """
++    title, _ = await seed(
++        factory,
++        title_row(title="우리책", copy_count=3, available_count=1),
++        holding_row(available_count=1),
++    )
++    model = ScriptedModel(
++        replies=[
++            Reply(
++                calls=[
++                    ("library_get_title", {"library_title_id": str(title.id)}),
++                    ("library_get_title", {"library_title_id": str(uuid4())}),
++                ]
++            ),
++            Reply(calls=[("show_screen", said("대출 현황을 확인했습니다."))]),
++        ]
++    )
++
++    await _turn(factory, agent_api, asker_token, model, ToolStore(None))
++
++    assert all("library_get_title" in offer for offer in model.offers)
++    found, missing = [json.loads(m.text) for m in model.seen[1] if isinstance(m, ToolMessage)]
++    assert (found["status"], found["tool"]) == ("ok", "library_get_title")
++    [item] = found["result"]["items"]
++    assert (item["title"], item["available_branch_count"], item["unavailable_count"]) == (
++        "우리책",
++        1,
++        2,
++    )
++    assert [row["branch_name"] for row in item["holdings"]] == ["중앙도서관"]
++    assert (missing["status"], missing["error"]["code"]) == ("error", "tool_id_unknown")
++
++
+ @pytest.mark.asyncio
+ async def test_the_screen_is_a_typed_tool_call_streamed_as_it_lands(
+     factory, agent_api, asker_token
+diff --git a/sandbox/backend/tests/api/test_agent_library.py b/sandbox/backend/tests/api/test_agent_library.py
+index ac7da64..78c5f1a 100644
+--- a/sandbox/backend/tests/api/test_agent_library.py
++++ b/sandbox/backend/tests/api/test_agent_library.py
+@@ -179,3 +179,23 @@ async def test_holdings_list_and_the_edge_from_one_title(
+     assert [row["branch_name"] for row in shelved["items"]] == ["중앙도서관"]
+     missing = client.get(f"/api/v1/agent/library/title/{uuid4()}/holdings", headers=auth_headers)
+     assert missing.status_code == 404
++
++
++@pytest.mark.asyncio
++async def test_one_title_reads_with_its_lending_state(
++    client: TestClient, auth_headers: dict[str, str]
++) -> None:
++    """The title detail is one object: the row, its branches lendable first, and two counts."""
++    await _shelf()
++
++    titles = client.get(f"{BASE}/title/", headers=auth_headers).json()["items"]
++    first = next(row for row in titles if row["isbn"] == "9788900000001")
++    detail = client.get(f"{BASE}/title/{first['id']}", headers=auth_headers)
++    assert detail.status_code == 200
++    body = detail.json()
++    assert (body["id"], body["title"]) == (first["id"], "한국사 이야기")
++    assert [row["branch_name"] for row in body["holdings"]] == ["중앙도서관", "동부분관"]
++    assert (body["available_branch_count"], body["unavailable_count"]) == (1, 1)
++    missing = client.get(f"{BASE}/title/{uuid4()}", headers=auth_headers)
++    assert missing.status_code == 404
++    assert client.get(f"{BASE}/title/{first['id']}").status_code == 401
+diff --git a/sandbox/frontend/src/types/library.ts b/sandbox/frontend/src/types/library.ts
+index fcf8dfd..6f5274d 100644
+--- a/sandbox/frontend/src/types/library.ts
++++ b/sandbox/frontend/src/types/library.ts
+@@ -49,6 +49,17 @@ export interface LibraryHolding extends AuditedResource {
+   available_count: number
+ }
+ 
++/**
++ * One edition's lending state - the agent API's title detail: the row, every
++ * branch holding it (lendable first), and the two counts no single row holds.
++ * No screen reads it; the chat's tool does.
++ */
++export interface LibraryTitleAvailability extends LibraryTitle {
++  available_branch_count: number
++  unavailable_count: number
++  holdings: LibraryHolding[]
++}
++
+ export type LibraryTitleListParams = PageParams & LibraryTitleFilterParams
+ 
+ /** The subject and language selects' options: the table's own distinct values. */

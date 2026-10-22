@@ -75,7 +75,7 @@ const TASKS: Record<string, Task> = {
     reference: "derived",
     absent: ["backend/app/models/library/title_shortage.py", "backend/app/services/library/title_shortage.py"],
     expect: 23, // 실측(2026-10-23 레퍼런스, reference/derived.manifest.json): 신규 6 + 수정 17
-    capS: 5400, // 2026-10-23 레퍼런스: 파생 표에 조회 엔티티 층(23 산출물, agent-entity 와 같은 밀도)이 붙어 90분. 첫 캠페인에서 재보정한다
+    capS: 5400, // 2026-10-23 레퍼런스: 파생 표에 조회 엔티티 층(23 산출물)이 붙어 90분. 첫 캠페인에서 재보정한다
     prompt: (spec) => `Add the \`library_title_shortage\` derived table to this repository — it is not there yet.
 
 1. Read the ledger skill first: .omp/skills/ledger/SKILL.md — its "Derived tables" section, and rule://backend-ledger.
@@ -235,34 +235,38 @@ that ledger and a hand-edited contract table to this repository — none of it i
     // v1.1(2026-08-28): seed_api_actor 기대를 스펙에 명시 — v1.5 에서 철회(테스트가 자동 탐지로 바뀜).
   },
 
-  "agent-entity": {
+  "agent-tool": {
     shape: "greenfield",
-    spec: "agent-entity_spec.md",
-    reference: "agent-entity",
-    absent: ["backend/app/models/library/loan_stat.py", "backend/app/schemas/library/loan_stat.py"],
-    expect: 20, // 계획(2026-10-23): 신규 6 + 수정 14 — 엔티티는 파생 테이블의 계약이라 library_loan_stat 파생부터 선다. 캡처로 확정
-    capS: 5400, // 추정: 20 산출물, 파생(derived 60분 밀도) + 엔티티 배선 — 90분. 첫 캠페인에서 재보정한다
-    prompt: (spec) => `Make the monthly loan statistics a query entity of the chat agent — \`loan_stat\`, beside \`title\` and
-\`holding\` — with its agent API routes and its tools. It is not there yet.
+    spec: "agent-tool_spec.md",
+    reference: "agent-tool",
+    absent: ["backend/app/services/library/availability.py", "backend/tests/services/library/test_availability.py"],
+    expect: 13, // 실측(2026-10-23 레퍼런스, reference/agent-tool.manifest.json): 신규 2 + 수정 11
+    capS: 3600, // 추정: 13 산출물, 엔티티 층 없음(derived 의 절반 밀도) — 60분. 첫 캠페인에서 재보정한다
+    prompt: (spec) => `Add the chat agent's first \`detail\` tool, \`library_get_title\`: one title's lending state in one object
+the model reads directly — the title row, every branch holding it (lendable first), and two counts no single
+row holds. It is not there yet.
 
-1. Read the agent rule first: .omp/rules/backend-agent.md — "The Domain", "Tool Contract" and
-   "Tools Are The Agent API". A query entity is the query contract of a derived table, so read the
-   "Derived tables" section of .omp/skills/ledger/SKILL.md too.
-2. Read ${spec} — that is the requirement; the table, the entity's name, its conditions and the tool names
-   are fixed there.
-3. The sibling in every layer is \`holding\`: backend/app/models/library/holding.py,
-   backend/app/schemas/library/holding.py (its ENTITY and its four classes),
-   backend/app/repositories/library/holding.py, backend/app/services/library/holding.py (\`rebuild_holding\`
-   and the entity reads), its Derivation in backend/app/batch/derive_library_tables.py, its line in
-   backend/app/schemas/library/query.py, backend/app/dependencies/entity.py and
-   backend/app/services/library/relation.py, its three routes in backend/app/routers/agent_library.py,
-   its three tools in backend/app/agent/tools/library.py, its blocks in api/agent_library.http, and its tests
-   (backend/tests/services/library/test_holding.py, backend/tests/api/test_agent_library.py).
+1. Read the agent rule first: .omp/rules/backend-agent.md — "Tool Contract", "Tool Kinds" (the \`detail\` row),
+   "Tools Are The Agent API" and "Adding A New Tool". This is a declared tool over an agent API route, not a
+   control tool and not a query entity.
+2. Read ${spec} — that is the requirement; the tool, route, schema, service and field names and what the two
+   counts compute are fixed there.
+3. The siblings: the title row and its screen detail in backend/app/schemas/library/title.py
+   (\`LibraryTitleReadResponse\`, \`LibraryTitleDetailReadResponse\`), the holding row in
+   backend/app/schemas/library/holding.py, the two repositories backend/app/repositories/library/title.py and
+   backend/app/repositories/library/holding.py, a service that is no table's own in
+   backend/app/services/library/relation.py, the service dependencies in backend/app/dependencies/services.py,
+   the agent routes in backend/app/routers/agent_library.py (\`/title/{library_title_id}/holdings\` is the edge
+   beside the route you add), the declared tools and the \`TITLE_ID\` value source in
+   backend/app/agent/tools/library.py, the glossary backend/app/engine/glossary.py, the request file
+   api/agent_library.http, the type mirror frontend/src/types/library.ts, and the tests
+   backend/tests/services/library/test_title.py, backend/tests/api/test_agent_library.py and
+   backend/tests/agent/roles/test_chat.py (a chat turn on a ScriptedModel, backend/tests/agent/scripted.py).
    backend/tests/agent/tools/test_library.py already runs over every declared tool — do not add a copy of it.
-4. Do not touch the agent harness (backend/app/agent/harness/, backend/app/agent/reads/): an entity is a
-   declaration, and the catalog, the routes check and the tool tests are generated from it.
+4. Do not touch the agent harness (backend/app/agent/harness/, backend/app/agent/reads/) and do not add a module
+   under backend/app/agent/: a declared tool is offered by name and its unknown id is already refused.
 5. ${FINISH}
-   \`make check-backend-agent\` is the check that holds the tools to the routes.`,
+   \`make check-backend-agent\` is the check that holds the tool to its route.`,
   },
 
   "agent-role": {
