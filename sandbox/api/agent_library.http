@@ -1,0 +1,61 @@
+### Agent Library API — 챗 툴이 부르는 에이전트 API (읽기 전용; 조회 엔티티마다 목록·패싯·랭킹, 파생 테이블 사이의 엣지마다 이어진 행)
+### 전제: backend 서버 실행 중 (cd backend && make dev) + 시드 계정 적용 (`make db-init`)
+###           + 파생 잡이 한 번 이상 돈 뒤 (`derive_library_tables`, cron 또는 `POST /batch/{id}/run`)
+### 순차 실행: 1번이 로그인하고, 2번 서지 목록의 첫 행 id 를 5번 엣지 블록이 읽는다. 파생 테이블은 바뀌지 않는다.
+# 툴은 이 API 의 뷰다 (rule://backend-agent, Tools Are The Agent API): 챗의 한 툴 호출은 같은 프로세스의
+# ASGI 로 여기의 GET 하나를 그 턴의 토큰으로 부른다. 화면이 쓰는 /library/* 와 같은 파생 테이블을 읽되
+# 툴의 페이지(20)로 매기고 내보내기 창(5000)까지 한 요청에 읽는다.
+@base = {{$dotenv API_ORIGIN}}/api/v1
+# 존재하지 않는 id — 404 경로 검증용
+@missingId = 00000000-0000-0000-0000-000000000000
+
+### 1. 로그인 — 200 (공용 계정으로 인증 — access_token이 이후 블록에 주입된다)
+# @name login
+POST {{base}}/auth/login
+Content-Type: application/x-www-form-urlencoded
+
+username=api-actor&password=api-actor-secret
+
+### 2. 서지 목록 — 200 (items + total; 툴의 기본 페이지 20, limit 상한은 내보내기 창 5000)
+# @name agentListTitle
+GET {{base}}/agent/library/title/?offset=0&limit=5
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 3. 서지 패싯 — 200 (주제 분류·언어·발행연도 — 행이 실제로 가진 값)
+GET {{base}}/agent/library/title/facets
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 4. 서지 랭킹 — 200 (group_by=subject_code; items·total·row_total, 연도 조건이 없으면 years 에 접은 연도 범위)
+GET {{base}}/agent/library/title/rank?group_by=subject_code&offset=0&limit=5
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 5. 서지의 소장 지점 — 200 (2번 목록의 첫 행에서 holdings 엣지 — 그 판을 가진 지점마다 한 행)
+GET {{base}}/agent/library/title/{{agentListTitle.response.body.items[0].id}}/holdings?offset=0&limit=5
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 6. 서지의 소장 지점 — 404 (없는 id)
+GET {{base}}/agent/library/title/{{missingId}}/holdings
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 7. 서지 목록 조건 — 200 (where 는 숫자·연도 열의 비교 — 대출 가능 사본이 있는 서지, 최근 대출 수 내림차순)
+GET {{base}}/agent/library/title/?where=available_count>=1&sort=latest_loan_count&order=desc&limit=5
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 8. 서지 목록 조건 — 422 (where 는 숫자·연도 열만 — 글자 열 title 은 거부한다)
+GET {{base}}/agent/library/title/?where=title>=1
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 9. 소장 목록 — 200 (items + total; ISBN·지점순)
+GET {{base}}/agent/library/holding/?offset=0&limit=5
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 10. 소장 패싯 — 200 (지점 코드·지점명 — 행이 실제로 가진 값)
+GET {{base}}/agent/library/holding/facets
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 11. 소장 랭킹 — 200 (지점별 사본 수 합 — measure=copy_count, aggregate 기본 sum)
+GET {{base}}/agent/library/holding/rank?group_by=branch_name&measure=copy_count&sort=value&order=desc
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 12. 소장 목록 — 401 (토큰 없음 — 에이전트 API 도 인증 뒤에 있다)
+GET {{base}}/agent/library/holding/

@@ -4,11 +4,16 @@
 
 from typing import Annotated, Literal
 
-from fastapi import Query
+from fastapi import Depends, Query
 
+from app.engine.query import EXPORT_WINDOW, as_dependency, rank_sort_literal
 from app.schemas.food.business import BusinessStatus
 from app.schemas.food.item_report import JudgmentCode, RecordKind, ReportKind
 from app.schemas.food.raw_material import UseFlag
+from app.schemas.library.holding import ENTITY as HOLDING
+from app.schemas.library.holding import LibraryHoldingQueryFilter, LibraryHoldingRankFilter
+from app.schemas.library.title import ENTITY as TITLE
+from app.schemas.library.title import LibraryTitleQueryFilter, LibraryTitleRankFilter
 
 
 # Pagination query params — Annotated aliases so routers never use inline
@@ -33,6 +38,9 @@ TEXT_FILTER_MAX_LENGTH = 255
 
 OffsetQuery = Annotated[int, Query(ge=0)]
 LimitQuery = Annotated[int, Query(ge=1, le=100)]
+#: The agent API's page: a tool binds at most a short page, and the Excel export
+#: reads the same route a window at a time - its window is the cap.
+AgentLimitQuery = Annotated[int, Query(ge=1, le=EXPORT_WINDOW)]
 
 #: A contains-filter on one text column, named after the column it filters
 #: (`username=ali`). One alias serves every such parameter: the shape is the
@@ -91,6 +99,18 @@ OrderQuery = Annotated[Literal["asc", "desc"], Query()]
 #: `sort` parameter open to any string would be one `getattr` away from a
 #: 500, and the grid's header is the only caller. `None` is the endpoint's
 #: own default order, the one it paged by before sorting existed.
+AgentChatConversationSortQuery = Annotated[
+    Literal["title", "created_at", "updated_at"] | None, Query()
+]
+AgentSortQuery = Annotated[
+    Literal["code", "title", "active", "created_at", "updated_at"] | None, Query()
+]
+ComponentSortQuery = Annotated[
+    Literal["code", "kind", "accepts", "enabled", "created_at"] | None, Query()
+]
+LlmSortQuery = Annotated[
+    Literal["code", "model", "base_url", "active", "created_at"] | None, Query()
+]
 UserSortQuery = Annotated[Literal["username", "email", "created_at"] | None, Query()]
 BatchSortQuery = Annotated[Literal["code", "cron", "enabled", "created_at"] | None, Query()]
 IntegrationSortQuery = Annotated[
@@ -191,3 +211,24 @@ LibraryTitleSortQuery = Annotated[
     | None,
     Query(),
 ]
+
+# --- Query entities (rule://backend-agent) ----------------------------------
+# An entity's filter is one object of query parameters, generated from its
+# declaration and read one parameter per field (`as_dependency`); its sort is
+# the entity's own columns; a ranking sorts by the three fields every ranking
+# row carries.
+RankSortQuery = Annotated[rank_sort_literal() | None, Query()]
+LibraryTitleQueryDep = Annotated[
+    LibraryTitleQueryFilter, Depends(as_dependency(LibraryTitleQueryFilter))
+]
+LibraryTitleRankQueryDep = Annotated[
+    LibraryTitleRankFilter, Depends(as_dependency(LibraryTitleRankFilter))
+]
+LibraryTitleQuerySortQuery = Annotated[TITLE.sort_literal() | None, Query()]
+LibraryHoldingQueryDep = Annotated[
+    LibraryHoldingQueryFilter, Depends(as_dependency(LibraryHoldingQueryFilter))
+]
+LibraryHoldingRankQueryDep = Annotated[
+    LibraryHoldingRankFilter, Depends(as_dependency(LibraryHoldingRankFilter))
+]
+LibraryHoldingSortQuery = Annotated[HOLDING.sort_literal() | None, Query()]

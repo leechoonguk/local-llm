@@ -4,20 +4,26 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from uuid import UUID
 
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import NotFoundError
 from app.core.ledger import LedgerStage, scan_table, synced_columns
+from app.engine.query import RankRow
 from app.models.library import title as model
 from app.models.library.ledger_holding import LibraryLedgerHolding
 from app.models.library.ledger_loan_stat import LibraryLedgerLoanStat
 from app.models.library.ledger_title import LibraryLedgerTitle
 from app.models.library.title import LibraryTitle
 from app.repositories.library.title import LibraryTitleRepository
-from app.schemas.library.title import LibraryTitleFacets, LibraryTitleFilter
+from app.schemas.library.title import (
+    LibraryTitleFacets,
+    LibraryTitleFilter,
+    LibraryTitleQueryFacets,
+)
 
 
 # ============================================================
@@ -79,6 +85,38 @@ class LibraryTitleService:
 
     async def count_titles(self, filters: LibraryTitleFilter | None = None) -> int:
         return await self.title_repository.count(filters)
+
+    async def list_title_rows(
+        self,
+        offset: int = 0,
+        limit: int = 100,
+        filters: BaseModel | None = None,
+        sort: str | None = None,
+        order: str = "asc",
+    ) -> Sequence[LibraryTitle]:
+        """One page of titles under the entity's narrowing - as the agent API reads it."""
+        return await self.title_repository.list_rows(offset, limit, filters, sort, order)
+
+    async def count_title_rows(self, filters: BaseModel | None = None) -> int:
+        return await self.title_repository.count_rows(filters)
+
+    async def list_title_groups(
+        self,
+        offset: int,
+        limit: int,
+        filters: BaseModel,
+        sort: str | None = None,
+        order: str = "asc",
+    ) -> list[RankRow]:
+        """One page of the narrowing folded per value of `group_by` - a ranking's rows."""
+        return await self.title_repository.list_groups(filters, offset, limit, sort, order)
+
+    async def count_title_groups(self, filters: BaseModel) -> int:
+        return await self.title_repository.count_groups(filters)
+
+    async def list_title_query_facets(self) -> LibraryTitleQueryFacets:
+        """The values each select of the agent's title read offers - read off the rows now."""
+        return LibraryTitleQueryFacets(**await self.title_repository.facets())
 
     async def list_title_facets(self) -> LibraryTitleFacets:
         """The values the subject and language selects offer: the table's own, read now."""

@@ -9,10 +9,16 @@ from sqlalchemy.types import JSON
 
 from alembic import context
 from app.core.settings import settings
+from app.models.agent.conversation import AgentConversation  # noqa: F401 — on metadata
+from app.models.agent.message import AgentMessage  # noqa: F401 — on metadata
+from app.models.agent.prompt import AgentPrompt  # noqa: F401 — on metadata
+from app.models.agent.run import AgentRun  # noqa: F401 — on metadata
+from app.models.agent.step import AgentStep  # noqa: F401 — on metadata
 from app.models.base import Base
 from app.models.batch.run import BatchRun  # noqa: F401 — on metadata
 from app.models.batch.schedule import BatchSchedule  # noqa: F401 — on metadata
 from app.models.batch.step import BatchStep  # noqa: F401 — on metadata
+from app.models.component import Component  # noqa: F401 — on metadata
 from app.models.food.barcode import FoodBarcode  # noqa: F401 — on metadata
 from app.models.food.business import FoodBusiness  # noqa: F401 — on metadata
 from app.models.food.common_standard_exclusion import (  # noqa: F401 — on metadata
@@ -129,10 +135,12 @@ from app.models.integration.field import IntegrationField  # noqa: F401 — on m
 from app.models.integration.operation import IntegrationOperation  # noqa: F401 — on metadata
 from app.models.integration.provider import Integration  # noqa: F401 — on metadata
 from app.models.integration.secret import IntegrationSecret  # noqa: F401 — on metadata
+from app.models.library.holding import LibraryHolding  # noqa: F401 — on metadata
 from app.models.library.ledger_holding import LibraryLedgerHolding  # noqa: F401 — on metadata
 from app.models.library.ledger_loan_stat import LibraryLedgerLoanStat  # noqa: F401 — on metadata
 from app.models.library.ledger_title import LibraryLedgerTitle  # noqa: F401 — on metadata
 from app.models.library.title import LibraryTitle  # noqa: F401 — on metadata
+from app.models.llm import Llm  # noqa: F401 — on metadata
 from app.models.refresh import Refresh  # noqa: F401 — on metadata
 from app.models.user import User  # noqa: F401 — on metadata
 

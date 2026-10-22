@@ -11,6 +11,7 @@ from collections.abc import AsyncIterator
 
 import pytest
 from fastapi.testclient import TestClient
+from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -20,12 +21,20 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.pool import StaticPool
 
+from app.agent.reads.api import AgentApi
+from app.core.security import create_access_token
 from app.core.settings import Settings, settings
 from app.main import app
+from app.models.agent.conversation import AgentConversation  # noqa: F401 — on metadata
+from app.models.agent.message import AgentMessage  # noqa: F401 — on metadata
+from app.models.agent.prompt import AgentPrompt  # noqa: F401 — on metadata
+from app.models.agent.run import AgentRun  # noqa: F401 — on metadata
+from app.models.agent.step import AgentStep  # noqa: F401 — on metadata
 from app.models.base import Base
 from app.models.batch.run import BatchRun  # noqa: F401 — on metadata
 from app.models.batch.schedule import BatchSchedule  # noqa: F401 — on metadata
 from app.models.batch.step import BatchStep  # noqa: F401 — on metadata
+from app.models.component import Component  # noqa: F401 — on metadata
 from app.models.food.barcode import FoodBarcode  # noqa: F401 — on metadata
 from app.models.food.business import FoodBusiness  # noqa: F401 — on metadata
 from app.models.food.common_standard_exclusion import (
@@ -142,10 +151,12 @@ from app.models.integration.field import IntegrationField  # noqa: F401 — on m
 from app.models.integration.operation import IntegrationOperation  # noqa: F401 — on metadata
 from app.models.integration.provider import Integration  # noqa: F401 — on metadata
 from app.models.integration.secret import IntegrationSecret  # noqa: F401 — on metadata
+from app.models.library.holding import LibraryHolding  # noqa: F401 — on metadata
 from app.models.library.ledger_holding import LibraryLedgerHolding  # noqa: F401 — on metadata
 from app.models.library.ledger_loan_stat import LibraryLedgerLoanStat  # noqa: F401 — on metadata
 from app.models.library.ledger_title import LibraryLedgerTitle  # noqa: F401 — on metadata
 from app.models.library.title import LibraryTitle  # noqa: F401 — on metadata
+from app.models.llm import Llm  # noqa: F401 — on metadata
 from app.models.refresh import Refresh  # noqa: F401 — on metadata
 from app.models.user import User  # noqa: F401 — on metadata
 
@@ -194,6 +205,7 @@ async def client() -> AsyncIterator[TestClient]:
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
+    with_postgresql_functions(engine)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
@@ -203,6 +215,9 @@ async def client() -> AsyncIterator[TestClient]:
     )
 
     with TestClient(app) as c:
+        # The lifespan opens no checkpointer in tests: the chat's threads live
+        # in this client's own process memory.
+        app.state.agent_checkpointer = InMemorySaver()
         yield c
 
     deps_core.async_session_factory = async_sessionmaker(  # reset for other fixtures
@@ -263,3 +278,32 @@ def _regexp_replace(text: str | None, pattern: str, replacement: str, _flags: st
 def factory(engine):
     """Session factory bound to the in-memory engine."""
     return async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+
+
+@pytest.fixture()
+async def agent_api(factory) -> AsyncIterator[AgentApi]:
+    """The agent API over the test engine - what a tool call under `factory`'s rows reaches.
+
+    The app's session dependency is pointed at `factory` for the test, as
+    `client` points it at its own engine, so a route the tool calls reads the
+    rows the test seeded.
+    """
+    from app.dependencies import core as deps_core
+
+    previous = deps_core.async_session_factory
+    deps_core.async_session_factory = factory
+    api = AgentApi(app)
+    yield api
+    await api.aclose()
+    deps_core.async_session_factory = previous
+
+
+@pytest.fixture()
+async def asker_token(factory) -> str:
+    """A bearer of a user the test engine holds - the token a turn hands its tools."""
+    async with factory() as session:
+        # Never logged in: the token is minted, as a report's is (`AgentRunner`).
+        user = User(username="asker", email="asker@example.com", hashed_password="unused")
+        session.add(user)
+        await session.commit()
+        return create_access_token(str(user.id))

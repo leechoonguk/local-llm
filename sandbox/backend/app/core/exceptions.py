@@ -2,7 +2,9 @@
 # Imports
 # ============================================================
 
+from collections.abc import Mapping
 from datetime import datetime
+from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import FastAPI, Request
@@ -30,6 +32,55 @@ CONFLICT_CODE = "conflict"
 # A caller sent a value of the wrong shape; the narrower causes name themselves.
 INTEGRATION_INPUT_INVALID_CODE = "integration_input_invalid"
 
+# Why the json-render catalog refused a component or its props. Each is a
+# different fix for the operator: a template naming a type nothing renders, a
+# primitive whose props the frontend registry owns, a template that is no spec,
+# props that do not fit the component's own schema.
+COMPONENT_UNKNOWN_TYPE_CODE = "component_unknown_type"
+COMPONENT_PRIMITIVE_LOCKED_CODE = "component_primitive_locked"
+COMPONENT_PROPS_INVALID_CODE = "component_props_invalid"
+# A description that names a data tool: it speaks of a kind ("a rank tool's
+# rows"); the prompt lists the tools of each kind from their declarations.
+COMPONENT_TOOL_NAMED_CODE = "component_tool_named"
+
+# Why a query entity refused a read (rule://backend-query): a `where` naming a
+# column that is no number of the entity, or a declaration a repository left
+# unbound - the second is raised at import, before any request.
+QUERY_WHERE_INVALID_CODE = "query_where_invalid"
+QUERY_BINDING_MISSING_CODE = "query_binding_missing"
+# Why a table's whole could not be exported: its request names no list tool, or
+# arguments that tool refuses - a request edited or stored before a rename.
+QUERY_EXPORT_TOOL_UNKNOWN_CODE = "query_export_tool_unknown"
+QUERY_EXPORT_ARGUMENTS_INVALID_CODE = "query_export_arguments_invalid"
+# Why an agent's written rules were refused: a tool nothing declares, a `$state`
+# path a bound result does not hold, a chart key no item model has - three
+# different words to fix in the rules.
+AGENT_PROMPT_UNKNOWN_TOOL_CODE = "agent_prompt_unknown_tool"
+AGENT_PROMPT_STATE_PATH_CODE = "agent_prompt_state_path"
+AGENT_PROMPT_CHART_KEY_CODE = "agent_prompt_chart_key"
+# Rules that name a declared data tool - a second list of names that goes
+# stale on the next tool; the generated "툴 종류" section is the one list.
+AGENT_PROMPT_TOOL_NAMED_CODE = "agent_prompt_tool_named"
+# Rules that name a catalog component - how a component is used is its own
+# row's `description`, the one place an operator edits it; a rule that repeats
+# it goes stale when the row changes.
+AGENT_PROMPT_COMPONENT_NAMED_CODE = "agent_prompt_component_named"
+
+# What a dependency being down answers - the 503 body, a chat's `error` event
+# and a failed report's ending alike, so a client maps one failure to one
+# sentence however it arrived.
+SERVICE_UNAVAILABLE_CODE = "service_unavailable"
+
+# What a chat turn under another reader's conversation id - or a turn id the
+# runner no longer holds - answers in its stream: the 404 body's code, said
+# inside the stream because the status line is long gone.
+NOT_FOUND_CODE = "not_found"
+
+# A chat turn that ended without its answer tool accepting an answer - the
+# model ran out of calls fixing its screen, or never answered at all. Not
+# `service_unavailable`: the chat is up, and asking again usually answers.
+AGENT_ANSWER_MISSING_CODE = "agent_answer_missing"
+
 
 # ============================================================
 # Classes
@@ -42,7 +93,7 @@ class NotFoundError(Exception):
     Handled by setup_exception_handler — no need for HTTPException in routers.
     """
 
-    def __init__(self, resource_id: UUID) -> None:
+    def __init__(self, resource_id: UUID | str) -> None:
         super().__init__("Resource not found")
         self.resource_id = resource_id
 
@@ -95,6 +146,64 @@ class IntegrationInputError(Exception):
         self.code = code
 
 
+class LlmConfigurationError(Exception):
+    """Raised when an `llm` row would break the registration standard.
+
+    422, like `IntegrationConfigurationError`: nothing is down - the row as
+    written is not one the chat may use (a code not derived from its model, a
+    hosted model switched on without its key). `code` is the contract the form
+    puts on the field that owns it; `detail` stays English for the log.
+    """
+
+    def __init__(self, detail: str, code: str) -> None:
+        super().__init__(detail)
+        self.detail = detail
+        self.code = code
+
+
+class ComponentError(Exception):
+    """Raised when a json-render catalog entry, or the props given to one, does not hold.
+
+    422, like `IntegrationInputError`: nothing conflicts and nothing is down -
+    the request described a component the renderer could not draw. `code` names
+    which of the causes it was (`COMPONENT_*_CODE`).
+    """
+
+    def __init__(self, detail: str, code: str) -> None:
+        super().__init__(detail)
+        self.detail = detail
+        self.code = code
+
+
+class QueryError(Exception):
+    """Raised when a query entity cannot answer as asked, or was declared without a binding.
+
+    422, like `IntegrationInputError`: a `where` naming no number column is the
+    caller's to fix. A missing binding is raised when the repository is
+    imported, so it never reaches a request; it carries the same shape so one
+    handler serves the class.
+    """
+
+    def __init__(self, detail: str, code: str) -> None:
+        super().__init__(detail)
+        self.detail = detail
+        self.code = code
+
+
+class AgentPromptError(Exception):
+    """Raised when an agent prompt's written rules name what nothing declares.
+
+    422, like `ComponentError`: the request described instructions the agent
+    could not follow - a tool nothing answers, a binding that reads nothing, a
+    chart key no row carries. `code` names which (`agent/roles/prompt.py`).
+    """
+
+    def __init__(self, detail: str, code: str) -> None:
+        super().__init__(detail)
+        self.detail = detail
+        self.code = code
+
+
 class AuthenticationError(Exception):
     """Raised when credentials are invalid (bad username or password).
 
@@ -112,6 +221,111 @@ class ServiceUnavailableError(Exception):
     def __init__(self, detail: str) -> None:
         super().__init__(detail)
         self.detail = detail
+
+
+class LlmUnavailableError(ServiceUnavailableError):
+    """Raised when the chat agent's model cannot answer: unset, unreachable, or refusing.
+
+    A subclass rather than a second reason for its parent: the readiness probe
+    and the model fail for different causes, and one class raised for both
+    would reach the user as one sentence. It inherits the parent's 503 handler
+    and its `service_unavailable` code - to a reader the chat is down either
+    way - while a log line and a span still say which dependency it was.
+
+    `reason` is the structured half: `unconfigured` (no base URL or model in
+    the settings) is fixed by an operator, `unreachable` (the call failed or
+    was refused) by waiting or by the provider - two causes a log reader must
+    tell apart without parsing `detail`.
+    """
+
+    def __init__(self, reason: Literal["unconfigured", "unreachable"], detail: str) -> None:
+        super().__init__(detail)
+        self.reason = reason
+
+
+class AgentPromptMissingError(ServiceUnavailableError):
+    """Raised when an agent is asked for and none of its `agent_prompt` rows is active.
+
+    A subclass for the reason `LlmUnavailableError` is one: to a reader the
+    chat is down (`service_unavailable`), while a log line says it was the
+    prompt an operator deleted, not the model.
+    """
+
+    def __init__(self, code: str) -> None:
+        super().__init__(f"No active agent_prompt row {code} - the agent has no instructions")
+        self.code = code
+
+
+class AgentAnswerMissingError(ServiceUnavailableError):
+    """Raised when a chat turn ended and its answer (`show_screen`) had accepted nothing.
+
+    A subclass so the stream's `error` event and the transcript carry its own
+    code (`agent_answer_missing`): measured, a turn whose last `show_screen` was
+    refused at the call limit was filed as an answer with no words and no
+    screen, and the reader saw an empty bubble under a finished turn.
+    """
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(detail)
+        self.code = AGENT_ANSWER_MISSING_CODE
+
+
+class AgentCheckpointerUnavailableError(ServiceUnavailableError):
+    """Raised at startup when the app's database can hold no checkpointer thread.
+
+    A subclass for the reason `LlmUnavailableError` is one: the chat's memory
+    is a PostgreSQL checkpointer, and a database that is none fails the start
+    with that cause named - never a process-memory saver that loses every
+    conversation on restart.
+    """
+
+    def __init__(self, backend: str) -> None:
+        super().__init__(f"the agent checkpointer needs PostgreSQL, not {backend}")
+        self.backend = backend
+
+
+class TracingUnavailableError(ServiceUnavailableError):
+    """Raised when a log screen asks Phoenix for spans and cannot get them.
+
+    A subclass for the same reason as `LlmUnavailableError`: the readiness
+    probe, the model and the tracer fail for different causes, and one class
+    raised for all three would reach the user as one sentence.
+
+    `reason` tells `unconfigured` (no `PHOENIX_BASE_URL`) from `unreachable`
+    (Phoenix down, or refusing the bearer).
+    """
+
+    def __init__(self, reason: Literal["unconfigured", "unreachable"], detail: str) -> None:
+        super().__init__(detail)
+        self.reason = reason
+
+
+class AgentApiError(ServiceUnavailableError):
+    """Raised when the agent API refused a tool's request: the status it answered and its body.
+
+    A subclass of `ServiceUnavailableError` for the reason `LlmUnavailableError`
+    is one: raised inside a chat turn and caught by the tool executor, which
+    names it to the model - a 404 as the id's refusal, a 422 as the arguments',
+    anything else as the tool failing. Never meant to reach the wire: a tool
+    call is one in-process GET (`app/agent/reads/api.py`), and this is what it
+    answered instead of 200.
+    """
+
+    def __init__(self, status_code: int, body: Any) -> None:
+        super().__init__(f"agent api answered {status_code}")
+        self.status_code = status_code
+        self.body = body
+
+    def problems(self) -> list[str]:
+        """What the body says was wrong, one line each - FastAPI's `detail` list or sentence."""
+        detail = self.body.get("detail") if isinstance(self.body, Mapping) else None
+        if isinstance(detail, list):
+            return [
+                f"{'.'.join(str(part) for part in item.get('loc', [])[1:])}: {item.get('msg')}"
+                for item in detail
+                if isinstance(item, Mapping)
+            ]
+        return [str(detail)] if detail else [str(self.body)]
 
 
 class BatchSkippedError(Exception):
@@ -375,6 +589,52 @@ def setup_exception_handler(app: FastAPI) -> None:  # noqa: C901
             },
         )
 
+    @app.exception_handler(LlmConfigurationError)
+    async def _llm_configuration_handler(
+        request: Request, exc: LlmConfigurationError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content={
+                "detail": exc.detail,
+                "code": exc.code,
+                REQUEST_ID_KEY: _request_id(request),
+            },
+        )
+
+    @app.exception_handler(ComponentError)
+    async def _component_handler(request: Request, exc: ComponentError) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content={
+                "detail": exc.detail,
+                "code": exc.code,
+                REQUEST_ID_KEY: _request_id(request),
+            },
+        )
+
+    @app.exception_handler(QueryError)
+    async def _query_handler(request: Request, exc: QueryError) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content={
+                "detail": exc.detail,
+                "code": exc.code,
+                REQUEST_ID_KEY: _request_id(request),
+            },
+        )
+
+    @app.exception_handler(AgentPromptError)
+    async def _agent_prompt_handler(request: Request, exc: AgentPromptError) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content={
+                "detail": exc.detail,
+                "code": exc.code,
+                REQUEST_ID_KEY: _request_id(request),
+            },
+        )
+
     @app.exception_handler(AuthenticationError)
     async def _auth_handler(request: Request, exc: AuthenticationError) -> JSONResponse:
         return JSONResponse(
@@ -396,7 +656,7 @@ def setup_exception_handler(app: FastAPI) -> None:  # noqa: C901
             status_code=503,
             content={
                 "detail": exc.detail,
-                "code": "service_unavailable",
+                "code": SERVICE_UNAVAILABLE_CODE,
                 REQUEST_ID_KEY: _request_id(request),
             },
         )

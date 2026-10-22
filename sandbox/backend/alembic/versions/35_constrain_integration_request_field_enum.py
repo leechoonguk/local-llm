@@ -23,4 +23,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_constraint("ck_integration_request_field_value_type", "integration_request_field", type_="check")
+    op.drop_constraint(
+        "ck_integration_request_field_value_type", "integration_request_field", type_="check"
+    )

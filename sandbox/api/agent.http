@@ -1,0 +1,101 @@
+### Agent API — 에이전트 프롬프트(agent_prompt): 에이전트마다 규칙 문구 여러 벌, 그중 active 하나로 돈다 + 미리보기 + 호출 로그
+### 전제: backend 서버 실행 중 (cd backend && make dev) + 시드 계정·시드 규칙 적용 (`make db-init`)
+###           호출 로그(8번)는 Phoenix가 떠 있어야 200이다.
+### 순차 실행: 1번이 공용 계정으로 로그인하고, 2번이 만든 초안(active=false)을 11번이 지운다.
+###           초안은 활성화하지 않는다 — 시드된 활성 규칙(CHAT·REPORT·COLLECTOR)은 그대로 두고, 실행이 끝나면 DB는 실행 전과 같다.
+@base = {{$dotenv API_ORIGIN}}/api/v1
+# 체이닝 변수는 요청 블록 밖에 둔다 — 바디 뒤에 두면 REST Client가 JSON에 붙여 보내 422가 된다
+@agentId = {{createAgent.response.body.id}}
+
+### 1. 로그인 — 200 (공용 계정으로 인증 — access_token이 이후 블록에 주입된다)
+# @name login
+POST {{base}}/auth/login
+Content-Type: application/x-www-form-urlencoded
+
+username=api-actor&password=api-actor-secret
+
+### 2. 규칙 초안 생성 — 201 (수집 담당의 새 문구. active 를 주지 않으면 초안 — 지금 도는 규칙은 바뀌지 않는다)
+# @name createAgent
+POST {{base}}/agent/
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "code": "COLLECTOR",
+  "title": "짧은 보고 {{$guid}}",
+  "rules": "너는 데이터 수집 담당이다. rank 툴로 센 결과의 ref 와 total 을 한 줄씩 보고한다."
+}
+
+### 3. 규칙 목록 — 200 (시드된 세 활성 규칙과 2번 초안이 보인다)
+GET {{base}}/agent/?offset=0&limit=100
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 4. 규칙 목록 필터·정렬 — 200 (code 부분일치 — 수집 담당의 문구들만, 만든 순서로)
+GET {{base}}/agent/?offset=0&limit=100&code=COLLECTOR&sort=created_at&order=asc
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 5. 규칙 단건 조회 — 200 (2번 초안 — active=false, version=1)
+GET {{base}}/agent/{{agentId}}
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 6. 규칙 수정 — 200 (version=2 — 제목만 바꾼다. active 는 그대로 false)
+PATCH {{base}}/agent/{{agentId}}
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "title": "짧은 보고 초안"
+}
+
+### 7. 규칙 미리보기 — 200 (저장된 규칙 뒤에 코드가 붙이는 오늘 날짜·툴 결과 모델까지 — 에이전트가 받는 system prompt 전체)
+POST {{base}}/agent/{{agentId}}/preview
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{}
+
+### 8. 규칙 호출 로그 — 200 (Phoenix 에서 metadata.agent_prompt_id 로 찾은 LLM 호출. 초안은 돈 적이 없어 비어 있다. Phoenix 가 없으면 503)
+GET {{base}}/agent/{{agentId}}/calls?offset=0&limit=20
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 9. 규칙 수정 — 422 (선언되지 않은 툴 이름 — code: agent_prompt_unknown_tool. 규칙은 바뀌지 않는다)
+PATCH {{base}}/agent/{{agentId}}
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "rules": "library_search_everything 을 부른다"
+}
+
+### 10. 규칙 미리보기 — 422 (바인딩 경로가 결과에 없다 — code: agent_prompt_state_path. 저장 전 초안도 저장처럼 검사한다)
+POST {{base}}/agent/{{agentId}}/preview
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "rules": "목록은 {\"$state\":\"/<ref>/rows\"} 에 묶는다"
+}
+
+### 11. 규칙 삭제 — 200 ({"ok": true} — 2번 초안)
+DELETE {{base}}/agent/{{agentId}}
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 12. 규칙 단건 조회 — 404 (11번 삭제가 실제로 반영됐음을 증명한다)
+GET {{base}}/agent/{{agentId}}
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 13. 규칙 수정 — 404 (없는 리소스 수정)
+PATCH {{base}}/agent/{{agentId}}
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "title": "없음"
+}
+
+### 14. 규칙 삭제 — 404 (없는 리소스 삭제)
+DELETE {{base}}/agent/{{agentId}}
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 15. 규칙 목록 — 401 (토큰 없음 — 규칙은 모든 답을 좌우하므로 의도적으로 헤더를 생략해 거절을 본다)
+GET {{base}}/agent/?offset=0&limit=100

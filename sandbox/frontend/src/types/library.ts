@@ -1,5 +1,6 @@
 /**
- * Library domain types — mirror of `backend/app/schemas/library/title.py`.
+ * Library domain types — mirror of `backend/app/schemas/library/title.py` and
+ * `holding.py`.
  *
  * Read side only. The `library_*` tables the API serves are derived: the derive
  * job rebuilds them whole off the ledgers every night, so there is no create or
@@ -32,6 +33,20 @@ export interface LibraryTitle extends AuditedResource {
  */
 export interface LibraryTitleDetail extends LibraryTitle {
   same_author: LibraryTitle[]
+}
+
+/**
+ * One branch's copies of one edition - the agent API's holding row
+ * (the holding entity). No screen lists it yet; the chat's tables bind it.
+ */
+export interface LibraryHolding extends AuditedResource {
+  isbn: string
+  branch_code: string
+  branch_name: string | null
+  call_number: string | null
+  title: string | null
+  copy_count: number
+  available_count: number
 }
 
 export type LibraryTitleListParams = PageParams & LibraryTitleFilterParams

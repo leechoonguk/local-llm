@@ -1,0 +1,170 @@
+### Llm API — 채팅 에이전트가 쓰는 모델 설정 CRUD + 연결 테스트 검증 + 호출 로그 (code는 unique)
+### 전제: backend 서버 실행 중 (cd backend && make dev) + 시드 계정 적용 (`make db-init`)
+###           호출 로그(12번)는 Phoenix가 떠 있어야 200이다.
+###           모델이 실제로 답하는지는 사람이 화면의 연결 테스트 버튼으로 확인한다 — 이 파일은 모델이 답하지 않아도
+###           되는 경우(422)만 부른다. 모델 서버·키가 있는 기계에서만 통과하는 블록은 두지 않는다.
+### 순차 실행: 1번이 공용 계정으로 로그인하고, 2번이 만든 모델을 16번이 지운다.
+###           실행이 끝나면 DB는 실행 전과 같다. active=false 로 만들어 채팅의 모델은 건드리지 않는다.
+###           code에 {{$guid}}를 쓴다 — 재실행해도 unique 충돌(409)이 나지 않는다. code 는 모델 ID에서 만든다:
+###           OPENAI_COMPATIBLE 은 <서버>-<모델 슬러그>, GEMINI·ANTHROPIC 은 모델 슬러그 그대로.
+@base = {{$dotenv API_ORIGIN}}/api/v1
+# 체이닝 변수는 요청 블록 밖에 둔다 — 바디 뒤에 두면 REST Client가 JSON에 붙여 보내 422가 된다
+@llmId = {{createLlm.response.body.id}}
+
+### 1. 로그인 — 200 (공용 계정으로 인증 — access_token이 이후 블록에 주입된다)
+# @name login
+POST {{base}}/auth/login
+Content-Type: application/x-www-form-urlencoded
+
+username=api-actor&password=api-actor-secret
+
+### 2. Llm 생성 — 201 (api_token은 저장만 되고 응답에는 api_token_set=true 만 나온다)
+# @name createLlm
+POST {{base}}/llm/
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "code": "llm-{{$guid}}-qwen3-6-35b-a3b-5bit",
+  "base_url": "http://127.0.0.1:9090/v1",
+  "model": "Qwen3.6-35B-A3B-5bit",
+  "api_token": "sk-example",
+  "thinking_mode": "OFF",
+  "reasoning_effort": "LOW",
+  "max_output_tokens": 2048,
+  "active": false
+}
+
+
+### 3. Llm 목록 — 200 (2번 모델이 보인다)
+GET {{base}}/llm/?offset=0&limit=100
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 4. Llm 목록 필터·정렬 — 200 (code 부분일치 — 2번 모델만 남는다)
+GET {{base}}/llm/?offset=0&limit=100&code={{createLlm.response.body.code}}&sort=code&order=desc
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 5. Llm 단건 조회 — 200 (api_token 은 응답에 없다)
+GET {{base}}/llm/{{llmId}}
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 6. Llm 수정 — 200 (version=2 — api_token: null 은 저장된 토큰을 지운다)
+# @name updateLlm
+PATCH {{base}}/llm/{{llmId}}
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "timeout_ms": 120000,
+  "reasoning_effort": "HIGH",
+  "max_output_tokens": 4096,
+  "api_token": null
+}
+
+### 7. Llm 생성 — 409 (2번의 code 를 그대로 재사용 — 삭제 전에 실행해야 한다)
+POST {{base}}/llm/
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "code": "{{updateLlm.response.body.code}}",
+  "base_url": "http://127.0.0.1:9090/v1",
+  "model": "Qwen3.6-35B-A3B-5bit"
+}
+
+### 8. Llm 생성 — 422 (base_url 이 http(s) URL 이 아니다)
+POST {{base}}/llm/
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "code": "invalid-{{$guid}}",
+  "base_url": "ftp://127.0.0.1",
+  "model": "m"
+}
+
+### 9. Llm 생성 — 422 (code 가 모델 ID에서 만든 값이 아니다 — llm_code_not_derived)
+POST {{base}}/llm/
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "code": "omlx-{{$guid}}",
+  "base_url": "http://127.0.0.1:9090/v1",
+  "model": "Qwen3.6-35B-A3B-5bit"
+}
+
+### 10. Llm 생성 — 422 (호스팅 모델을 토큰 없이 켠다 — llm_token_required, 행은 남지 않는다)
+POST {{base}}/llm/
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "code": "claude-flow-{{$guid}}",
+  "provider": "ANTHROPIC",
+  "base_url": "https://api.anthropic.com",
+  "model": "claude-flow-{{$guid}}",
+  "active": true
+}
+
+### 11. Llm 수정 — 422 (model 은 행의 정체성이라 고칠 수 없다 — 다른 모델은 새 행)
+PATCH {{base}}/llm/{{llmId}}
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "model": "other"
+}
+
+### 12. Llm 호출 로그 — 200 (Phoenix 의 LLM 스팬 중 이 모델의 것 — 방금 만든 모델이라 비어 있다. Phoenix 가 없으면 503)
+GET {{base}}/llm/{{llmId}}/calls?offset=0&limit=20
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 13. Llm 연결 테스트 — 422 (message 누락 — 모델을 부르기 전에 거절된다)
+POST {{base}}/llm/{{llmId}}/test
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{}
+
+### 14. Llm 수정 — 422 (timeout_ms 는 0보다 커야 한다)
+PATCH {{base}}/llm/{{llmId}}
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "timeout_ms": 0
+}
+
+### 15. Llm 수정 — 422 (max_output_tokens 는 128000 이하여야 한다)
+PATCH {{base}}/llm/{{llmId}}
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "max_output_tokens": 128001
+}
+
+### 16. Llm 삭제 — 200 ({"ok": true})
+DELETE {{base}}/llm/{{llmId}}
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 17. Llm 단건 조회 — 404 (16번 삭제가 실제로 반영됐음을 증명한다)
+GET {{base}}/llm/{{llmId}}
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 18. Llm 수정 — 404 (없는 리소스 수정)
+PATCH {{base}}/llm/{{llmId}}
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "timeout_ms": 1000
+}
+
+### 19. Llm 삭제 — 404 (없는 리소스 삭제)
+DELETE {{base}}/llm/{{llmId}}
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 20. Llm 목록 — 401 (토큰 없음 — 의도적으로 헤더를 생략)
+GET {{base}}/llm/?offset=0&limit=100

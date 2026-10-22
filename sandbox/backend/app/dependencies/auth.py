@@ -132,5 +132,9 @@ def clear_refresh_cookie(response: Response) -> None:
 # ============================================================
 
 CurrentUserDep = Annotated[User, Depends(get_current_user)]
+#: The bearer as it was sent - what a chat turn hands its tools, which call the
+#: agent API as the asker (`AgentApi`). Beside `CurrentUserDep`, never instead:
+#: the user is still resolved, so a bad token is refused before the turn starts.
+TokenDep = Annotated[str, Depends(oauth2_scheme)]
 RefreshCookieDep = Annotated[str | None, Depends(get_refresh_cookie)]
 ResponseDep = Annotated[Response, Depends(get_response)]

@@ -13,6 +13,7 @@ from app.core.database import engine
 from app.core.exceptions import BatchSkippedError
 from app.core.ledger import Derivation
 from app.services.batch.run import BatchRunService, current_run_id, run_start_gate
+from app.services.library.holding import LibraryHoldingService
 from app.services.library.title import LibraryTitleService
 
 
@@ -41,10 +42,12 @@ DEPENDENCIES: tuple[str, ...] = (
     "sync_library_ledger_loan_stat",
 )
 
-# Rebuilt in this order, each in its own short transaction. One table today;
-# the order is the read-time promise every derive job keeps (targets before
-# sources), not a write-time dependency - each derivation reads ledgers only.
+# Rebuilt in this order, each in its own short transaction. The order is the
+# read-time promise every derive job keeps (targets before sources: a title's
+# `holdings` edge points at the holding table, so the holdings are rebuilt
+# first), not a write-time dependency - each derivation reads ledgers only.
 DERIVATIONS: tuple[Derivation, ...] = (
+    Derivation(LibraryHoldingService, LibraryHoldingService.rebuild_holding),
     Derivation(LibraryTitleService, LibraryTitleService.rebuild_title),
 )
 

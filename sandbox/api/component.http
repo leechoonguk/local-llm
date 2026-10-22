@@ -1,0 +1,144 @@
+### Component API — 채팅 에이전트가 조합하는 json-render 카탈로그 CRUD + 미리보기 + 사용 로그 (code는 unique)
+### 전제: backend 서버 실행 중 (cd backend && make dev) + 시드 계정·원시 컴포넌트 적용 (`make db-init`)
+###           사용 로그(10번)는 Phoenix가 떠 있어야 200이다.
+### 순차 실행: 1번이 공용 계정으로 로그인하고, 2번이 만든 합성 컴포넌트를 13번이 지운다.
+###           실행이 끝나면 DB는 실행 전과 같다. 원시(PRIMITIVE) 컴포넌트는 마이그레이션이 심은 것만 쓴다.
+###           code에 {{$guid}}를 쓴다 — 재실행해도 unique 충돌(409)이 나지 않는다.
+@base = {{$dotenv API_ORIGIN}}/api/v1
+# 체이닝 변수는 요청 블록 밖에 둔다 — 바디 뒤에 두면 REST Client가 JSON에 붙여 보내 422가 된다
+@componentId = {{createComponent.response.body.id}}
+
+### 1. 로그인 — 200 (공용 계정으로 인증 — access_token이 이후 블록에 주입된다)
+# @name login
+POST {{base}}/auth/login
+Content-Type: application/x-www-form-urlencoded
+
+username=api-actor&password=api-actor-secret
+
+### 2. Component 생성 — 201 (Card 안에 Text 하나 — message prop 이 Text 의 text 로 들어간다)
+# @name createComponent
+POST {{base}}/component/
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "code": "Notice-{{$guid}}",
+  "kind": "COMPOSITE",
+  "description": "제목과 한 줄 안내를 담은 카드",
+  "props_schema": {
+    "type": "object",
+    "properties": {"title": {"type": "string"}, "message": {"type": "string"}},
+    "required": ["title", "message"]
+  },
+  "spec": {
+    "root": "card",
+    "elements": {
+      "card": {"type": "Card", "props": {"title": {"$param": "title"}}, "children": ["body"]},
+      "body": {"type": "Text", "props": {"text": {"$param": "message"}}}
+    }
+  }
+}
+
+
+### 3. Component 목록 — 200 (시드된 원시 컴포넌트들과 2번 합성이 보인다)
+GET {{base}}/component/?offset=0&limit=100
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 4. Component 목록 필터·정렬 — 200 (code 부분일치 — 2번 컴포넌트만 남는다)
+GET {{base}}/component/?offset=0&limit=100&code={{createComponent.response.body.code}}&sort=code&order=asc
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 5. Component 단건 조회 — 200 (2번이 만든 템플릿이 그대로 저장됐다)
+GET {{base}}/component/{{componentId}}
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 6. Component 수정 — 200 (version=2 — 설명만 바꾼다)
+# @name updateComponent
+PATCH {{base}}/component/{{componentId}}
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "description": "제목과 한 줄 안내 카드"
+}
+
+### 7. Component 생성 — 409 (6번이 돌려준 code 를 그대로 재사용 — 삭제 전에 실행해야 한다)
+POST {{base}}/component/
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "code": "{{updateComponent.response.body.code}}",
+  "kind": "COMPOSITE",
+  "description": "중복",
+  "props_schema": {"type": "object"},
+  "spec": {"root": "a", "elements": {"a": {"type": "Text", "props": {"text": "중복"}}}}
+}
+
+### 8. Component 생성 — 422 (템플릿이 카탈로그에 없는 타입을 쓴다 — code: component_unknown_type)
+POST {{base}}/component/
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "code": "Ghost-{{$guid}}",
+  "kind": "COMPOSITE",
+  "description": "없는 타입",
+  "props_schema": {"type": "object"},
+  "spec": {"root": "a", "elements": {"a": {"type": "Nowhere"}}}
+}
+
+### 9. Component 미리보기 — 200 (합성을 원시 요소로 펼친 스펙 — 루트는 preview, 나머지 요소 id 는 preview/ 로 시작한다)
+POST {{base}}/component/{{componentId}}/preview
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "props": {"title": "안내", "message": "검사 결과가 없습니다"}
+}
+
+### 10. Component 사용 로그 — 200 (Phoenix 의 component.expand 스팬 — 9번 미리보기가 보인다. Phoenix 가 없으면 503)
+GET {{base}}/component/{{componentId}}/uses?offset=0&limit=20
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 11. Component 미리보기 — 422 (필수 prop message 누락 — code: component_props_invalid)
+POST {{base}}/component/{{componentId}}/preview
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "props": {"title": "안내"}
+}
+
+### 12. Component 수정 — 422 (description 은 빈 문자열일 수 없다)
+PATCH {{base}}/component/{{componentId}}
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "description": ""
+}
+
+### 13. Component 삭제 — 200 ({"ok": true})
+DELETE {{base}}/component/{{componentId}}
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 14. Component 단건 조회 — 404 (13번 삭제가 실제로 반영됐음을 증명한다)
+GET {{base}}/component/{{componentId}}
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 15. Component 수정 — 404 (없는 리소스 수정)
+PATCH {{base}}/component/{{componentId}}
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "enabled": false
+}
+
+### 16. Component 삭제 — 404 (없는 리소스 삭제)
+DELETE {{base}}/component/{{componentId}}
+Authorization: Bearer {{login.response.body.access_token}}
+
+### 17. Component 목록 — 401 (토큰 없음 — 의도적으로 헤더를 생략)
+GET {{base}}/component/?offset=0&limit=100

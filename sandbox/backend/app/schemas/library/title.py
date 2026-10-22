@@ -10,6 +10,36 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
+from app.engine.query import FACETS, Entity
+from app.models.library.title import LibraryTitle
+
+
+# ============================================================
+# Constants
+# ============================================================
+
+#: The query contract of `library_title` (rule://backend-agent): one catalogued
+#: edition per row, with what the union holds of it and its newest loan month.
+#: The subject class and the language are the table's own vocabularies; the
+#: year is a list of years; every count is a range, a sort key and a measure.
+ENTITY = Entity(
+    name="title",
+    model=LibraryTitle,
+    exact={
+        "subject_code": FACETS,
+        "language_code": FACETS,
+    },
+    groups=(
+        "subject_code",
+        "language_code",
+        "published_year",
+        "publisher",
+        "author",
+    ),
+    key=("isbn",),
+    default_order=(("isbn", "asc"),),
+)
+
 
 # ============================================================
 # Classes
@@ -77,6 +107,28 @@ class LibraryTitleFilter(BaseModel):
     isbn: str | None = None
     subject_code: str | None = None
     language_code: str | None = None
+
+
+class LibraryTitleQueryFilter(ENTITY.filter_model("LibraryTitleQueryFilterBase")):
+    """What the agent's title read may be narrowed by - every column by its role, plus `where`."""
+
+
+class LibraryTitleRankFilter(ENTITY.rank_model("LibraryTitleRankBase", LibraryTitleQueryFilter)):
+    """A title narrowing, and what its rows are counted by."""
+
+
+class LibraryTitleQueryFacets(BaseModel):
+    """The values each select of the agent's title read offers - the facet columns and the years.
+
+    Wider than the screen's `LibraryTitleFacets`: the agent picks a publication
+    year from the rows too, so its year list has a source.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    subject_code: list[str]
+    language_code: list[str]
+    published_year: list[str]
 
 
 class LibraryTitleFacets(BaseModel):

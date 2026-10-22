@@ -9,6 +9,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 # ============================================================
+# Constants
+# ============================================================
+
+#: Where every versioned route is mounted - the API's own callers (the agent's
+#: in-process client) and `main.py` read it here, never retype it.
+API_V1_PREFIX = "/api/v1"
+
+
+# ============================================================
 # Classes
 # ============================================================
 
@@ -22,6 +31,13 @@ class Settings(BaseSettings):
     env: str
     database_url: str
     redis_url: str | None = None
+    # Phoenix, for exporting spans and reading them back (the `llm` and
+    # `component` logs). The chat agent's model is not here: it is the active
+    # `llm` row, edited in the admin screen. No URL, no tracing - and the test
+    # suite sets none.
+    phoenix_base_url: str | None = None
+    phoenix_project_name: str = "local-llm-sandbox"
+    phoenix_admin_secret: str | None = None
     secret_key: str
     access_token_expire_minutes: int = 30
     refresh_token_expire_days: int = 14

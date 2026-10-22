@@ -4,15 +4,27 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
+from pydantic import BaseModel
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.sorting import ordered
+from app.engine.query import Query, RankRow
 from app.models.library.title import LibraryTitle
-from app.schemas.library.title import LibraryTitleFilter
+from app.schemas.library.title import ENTITY, LibraryTitleFilter
+
+
+# ============================================================
+# Constants
+# ============================================================
+
+#: The entity compiled over this table: every column bound by name - what the
+#: agent API's page, ranking and facets read (rule://backend-agent).
+QUERY = Query(ENTITY, base=lambda: select(LibraryTitle))
 
 
 # ============================================================
@@ -65,6 +77,36 @@ class LibraryTitleRepository:
             .order_by(LibraryTitle.isbn)
         )
         return list((await self.session.execute(query)).scalars().all())
+
+    async def list_rows(
+        self,
+        offset: int = 0,
+        limit: int = 100,
+        filters: BaseModel | None = None,
+        sort: str | None = None,
+        order: str = "asc",
+    ) -> Sequence[LibraryTitle]:
+        """One page under the entity's own narrowing - as the agent API reads it."""
+        return await QUERY.list(self.session, filters, offset, limit, sort, order)
+
+    async def count_rows(self, filters: BaseModel | None = None) -> int:
+        return await QUERY.count(self.session, filters)
+
+    async def list_groups(
+        self,
+        filters: BaseModel,
+        offset: int = 0,
+        limit: int = 100,
+        sort: str | None = None,
+        order: str = "asc",
+    ) -> list[RankRow]:
+        return await QUERY.rank(self.session, filters, offset, limit, sort, order)
+
+    async def count_groups(self, filters: BaseModel) -> int:
+        return await QUERY.count_groups(self.session, filters)
+
+    async def facets(self) -> dict[str, list[str]]:
+        return await QUERY.facets(self.session)
 
     async def distinct_values(self, column: str) -> list[str]:
         """Every value one closed-vocabulary column holds, sorted, NULL left out."""

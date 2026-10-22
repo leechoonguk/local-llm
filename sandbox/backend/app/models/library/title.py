@@ -8,9 +8,10 @@ import uuid
 from uuid import uuid4
 
 from sqlalchemy import Index, Integer, String, Text, Uuid
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, foreign, mapped_column, relationship
 
 from app.models.base import AuditMixin, Base
+from app.models.library.holding import LibraryHolding
 
 
 # ============================================================
@@ -69,3 +70,17 @@ class LibraryTitle(Base, AuditMixin):
     latest_period: Mapped[str | None] = mapped_column(String(PERIOD_LENGTH), default=None)
     latest_loan_count: Mapped[int | None] = mapped_column(Integer, default=None)
     latest_reservation_count: Mapped[int | None] = mapped_column(Integer, default=None)
+
+    # The branches holding this edition - an edge between two derived tables,
+    # joined on the ISBN both carry (rule://backend-relations). View-only: the
+    # derive job writes both sides, never through this attribute. Every holding
+    # resolves by construction: the holding rebuild drops a ledger row whose ISBN
+    # no title row carries. Measured 2026-10-23 on the development database: 0
+    # of 0 holdings (the fictional portal's ledgers are empty until a sync runs).
+    holdings: Mapped[list[LibraryHolding]] = relationship(
+        primaryjoin=lambda: foreign(LibraryHolding.isbn) == LibraryTitle.isbn,
+        uselist=True,
+        order_by=lambda: LibraryHolding.branch_code,
+        viewonly=True,
+        lazy="raise_on_sql",
+    )

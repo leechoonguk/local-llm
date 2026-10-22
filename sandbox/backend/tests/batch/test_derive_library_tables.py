@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import app.batch.derive_library_tables as derive
 from app.core.exceptions import BatchSkippedError
+from app.models.library.holding import LibraryHolding
 from app.models.library.ledger_holding import LibraryLedgerHolding
 from app.models.library.ledger_loan_stat import LibraryLedgerLoanStat
 from app.models.library.ledger_title import LibraryLedgerTitle
@@ -38,12 +39,19 @@ async def _start_run(engine, code: str) -> UUID:
 
 
 @pytest.mark.asyncio
-async def test_derive_rebuilds_the_title_table_off_the_ledgers() -> None:
-    """One run fills the derived table and reports the rows it wrote."""
+async def test_derive_rebuilds_the_holding_and_title_tables_off_the_ledgers() -> None:
+    """One run fills both derived tables and reports the rows it wrote over both."""
     async with swapped_engine(derive) as engine:
         await _ledgers(engine)
 
-        assert await derive.derive_library_tables() == 2
+        assert await derive.derive_library_tables() == 3
+
+        (holding,) = await rows(engine, LibraryHolding)
+        assert (holding.isbn, holding.title, holding.copy_count) == (
+            "9788900000017",
+            "바다의 지도",
+            3,
+        )
 
         titles = {row.isbn: row for row in await rows(engine, LibraryTitle)}
         assert titles["9788900000017"].copy_count == 3
@@ -80,6 +88,6 @@ async def test_derive_stands_down_while_a_ledger_job_is_running() -> None:
 
         token = current_run_id.set(own)
         try:
-            assert await derive.derive_library_tables() == 2
+            assert await derive.derive_library_tables() == 3
         finally:
             current_run_id.reset(token)

@@ -10,6 +10,7 @@ from app.models.library.ledger_holding import LibraryLedgerHolding
 from app.models.library.ledger_loan_stat import LibraryLedgerLoanStat
 from app.models.library.ledger_title import LibraryLedgerTitle
 from app.models.library.title import LibraryTitle
+from app.schemas.library.title import LibraryTitleQueryFilter, LibraryTitleRankFilter
 from app.services.library.title import LibraryTitleService
 
 
@@ -92,3 +93,34 @@ async def test_reads_page_count_and_list_the_namesakes(factory) -> None:
         assert (facets.subject_code, facets.language_code) == (["525", "813"], ["eng", "kor"])
         assert [t.isbn for t in await service.list_same_author(found)] == ["2"]
         assert await service.list_same_author(rows["3"]) == []
+
+
+@pytest.mark.asyncio
+async def test_the_agent_reads_page_rank_and_offer_the_entity_s_own_values(factory) -> None:
+    """The entity's page, its count, a ranking and its facets - one narrowing for all four."""
+    async with factory() as session:
+        session.add_all(
+            [
+                LibraryTitle(
+                    isbn="1", subject_code="813", language_code="kor", published_year="2024"
+                ),
+                LibraryTitle(
+                    isbn="2", subject_code="813", language_code="eng", published_year="2021"
+                ),
+                LibraryTitle(isbn="3", subject_code="525", language_code="eng"),
+            ]
+        )
+        await session.commit()
+
+    english = LibraryTitleQueryFilter.model_validate({"language_code": ["eng"]})
+    async with factory() as session:
+        service = LibraryTitleService(session)
+        assert [row.isbn for row in await service.list_title_rows(filters=english)] == ["2", "3"]
+        assert await service.count_title_rows(english) == 2
+        ranked = LibraryTitleRankFilter.model_validate({"group_by": "subject_code"})
+        groups = await service.list_title_groups(0, 10, ranked, "row_count", "desc")
+        assert [(row.key, row.row_count) for row in groups] == [("813", 2), ("525", 1)]
+        assert await service.count_title_groups(ranked) == 2
+        facets = await service.list_title_query_facets()
+        assert facets.published_year == ["2024", "2021"]
+        assert facets.language_code == ["eng", "kor"]
