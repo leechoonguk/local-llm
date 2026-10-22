@@ -1,0 +1,53 @@
+{
+ "task": "vehicle",
+ "source": "Claude Opus 5.5 subagent, 2026-10-23",
+ "added": [
+  "api/vehicle.http",
+  "backend/alembic/versions/15_add_vehicle_table.py",
+  "backend/app/models/vehicle.py",
+  "backend/app/repositories/vehicle.py",
+  "backend/app/routers/vehicle.py",
+  "backend/app/schemas/vehicle.py",
+  "backend/app/services/vehicle.py",
+  "backend/tests/api/test_vehicle.py",
+  "backend/tests/repositories/test_vehicle.py",
+  "backend/tests/services/test_vehicle.py",
+  "frontend/public/assets/icons/navbar/ic_vehicle.svg",
+  "frontend/src/lib/api/hooks/useVehicle.ts",
+  "frontend/src/lib/api/services/vehicle.service.ts",
+  "frontend/src/pages/VehiclePage.tsx",
+  "frontend/src/sections/vehicle/VehicleList.tsx",
+  "frontend/src/types/vehicle.ts"
+ ],
+ "modified": [
+  "backend/alembic/env.py",
+  "backend/app/dependencies/query.py",
+  "backend/app/dependencies/services.py",
+  "backend/app/main.py",
+  "backend/app/models/__init__.py",
+  "backend/tests/conftest.py",
+  "frontend/src/App.tsx",
+  "frontend/src/components/iconify/icons.ts",
+  "frontend/src/layouts/dashboard/config-navigation.tsx",
+  "frontend/src/lib/api/endpoints.ts",
+  "frontend/src/lib/api/queryKeys.ts",
+  "frontend/src/locales/en.ts",
+  "frontend/src/locales/ko.ts",
+  "frontend/src/routes/paths.ts",
+  "frontend/src/types/api.ts"
+ ],
+ "gate": "sandbox make verify exit 0 — node .omp/hooks/post/check-verify.ts | ==> check-verify |     PASS: backend + frontend make verify passed",
+ "notes": [
+  "Reuse disclosure: this capture re-derived the 2026-09-24 food-baseline answer (git 32a5687^) — the 16 new files were copied and re-checked against today's siblings, the 15 modified files re-applied by hand at today's anchors. Wall time (~5 min to green) is NOT a solve-from-scratch time.",
+  "Area decides the screen: vehicle joins `group.user` (pattern: 'record') — every CreateRequest field (plate, note, grounded, inspected_at) is an `editable: true` column, `+` opens a draft row, no `VehicleFormDialog`. Putting it under group.batch/group.agent (operations) demands an `executionLog:` plus an exercise verb and a log route that a vehicle does not have.",
+  "Unique column in the request file: `api/vehicle.http` creates with `\"plate\": \"{{$guid}}\"` (36 chars) and has a 409 section reusing `createVehicle.response.body.plate` (check-backend-api-http's unique-domain exemplar is `api/user.http`, not batch.http). The plate cap is therefore 40, not a realistic 20.",
+  "`plate_taken` is a ConflictError code — both locales need `common.errors.plate_taken` (check-frontend-i18n fails on a backend error code no locale can say).",
+  "Grounded-first ordering: `app.core.sorting.ordered` now accepts a direction as a default, so the repository passes `Vehicle.grounded.desc(), Vehicle.id` as the endpoint's own order (and tiebreak after a caller's sort). The old answer special-cased `sort is None` because `ordered` used to take columns only.",
+  "Flat domain registration: the model goes into `app/models/__init__.py`, `alembic/env.py` AND `tests/conftest.py` (three places), the sort alias `VehicleSortQuery` into `dependencies/query.py`.",
+  "Migration is revision 15 on the squashed baseline (1–14): `make -C backend migrate-gen m=\"add vehicle table\"` then `make migrate` at once; strip the autogenerate 'please adjust' comments.",
+  "API tests need the standard eight names (create/list/get/get_*not_found/update/update_*not_found/delete/delete_*not_found) with literal route paths, mirrored per module under tests/{api,repositories,services}/test_vehicle.py; the vehicle modules must reach 100% coverage (the suite's floor).",
+  "No `tests/core/test_seed_api_actor.py` edit any more — it discovers `api/*.http` itself (deliverable count 32→31).",
+  "Nav icons are unique per destination: a new `ic_vehicle.svg` and a `NAV_ICONS.vehicle` entry; the nav label `nav.vehicle` in both locales.",
+  "Column-width floors must exceed the header text width (an old-baseline failure: 'Service' at 124px > floor 120)."
+ ]
+}

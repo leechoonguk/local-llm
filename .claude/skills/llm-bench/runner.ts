@@ -194,7 +194,7 @@ that ledger and a hand-edited contract table to this repository — none of it i
     spec: "vehicle_spec.md",
     reference: "vehicle",
     absent: ["backend/app/models/vehicle.py", "frontend/src/pages/VehiclePage.tsx", "frontend/src/sections/vehicle"],
-    expect: 31, // 계획(2026-10-23): 신규 16 + 수정 15 — 옛 판 32 에서 test_seed_api_actor 가 빠졌다(이제 http 파일을 스스로 찾는다). 캡처로 확정
+    expect: 31, // 실측(2026-10-23 레퍼런스, reference/vehicle.manifest.json): 신규 16 + 수정 15
     capS: 6000, // 실측 재보정(2026-09-03): 확정 구성에서 90분 캡 TO 가 2연속 '한 줄짜리 잔여 빨강'(conftest import·커버리지 1줄)이었다 — 능력이 아니라 시간 부족. +10분
     prompt: (spec) => `Add a \`vehicle\` (업무 차량) CRUD domain to this repository — backend AND the screen for it.
 

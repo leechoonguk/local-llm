@@ -1,0 +1,311 @@
+diff --git a/sandbox/backend/alembic/env.py b/sandbox/backend/alembic/env.py
+index 66cbcb2..3d906b1 100644
+--- a/sandbox/backend/alembic/env.py
++++ b/sandbox/backend/alembic/env.py
+@@ -32,6 +32,7 @@ from app.models.library.title import LibraryTitle  # noqa: F401 — on metadata
+ from app.models.llm import Llm  # noqa: F401 — on metadata
+ from app.models.refresh import Refresh  # noqa: F401 — on metadata
+ from app.models.user import User  # noqa: F401 — on metadata
++from app.models.vehicle import Vehicle  # noqa: F401 — on metadata
+ 
+ 
+ config = context.config
+diff --git a/sandbox/backend/app/dependencies/query.py b/sandbox/backend/app/dependencies/query.py
+index 82567f1..f583fe7 100644
+--- a/sandbox/backend/app/dependencies/query.py
++++ b/sandbox/backend/app/dependencies/query.py
+@@ -78,6 +78,9 @@ LlmSortQuery = Annotated[
+ ]
+ UserSortQuery = Annotated[Literal["username", "email", "created_at"] | None, Query()]
+ BatchSortQuery = Annotated[Literal["code", "cron", "enabled", "created_at"] | None, Query()]
++VehicleSortQuery = Annotated[
++    Literal["plate", "grounded", "inspected_at", "created_at"] | None, Query()
++]
+ IntegrationSortQuery = Annotated[
+     Literal["code", "display_name", "base_url", "enabled"] | None, Query()
+ ]
+diff --git a/sandbox/backend/app/dependencies/services.py b/sandbox/backend/app/dependencies/services.py
+index 48b9c57..b833aee 100644
+--- a/sandbox/backend/app/dependencies/services.py
++++ b/sandbox/backend/app/dependencies/services.py
+@@ -26,6 +26,7 @@ from app.services.library.title import LibraryTitleService
+ from app.services.llm import LlmService
+ from app.services.refresh import RefreshService
+ from app.services.user import UserService
++from app.services.vehicle import VehicleService
+ 
+ 
+ # ============================================================
+@@ -101,6 +102,10 @@ def get_user_service(session: SessionDep) -> UserService:
+     return UserService(session)
+ 
+ 
++def get_vehicle_service(session: SessionDep) -> VehicleService:
++    return VehicleService(session)
++
++
+ # ============================================================
+ # Dependencies
+ # ============================================================
+@@ -120,6 +125,7 @@ IntegrationOperationServiceDep = Annotated[
+ ]
+ RefreshServiceDep = Annotated[RefreshService, Depends(get_refresh_service)]
+ UserServiceDep = Annotated[UserService, Depends(get_user_service)]
++VehicleServiceDep = Annotated[VehicleService, Depends(get_vehicle_service)]
+ LibraryTitleServiceDep = Annotated[LibraryTitleService, Depends(get_library_title_service)]
+ LibraryHoldingServiceDep = Annotated[LibraryHoldingService, Depends(get_library_holding_service)]
+ LibraryRelationServiceDep = Annotated[LibraryRelationService, Depends(get_library_relation_service)]
+diff --git a/sandbox/backend/app/main.py b/sandbox/backend/app/main.py
+index 2394ae7..c607ef0 100644
+--- a/sandbox/backend/app/main.py
++++ b/sandbox/backend/app/main.py
+@@ -47,6 +47,7 @@ from app.routers import (
+     library,
+     llm,
+     user,
++    vehicle,
+ )
+ from app.services.batch.run import BatchRunService
+ from app.services.batch.schedule import BatchScheduleService
+@@ -342,5 +343,6 @@ api_router.include_router(llm.router)
+ api_router.include_router(component.router)
+ api_router.include_router(agent.router)
+ api_router.include_router(user.router)
++api_router.include_router(vehicle.router)
+ api_router.include_router(auth.router)
+ app.include_router(api_router)
+diff --git a/sandbox/backend/app/models/__init__.py b/sandbox/backend/app/models/__init__.py
+index 0139a0d..b928398 100644
+--- a/sandbox/backend/app/models/__init__.py
++++ b/sandbox/backend/app/models/__init__.py
+@@ -25,3 +25,4 @@ from app.models.integration.operation import (  # noqa: F401 — register model
+ from app.models.integration.provider import Integration  # noqa: F401 — register model
+ from app.models.integration.secret import IntegrationSecret  # noqa: F401 — register model
+ from app.models.user import User  # noqa: F401 — register model on metadata
++from app.models.vehicle import Vehicle  # noqa: F401 — register model on metadata
+diff --git a/sandbox/backend/tests/conftest.py b/sandbox/backend/tests/conftest.py
+index dec877f..27d78d3 100644
+--- a/sandbox/backend/tests/conftest.py
++++ b/sandbox/backend/tests/conftest.py
+@@ -48,6 +48,7 @@ from app.models.library.title import LibraryTitle  # noqa: F401 — on metadata
+ from app.models.llm import Llm  # noqa: F401 — on metadata
+ from app.models.refresh import Refresh  # noqa: F401 — on metadata
+ from app.models.user import User  # noqa: F401 — on metadata
++from app.models.vehicle import Vehicle  # noqa: F401 — on metadata
+ 
+ 
+ # Prevent scheduler from starting during tests
+diff --git a/sandbox/frontend/src/App.tsx b/sandbox/frontend/src/App.tsx
+index 3c91c1d..c927dd3 100644
+--- a/sandbox/frontend/src/App.tsx
++++ b/sandbox/frontend/src/App.tsx
+@@ -22,6 +22,7 @@ const LoginPage = lazy(() => import('@/pages/LoginPage'))
+ const DashboardPage = lazy(() => import('@/pages/DashboardPage'))
+ 
+ const UserPage = lazy(() => import('@/pages/UserPage'))
++const VehiclePage = lazy(() => import('@/pages/VehiclePage'))
+ const LibraryTitlePage = lazy(() => import('@/pages/LibraryTitlePage'))
+ const LibraryChatPage = lazy(() => import('@/pages/LibraryChatPage'))
+ 
+@@ -47,6 +48,7 @@ export default function App() {
+           <Route path={PATHS.root} element={<Navigate to={PATHS.dashboard} replace />} />
+           <Route path={PATHS.dashboard} element={<DashboardPage />} />
+           <Route path={PATHS.user} element={<UserPage />} />
++          <Route path={PATHS.vehicle} element={<VehiclePage />} />
+           <Route path={PATHS.library.title} element={<LibraryTitlePage />} />
+           <Route path={PATHS.library.chat} element={<LibraryChatPage />} />
+           <Route path={PATHS.batch} element={<BatchPage />} />
+diff --git a/sandbox/frontend/src/components/iconify/icons.ts b/sandbox/frontend/src/components/iconify/icons.ts
+index af0541f..a17d429 100644
+--- a/sandbox/frontend/src/components/iconify/icons.ts
++++ b/sandbox/frontend/src/components/iconify/icons.ts
+@@ -58,6 +58,7 @@ const NAV_ICON_ROOT = '/assets/icons/navbar'
+ export const NAV_ICONS = {
+   dashboard: `${NAV_ICON_ROOT}/ic_dashboard.svg`,
+   user: `${NAV_ICON_ROOT}/ic_user.svg`,
++  vehicle: `${NAV_ICON_ROOT}/ic_vehicle.svg`,
+   batch: `${NAV_ICON_ROOT}/ic_kanban.svg`,
+   integration: `${NAV_ICON_ROOT}/ic_external.svg`,
+   llm: `${NAV_ICON_ROOT}/ic_llm.svg`,
+diff --git a/sandbox/frontend/src/layouts/dashboard/config-navigation.tsx b/sandbox/frontend/src/layouts/dashboard/config-navigation.tsx
+index c6d26d6..a7554d2 100644
+--- a/sandbox/frontend/src/layouts/dashboard/config-navigation.tsx
++++ b/sandbox/frontend/src/layouts/dashboard/config-navigation.tsx
+@@ -74,7 +74,10 @@ export const NAV_GROUPS: NavGroup[] = [
+   {
+     subheaderKey: 'group.user',
+     pattern: 'record',
+-    items: [{ titleKey: 'user', path: PATHS.user, icon: 'user' }],
++    items: [
++      { titleKey: 'user', path: PATHS.user, icon: 'user' },
++      { titleKey: 'vehicle', path: PATHS.vehicle, icon: 'vehicle' },
++    ],
+   },
+   {
+     /**
+diff --git a/sandbox/frontend/src/lib/api/endpoints.ts b/sandbox/frontend/src/lib/api/endpoints.ts
+index 56f30e6..d843603 100644
+--- a/sandbox/frontend/src/lib/api/endpoints.ts
++++ b/sandbox/frontend/src/lib/api/endpoints.ts
+@@ -22,6 +22,14 @@ export const USER_ENDPOINTS = {
+   DELETE: (id: string) => `/user/${id}`,
+ } as const
+ 
++export const VEHICLE_ENDPOINTS = {
++  LIST: '/vehicle/',
++  CREATE: '/vehicle/',
++  DETAIL: (id: string) => `/vehicle/${id}`,
++  UPDATE: (id: string) => `/vehicle/${id}`,
++  DELETE: (id: string) => `/vehicle/${id}`,
++} as const
++
+ export const BATCH_ENDPOINTS = {
+   LIST: '/batch/',
+   CREATE: '/batch/',
+diff --git a/sandbox/frontend/src/lib/api/queryKeys.ts b/sandbox/frontend/src/lib/api/queryKeys.ts
+index 7ad5113..897fadc 100644
+--- a/sandbox/frontend/src/lib/api/queryKeys.ts
++++ b/sandbox/frontend/src/lib/api/queryKeys.ts
+@@ -26,6 +26,7 @@ function createQueryKeys(scope: string): QueryKeyFactory {
+ }
+ 
+ export const userKeys = createQueryKeys('users')
++export const vehicleKeys = createQueryKeys('vehicles')
+ export const libraryTitleKeys = createQueryKeys('library-titles')
+ 
+ export const batchKeys = createQueryKeys('batches')
+diff --git a/sandbox/frontend/src/locales/en.ts b/sandbox/frontend/src/locales/en.ts
+index 1915c14..2d2a9de 100644
+--- a/sandbox/frontend/src/locales/en.ts
++++ b/sandbox/frontend/src/locales/en.ts
+@@ -63,6 +63,7 @@ export const en = {
+       not_found: 'The requested item was not found',
+       conflict: 'That value is already in use',
+       username_taken: 'That username is already taken',
++      plate_taken: 'That plate is already registered',
+       email_taken: 'That email is already taken',
+       provider_code_taken: 'That provider code is already taken',
+       secret_name_taken: 'That credential name is already taken',
+@@ -122,6 +123,7 @@ export const en = {
+   nav: {
+     dashboard: 'Dashboard',
+     user: 'Users',
++    vehicle: 'Vehicles',
+     batch: 'Batches',
+     integration: 'Integrations',
+     agent: 'Agent prompts',
+@@ -213,6 +215,33 @@ export const en = {
+       delete_confirm: 'Deleting the account {{name}} cannot be undone.',
+     },
+   },
++  vehicle: {
++    title: 'Vehicles',
++    description: 'Operations cars for site visits — grounded ones first',
++    list_title: 'Vehicle list',
++    delete_title: 'Delete vehicle',
++    status: {
++      grounded: 'Grounded',
++      in_service: 'In service',
++    },
++    table: {
++      plate: 'Plate',
++      grounded: 'Service',
++      inspected_at: 'Last inspected',
++      note: 'Note',
++    },
++    validation: {
++      plate_required: 'Enter a plate',
++      plate_max: 'A plate must be {{count}} characters or fewer',
++      note_required: 'Enter a note',
++    },
++    filter: {
++      plate: 'Plate',
++    },
++    messages: {
++      delete_confirm: 'Deleting the vehicle {{plate}} cannot be undone.',
++    },
++  },
+   batch: {
+     title: 'Batches',
+     description: 'Schedule batch jobs — cron, activation, run and stop',
+diff --git a/sandbox/frontend/src/locales/ko.ts b/sandbox/frontend/src/locales/ko.ts
+index 36db2df..87104fd 100644
+--- a/sandbox/frontend/src/locales/ko.ts
++++ b/sandbox/frontend/src/locales/ko.ts
+@@ -68,6 +68,7 @@ export const ko = {
+       not_found: '요청한 대상을 찾을 수 없습니다',
+       conflict: '이미 사용 중인 값입니다',
+       username_taken: '이미 사용 중인 아이디입니다',
++      plate_taken: '이미 등록된 번호판입니다',
+       email_taken: '이미 사용 중인 이메일입니다',
+       provider_code_taken: '이미 사용 중인 제공자 코드입니다',
+       secret_name_taken: '이미 사용 중인 자격 증명 이름입니다',
+@@ -127,6 +128,7 @@ export const ko = {
+   nav: {
+     dashboard: '대시보드',
+     user: '사용자',
++    vehicle: '업무 차량',
+     batch: '배치',
+     integration: '외부 연동',
+     agent: '에이전트 프롬프트',
+@@ -218,6 +220,33 @@ export const ko = {
+       delete_confirm: '{{name}} 계정을 삭제하면 되돌릴 수 없습니다.',
+     },
+   },
++  vehicle: {
++    title: '업무 차량',
++    description: '현장 방문용 업무 차량 — 운행 중지 차량이 먼저 보인다',
++    list_title: '차량 목록',
++    delete_title: '차량 삭제',
++    status: {
++      grounded: '운행 중지',
++      in_service: '운행 중',
++    },
++    table: {
++      plate: '번호판',
++      grounded: '운행 상태',
++      inspected_at: '최근 점검',
++      note: '메모',
++    },
++    validation: {
++      plate_required: '번호판을 입력하세요',
++      plate_max: '번호판은 {{count}}자 이하여야 합니다',
++      note_required: '메모를 입력하세요',
++    },
++    filter: {
++      plate: '번호판',
++    },
++    messages: {
++      delete_confirm: '차량 {{plate}} 을(를) 삭제하면 되돌릴 수 없습니다.',
++    },
++  },
+   batch: {
+     title: '배치',
+     description: '배치잡 스케줄 — CRON 설정, 활성화, 즉시 실행과 중지',
+diff --git a/sandbox/frontend/src/routes/paths.ts b/sandbox/frontend/src/routes/paths.ts
+index b98c42f..81e7fbb 100644
+--- a/sandbox/frontend/src/routes/paths.ts
++++ b/sandbox/frontend/src/routes/paths.ts
+@@ -16,6 +16,7 @@ export const PATHS = {
+     login: `${ROOT_AUTH}/login`,
+   },
+   user: '/user',
++  vehicle: '/vehicle',
+   batch: '/batch',
+   integration: '/integration',
+   llm: '/llm',
+diff --git a/sandbox/frontend/src/types/api.ts b/sandbox/frontend/src/types/api.ts
+index ba37cb0..4ff97bd 100644
+--- a/sandbox/frontend/src/types/api.ts
++++ b/sandbox/frontend/src/types/api.ts
+@@ -97,6 +97,10 @@ export interface UserFilterParams {
+   email?: string
+ }
+ 
++export interface VehicleFilterParams {
++  plate?: string
++}
++
+ export interface BatchFilterParams {
+   name?: string
+ }
