@@ -34,10 +34,10 @@ it reads. The shape of every job is machine-checked by `check-backend-batch`; wh
 
 | | **Provider** — replaces ledgers with a provider's feeds | **Derive** — rebuilds derived tables off the ledgers | **Maintenance** — keeps a table bounded |
 |---|---|---|---|
-| Example | `sync_mfds_ledgers`, `sync_data_go_kr_ledgers` | `derive_food_tables` | `purge_old_batch_runs`, `purge_expired_refreshes` |
+| Example | `sync_library_ledger_title`, `sync_library_ledger_holding` | `derive_library_tables` | `purge_old_batch_runs`, `purge_expired_refreshes` |
 | Reads | the portal | the ledgers | its own table |
 | Increment | none — every night is the whole feed | none — every run is the whole ledger | time |
-| Settings | `PROVIDER_CODE`, `PAGE_SIZE`, `END_CODES`, `SYNCED_BY`, `FEEDS` | `SYNCED_BY`, `DEPENDENCIES`, `DERIVATIONS` | a retention/grace constant, as a parameter |
+| Settings | `PROVIDER_CODE`, `PAGE_SIZE`, `END_CODES`, `SYNCED_BY`, `FEED` | `SYNCED_BY`, `DEPENDENCIES`, `DERIVATIONS` | a retention/grace constant, as a parameter |
 | Per window | one step (`create_finished_step`) under `current_run_id` | no steps | no steps |
 | Ends when | a page shorter than the window, or the end code | every derivation replaced | the cutoff query returns nothing |
 | Fails when | `IntegrationError` / `LedgerFloorError` on a feed — that feed's ledger stays, the rest run, the first failure is raised at the end | a rebuild raises — that table stays, the run is FAILED | the service raises |
@@ -146,15 +146,15 @@ monthly job is anchored.
 `JOB_PROVIDERS` lets one job of a provider walk at a time, so a cron states the
 order a job **enters** its lane, not when it starts. Two lanes overlap freely.
 Cadence is decided by what the feed is, bounded by what a pass costs — every
-number measured from `batch_run.duration_ms` (revision 299):
+number measured from `batch_run.duration_ms`:
 
 | Group | Cadence | Measured pass |
 |---|---|---|
-| events (회수·검사·행정처분) | daily 01:00 | 57m, the rest seconds |
-| registries and reference (품목·표시·기준규격·QR) | weekly, Saturday 05:00 | mfds 7.0h, data-go-kr 2.0h |
-| statistics (생산실적) | monthly, nth Monday 06:00 | 25.6h / 42.9h / 6m |
+| events (recalls, inspections, sanctions) | daily 01:00 | 57m, the rest seconds |
+| registries and reference | weekly, Saturday 05:00 | 7.0h and 2.0h (two providers) |
+| statistics | monthly, nth Monday 06:00 | 25.6h / 42.9h / 6m |
 
-`derive_food_tables` is daily at 04:00 and stands down while any dependency is
+`derive_<domain>_tables` is daily at 04:00 and stands down while any dependency is
 in flight, so a multi-day statistics walk costs the derivation a day or two a
 month rather than producing tables a day behind their ledgers.
 
@@ -193,7 +193,7 @@ the code, and the code *is* the path. It is the convention `models/` and
 `app/batch/` was the layer that had no rule, and three files had drifted into
 three different ideas — a plural domain (`refreshes.py`), a plural table
 (`runs.py`, one letter from `models/batch/run.py`), and a plural noun
-(`barcodes.py`). Each said which *data* the job touched; none said which job it
+(`holdings.py`). Each said which *data* the job touched; none said which job it
 was.
 
 Two public jobs in one module is rejected rather than renamed: both cannot be

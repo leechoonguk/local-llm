@@ -326,7 +326,7 @@ function checkRouteCoverage(): string[] {
  *   password while `UserCreateRequest` said `str`, so the API stored
  *   `not-an-email` with a one-character password and answered 201.
  * - **Invented rule.** The integration form demanded `^[a-z][a-z0-9_]*$` for
- *   `code`, which rejects `mfds-food-safety-korea` — the app's own seeded
+ *   `code`, which rejects `library-union-portal` — the app's own seeded
  *   provider.
  * - **Missing rule.** The same form then had *no* pattern, so `BAD Code` and
  *   `http://…` passed the dialog and came back 422 from the service.

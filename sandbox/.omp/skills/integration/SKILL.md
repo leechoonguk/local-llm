@@ -20,41 +20,36 @@ rule below exists because a guess was wrong once.
 The user names a dataset, not a service code. Before any call, find the portal's
 own page for it and read the contract there - the code, the path, the envelope,
 the columns with their meanings. A probe confirms a shape; it cannot tell you
-what a column *means* (`RAWMTRL_ORDNO` was guessed as "ordinal" and the page
-says 원재료표시순서 - right by luck). Two portals, two procedures, both measured
-without a login:
+what a column *means* (a `*_ORDNO` column was once guessed as "ordinal" and the
+page said "display order" - right by luck). Portals publish their specs in one
+of two shapes, and both are readable without a login:
 
-**공공데이터포털 (`data.go.kr`) - name search, then an inline Swagger.**
+**A searchable catalogue - name search, then the operation's own spec.**
 
-1. Search by name, APIs only:
-   `https://www.data.go.kr/tcs/dss/selectDataSetList.do?keyword=<명칭>&dType=API`
-   ("식품의약품안전처 식품영양성분DB" answered one hit, `/data/15127578/openapi.do`).
-2. Open `/data/<id>/openapi.do`. The page embeds the whole Swagger 2.0 document in
-   an inline script - `const swaggerJson = \`{...}\`` - so read it with the browser
-   and `JSON.parse` the template literal. It carries `host` (`apis.data.go.kr/1471000/
-   FoodNtrCpntDbInfo02`), the operation path (`/getFoodNtrCpntDbInq02`), and the
-   response schema down to every record column with a Korean description
-   (193 on that dataset), plus the paging envelope (`body.pageNo/numOfRows/
-   totalCount`, `header.resultCode/resultMsg`).
-3. What the Swagger does **not** carry: `parameters` is empty on these gateway
-   specs. `serviceKey`, `pageNo`, `numOfRows` and the search filters come from the
-   linked 참고문서 (`출력메세지_*.xlsx`) or from the probe. Error codes are the
-   portal-wide "오픈API 에러코드 안내", not per operation.
+1. Search the catalogue by the dataset's name, APIs only, and take the hit
+   whose title is the name (one hit is the normal answer for an exact name).
+2. Open the dataset's page. A gateway catalogue often embeds the whole
+   Swagger/OpenAPI document in an inline script - read it with the browser and
+   parse it rather than the rendered table. It carries the host, the operation
+   path, the response schema down to every record column with its description,
+   and the paging envelope (`body.pageNo/numOfRows/totalCount`,
+   `header.resultCode/resultMsg` on the library union portal's shape).
+3. What such a spec often does **not** carry: `parameters` can be empty on
+   gateway specs, so the key, the paging inputs and the search filters come from
+   the linked reference document or from the probe. Error codes are often
+   portal-wide, not per operation.
 
-**식품안전나라 (`openapi.foodsafetykorea.go.kr`) - no search; the page is keyed by
-service code.**
+**A page keyed by service code - no search; find the code, then read the page.**
 
-1. Find the code: `web_search` for `식품안전나라 OpenAPI <명칭>` returns the page
-   `openApiInfo.do?...&svc_no=<CODE>` whose title is the dataset's official name -
-   that title match is the confirmation, not memory (`C002` = 식품(첨가물)품목제조
-   보고(원재료) was confirmed this way).
-2. Read the page in the browser (`document.body.innerText`; no login). It carries
-   the URL shape (`/api/keyId/serviceId/dataType/startIdx/endIdx`, filters as a
-   trailing path segment `변수명=값&변수명=값2`), the 요청인자 table (required
-   five plus optional filters) and the 출력항목 table - column, meaning, and
-   value legend (`ETQTY_XPORT_PRDLST_YN`: N 내수, O 겸용).
-3. What the page does **not** carry: the envelope verdict codes (a normal page has
-   no `RESULT`), and whether a filter filters. Both are step 1.
+1. Find the code by searching for the portal's name plus the dataset's name; the
+   result is the page whose title is the dataset's official name - that title
+   match is the confirmation, not memory.
+2. Read the page in the browser (`document.body.innerText`). It carries the URL
+   shape (for some portals the filters travel as a trailing **path segment**
+   `name=value&name=value`), the request-parameter table and the output-column
+   table - column, meaning, and value legend.
+3. What the page does **not** carry: the envelope verdict codes, and whether a
+   filter filters. Both are step 1.
 
 Then cross the page against one measured record, column by column, and paste the
 table into the seed docstring: 10 documented, 10 measured, none missing, none
@@ -67,8 +62,8 @@ measured, with the column meanings marked unknown rather than guessed.
 Run the probe. It makes the calls and prints what they answered:
 
 ```bash
-make probe-external-api url='https://host/api/KEY/SERVICE/json/{start}/{end}' \
-  filter='FILTER_KEY=값' since='DATE_KEY=20240101'
+make probe-external-api url='https://host/openapi/v1/titles?serviceKey=KEY&pageNo={page}&numOfRows={size}' \
+  filter='subject_code=813' since='updated_from=20240101'
 ```
 
 It reports, per call, the HTTP status, the wrapper's verdict code and message,
@@ -78,7 +73,7 @@ a **query string**.
 
 **Do not narrate measurements.** Asked to run these calls by hand, an agent reported
 four successful calls as throttled, inverted the empty-page case, claimed the provider
-accepted a dashed date that actually answers `ERROR-601`, and miscounted the columns.
+accepted a dashed date that actually answers an error code, and miscounted the columns.
 Seeding from that table would have produced a silently unfiltered operation that every
 gate passes. Run the target, read its table, paste the numbers into the seed docstring.
 
@@ -97,33 +92,29 @@ call it with `curl` and record the answers. Six questions, all of which changed 
 Then ask the two questions that catch silent failures:
 
 - **Do filters actually filter?** Send one and compare the total against no
-  filter. Measured on I1250: `?PRDLST_NM=김치` is accepted and **ignored**
-  (unfiltered count), while `/PRDLST_NM=김치` filters. A parameter the provider
+  filter. Measured on one report operation: `?NAME=<value>` was accepted and
+  **ignored** (unfiltered count), while `/NAME=<value>` as a path segment
+  filtered. A parameter the provider
   ignores looks exactly like a working one.
 - **Does the window actually move?** Two calls, same size, different position,
   and compare the first record. A key with sample-only access returned the same
   five rows for every window.
 
 **Measure per operation, never per provider.** Two services of one portal disagreed on
-both counts that matter: a zero start index is `ERROR-331` on I1250 and accepted on
-I2510, and a malformed date answers `ERROR-601` ("SQL 문장 오류") on I1250 while
-I2530 answers the documented `ERROR-302` for the same input. A provider is a host and a credential; the contract
-is per operation.
+both counts that matter: a zero start index was refused by one and accepted by its
+sibling, and a malformed date answered an undocumented SQL error on one while the
+other answered its documented code for the same input. A provider is a host and a
+credential; the contract is per operation.
 
-**A provider may refuse by the clock, and it refuses everything.** Measured on
-`openapi.foodsafetykorea.go.kr`: between 09:00 and 19:00 KST every service answers
-HTTP 200 with `ERROR-503 09시~19시에는 서비스가 일시적으로 원활하지 않을수있습니다` —
-a service already seeded and working, and the documented **sample key** too. So a
-blanket refusal is not a bad key: the key was already proven by the code changing
-from `INFO-100 인증키가 유효하지 않습니다` to `ERROR-503`. Two facts follow:
+**A provider may refuse by the clock, and it refuses everything.** A portal can
+answer every service - and its documented sample key - with one error code for
+part of the day. A blanket refusal is then not a bad key (the key is proven by
+the code changing from "invalid key" to the clock's code), and two facts follow:
 
 - do not seed from a window you could not measure — a success shape guessed from
   the vendor page is exactly what step 1 exists to prevent;
 - schedule the measurement instead of narrating it. `bash` with `sleep` until the
-  window opens costs one background job, and the probe then reports real numbers
-  (I2530 at 19:01: `INFO-000`, `total_count` 3393, the window moving and resizing,
-  `LAST_UPDT_DTM=20200318` filtering to 116 as a path segment and being ignored as
-  a query string).
+  window opens costs one background job, and the probe then reports real numbers.
 
 **When a seed problem names a database constraint, reset before diagnosing.** A
 half-applied migration chain reports defects the migrations do not have: measured
@@ -136,29 +127,30 @@ down cleanly to the first revision (`rule://backend-migrations`).
 
 A whole pass is `total_count / page_size` calls, and a key has a daily ceiling.
 Do that division before seeding, because a feed that does not fit one night is
-not a feed the paged door can carry - measured on I0460: 2,047 windows against
-~500 calls a key a day (`INFO-300` after 498/496/497 on three keys), the job
-dying at 73 % with the ledger untouched. Neither the hourly `INFO-320` nor the
-7-day `LAST_UPDT_DTM` increment changes that arithmetic.
+not a feed the paged door can carry - measured on one 2-million-row feed: 2,047
+windows against ~500 calls a key a day (the daily quota code after 498/496/497
+calls on three keys), the job dying at 73 % with the ledger untouched. Neither
+an hourly cap nor an incremental date filter changes that arithmetic.
 
 When it does not fit, **look for the portal's bulk file before anything else.**
-식품안전나라 states it in its own INFO-000 message ("전체 데이터를 원하시는 경우
-CSV 다운로드 기능을 이용해 주십시오"), prices it separately (`INFO-330`, ten a
-day a key and a service), and the door is a path, not a `data_type`:
+A portal that has one usually says so in its own success message ("for the whole
+dataset, use the CSV download"), prices it separately (a quota of its own, e.g.
+ten downloads a day a key and a service), and the door is a path, not a
+`data_type`:
 
 ```bash
 curl -sS -o feed.csv.gz -w '%{http_code} %{content_type} %{size_download}\n' \
-  "http://openapi.foodsafetykorea.go.kr/api/KEY/SERVICE/file"
+  "https://<portal-host>/api/KEY/SERVICE/file"
 ```
 
 Measure the four things the file shape rests on, and paste them into the seed:
 
-| Question | What decided on I0460 |
+| Question | What decided on the first file feed |
 |---|---|
 | Is it exact? | the recorded API window's rows found in the file, column for column, to the microsecond |
 | How many rows, and do they equal `total_count`? | 2,046,504 = the API's total (a naive line split over-counts by ~450 quoted newlines) |
-| How does it refuse? | **HTTP 429** with an XML body: `INFO-500` busy key (~40 s), `INFO-330` the day's ten - a status, not an envelope |
-| Is its quota the API's? | no: the file answered while the same key was `INFO-300` on the API; open inside the 09-19 KST silence too |
+| How does it refuse? | **HTTP 429** with an XML body: a busy key (~40 s), the day's ten downloads - a status, not an envelope |
+| Is its quota the API's? | no: the file answered while the same key was spent on the API, and inside the portal's daytime silence too |
 
 Then seed `response_format = 'CSV'` (rule://backend-integration-configuration,
 "A File Is a Transport"): REQUEST is the key and the service, no root, no
@@ -171,48 +163,48 @@ they read a page.
 ### 1b. A portal with no API: measure the screen, not the page
 
 Check that "no API" is true first - it was not, for the first screen this was
-built for (수입식품, step 8b below). The screen transport in the codebase has no
-seeded operation using it today and is kept for the portal that really has none.
+built for (step 8b below). The screen transport in the codebase has no seeded
+operation using it today and is kept for the portal that really has none.
 
-Some datasets are a public **screen** and nothing else (수입식품정보마루,
-`impfood.mfds.go.kr`). The probe target does not fit; the browser does.
-The transport is one column (`integration_provider.transport = HTML_FORM`), so what
-this step produces is the same seed as an API - with these measurements in it:
+Some datasets are a public **screen** and nothing else. The probe target does
+not fit; the browser does. The transport is one column
+(`integration_provider.transport = HTML_FORM`), so what this step produces is
+the same seed as an API - with these measurements in it:
 
 1. **Capture the browser's own request.** Open the screen in the harness browser,
    register `page.on("request")` for the list URL, click search with a real click,
    and dump `method`, `headers` and `postData()`. That body is the form field set -
-   **exactly** those parts, in that order. Measured: the screen's HTML holds 18
-   inputs and its JS posts 15; posting the 18 answered `302 -> /error/error`, the
+   **exactly** those parts, in that order. Measured: a screen's HTML held 18
+   inputs and its JS posted 15; posting the 18 answered `302 -> /error/error`, the
    15 answered 200. Scraping the `<form>` is the wrong measurement.
 2. **Replay it from `httpx`, not the browser.** GET the screen (the cookie), then
    POST the captured parts as `files={name: (None, value)}` with `Referer` set to the
    screen. If that answers the table, no browser is needed in the batch. Then
-   strip headers one at a time: `Referer` alone was enough here, `Origin` was not
+   strip headers one at a time: `Referer` alone was enough there, `Origin` was not
    needed, `User-Agent` was not read.
 3. **Find the empty state and the end.** Post an empty form, and a page past the
-   last one. Both drew the table with one placeholder row (`조회 결과가 없습니다`,
-   `colspan=10`) - a row the row selector must exclude (`tr:has(a)`), or the walk
-   stages it as a record. This is the second fixture the gate demands.
-4. **Find the identity.** Nothing on the row was unique; the detail link was
-   (`a@href` -> `fnFoodDetail('202600642199')`). Read the attribute with a
+   last one. Both can draw the table with one placeholder row (`조회 결과가
+   없습니다`, `colspan=10`) - a row the row selector must exclude (`tr:has(a)`), or
+   the walk stages it as a record. This is the second fixture the gate demands.
+4. **Find the identity.** When nothing on the row is unique, the detail link
+   usually is (`a@href` -> `fnDetail('202600642199')`). Read the attribute with a
    `selector@attribute` locator and let the ledger take the number out.
-5. **Find where the total is printed, and on which pages.** `총 N건` sat in
+5. **Find where the total is printed, and on which pages.** `총 N건` can sit in
    `<strong>` inside a `<span>`, so a regex over raw HTML misses it and a `REGEX`
-   locator over the document text finds it; and it was printed on page 1 only
+   locator over the document text finds it; and it may be printed on page 1 only
    (`총 0건` from page 2, the screen echoing the empty `totalCnt` it was sent).
    Nothing walks on it either way.
-6. **Widen the window and page to the end before designing a family.** The
+6. **Widen the window and page to the end before designing a family.** A
    screen's default 3-month window is its JS, not the server: `1990-01-01 ~
    2099-12-31` answered every row (1,088,839), and `page` reached 1089 at limit <!-- history-ok: probe parameter -->
-   1,000. A "date window" paging family was designed here and measured
+   1,000. A "date window" paging family was designed there and measured
    unnecessary - two LITERAL rows and `PAGE`. Measure the width too: 100 through
    10,000 all answered, and every call took 16-27 s whatever the width.
 
 **Measure the host's rate before the first walk, and measure it by ramping.** A
 screen has no quota code to read: it simply stops answering. Ramp one connection -
 40 calls a second apart, 60 half a second apart, 80 a quarter apart - and stop at
-the first failure. Measured on impfood: the first two stages were
+the first failure. Measured on the first screen portal: the first two stages were
 answered in ~100 ms each and the third died after 38 calls, taking **every**
 connection to the host with it for about fifteen minutes - the nightly list job's
 included. Seed the answer as `integration_provider.min_interval_ms`; the client
@@ -244,21 +236,21 @@ a form seed that does not close the set, a screen fixture without `expect.form` 
 - Every provider response column the caller may read gets a row carrying `key`,
   `wire_path`, `value_type` and the provider's own `description`. The key comes
   from the description, not the wire name; the printed unit becomes the suffix
-  (`AMT_NUM1`/에너지(kcal) → `energy_kcal`).
+  (`LOAN_CNT`/대출 건수(건) → `loan_count`).
 - Exactly one `required` `RESPONSE` row — the field that makes the record that
   record. Sparse columns arrive as empty strings and would turn a normal answer
   into a 502.
 - If the provider answers HTTP 200 for failures, add `ENVELOPE` rows: one with a
   `match_mode` listing the codes that mean success, and unchecked ones for the
   values worth surfacing (`total_count` is what a paged caller needs).
-- One concept, one key across both directions: `MAKER_NM` is `maker_name` going
-  out and coming back. A **bound is not a value**, though: I2510's `LAST_UPDT_DTM`
-  filter selects rows changed on or after a date, so it is `last_updated_from` on the
+- One concept, one key across both directions: `PUBLISHER_NM` is `publisher`
+  going out and coming back. A **bound is not a value**, though: an `UPDT_DTM`
+  filter that selects rows changed on or after a date so it is `last_updated_from` on the
   way out and `last_updated_at` on the way back. Sharing one key would claim they are
   the same thing.
 - The envelope row lists the codes that mean **success**, not the codes that mean
   failure. Measured: this provider answers with codes its own documentation does not
-  list, and a failure list would have passed `ERROR-601` through as success.
+  list, and a failure list would have passed an undocumented error through as success.
 
 ### 3. Seed it, one table per migration
 
@@ -388,7 +380,7 @@ make check-api-flow                                      # run every .http twice
 ```
 
 Then inject the violations and confirm each one fails. A guard nobody has seen fire is
-a guard nobody has. Measured on I2510 and extended on I2570, five of six fire:
+a guard nobody has. Measured on two sibling operations, every row fires but the last:
 
 | Injected | Caught by |
 |---|---|
@@ -398,7 +390,7 @@ a guard nobody has. Measured on I2510 and extended on I2570, five of six fire:
 | `response_root` pinning an index | `check-backend-api-http` |
 | half a paging family | `check-backend-api-http` |
 | a seeded shape the API refuses | `test_seeded_configuration_is_creatable_through_the_api` |
-| a `CALLER` filter keyed on the wire name (`chng_dt` for `CHNG_DT`) | `check-backend-integration-configuration` |
+| a `CALLER` filter keyed on the wire name (`updt_dtm` for `UPDT_DTM`) | `check-backend-integration-configuration` |
 | **a filter modelled as `QUERY` instead of `PATH_QUERY`** | **nothing** |
 
 The last one has no gate, and it is worth knowing why: the provider accepts the
@@ -410,17 +402,17 @@ later check.
 
 ### 8b. Before seeding a screen, look for its bulk publication
 
-A portal screen and a data.go.kr dataset are often the same records. Measured:
-수입식품조회 (1,088,673 rows over 109 window calls) is the same
-population as `IprtFoodPrdtKoreanLabelingText` (1,087,781 rows, 2,176 calls of 500,
-66 minutes) - and the API also carries the printed 한글표시사항 the *detail* screen
-would have cost 25 days to crawl. Search the portal by dataset name and compare
-totals and a year histogram before writing a screen seed; the login and the
-활용신청 are one click each, and the account's key is what the seed then carries.
+A portal screen and a catalogue API dataset are often the same records.
+Measured: one screen feed (1,088,673 rows over 109 window calls) was the same
+population as an API dataset of the same publisher (1,087,781 rows, 2,176 calls
+of 500, 66 minutes) - and the API also carried the printed text the *detail*
+screen would have cost 25 days to crawl. Search the catalogue by dataset name
+and compare totals and a year histogram before writing a screen seed; the login
+and the usage request are one click each, and the account's key is what the
+seed then carries.
 
-**Standing decision:** the 수입식품 screen feed (수입식품정보마루) was seeded,
-walked whole, and retired for exactly this reason - the API ledger is the
-source of record for 수입식품, and the screen transport survives with no
+**Standing decision:** a screen feed whose records the API also publishes is
+retired in favour of the API ledger - the screen transport survives with no
 operation using it (rule://backend-integration-configuration, "A Screen Is a
 Transport").
 
@@ -428,7 +420,7 @@ Transport").
 
 `make verify` stays red after step 8 when the operation pages: `check-backend-batch`
 asks for the `Feed` that walks every seeded paging operation, and names the job it
-belongs in (`sync_<provider>_ledgers.py`). That is the hand-off, not a false
+belongs in (`sync_<domain>_ledger_<table>.py`). That is the hand-off, not a false
 positive - an integration target is a ledger (`backend-ledger.md`), and the seed is
 the first half of it. Continue with the `ledger` skill in the same change: the
 table, its `replace_<table>_ledger`, the `Feed`, and the numbers from a live pass.
@@ -459,8 +451,8 @@ landed. Check these when a new provider joins:
 - Design from the provider's documentation alone — the docs said the filters
   were parameters, and the wire said otherwise.
 - Name a service code or a column's meaning from memory. The code comes from the
-  portal page whose title is the dataset's name; the meaning from its 출력항목
-  table or the Swagger description. A probe proves a shape, not a name.
+  portal page whose title is the dataset's name; the meaning from its
+  output-column table or the Swagger description. A probe proves a shape, not a name.
 - Model a path-carried query string as `QUERY`; it is accepted and ignored.
 - Leave a provider that answers HTTP 200 for failures without `ENVELOPE` rows —
   an invalid key then reads as an empty page.

@@ -1,12 +1,14 @@
 /**
  * The navigation's areas, and the one pattern each of them carries.
  *
- * Membership is not declared here: it is read from `NAV_GROUPS`, the product's
- * own statement of what belongs together and the same list
- * `check-frontend-routing` compares against the path registry. What is declared
- * here is the mapping from a group to a pattern, and the one word per
- * operations domain that a pattern cannot derive — the name of the child
- * collection its executions are logged into.
+ * Nothing is declared here. Membership, the pattern per group and the
+ * execution-log collection per operations domain are all read from
+ * `NAV_GROUPS`, the product's own statement of what belongs together and the
+ * same list `check-frontend-routing` compares against the path registry. A
+ * mapping kept beside the navigation instead of in it is a second list that
+ * agrees with the first only until someone adds a group — and a hook that names
+ * nav groups is the classify-by-name defect `hook-domain-literals` exists to
+ * refuse.
  */
 // @ts-expect-error — Node builtin, not project-compiled
 import { existsSync, readFileSync } from "node:fs";
@@ -16,13 +18,7 @@ import { resolveProjectRoot } from "./hook-project-root.ts";
 
 export type AreaPattern = "record" | "operations" | "derived";
 
-/** Nav group subheader → the pattern every domain in that group carries. */
-export const AREA_PATTERNS: Record<string, AreaPattern> = {
-  "group.user": "record",
-  "group.batch": "operations",
-  "group.agent": "operations",
-  "group.library": "derived",
-};
+const AREA_PATTERN_NAMES: ReadonlySet<string> = new Set(["record", "operations", "derived"]);
 
 export interface ExecutionLog {
   /** The router's child collection: `GET /{id}/<collection>`. */
@@ -31,47 +27,36 @@ export interface ExecutionLog {
   hook: string;
 }
 
-/**
- * Where an operations domain's executions are logged, and what reads them.
- *
- * Declared rather than derived: the collection differs per domain (`runs`,
- * `calls`) and the hook follows the API layer's own naming
- * (`use<Domain><Row>List`), while the leg does not differ at all. A domain in
- * the area with no entry here is the defect this file exists to name —
- * `integration` stood in the area with its `integration_call` rows written on
- * every call and readable by nothing.
- */
-export const EXECUTION_LOG: Record<string, ExecutionLog> = {
-  batch: { collection: "runs", hook: "useBatchRunList" },
-  integration: { collection: "calls", hook: "useIntegrationCallList" },
-  llm: { collection: "calls", hook: "useLlmCallList" },
-  component: { collection: "uses", hook: "useComponentUseList" },
-  agent: { collection: "calls", hook: "useAgentCallList" },
-};
-
 export interface NavEntry {
   /** The nav group's subheader key, or `null` for the ungrouped head. */
   group: string | null;
+  /**
+   * The group's `pattern:` exactly as written — `null` when the group declares
+   * none (or is the head). Validated by `isAreaPattern`, not here, so an unknown
+   * word is reported rather than silently read as "no pattern".
+   */
+  pattern: string | null;
   /** `titleKey` — also the i18n key the sidebar renders. */
   title: string;
   /** First path segment: the domain's directory under `sections/`. */
   domain: string;
+  /** The item's `executionLog:` collection, when it declares one. */
+  executionLog: string | null;
 }
 
-const NAV_FILE = join(
-  resolveProjectRoot(),
-  "frontend", "src", "layouts", "dashboard", "config-navigation.tsx",
-);
+export const NAV_FILE_LABEL = "frontend/src/layouts/dashboard/config-navigation.tsx";
+
+const NAV_FILE = join(resolveProjectRoot(), ...NAV_FILE_LABEL.split("/"));
 
 /**
- * Every navigation entry with the group it stands under.
+ * Every navigation entry with the group it stands under and the group's pattern.
  *
  * Parsed from the source rather than imported: a hook runs under Node with no
  * bundler, and the file imports `PATHS` and the icon registry. The shape read
- * is the one the file's own type declares — `subheaderKey`, then `titleKey` and
- * `path` per item — so a rename of either breaks the parse loudly instead of
- * returning an empty list. An empty result is reported by the caller as an
- * unreadable navigation, never as "no areas to check".
+ * is the one the file's own type declares — `subheaderKey` then `pattern` per
+ * group, `titleKey`/`path`/`executionLog` per item — so a rename breaks the
+ * parse loudly instead of returning an empty list. An empty result is reported
+ * by the caller as an unreadable navigation, never as "no areas to check".
  */
 export function navEntries(): NavEntry[] {
   if (!existsSync(NAV_FILE)) return [];
@@ -80,22 +65,68 @@ export function navEntries(): NavEntry[] {
   if (start === -1) return [];
   const entries: NavEntry[] = [];
   let group: string | null = null;
+  let pattern: string | null = null;
   for (const line of source.slice(start).split("\n")) {
-    const subheader = /subheaderKey:\s*'([^']+)'/.exec(line);
+    const subheader = /subheaderKey:\s*(?:'([^']+)'|null)/.exec(line);
     if (subheader !== null) {
-      group = subheader[1];
+      group = subheader[1] ?? null;
+      pattern = null;
+      continue;
+    }
+    const declared = /^\s*pattern:\s*(?:'([^']+)'|null)/.exec(line);
+    if (declared !== null) {
+      pattern = declared[1] ?? null;
       continue;
     }
     const title = /titleKey:\s*'([^']+)'/.exec(line);
-    const path = /path:\s*PATHS\.([\w.]+)/.exec(line);
     if (title === null) continue;
-    entries.push({ group, title: title[1], domain: (path?.[1] ?? title[1]).split(".")[0] });
+    const path = /path:\s*PATHS\.([\w.]+)/.exec(line);
+    const log = /executionLog:\s*'([^']+)'/.exec(line);
+    entries.push({
+      group,
+      pattern,
+      title: title[1],
+      domain: (path?.[1] ?? title[1]).split(".")[0],
+      executionLog: log?.[1] ?? null,
+    });
   }
   return entries;
 }
 
-/** The pattern a nav entry answers to, or `null` when its group declares none. */
+export function isAreaPattern(value: string | null): value is AreaPattern {
+  return value !== null && AREA_PATTERN_NAMES.has(value);
+}
+
+/** The pattern a nav entry answers to, or `null` when its group declares none (or an unknown one). */
 export function patternOf(entry: NavEntry): AreaPattern | null {
   if (entry.group === null) return null;
-  return AREA_PATTERNS[entry.group] ?? null;
+  return isAreaPattern(entry.pattern) ? entry.pattern : null;
+}
+
+/**
+ * Where each operations domain's executions are logged, and what reads them —
+ * from the item's `executionLog:` in the navigation.
+ *
+ * The collection is the one word a pattern cannot derive (`runs`, `calls`,
+ * `uses`); the hook is derived from it by the API layer's own naming,
+ * `use<Domain><Row>List` (`batch` + `runs` → `useBatchRunList`). A domain in
+ * the operations area with no entry is the defect this exists to name — a log
+ * written on every exercise and read by nothing.
+ */
+export function executionLogs(entries: NavEntry[] = navEntries()): Record<string, ExecutionLog> {
+  const logs: Record<string, ExecutionLog> = {};
+  for (const entry of entries) {
+    if (entry.executionLog === null) continue;
+    const row = entry.executionLog.replace(/s$/, "");
+    logs[entry.domain] = {
+      collection: entry.executionLog,
+      hook: `use${pascal(entry.domain)}${pascal(row)}List`,
+    };
+  }
+  return logs;
+}
+
+/** `component_use` → `ComponentUse` — the API layer's hook and file naming. */
+export function pascal(name: string): string {
+  return name.replace(/(^|_)(\w)/g, (_match: string, _sep: string, char: string) => char.toUpperCase());
 }

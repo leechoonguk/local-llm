@@ -13,7 +13,7 @@ alwaysApply: false
 # Frontend Design
 
 The design is ported, not invented: the palette, the type scale, the shadows and
-the component vocabulary come from the reference application (`Food start`), and
+the component vocabulary come from the reference application (a Minimal-style admin starter), and
 the values are exact. A screen that picks its own green, its own radius or its
 own shadow does not look "slightly different" — it looks broken next to the
 screen beside it.
@@ -49,9 +49,9 @@ Two numbers, both named in `RECORD_SURFACE`:
 | `SECTION_GAP` | 2 (16px) | two sibling cards |
 | `SECTION_GROUP_GAP` | 3 (24px) | two groups of cards |
 
-Measured across the report dialog's seven tabs: the 기준규격 tab drew
-both rhythms (cards 16px apart, type groups 24px), 영양성분 and 표시사항 drew
-theirs at 16px, and 제품 정보 rendered its cards straight into the dialog body
+Measured across a record dialog's seven tabs: the standards tab drew
+both rhythms (cards 16px apart, type groups 24px), two other tabs drew
+theirs at 16px, and the summary tab rendered its cards straight into the dialog body
 with **no stack at all** - the cards touched. One reader, three rhythms, by
 switching tabs.
 
@@ -116,7 +116,7 @@ width a wide table wants is not the width the reader wants to keep.
 | `vertical` | `NAV.W_DASHBOARD` (280) | glyph beside label, `H_ITEM` 48 |
 | `mini` | `NAV.W_MINI` (88) | glyph above a `caption` label, `H_ITEM_MINI` 58 |
 
-Measured at 1440 on the 품목 보고 list: the card goes **1080 → 1272px**, the header
+Measured at 1440 on the widest record list: the card goes **1080 → 1272px**, the header
 **1159 → 1351**, and the setting survives a reload.
 
 Four things the fold is not allowed to break:
@@ -187,8 +187,8 @@ primary the moment its item is active — an `<img>` cannot inherit colour.
 
 **Every nav item draws its own glyph.** The icon column is the sidebar's fastest
 read - the eye aims at a shape before it reads a word - so a shape four items
-share carries no information at all. Measured: `food_chat`, `food_item_report`,
-`food_safety_record` and `food_raw_material` all pointed at `ic_food.svg`,
+share carries no information at all. Measured: four items of one domain - its chat, its main list and two
+sibling lists - all pointed at the domain's one SVG,
 half the sidebar was one drawing, and every gate was green because each name was
 in the registry and each file was on disk. `check-frontend-design` reads
 `config-navigation.tsx` and fails two items on one `icon`.
@@ -222,13 +222,13 @@ what "delete" looks like is one edit instead of a grep, and a raw
   two cards belongs to their parent: a caller that has to remember it forgets once.
 - **Two cards are stacked by their parent at `spacing={2}` (16px).**
   `DetailSection` carries no margin, so a component returning several cards from
-  a bare fragment draws them touching. Measured on the 품목제조보고
-  dialog: the 표시사항 tab's two cards stood at **0px** where the 기준규격 tab's
+  a bare fragment draws them touching. Measured on a record
+  dialog: one tab's two cards stood at **0px** where a sibling tab's
   three, wrapped in `<Stack spacing={2}>`, stood at **16 and 16** - and the
-  영양성분 tab had carried the same 0px since it was written, for the 57 reports
-  of 172,419 that hold two records. A tab nests one level further only when the
-  cards group (`spacing={3}` between groups, `{2}` inside one), the way the
-  기준규격 tab separates two 식품유형. `check-frontend-design` reads the component's
+  third tab had carried the same 0px since it was written, for the 57 records
+  of 172,419 that hold two entries. A tab nests one level further only when the
+  cards group (`spacing={3}` between groups, `{2}` inside one), the way a
+  standards tab separates two categories. `check-frontend-design` reads the component's
   root: two or more cards returned from a fragment, or from a `Stack` that
   spells no spacing, is the failure.
 - **A row being edited is marked by the action colour and an edge bar, never by

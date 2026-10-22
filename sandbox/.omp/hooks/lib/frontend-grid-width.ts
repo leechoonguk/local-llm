@@ -16,7 +16,7 @@ import { parseLocaleValues } from "./frontend-i18n.ts";
  * Everything else is prose the tooltip completes.
  *
  * Measured in the running app at 1440px: a kind badge needs 124px
- * of column and had 90 - every row of `/food/item-report` showed a cut label;
+ * of column and had 90 - every row of the widest record list showed a cut label;
  * `등급 · 기관` needed 58px of title and had 55. Both passed every gate, because
  * nothing compared a number in the column table with the text the locale holds.
  *
@@ -93,8 +93,8 @@ const TABLE_CELL_PADDING = 32;
  *
  * `DetailSection` and `PagedTableSection` are the cards of a record surface, and
  * the gap between two of them belongs to the parent that stacks them. Measured
- * across the report dialog's seven tabs: the standards tab stacked at
- * 3 (24px), the nutrition and label tabs at 2 (16px), and the record tab
+ * across a record dialog's seven tabs: one tab stacked at
+ * 3 (24px), two others at 2 (16px), and a fourth
  * rendered its cards straight into the dialog body with no stack at all - the
  * same reader saw three different rhythms by switching tabs.
  *
@@ -246,8 +246,8 @@ function guardedAbove(content: string, index: number, field: string): boolean {
  * `checkScreenValues` already refuses a raw `*_date` handed to `ClippedText` or
  * `DetailField`, and that is exactly how it missed a grid: a list declares a
  * column and `ServerDataGrid` injects the cell, so the raw value never appears
- * beside a component name. Measured after the check existed - `/food/item-report`
- * printed `20260915` in 보고일자 and the 사건 list did the same in 등록일, with
+ * beside a component name. Measured after the check existed - a record list
+ * printed a raw `YYYYMMDD` in its report-date column and an event list did the same, with
  * every gate green.
  *
  * Two spellings, one per storage: a `*_date` is a registry's eight digits
@@ -294,7 +294,7 @@ export function checkGridDateColumns(): string[] {
  * And read inside the **file's own namespace**. A key is written as the screen
  * writes it (`t('table.code')`), and the same tail exists under several
  * namespaces - measured while testing this check on the batch list, where
- * `table.code` resolved to the raw material ledger's 원재료 코드 instead of the
+ * `table.code` resolved to a ledger namespace's 코드 label instead of the
  * schedule's 잡 코드. A tail that no bound namespace answers is skipped rather
  * than guessed at: reporting a collision between two labels the screen never
  * shows is worse than reporting none.
@@ -511,8 +511,8 @@ function checkDialogTableWidths(full: Map<string, string>): string[] {
  * `PagedTableSection` takes `cells={(row) => [ … ]}` - an array, one element per
  * column - and `ServerPagedTable` takes `renderCells={(row) => (<>…</>)}`, a
  * fragment of `<TableCell>` elements. Only the array was read, so every badge in
- * a `renderCells` table went unmeasured: the 사용 제품 table floors 구분 at 12 %
- * (133px) and `Health functional food` needs 196, which is why it drew clipped through
+ * a `renderCells` table went unmeasured: one dialog table floors its kind column at 12 %
+ * (133px) and its longest kind label needs 196, which is why it drew clipped through
  * a green gate.
  */
 function cellExpressions(content: string): string[] {
@@ -544,7 +544,7 @@ function cellExpressions(content: string): string[] {
  * Each `<TableCell>…</TableCell>` a `renderCells` prop draws, in source order.
  *
  * The prop is not always one fragment: the declarations tab returns the 수입신고
- * cells or the 생산실적 cells depending on the registry, and its `columns` array
+ * cells or the 연간실적 cells depending on the registry, and its `columns` array
  * branches the same way, in the same order. So every cell after the prop is
  * collected and the caller compares the count with the columns' - a table whose
  * two halves disagree is one this scanner has misread, and it says so rather
@@ -599,7 +599,7 @@ interface ColumnDefinition {
  *
  * Two forms are in use and both are read here, because a check that knew only
  * one would pass the other silently: the key built from the row
- * (`t(\`item_report.kind.${row.report_kind}\`)`) and the key taken from a map
+ * (`t(\`title.kind.${row.title_kind}\`)`) and the key taken from a map
  * beside the column table (`t(KIND_LABEL[row.event_kind])`). A badge printing a
  * row's own text has no vocabulary to measure and is left alone - the column
  * table's floor is the only statement about it.
@@ -745,7 +745,7 @@ const GRID_CARD_WIDTH = 1080;
  *
  * The floors of the columns that start visible are what the grid asks for, and
  * anything past the card's width goes behind a horizontal scroll. For a list of
- * attributes that is a reader's choice - the 품목 보고 grid asks for 1,690px of
+ * attributes that is a reader's choice - the widest record grid asks for 1,690px of
  * nine columns and scrolling it is how a wide registry is read. For a list with
  * an **actions column** it is a defect of a different kind: the buttons are last,
  * so they are what falls off, and a control a reader has to scroll sideways to

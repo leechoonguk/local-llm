@@ -36,8 +36,8 @@ revision that fully applied and the version pointer still describes the rows tha
 are there. `check-backend-migrations` refuses an `env.py` without it.
 
 **A half-applied chain is not a migration defect.** Measured here: a
-`downgrade base` that failed part-way left a database whose pointer said 65 while
-an operation row from revision 66 was still present, the next `upgrade head` died
+`downgrade base` that failed part-way left a database whose pointer named one
+revision while an operation row seeded by the next was still present, the next `upgrade head` died
 on `uq_integration_operation_provider_code`, and half an hour went into diagnosing
 an ordering bug that does not exist — the same chain steps down cleanly from a
 consistent database, all the way to the first revision. So when a migration error
@@ -88,9 +88,10 @@ make migrate-gen m="add <name> table"
 
 ## Revision Scope and Immutability
 
-- Revisions `1` through `6` are the pre-policy baseline. They are grandfathered
-  from the immutability hook and one-table policy so their historic local
-  corrections do not block unrelated work.
+- Revisions `1` through `6` are the baseline: `1` is the whole schema squashed
+  into one revision (it creates many tables), `2`–`6` its first seeds. They are
+  grandfathered from the immutability hook and one-table policy so the squash
+  does not block unrelated work.
 - Revision `7` and later remain editable until present on the current Git upstream
   (`@{upstream}`). After push, they are immutable: create a new revision to correct
   them; never rewrite deployed schema history.
@@ -101,7 +102,7 @@ make migrate-gen m="add <name> table"
   statement over a `sa.table(...)` declared in the same revision is allowed —
   it names its table to the same reader `op.bulk_insert` does. Without that
   distinction a seeded row could be inserted but never corrected, which is what
-  a renamed job code needs (revision 92).
+  a renamed job code needs.
 - `op.bulk_insert` is allowed for seed data, but it must target exactly one table.
 - Every unpushed revision—DDL or seed data—must resolve to exactly one table.
 - Any revision that creates, alters, drops, or seeds an `integration_*` table must
@@ -121,15 +122,15 @@ make migrate-gen m="add <name> table"
 
 `<identity>` is the row's own name, not its neighbourhood: the **operation** slug
 for `operation`/`field` seeds, the **provider** slug for `provider`/`secret`
-seeds. A leading `search_` (operation) or vendor prefix such as `mfds_`
-(provider) may be dropped — `72_seed_barcode_item_info_integration_operation.py`,
-`64_seed_food_safety_korea_integration_provider.py`.
+seeds. A leading `search_` (operation) may be dropped —
+`6_seed_library_title_integration_operation.py` seeds `search-library-title`,
+`4_seed_library_union_portal_integration_provider.py` seeds `library-union-portal`.
 
 Two things depend on it, one human and one mechanical:
 
-- **A listing is a table of contents.** Measured on this repository: revisions
-  66, 70 and 72 seed three *different* operations of one provider and were all
-  called `<rev>_seed_food_safety_korea_integration_operation.py`. Nothing in the
+- **A listing is a table of contents.** Measured on this repository: three
+  revisions seeded three *different* operations of one provider and were all
+  called `<rev>_seed_<provider>_integration_operation.py`. Nothing in the
   listing said which operation each one carried.
 - **Supersession must be unambiguous.** A `_replace_` file supersedes the seed of
   the *same* row and no other. A reader keyed on the filename read those three as
@@ -170,7 +171,7 @@ a published revision changes what every other checkout has already applied.
   value. Assert JSON fields constrained by `IS NULL` are persisted as SQL `NULL`.
 - Every seeded external operation also needs a mock-transport execution test covering its
   configured path, secret reference, caller inputs, and canonical response mapping.
-- `check-backend-integration-configuration` enforces the MFDS seed migration and the
+- `check-backend-integration-configuration` enforces the provider seed migrations and the
   contract fixture every seeded operation owns.
 
 ## Apply
@@ -187,10 +188,10 @@ not `psql`, not a script, not application code at runtime.
 
 An index typed into a shell works on the machine it was typed on, is in no
 revision, and the next environment is built without it - with the slow plan
-and nothing saying why. Measured: the products-of-a-material read
-needed `(material_code, report_kind, item_report_no)` on
-`food_item_report_ingredient`; the single-column index made the planner spill
-its bitmap lossy (seconds a page), and the fix is a
+and nothing saying why. Measured: a reverse lookup over a child table (every
+parent that holds a given code) needed a three-column index `(code, kind,
+parent_no)`; the single-column index made the planner spill its bitmap lossy
+(seconds a page), and the fix is a
 revision generated from the `Index(...)` in the model's `__table_args__`,
 never a hand-run `CREATE INDEX`.
 
@@ -213,7 +214,7 @@ tool result and flags drift:
 - **DB behind the files** (a written migration was never applied) → **fails** with
   `run 'make -C backend migrate'`. A seed revision that never ran leaves the rows
   its `.http` file and fixture describe absent while every other check passes -
-  measured on a local-model integration run that wrote revisions 72 and 73,
+  measured on a local-model integration run that wrote two seed revisions,
   applied neither, and still saw a green gate.
 - **DB ahead of the files** (another branch's revision) → dormant, not this tree's problem
 - **DB unreachable** (infra down) → skipped silently — never blocks offline work
@@ -226,10 +227,10 @@ Fix drift with `make migrate-gen m="..."` then `make migrate`. Run
 A revision targets exactly one table - unless the column it changes belongs to a
 **mixin**, in which case the unit is the mixin and the revision walks every table
 carrying it (read off `information_schema`, not listed by hand). `AuditMixin`
-puts `created_by`/`updated_by` on 54 tables; widening them one table per revision
-is 54 revisions of one decision, and any subset of them applied is a database
-where the same actor name fits in one table and not the next. Revision 268 is
-that shape, and `check-backend-migrations` recognises it by the mixin's name
+puts `created_by`/`updated_by` on every audited table (dozens); widening them one
+table per revision is a revision per table for one decision, and any subset of
+them applied is a database where the same actor name fits in one table and not
+the next. A mixin revision walks them all at once, and `check-backend-migrations` recognises it by the mixin's name
 plus the `information_schema` read.
 
 Measured before the widening: three jobs renamed after
@@ -306,9 +307,10 @@ immutable, so the layout standard binds the ones still being written.
 - **Module constants** — `UPPER_SNAKE_CASE`, declared above the first function
   (the same rule as every other Python file, `code-layout.md`).
 
-Revisions 31 and 32 carry a `pass` downgrade and predate this standard. They are
-pushed, therefore immutable: the debt stays visible here instead of being
-rewritten under everyone who already ran them.
+The squashed baseline carries no `pass` downgrade: every revision in the tree
+meets this standard. A pushed revision that did not would stay as it is —
+immutable — with the debt stated here instead of rewritten under everyone who
+already ran it.
 
 ### Never Do These
 
@@ -320,15 +322,15 @@ rewritten under everyone who already ran them.
 - Call `op.rename_table` without renaming the table's primary key in the same
   revision. PostgreSQL leaves every index, constraint and the pkey under the old
   name; `alembic check` compares indexes by name and pkeys not at all, so the
-  pkey is the one that drifts unseen. Measured here: eleven ledgers renamed at
-  revisions 136-146 kept `food_<old>_pkey`, every gate stayed green, and the next
-  table to take one of those names was created as `food_item_report_pkey1`.
+  pkey is the one that drifts unseen. Measured here: eleven renamed ledgers kept
+  `<old_table>_pkey`, every gate stayed green, and the next table to take one of
+  those names was created as `<table>_pkey1`.
   `check-backend-migrations` refuses a rename that does not carry its pkey:
 
   ```python
-  op.rename_table("food_nutrition", "food_ledger_nutrition")
-  op.drop_constraint("food_nutrition_pkey", "food_ledger_nutrition", type_="primary")
-  op.create_primary_key("food_ledger_nutrition_pkey", "food_ledger_nutrition", ["id"])
+  op.rename_table("library_loan_stat", "library_ledger_loan_stat")
+  op.drop_constraint("library_loan_stat_pkey", "library_ledger_loan_stat", type_="primary")
+  op.create_primary_key("library_ledger_loan_stat_pkey", "library_ledger_loan_stat", ["id"])
   ```
 
 ## A Skipped Comparison Is Not a Pass

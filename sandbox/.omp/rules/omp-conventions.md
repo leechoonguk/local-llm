@@ -77,10 +77,9 @@ to be broken, that is a TTSR trigger — not a longer rulebook entry.
 
 **The harness carries no dated history.** A rule states an invariant; a hook
 comment states the reason a constant or branch exists. The dated incident that
-produced either is history, and history lives in a deck —
-`decks/harness-history` for the harness's own lessons,
-`decks/ledger-measurements` for the data domain's — or, for a domain
-measurement, beside the code as a dated docstring one-liner
+produced either is history, and history lives in `decks/harness-history`
+for the harness's own lessons — or, for a domain measurement, beside the code
+as a dated docstring one-liner
 (rule://backend-ledger, "A Refused Branch Leaves Its Measurement").
 `check-omp-rules` refuses a `YYYY-MM-DD` anywhere under `.omp/` (rules, hooks,
 skills, extensions, ast-grep); a line that must show a dated *format* or a

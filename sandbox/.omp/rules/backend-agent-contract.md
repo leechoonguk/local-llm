@@ -25,7 +25,7 @@ could not keep, or a protocol that left the model nothing to answer with:
 | What the system allowed | What the model did | Clause |
 |---|---|---|
 | `value: {}`, `props: {"type": "object"}` with no properties | filled them with a JSON string, a cut string | 1 input |
-| two `raw_material_code=` conditions, the second kept silently | counted one code's rows as both's (Qwen) | 1 input |
+| two `branch_code=` conditions, the second kept silently | counted one code's rows as both's (Qwen) | 1 input |
 | a JSON-schema tool called unchecked (LangChain checks model schemas only) | sent an element as a string; the report run died on `'str' object has no attribute 'get'` (Qwen) | 1 input |
 | "= 를 쓴다" in a refusal's sentence | went to another entity | 2 answer |
 | a type refusal that quoted the value before its reason, cut at 240 characters | read no reason, sent `elements` as a JSON string twice more (Qwen) | 2 answer |

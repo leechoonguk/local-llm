@@ -249,9 +249,9 @@ function checkFiltersAreApplied(): string[] {
     const domain = file.replace(/\.py$/, "");
     const source = readFileSync(join(routerDir, file), "utf-8");
     // Per endpoint, and per table: on a folder domain the predicate must live in
-    // the repository of the table the endpoint reads (`/raw-material/` ->
-    // `raw_material.py`), not anywhere in the domain. Measured: a decoy loop in
-    // the sibling `barcode.py` satisfied a domain-wide search while the real
+    // the repository of the table the endpoint reads (`/title/` ->
+    // `title.py`), not anywhere in the domain. Measured: a decoy loop in
+    // the sibling `holding.py` satisfied a domain-wide search while the real
     // repository had dropped the filter.
     const wanted = new Map<string, { kind: "contains" | "equals"; table: string | null }>();
     for (const endpoint of parseEndpoints(source)) {

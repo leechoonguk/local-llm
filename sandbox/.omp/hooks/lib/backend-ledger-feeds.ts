@@ -14,31 +14,31 @@ import { join } from "node:path";
  *
  * The shape has been both ways, and the portal decided it: one job per table
  * (retired for its cursors) became two provider jobs, and those
- * became one job per ledger again when 식품안전나라 was measured
- * shut 09:00-19:00 KST — eighteen hours of walking does not fit a fourteen
- * hour night in any order, so the feeds are laid across several nights as
+ * became one job per ledger again when a portal was measured shut for its
+ * own working day — eighteen hours of walking does not fit a fourteen hour
+ * night in any order, so the feeds are laid across several nights as
  * separate schedule rows. What is kept from the provider-job design is this
  * reader: the fact is the `Feed(...)` in the module, never the file name.
  */
 export interface LedgerFeed {
-  /** The job module's stem, `sync_mfds_ledgers`. */
+  /** The job module's stem, `sync_library_ledger_title`. */
   job: string;
   /** `PROVIDER_CODE` of the job. */
   provider: string;
-  /** The operation the feed walks, `search-food-raw-material`. */
+  /** The operation the feed walks, `search-library-title`. */
   operation: string;
-  /** The service class the feed names, `FoodRawMaterialService`. */
+  /** The service class the feed names, `LibraryLedgerTitleService`. */
   service: string;
-  /** The replacing method, `replace_raw_material_ledger`. */
+  /** The replacing method, `replace_title_ledger`. */
   replace: string;
-  /** The caller input the feed is addressed by, `report_year`, or "". */
+  /** The caller input the feed is addressed by, a year input on a per-year feed, or "". */
   segment: string;
   /** `app/services/<domain>/<table>.py` the service is imported from. */
   domain: string;
   table: string;
 }
 
-/** The job modules that fill ledgers: `app/batch/sync_*_ledgers.py`. */
+/** The job modules that fill ledgers: `app/batch/sync_<domain>_ledger_<table>.py`. */
 export function ledgerJobFiles(backendApp: string): string[] {
   const batchDir = join(backendApp, "batch");
   if (!existsSync(batchDir)) return [];
@@ -48,7 +48,7 @@ export function ledgerJobFiles(backendApp: string): string[] {
 }
 
 /**
- * Every feed of one job module, as its `FEEDS` tuple and imports declare them.
+ * Every feed of one job module, as its `FEED` and imports declare them.
  *
  * A `Feed(...)` whose service is imported from somewhere other than
  * `app.services.<domain>.<table>` is still returned, with empty `domain` and

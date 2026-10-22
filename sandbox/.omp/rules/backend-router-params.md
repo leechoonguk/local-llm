@@ -29,7 +29,7 @@ about a parameter that did nothing.
 
 `check-backend-router-params` reads every filter-typed parameter of each router
 and looks for it in the repository predicates of **the table the endpoint
-reads** (`/raw-material/` → `repositories/food/raw_material.py`; a flat domain
+reads** (`/title/` → `repositories/library/title.py`; a flat domain
 has one file) - a direct `.where(col.ilike(f"%{name}%"))`, or a
 `for column, value in (...)` loop whose body says which match it applies - and
 fails a name that is absent or matched by the other kind. Per table, because a

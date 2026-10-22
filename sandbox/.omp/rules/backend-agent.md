@@ -812,7 +812,7 @@ through the repairs below, each from a measured failure:
   `hidden` left out, a Korean file name off the entity's own name. It refuses a
   request naming no list tool or arguments the tool refuses with 422 before the
   first byte. Measured on the first CSV files: a 14-digit registry number showed as
-  `2.01403E+12` and a barcode lost its leading zero. Measured with windows of
+  `2.01403E+12` and a zero-padded code lost its leading zero. Measured with windows of
   5,000 by OFFSET: one year's 1,339,848 rows sorted the whole again per window,
   1 s a window at the start and 3 s at row 440,000 (a ranking's 6 s), and the
   file was twenty minutes off; a closed tab read on, since an xlsx sends

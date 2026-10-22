@@ -90,8 +90,9 @@ const PROVIDER_CODE_UPDATE = /\.update\(\)[\s\S]{0,600}?values\([^)]*\bcode\s*=/
  * wire mapping and its `.http` proof — and never before: this file once carried a
  * `range_start`/`range_end` pair for exactly one operation that a provider replace
  * had already deleted, so the standard had no caller and no way to be wrong out loud.
- * RANGE is back because I1250 (식품(첨가물)품목제조보고) pages by row index and has no
- * page number at all.
+ * RANGE stays with the transport's row-index windowing (`core/integration.py`,
+ * `batch_step.range_start`): a provider that pages by row index has no page
+ * number at all, and its operation declares this family instead of PAGE.
  *
  * Declaring half a family — or two families at once — is the failure this exists to
  * name: a window is a position and a size, from the same family.
@@ -117,9 +118,9 @@ const PROVIDER_SEED = /PROVIDER_ID\s*=\s*uuid5\([^,]+,\s*"([^"]+)"/;
  * brackets, not by a regex.
  *
  * Measured: a regex requiring the row list to end on its own line matched only
- * multi-line literals, so revisions 51, 58 and 61 — every operation seed written
- * since — were invisible, and discovery answered with revision 21's row. A reader
- * that silently reads a three-revision-old seed is worse than one that refuses to
+ * multi-line literals, so the three newest operation seeds — every one written
+ * since the format changed — were invisible, and discovery answered with a much
+ * older revision's row. A reader that silently reads a three-revision-old seed is worse than one that refuses to
  * read at all.
  */
 const BULK_INSERT_CALL = /op\.bulk_insert\(/g;
@@ -152,7 +153,7 @@ interface BulkInsert {
  * seeded `request_schema` carries JSON with its own `[` and `]`, and a lazy pattern
  * stops at the first of them.
  *
- * Calls written inside `def downgrade()` are skipped. Measured: revision 61 restores
+ * Calls written inside `def downgrade()` are skipped. Measured: a correcting revision restores
  * the previous revision's row on the way down, and reading that insert too made
  * discovery report the *old* `response_root` — `/body/items/0`, the index pin the
  * upgrade exists to remove. A reverse path is not a claim about the database's state.
@@ -205,19 +206,17 @@ export function listUnknownSeedColumns(): string[] {
     known.set(table, columns);
   }
   const issues: string[] = [];
-  // Only the seeds a replay still runs. A migration written at revision 13 bound
+  // Only the seeds a replay still runs. An early migration bound
   // `response_schema`, a column that existed then and was dropped later - judging
   // history against today's model reports four failures nobody can fix.
   // A provider replace cascades its operations away, so a seed older than its
-  // owner's newest replace never runs again. Measured: revision 16 seeds an
-  // operation revision 20 removed, and binds `response_schema` - a column that
-  // existed then. The rule is the revision, not discoverability: a seed this
+  // owner's newest replace never runs again. Measured: a seed whose operation a
+  // later replace removed binds `response_schema` - a column that existed then. The rule is the revision, not discoverability: a seed this
   // module cannot parse still runs at migration time, and its columns still have
   // to exist.
   // Suppression needs proof, and there are two kinds of file here. A seed whose
   // operation this module can read but whose row a later provider replace
-  // cascaded away never runs again - revision 16 binds `response_schema`, a
-  // column that existed then, and there is nothing to fix. A seed the module
+  // cascaded away never runs again - it binds a column that existed then, and there is nothing to fix. A seed the module
   // *cannot* read is the opposite: it still runs, so its columns still have to
   // exist, and suppressing it is how a wrong column reaches the database.
   const live = new Set(listIntegrationOperations().map((operation) => operation.code));
@@ -325,7 +324,7 @@ export function listMisnamedSeedFiles(): string[] {
     // provider itself: the row's own name is the last segment except there.
     const slug = owns ? (parts[parts.length - 1] ?? "") : (parts[parts.length - 2] ?? "");
     const wanted = slug.replace(/-/g, "_");
-    const accepted = new Set([wanted, wanted.replace(/^search_/, ""), wanted.replace(/^mfds_/, "")]);
+    const accepted = new Set([wanted, wanted.replace(/^search_/, "")]);
     if (accepted.has(subject)) continue;
     issues.push(
       `${filename}: names '${subject}', but it seeds '${slug}' - rename it to ` +
@@ -340,10 +339,10 @@ export function listMisnamedSeedFiles(): string[] {
  * The newest seed per **identity**, not per filename.
  *
  * Grouping by the filename's subject looked equivalent and was not: three
- * different operations of one provider are all called
- * `<rev>_seed_food_safety_korea_integration_operation.py`, so a filename-keyed
- * reader treats revision 72 as superseding 70 and 66 - and silently stops
- * checking them. Identity is what the seed writes: the operation seed string for
+ * different operations of one provider were all called
+ * `<rev>_seed_<provider>_integration_operation.py`, so a filename-keyed reader
+ * treated the newest of the three as superseding the other two - and silently
+ * stopped checking them. Identity is what the seed writes: the operation seed string for
  * operation/field rows, the provider seed string otherwise. Supersession is real
  * only between files that seed the *same* row.
  */
@@ -386,8 +385,8 @@ export interface IntegrationOperation {
   /**
    * The code of the provider whose id the operation seed names, as a migrated
    * database carries it now - a rename (`provider.update().values(code=...)`)
-   * is followed, so revision 74's `data-go-kr` is what the nutrition
-   * operations answer, not the `mfds-food-nutrition` their seed string says.
+   * is followed, so a provider renamed from `<old-code>` to `<new-code>` answers
+   * `<new-code>` for its operations, not the old code their seed string says.
    * Null when the seed file carries no `PROVIDER_ID`.
    */
   provider: string | null;
@@ -478,7 +477,7 @@ function calledHelperBodies(content: string, rows: string, depth = 2): string {
  * Discovery is by **target table**, not by filename. The filename rule that
  * preceded it read only `_integration_operation` files and, once any `_replace_`
  * existed, dropped every `_seed_` one — measured consequence:
- * `search-domestic-food-products` (revision 16) was invisible, so the gates that
+ * an operation seeded before the provider's replace was invisible, so the gates that
  * demand a request file and a contract-test anchor per integration both passed
  * while a live external API had neither.
  *
@@ -491,15 +490,15 @@ function calledHelperBodies(content: string, rows: string, depth = 2): string {
  * A provider `_replace_` deletes its row and re-inserts it, and
  * `integration_operation.provider_id` is ON DELETE CASCADE — so every operation
  * seeded **before** that revision is gone unless a later revision seeds it
- * again. Measured: `search-domestic-food-products` (revision 16) was erased by
- * the provider replace at revision 20 and answers exactly like an operation that
- * never existed. Reporting it would demand a request file, a contract-test
+ * again. Measured: an operation seeded four revisions before its provider's
+ * replace was erased by it and answers exactly like an operation that never
+ * existed. Reporting it would demand a request file, a contract-test
  * anchor and a paging contract for a row no database has.
  *
  * An operation can also go on its own: a revision binding `integration_operation`
  * whose upgrade deletes by `OPERATION_ID` retires every seed of that operation
- * older than itself (revision 119 retired `search-barcode-item-info`, seeded at
- * 72). A `_replace_` deletes and re-inserts in one upgrade, so its own row is
+ * older than itself (an operation seeded early and retired by a revision dozens
+ * later is gone from every migrated database). A `_replace_` deletes and re-inserts in one upgrade, so its own row is
  * seeded *at* the retiring revision, not before it, and survives - the same
  * `<` the provider cascade uses. Only the upgrade counts: the retiring
  * revision's downgrade re-seeds the row it took, which `bulkInserts` already
@@ -601,11 +600,11 @@ export function listIntegrationProviderCodes(): string[] {
       const scope = `${insert.rows}${calledHelperBodies(content, insert.rows)}`;
       for (const code of scope.matchAll(CODE_LITERAL)) codes.add(code[1]);
     }
-    // A code also arrives by rename, and only the upgrade's value survives:
-    // revision 74 renames `mfds-food-nutrition` to `data-go-kr` through
+    // A code also arrives by rename, and only the upgrade's value survives: a
+    // revision renames `<old-code>` to `<new-code>` through
     // `provider.update().values(code=CODE)`, with the old code named by the
-    // downgrade. Reading inserts alone called `data-go-kr` unseeded while every
-    // migrated database carried it - measured, on the nutrition job's first gate.
+    // downgrade. Reading inserts alone called the new code unseeded while every
+    // migrated database carried it - measured, on the renamed provider's first gate.
     const upgrade = upgradeBody(content);
     const renames = `${upgrade}${calledHelperBodies(content, upgrade)}`;
     if (!PROVIDER_CODE_UPDATE.test(renames)) continue;
@@ -707,16 +706,16 @@ function seededLiteral(content: string, scope: string, pattern: RegExp): string 
  * Caller-supplied REQUEST field keys per operation code.
  *
  * A seeded input nobody ever sends is an untested parameter: the request file
- * used to exercise one of `search-food-nutrition`'s seven CALLER fields, so six
- * wire mappings (`RESEARCH_YMD`, `MAKER_NM`, …) had never been called once.
+ * used to exercise one of an operation's seven CALLER fields, so six wire
+ * mappings had never been called once.
  *
  * Both shapes the field seeds use are read: a positional tuple list — with or without
  * a location column between the wire name and the source
- * (`('food_name', 'FOOD_NM_KR', 'CALLER', …)`, `('range_start', 'range_start', 'PATH',
+ * (`('title', 'titleNm', 'CALLER', …)`, `('range_start', 'range_start', 'PATH',
  * 'CALLER', …)`) — and explicit dicts with `"key"` and `"value_source"`. SECRET and
  * LITERAL fields are excluded: the caller does not supply them. Measured: a reader
- * that assumed the source was always the third element saw none of I1250's inputs, so
- * its paging keys read as "the operation seeds none".
+ * that assumed the source was always the third element saw none of a located
+ * operation's inputs, so its paging keys read as "the operation seeds none".
  *
  * Only the **newest** revision that seeds the field table counts. A `_replace_`
  * deletes the operation's rows before inserting its own, so unioning every
@@ -903,12 +902,12 @@ export function listUnreadableOperationSeeds(): string[] {
  * Two providers on one host — a portal duplicated per dataset.
  *
  * A provider **is** a portal: one `base_url` and one credential, with an
- * operation per dataset under it. The seeded row said
- * `공공데이터포털 식품영양성분DB` / `data-go-kr-food-nutrition` instead, which
- * names a dataset in the provider — and a dataset in the provider leaves the
- * portal's *second* dataset nowhere to go but a second provider row holding a
- * second copy of the same `service-key`. The sibling portal shows the shape that
- * works: `mfds-food-safety-korea` carries four operations under one key.
+ * operation per dataset under it. A seeded row once
+ * said `<포털> <데이터셋명>` / `<portal>-<dataset>` instead, which names a dataset
+ * in the provider — and a dataset in the provider leaves the portal's *second*
+ * dataset nowhere to go but a second provider row holding a second copy of the
+ * same `service-key`. `library-union-portal` shows the shape that works: three
+ * operations (title, holding, loan stat) under one provider and one key.
  *
  * Checked by host, not by name, because the name is exactly what drifted. The
  * newest revision per provider seed wins, so a `_correct_` that moves a host and
@@ -970,9 +969,9 @@ const RENAME_PATTERN = /op\.rename_table\(\s*["']([^"']+)["']\s*,\s*["']([^"']+)
  * `ALTER TABLE ... RENAME` moves the table and leaves every index, constraint
  * and the primary key under the *old* table's name. `alembic check` compares
  * indexes by name and so catches those, but it does not compare primary key
- * names at all - measured here: eleven ledgers renamed at revisions 136-146 kept
- * `food_<old>_pkey`, the gate stayed green, and the next table to take one of
- * those names was created as `food_item_report_pkey1`. A constraint name that
+ * names at all - measured here: eleven renamed ledgers kept `<old>_pkey`, the
+ * gate stayed green, and the next table to take one of those names was created
+ * as `<old>_pkey1`. A constraint name that
  * says the wrong table is a lie a reader has no way to catch, so the rename
  * revision has to say the pkey too (`rule://backend-table-design`).
  */
@@ -1255,8 +1254,7 @@ export function checkMigrationPolicy(): string[] {
     // A `_correct_` revision UPDATEs columns of a row a seed already wrote, and
     // that is the whole reason it exists: a provider `_replace_` deletes the row
     // first, and `integration_operation.provider_id` is ON DELETE CASCADE — the
-    // replace at revision 20 erased `search-domestic-food-products` exactly that
-    // way. A delete inside a correction is the cascade coming back, so it is
+    // replace erased an operation seeded before it exactly that way. A delete inside a correction is the cascade coming back, so it is
     // checked whether the file is pushed or not.
     if (/_correct_.*_integration_/.test(filename)) {
       const upgrade = /\ndef upgrade\(\) -> None:\n([\s\S]*?)(?=\ndef |$)/.exec(content);
@@ -1298,8 +1296,8 @@ export function checkMigrationPolicy(): string[] {
     // `updated_by` on 54 tables, and its width is one decision: widening it one
     // table per revision is 54 revisions of that decision, any subset of which
     // leaves a database where a value fits in one table and not the next
-    // (measured: `batch:sync_food_ledger_livestock_item_report_raw_material`
-    // at 57 characters against a 50-wide column). Such a revision names the
+    // (measured: a `batch:sync_<domain>_ledger_<feed>` actor at 57 characters
+    // against a 50-wide column). Such a revision names the
     // mixin and reads its tables off the database, so it names no table here.
     if (MIXIN_MIGRATION.test(content)) continue;
 

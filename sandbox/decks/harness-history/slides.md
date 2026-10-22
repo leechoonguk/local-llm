@@ -35,66 +35,66 @@ style: |
     font-size: 0.85em;
   }
 ---
-<!-- sync: backend-agent-contract.md=fdacc2a8b44a2967 -->
-<!-- sync: backend-agent.md=e76c901ceae40249 -->
-<!-- sync: backend-api-http.md=4f875edfe82e8016 -->
+<!-- sync: backend-agent-contract.md=b3f36a5cc5ff9985 -->
+<!-- sync: backend-agent.md=39322f60a0f5a242 -->
+<!-- sync: backend-api-http.md=a61b8615a3650606 -->
 <!-- sync: backend-api-keys.md=240f10d0c15e7197 -->
 <!-- sync: backend-app-forbidden-tokens.md=8b80f9d9fabee937 -->
 <!-- sync: backend-app-setup.md=17d665e697444fd2 -->
 <!-- sync: backend-audit-log.md=8ff51ab42272c7b2 -->
 <!-- sync: backend-auth.md=96c341a1d5492ff5 -->
 <!-- sync: backend-background-tasks.md=f44f5777655cd583 -->
-<!-- sync: backend-batch.md=fa8e3d25de312bf2 -->
+<!-- sync: backend-batch.md=559d6ff799353266 -->
 <!-- sync: backend-code-conventions.md=0bf48fdb99b9c4f1 -->
-<!-- sync: backend-contract.md=c69f238167228219 -->
+<!-- sync: backend-contract.md=9972041ca942f822 -->
 <!-- sync: backend-core-config.md=2df96e9e761e6fea -->
-<!-- sync: backend-domain.md=f2bfb6ec2e7b5655 -->
+<!-- sync: backend-domain.md=0ce519ecc822724d -->
 <!-- sync: backend-exceptions.md=f553445ca7629751 -->
 <!-- sync: backend-file-upload.md=417dc0174bf98a36 -->
 <!-- sync: backend-identity-tokens.md=e3d64c5cb15a48f5 -->
-<!-- sync: backend-integration-configuration.md=1e174cdfbbf19744 -->
+<!-- sync: backend-integration-configuration.md=dfc7fc81a4778a35 -->
 <!-- sync: backend-integration.md=44f89e3261744814 -->
-<!-- sync: backend-ledger.md=42d8a4a9e5c8fa31 -->
+<!-- sync: backend-ledger.md=6cd351e5450b8a94 -->
 <!-- sync: backend-makefile.md=5edd7581cf0f9c73 -->
 <!-- sync: backend-middleware.md=fcadfdcdcc9ae677 -->
-<!-- sync: backend-migrations.md=1720300fdec8c2fe -->
+<!-- sync: backend-migrations.md=3edb4ebffd89ad7f -->
 <!-- sync: backend-model-files.md=b2c5f76dc38e3ed2 -->
 <!-- sync: backend-naming.md=03330c0adc5c321f -->
 <!-- sync: backend-ownership.md=9ca5c8030acd972c -->
 <!-- sync: backend-rate-limit.md=5770db3d71475d11 -->
 <!-- sync: backend-redis-cache.md=86ce5ccbbe5436f0 -->
-<!-- sync: backend-relations.md=5222b6cba034cb29 -->
-<!-- sync: backend-repository-files.md=28870f5cf797f563 -->
-<!-- sync: backend-router-params.md=bedbfff47843b98e -->
+<!-- sync: backend-relations.md=17b698a71174768d -->
+<!-- sync: backend-repository-files.md=fa3f896ca53da72f -->
+<!-- sync: backend-router-params.md=0e736f551ffca7fa -->
 <!-- sync: backend-router-wiring-tokens.md=3cc0419cfed317b6 -->
 <!-- sync: backend-service-boundary-tokens.md=b2fba2160ead87a3 -->
 <!-- sync: backend-service-injection.md=84cf67e2155221a8 -->
 <!-- sync: backend-sse.md=69de863a0eaf5e50 -->
-<!-- sync: backend-table-design.md=d91692922aa21be9 -->
-<!-- sync: backend-testing.md=b81f18fc23611894 -->
+<!-- sync: backend-table-design.md=2d7264f59164c7b6 -->
+<!-- sync: backend-testing.md=a01ec058418b2655 -->
 <!-- sync: backend-transaction.md=47800e8e0fc28137 -->
 <!-- sync: code-layout.md=8c1eaf01a499e622 -->
 <!-- sync: decks-sync.md=e003ffe7cce93087 -->
 <!-- sync: duplicate-blocks.md=8a290f55aa993b55 -->
 <!-- sync: environment.md=f48ad596abcecab8 -->
 <!-- sync: frontend-agent-ui.md=183d424835775511 -->
-<!-- sync: frontend-api-layer.md=47ea05ad8c2b8d4d -->
+<!-- sync: frontend-api-layer.md=a3ae70a98ad25ee7 -->
 <!-- sync: frontend-code-conventions.md=6b4773fce1f1884c -->
 <!-- sync: frontend-components.md=7ee4b218f49d81b6 -->
-<!-- sync: frontend-contract.md=1cebb97c2511d388 -->
-<!-- sync: frontend-design.md=4f5bf4b7ebca907e -->
-<!-- sync: frontend-domain.md=da92c539eca616ed -->
+<!-- sync: frontend-contract.md=caf0b71421896ec8 -->
+<!-- sync: frontend-design.md=0b4ee34f145fb1a5 -->
+<!-- sync: frontend-domain.md=1e6ff65bc14c663e -->
 <!-- sync: frontend-i18n.md=8f29e0573d1d25b6 -->
 <!-- sync: frontend-makefile.md=6a0609bd679b7c7c -->
 <!-- sync: frontend-routing.md=7a4605df9f4fb4c0 -->
-<!-- sync: frontend-screens.md=94e26d6c46f34e22 -->
+<!-- sync: frontend-screens.md=fa1107ff72dc13c2 -->
 <!-- sync: omp-ast-rules.md=0c012436afb7797a -->
-<!-- sync: omp-conventions.md=aeb17a00b82c1ee4 -->
+<!-- sync: omp-conventions.md=8bf4196396e430db -->
 <!-- sync: omp-hook-crash-guard.md=a738e96b64572770 -->
-<!-- sync: omp-hooks.md=936e89e942555191 -->
+<!-- sync: omp-hooks.md=8744107d7ce1fdef -->
 <!-- sync: omp-naming-consistency.md=0517ece90d59ff30 -->
 <!-- sync: omp-skills.md=565606e45030ad9c -->
-<!-- sync: product-areas.md=6ac55c17024ba0ee -->
+<!-- sync: product-areas.md=304431669a219b11 -->
 <!-- sync: root-git-workflow.md=f0426b4545558ce8 -->
 <!-- sync: root-makefile.md=71aadf5558caeae5 -->
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
@@ -123,7 +123,7 @@ style: |
 <!-- sync: check-backend-file-upload.ts=b24433ded49eb052 -->
 <!-- sync: check-backend-integration-configuration.ts=4b408258d26c231e -->
 <!-- sync: check-backend-integration.ts=ced6b4ddedab32af -->
-<!-- sync: check-backend-ledger.ts=54dddc0658edddec -->
+<!-- sync: check-backend-ledger.ts=33d117de768e416f -->
 <!-- sync: check-backend-middleware.ts=cf8567c4fcca47f3 -->
 <!-- sync: check-backend-migrations.ts=08d80fb2be254758 -->
 <!-- sync: check-backend-model-files.ts=db139dedd0648874 -->
@@ -133,11 +133,11 @@ style: |
 <!-- sync: check-backend-redis-cache.ts=e6d84753c9616e41 -->
 <!-- sync: check-backend-relations.ts=5839cc44e1cd71cb -->
 <!-- sync: check-backend-repository-files.ts=1e0f1787cf35cc59 -->
-<!-- sync: check-backend-router-params.ts=ce40814e456927a5 -->
+<!-- sync: check-backend-router-params.ts=fe487b87c488d46d -->
 <!-- sync: check-backend-service-injection.ts=3ab6ab63323b8bf6 -->
 <!-- sync: check-backend-sse.ts=f3cc51a43e2638dd -->
-<!-- sync: check-backend-table-design.ts=17ab15c178be28e7 -->
-<!-- sync: check-backend-tests.ts=9bc538e7c210e680 -->
+<!-- sync: check-backend-table-design.ts=33d1c4503283acbf -->
+<!-- sync: check-backend-tests.ts=a2aa0952f97d6fc3 -->
 <!-- sync: check-backend-transaction.ts=6ddacba3d9722829 -->
 <!-- sync: check-code-layout.ts=9de763bb10f5a558 -->
 <!-- sync: check-decks-sync.ts=3aa02d4778e4b828 -->
@@ -147,65 +147,65 @@ style: |
 <!-- sync: check-frontend-api-layer.ts=4038458acebdf783 -->
 <!-- sync: check-frontend-code.ts=1bc3d307fdaef446 -->
 <!-- sync: check-frontend-components.ts=3785d33d702d0e62 -->
-<!-- sync: check-frontend-contract.ts=cbbcf54a6eaf6c12 -->
-<!-- sync: check-frontend-design.ts=7972bf12bf2a32d7 -->
-<!-- sync: check-frontend-domain.ts=04900bf8f7fec015 -->
+<!-- sync: check-frontend-contract.ts=8713aefb44ef3d19 -->
+<!-- sync: check-frontend-design.ts=cb84af61b54c16f5 -->
+<!-- sync: check-frontend-domain.ts=2b5a249e121d8e66 -->
 <!-- sync: check-frontend-i18n.ts=8eb8db6d586b60e6 -->
 <!-- sync: check-frontend-routing.ts=0012c29f0d99d8fe -->
-<!-- sync: check-frontend-screens.ts=bb669c18d6be3275 -->
+<!-- sync: check-frontend-screens.ts=947418ea931bd5a9 -->
 <!-- sync: check-frontend-types.ts=370c153e1c03d342 -->
 <!-- sync: check-makefiles.ts=30bc1f153b716e01 -->
 <!-- sync: check-omp-hooks.ts=1db35cba05aaa853 -->
-<!-- sync: check-omp-rules.ts=6779c4993c170bd6 -->
+<!-- sync: check-omp-rules.ts=272d9cf40d3c5faf -->
 <!-- sync: check-omp-skills.ts=86069fd4693d7065 -->
 <!-- sync: check-omp-types.ts=38ca205797d33401 -->
-<!-- sync: check-product-areas.ts=b8ec665e06c1a19d -->
+<!-- sync: check-product-areas.ts=84de7c6248bf15e9 -->
 <!-- sync: check-tooling.ts=457b639e2a8b54c7 -->
 <!-- sync: check-verify.ts=b8bc201e3f6eb167 -->
 <!-- sync: lib/ast-rules.ts=7d8313da1927a4d5 -->
 <!-- sync: lib/backend-agent-contract.ts=b335037b0b39748e -->
 <!-- sync: lib/backend-agent-trace.ts=79823bf6a7eeb24c -->
 <!-- sync: lib/backend-agent.ts=c9324efdbb4bd25e -->
-<!-- sync: lib/backend-api-flow.ts=aa41b8587468cefa -->
+<!-- sync: lib/backend-api-flow.ts=a46af7c94155916f -->
 <!-- sync: lib/backend-api-http.ts=8cf02b39ecf78f34 -->
 <!-- sync: lib/backend-auth.ts=37171f1e127f8dfb -->
 <!-- sync: lib/backend-closed-vocab.ts=d51f7d4da416232b -->
-<!-- sync: lib/backend-derivations.ts=60d21f928ddf965f -->
+<!-- sync: lib/backend-derivations.ts=1bd767e5d98e1526 -->
 <!-- sync: lib/backend-domain-layers.ts=c966d9426fed0a28 -->
-<!-- sync: lib/backend-domain-structure.ts=33098bb8a30462b3 -->
+<!-- sync: lib/backend-domain-structure.ts=2af1d5caa064e937 -->
 <!-- sync: lib/backend-exceptions.ts=4979de50880f3ab5 -->
 <!-- sync: lib/backend-external-api-probe.ts=455eec117779f7ea -->
-<!-- sync: lib/backend-integration-configuration.ts=e8948445b96bded8 -->
+<!-- sync: lib/backend-integration-configuration.ts=7c4aeeb3fb69355f -->
 <!-- sync: lib/backend-layout.ts=d573613d056e5a22 -->
-<!-- sync: lib/backend-ledger-feeds.ts=52039b0754419b1b -->
-<!-- sync: lib/backend-migration-policy.ts=1e918827d44a0077 -->
+<!-- sync: lib/backend-ledger-feeds.ts=bd01d6cb84d7eca5 -->
+<!-- sync: lib/backend-migration-policy.ts=075df060010caf0e -->
 <!-- sync: lib/backend-model-files.ts=850424f4ca8939b5 -->
 <!-- sync: lib/backend-naming.ts=543dcd6120a18fa1 -->
 <!-- sync: lib/backend-orm-sync.ts=948d6662c56f09bc -->
 <!-- sync: lib/backend-reachability.ts=4824137ecc341bd4 -->
-<!-- sync: lib/backend-relations.ts=ebf2e04e089ecd5c -->
+<!-- sync: lib/backend-relations.ts=d3039d56b241ab22 -->
 <!-- sync: lib/backend-repository-files.ts=3b8f01867ced3273 -->
 <!-- sync: lib/backend-service-injection.ts=71cea573cfeb3db8 -->
 <!-- sync: lib/frontend-agent-ui.ts=fbd594364e6693d6 -->
 <!-- sync: lib/frontend-component-split.ts=1dd21be763173f9c -->
-<!-- sync: lib/frontend-contract.ts=03387111242d2452 -->
-<!-- sync: lib/frontend-grid-width.ts=c1743ba46157596b -->
+<!-- sync: lib/frontend-contract.ts=9537515564ce46e0 -->
+<!-- sync: lib/frontend-grid-width.ts=ba0f229987ce5859 -->
 <!-- sync: lib/frontend-i18n.ts=6d311e5592da6d1f -->
-<!-- sync: lib/frontend-record-dialog.ts=bc487b108a11b247 -->
+<!-- sync: lib/frontend-record-dialog.ts=66528fadd2e4b4fa -->
 <!-- sync: lib/frontend-request-contract.ts=2686edaea1005aa5 -->
-<!-- sync: lib/frontend-routes.ts=4beb10e0df2073be -->
+<!-- sync: lib/frontend-routes.ts=10b050230f07945f -->
 <!-- sync: lib/frontend-screen-probe.ts=7812dffbc3e11bb0 -->
 <!-- sync: lib/frontend-source.ts=15398f35008f4fd9 -->
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
-<!-- sync: lib/hook-domain-literals.ts=1cfff42c134aac12 -->
+<!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
 <!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->
 <!-- sync: lib/hook-metrics.ts=0e383f687f1c56da -->
 <!-- sync: lib/hook-mutating-tools.ts=55386356bae189c9 -->
 <!-- sync: lib/hook-postgres.ts=ee4a36f6831e2144 -->
-<!-- sync: lib/hook-product-areas.ts=4f7a894b4b6883fd -->
+<!-- sync: lib/hook-product-areas.ts=539e39ef0937e118 -->
 <!-- sync: lib/hook-project-root.ts=f1a57dc21fa5af5b -->
 <!-- sync: lib/hook-rule-hint.ts=a9e6b3b9f9262179 -->
 <!-- sync: lib/hook-safety-guard.ts=6d23050389a76a12 -->
@@ -247,7 +247,7 @@ style: |
 
 <p class="muted">규칙 파일은 불변식만 말한다(omp-conventions: "a rule carrying every
 past number stops reading as a contract"). 그 불변식을 만든 사건과 수치는
-여기에 남는다. 원장 도메인의 실측은 <code>decks/ledger-measurements</code>,
+여기에 남는다. 도메인 데이터의 실측은 코드 옆 날짜 붙은 docstring 한 줄에,
 이 덱은 하네스 자신의 이력이다.</p>
 
 ---
@@ -328,7 +328,7 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-09-15 | `SKIPPED` 추가에 리비전 0건, 전 게이트 초록 — 첫 SKIPPED 런이 DB에 거부돼 derive 2건 영구 RUNNING | CHECK 어휘 리비전 요구 |
 | 2026-09-15 | 리비전 66·70·72가 같은 파일명 — 계보 오독으로 검사 대상 2개 소실 | 시드 파일명 = 행의 정체 |
 | 2026-09-16 | 리비전 248-250 `version` NOT NULL 무기본값 — 321윈도우 316,747레코드 완주 후 INSERT 사망(07:27 KST) | `compare_server_default` 상시 on |
-| 2026-09-06/09-13 | 리비전 136-146 pkey 미개명 → `food_item_report_pkey1`; 게이트 전부 초록 | rename 은 pkey 동반 |
+| 2026-09-06/09-13 | 리비전 136-146 pkey 미개명 → `<old_table>_pkey1`; 게이트 전부 초록 | rename 은 pkey 동반 |
 
 ---
 
@@ -337,8 +337,8 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 날짜 | 사건 | 남은 검사 |
 |---|---|---|
 | 2026-09-06 | rev 64에 시드된 2개 오퍼레이션을 5-잡 설계 내내 아무 잡도 안 읽음 — 원장은 rev 112/113 (3,393·9,633행, 2.3s·4.9s) | 페이징 오퍼레이션 ⇔ Feed 양방향 |
-| 2026-09-08 | C006 전수: 569,537레코드 중 1,627 반복, 419건 원재료 상이 — 최고(最古)는 빈 껍데기 | `newest="source_updated_at"` |
-| 2026-09-13 | 같은 1.09M 행: 스크린 109콜 48.5분·API 2,176콜 66분·상세 스크린 25일 | 수입식품 원장은 API로만 |
+| 2026-09-08 | 한 피드 전수: 569,537레코드 중 1,627 반복, 419건 목록 컬럼 상이 — 최고(最古)는 빈 껍데기 | `newest="source_updated_at"` |
+| 2026-09-13 | 같은 1.09M 행: 스크린 109콜 48.5분·API 2,176콜 66분·상세 스크린 25일 | 같은 모집단 원장은 API로만 |
 | 2026-09-14 | 라벨 패밀리: 파생 6개가 1,055,682행 원장을 각자 스캔·파싱(6회) → 패밀리 재구축으로 2스캔 1파싱 | `rebuild_<name>_family` |
 | 2026-09-15 | page_size 시드 누락 11건: 바코드 피드 259,680레코드가 2,462윈도우·7.5시간(정상 247), 지연 1.1→12s, 3키 1시간 잠금 — 수정은 rev 269 | 시드는 `page_size` 명시 |
 | 2026-09-15 | 스플리터 2개: `()`만 세는 쪽이 `{}` 항목을 4조각(맨숫자 746·단위 367·잔여괄호 948) | 스플리터는 `split_list` 하나 |
@@ -350,14 +350,14 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 
 | 날짜 | 사건 | 남은 검사 |
 |---|---|---|
-| 2026-09-09 | 814 식품유형·85 상태 — 평 드롭다운 사냥; `빵` → 57,677 = SQL 카운트, 클리어로 1,640,212 복원 | facets + Autocomplete + equals |
+| 2026-09-09 | 814 분류·85 상태 — 평 드롭다운 사냥; 한 글자 검색 → 57,677 = SQL 카운트, 클리어로 1,640,212 복원 | facets + Autocomplete + equals |
 | 2026-09-09 | rowKey 를 값으로 지음 → 충돌 키가 페이지마다 stale 행(10행 페이지에 19행) | `rowKey` 는 `.id` |
 | 2026-09-09 | permanent 280px nav: 폰 콘텐츠 78px; 상태 메뉴 804px 전개 | 반응형 셸·`SELECT_MENU_MAX_HEIGHT` |
 | 2026-09-09 | 기준규격 표가 174행 전부 `…` 클립 | 문장 값은 표가 아니라 아웃라인 |
 | 2026-09-10 | SSE 버블 14→20→44→55자/200ms 프레임 — 토큰 착지 검증 | 스트림 검증 표준 |
 | 2026-09-13 | 표시사항 탭 카드 0px vs 기준규격 16px | `SECTION_GAP` 스택 요구 |
 | 2026-09-15 | 946 사건 / 1.9M 제품 — 컬럼은 99.95% 0 | 소유자 컬럼 대신 독립 리스트 |
-| 2026-09-16 | "신고 0 · 사건 0" 카드(227/1,978,865); `국내 제조 식품` 124px 필요/90px 배정; 캔버스 잉크 측정(600 14px·700 12px) | `> 0` 가드·컬럼 폭 검사 |
+| 2026-09-16 | "신고 0 · 사건 0" 카드(227/1,978,865); 긴 분류 라벨 124px 필요/90px 배정; 캔버스 잉크 측정(600 14px·700 12px) | `> 0` 가드·컬럼 폭 검사 |
 | 2026-09-16 | 리스트 훅 재사용 룩업: 행 클릭이 직전 제품 다이얼로그(886px 남의 회사) | 룩업은 전용 훅 |
 
 ---
@@ -366,8 +366,8 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 
 | 날짜 | 사건 | 남은 절차 |
 |---|---|---|
-| 2026-09-05 | `search-food-nutrition` 501+ → HTTP 200 빈 리스트(피드 끝과 동형); I2520 구간별 컬럼 충전율 함정 | 천장 이분탐색·플로어 가드 |
+| 2026-09-05 | 한 검색 오퍼레이션 501+ → HTTP 200 빈 리스트(피드 끝과 동형); 한 피드 구간별 컬럼 충전율 함정 | 천장 이분탐색·플로어 가드 |
 | 2026-09-06 | 두 포털 무로그인 측정 절차 확립; downgrade 로 1,072,054행·7시간 증발 | 원장 create 아래로 downgrade 금지 |
 | 2026-09-07 | 첫 크론 밤: 2,258윈도우·3키 6h05m — 첫 실행이 윈도우 1에서 1시간 대기(정상) | 쿼터는 대기 |
-| 2026-09-13 | impfood: 2콜/s 응답·3콜/s 에 호스트 전체 ~15분 차단(38콜 후); httpx 는 모바일 마크업(15,216B `mo-td`)·Chrome 은 데스크톱(12,865B `pc-td`); 폼 필드 3개 추가 시 거부 | `min_interval_ms`·UA LITERAL·폼 정확 집합 |
+| 2026-09-13 | 스크린 포털: 2콜/s 응답·3콜/s 에 호스트 전체 ~15분 차단(38콜 후); httpx 는 모바일 마크업(15,216B `mo-td`)·Chrome 은 데스크톱(12,865B `pc-td`); 폼 필드 3개 추가 시 거부 | `min_interval_ms`·UA LITERAL·폼 정확 집합 |
 | 2026-09-13 | `.py` 프로브를 `app/` 옆에 저장 → dev reload 가 109윈도우 중 7에서 패스 중단 | 라이브 패스 중 `backend/` 쓰기 금지 |

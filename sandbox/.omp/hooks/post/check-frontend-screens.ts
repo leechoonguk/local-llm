@@ -35,7 +35,7 @@ import { existsSync } from "node:fs";
 // @ts-expect-error — Node builtin, not project-compiled
 import { join } from "node:path";
 import { MUTATING_TOOLS } from "../lib/hook-mutating-tools.ts";
-import { EXECUTION_LOG } from "../lib/hook-product-areas.ts";
+import { executionLogs } from "../lib/hook-product-areas.ts";
 import type { ExecutionLog } from "../lib/hook-product-areas.ts";
 
 /**
@@ -232,8 +232,8 @@ function checkListScreen(fileLabel: string, content: string): string[] {
  * earns it only when a derive job rebuilds the table it lists - a `Derivation`
  * of some `backend/app/batch/derive_*.py` whose service is
  * `app/services/<domain>/<table>.py`. Read off the domain folder and the
- * screen's name, so `sections/food/FoodItemReportDerivedList.tsx` is held to
- * the `item_report` derivation and not to "some derived table". A ledger has
+ * screen's name, so `sections/library/LibraryTitleDerivedList.tsx` is held to
+ * the `title` derivation and not to "some derived table". A ledger has
  * no screen at all (rule://backend-domain): what a reader sees is the derived
  * table rebuilt off it.
  */
@@ -258,8 +258,8 @@ function checkDerivedListIsDerived(fileLabel: string): string[] {
  *
  * `rowKey` is what React keeps a row's DOM by. Built from rendered values -
  * `type:item:clause:detail` - it collides the moment the server writes two
- * rows alike, which the Food Code does (가공식품 lists 금속성이물 twice under one
- * heading with the same clause and detail), and a collided key keeps a stale
+ * rows alike, which a standards registry does (one category lists the same item
+ * twice under one heading with the same clause and detail), and a collided key keeps a stale
  * row on every page after the first: measured, nineteen rows on a
  * page of ten. So the expression handed to `rowKey` - inline, or the named
  * function it points at - reads `.id`. A prefix beside the id is fine (a type
@@ -404,13 +404,13 @@ function literalParams(content: string): string[] {
  * - options typed into the screen offer yesterday's vocabulary the night the
  *   sync brings a new value - so an `options:` fed from an array literal fails;
  * - a select's parameter declared `TextFilterQuery` on the router is matched
- *   by contains, and `식물` returns `식물성유지` - so every `SELECT_FIELDS`
+ *   by contains, and `역사` returns `역사소설` - so every `SELECT_FIELDS`
  *   entry must be `ExactFilterQuery` in the domain's router, and every other
  *   `FILTER_FIELDS` entry `TextFilterQuery`;
  * - a cascade whose child is never cleared leaves a filter standing that can
  *   match nothing - so a `CASCADE` declaration owes `setInput(CASCADE.child, '')`;
  * - options that are *codes* (a schema `Literal`, a constant from `types/`)
- *   print as themselves - measured on the report kind: `food` / `livestock` in a
+ *   print as themselves - measured on a record kind: `domestic` / `import` in a
  *   Korean select, with every gate green, because the i18n check reads literal
  *   text and the option was a value. A facets value is the row's own text and
  *   reads as itself; anything else fed to `options:` owes an `optionLabel`.
@@ -522,7 +522,7 @@ function checkSelectFilters(fileLabel: string, content: string): string[] {
 }
 
 /**
- * Every list sizes its columns from one table - the 품목제조보고 list's shape.
+ * Every list sizes its columns from one table - the widest record list's shape.
  *
  * `COLUMN = { field: { floor, share } }` spread by `sized(field)`: the floor is
  * the width at which the widest measured value stops clipping, the share how
@@ -626,7 +626,7 @@ function checkServerSort(fileLabel: string, content: string): string[] {
   const query = readIfPresent(join(projectRoot, "backend", "app", "dependencies", "query.py")) ?? "";
   // The list endpoint this screen pages: the one whose service call the screen's
   // list hook names is not visible here, so take the router's top-level Page
-  // endpoints and the SortQuery each declares; a domain with two (food) is told
+  // endpoints and the SortQuery each declares; a domain with two lists is told
   // apart by the alias name carrying the screen's table.
   const aliases = [...router.matchAll(/sort:\s*(\w+SortQuery)\s*=/g)].map((m) => m[1]);
   const table = /sections\/\w+\/(\w+?)(?:Derived)?List\.tsx$/.exec(fileLabel)?.[1] ?? "";
@@ -698,9 +698,9 @@ function checkFilterLabels(fileLabel: string, content: string): string[] {
 /**
  * A select filter is typed into, not only scrolled.
  *
- * The vocabularies are the columns' own values and some are long: 814 식품유형
- * on the item report list, 85 상태 on the raw material one (measured
- * live). A plain `TextField select` makes the reader hunt a value they
+ * The vocabularies are the columns' own values and some are long: a category
+ * column with 814 distinct values on one list, a status with 85 on another
+ * (measured live). A plain `TextField select` makes the reader hunt a value they
  * already know through a list that height, so `ListFilters` renders an
  * `Autocomplete` whose typing narrows by contains - and what it sends is still
  * one of the options, so the router's equals holds.
@@ -714,7 +714,7 @@ function checkSelectIsTypedInto(): string[] {
   return [
     "frontend/src/components/data-grid/ListFilters.tsx: a select filter is a plain dropdown — " +
       "render Autocomplete, whose typing narrows a vocabulary the reader cannot scroll " +
-      "(measured: 814 식품유형, 85 상태)",
+      "(measured: a category column with 814 distinct values, a status with 85)",
   ];
 }
 
@@ -1107,19 +1107,20 @@ function checkFormDialog(fileLabel: string, content: string): string[] {
  * ever), server-paged, and written by whatever exercised the configuration, so
  * it cannot be nested in the entity read the other tabs share. There is no
  * second version of those rows to disagree with. The allowance is narrow: the
- * only query hooks such a tab may call are the ones `EXECUTION_LOG` declares
+ * only query hooks such a tab may call are the execution-log hooks the
+ * navigation declares (`executionLog:` on a nav item)
  * (rule://product-areas), so a tab re-reading its own entity still fails.
  */
 function checkDetailTab(fileLabel: string, content: string): string[] {
   const imported = [...content.matchAll(/import\s+\{([^}]+)\}\s+from\s+['"]@\/lib\/api\/hooks\/[^'"]+['"]/g)]
     .flatMap((match: RegExpMatchArray) => match[1].split(",").map((name: string) => name.trim()));
   if (imported.length === 0) return [];
-  const logHooks = Object.values(EXECUTION_LOG).map((log: ExecutionLog) => log.hook);
+  const logHooks = Object.values(executionLogs()).map((log: ExecutionLog) => log.hook);
   if (imported.every((hook: string) => logHooks.includes(hook))) return [];
   return [
     `${fileLabel}: a detail tab queries its own data — take the entity as a prop ` +
-      "so every tab shows one version of the row (an execution log declared in " +
-      "EXECUTION_LOG is the one collection a tab may read for itself)",
+      "so every tab shows one version of the row (an execution log — a nav item's " +
+      "`executionLog:` — is the one collection a tab may read for itself)",
   ];
 }
 

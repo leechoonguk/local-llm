@@ -42,10 +42,10 @@ backend/app/
 
 | Folder | Contains | Composition rule |
 |---|---|---|
-| `core/` | `settings.py`, `database.py`, `exceptions.py`, `security.py`, `logging.py`, `cache.py`, `integration.py`, `scheduler.py`, `ledger.py`, `sorting.py`, `llm.py`, `tracing.py`, `widths.py` | Process infrastructure and mechanism - nothing here knows a portal or a domain. A provider's wire dialect is a set of Pydantic *types* in `schemas/<provider>.py` (`schemas/mfds.py`), named after the source. No routers, no repositories. One module per concern. |
+| `core/` | `settings.py`, `database.py`, `exceptions.py`, `security.py`, `logging.py`, `cache.py`, `integration.py`, `scheduler.py`, `ledger.py`, `sorting.py`, `llm.py`, `tracing.py`, `widths.py` | Process infrastructure and mechanism - nothing here knows a portal or a domain. A provider's wire dialect is a set of Pydantic *types* in `schemas/<provider>.py` (`schemas/library_portal.py`), named after the source. No routers, no repositories. One module per concern. |
 | `dependencies/` | `core.py`, `auth.py`, `query.py`, `services.py`, `integrations.py`, `entity.py` | DI wiring only — `Annotated[T, Depends(factory)]` aliases and their factories. No business logic. |
 | `models/` | `base.py` + one file per table | `base.py` holds `Base` + `AuditMixin`; a table per file, named after the table, in `models/<domain>/` once a domain owns several (`backend-model-files.md`). |
-| `schemas/` | one file per domain, or `schemas/<domain>/`; one file per external provider whose wire several schemas read (`mfds.py`) | Pydantic classes only — `Request`/`Response`/`Internal` suffixes, `to_read()`/`to_read_list()` helpers; a provider file is `Annotated` types and a base model, its parsers module-private. |
+| `schemas/` | one file per domain, or `schemas/<domain>/`; one file per external provider whose wire several schemas read (`library_portal.py`) | Pydantic classes only — `Request`/`Response`/`Internal` suffixes, `to_read()`/`to_read_list()` helpers; a provider file is `Annotated` types and a base model, its parsers module-private. |
 | `repositories/` | one file per table | Async CRUD — `get`/`list`/`create`/`update`/`delete` + `__init__`; `repositories/<domain>/` once a domain owns several (`backend-repository-files.md`). |
 | `services/` | one file per domain, or `services/<domain>/` | Thin adapter — `session.begin()` transactions, `NotFoundError`, domain-prefixed collaborators. |
 | `routers/` | one file per domain | REST endpoints only — no business logic, no inline `Depends()`. |
@@ -193,8 +193,8 @@ from deferring a step's verification until the end.
   the leaf too (`BatchSchedule`, `BatchScheduleService`)
 - **A folder domain need not have a root entity.** A family's name is the
   domain's own *or a leaf's*: `integration/provider.py` declares `Integration*`,
-  while `food` — sibling ledgers with nothing between them — declares
-  `FoodLedgerItemReport*` and `FoodLedgerRawMaterial*` and no `Food*` at all. Demanding the root
+  while `library` — sibling tables with nothing between them — declares
+  `LibraryLedgerTitle*` and `LibraryTitle*` and no bare `Library*` at all. Demanding the root
   would have invented an entity nothing stores; that `integration`'s aggregate
   root happens to wear the domain's own name is what made "one domain, one root"
   look like a rule
@@ -204,13 +204,13 @@ from deferring a step's verification until the end.
   file. A nested aggregate carries only what it needs and declares no `Base`
   (`IntegrationSecretCreateRequest`, `IntegrationCallCreateInternal`) — the
   `Base` is what tells a CRUD surface from a leaf of one. Checked per file:
-  read across a folder, a sibling's `FoodBarcodeUpdateInternal` answered for the
-  `raw_material` leaf that had lost its own (`check-backend-domain.ts`)
+  read across a folder, a sibling's `<Domain><Leaf>UpdateInternal` answered for
+  another leaf that had lost its own (`check-backend-domain.ts`)
 
 ## Ledgers Have No Route; Derived Tables Are Read-Only Over HTTP
 
 A domain whose tables a provider job replaces feed by feed (a `Feed` of
-`app/batch/sync_<provider>_ledgers.py` names `app.services.<domain>.<table>`)
+`app/batch/sync_<domain>_ledger_<table>.py` names `app.services.<domain>.<table>`)
 is a **ledger domain**. Both facts below are read by one reader each
 (`hooks/lib/backend-ledger-feeds.ts` for the feeds, `hooks/lib/backend-derivations.ts`
 for the derivations), never off a file name.
@@ -232,9 +232,9 @@ for the derivations), never off a file name.
   `get_`/`list_`/`count_` beside `rebuild_`. A table people edit may live in
   the same domain under its own path with the full template.
 
-Path parameters on a folder domain name the leaf: `food_item_report_id: UUID`,
-never `food_id`, because `food` is many tables and the service already spells
-the leaf's name. The request file (`api/food.http`) reads and pages; it changes
+Path parameters on a folder domain name the leaf: `library_title_id: UUID`,
+never `library_id`, because `library` is many tables and the service already spells
+the leaf's name. The request file (`api/library.http`) reads and pages; it changes
 nothing, and says so in its header.
 
 ## Model (`app/models/<name>.py`)
@@ -295,13 +295,13 @@ Helper functions: `to_read()` and `to_read_list()` using `model_validate`.
 **Those two are the layer's whole public function surface** (machine-checked by
 `check-backend-domain.ts`). A schema module exports Pydantic classes; anything
 else public in `schemas/` is another layer's logic parked where it happened to
-compile. Measured on the food barcode ledger: a mapper building a request object out
+compile. Measured on a ledger schema: a mapper building a request object out
 of an external API record, and a timestamp normaliser the service needed, both
 landed here and passed every gate. Where each belonged:
 
 | The helper | Where it goes |
 |---|---|
-| builds an instance of a schema class | a classmethod on that class (`FoodLedgerRawMaterialCreateRequest.from_record`) |
+| builds an instance of a schema class | a classmethod on that class (`LibraryLedgerTitleCreateRequest.from_record`) |
 | serves exactly one caller's comparison, parsing, or formatting | that caller |
 | supports the classes in this module only | a module-private `_name` |
 

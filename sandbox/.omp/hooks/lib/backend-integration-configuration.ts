@@ -80,16 +80,17 @@ const REQUIRED_SCHEMA_CLASSES = [
  * A seeded operation states its window width.
  *
  * `integration_operation.page_size` carries a `server_default`, so a seed that
- * does not name it is silently 100. Measured: eleven 식품안전나라
- * operations were seeded that way when the width moved from the job to the
- * operation, and the jobs that had walked those feeds in 1,000-row pages went on
- * walking them in 100-row ones - the barcode feed took 2,462 windows and 7.5
- * hours against 247 windows, per-window latency climbing 1.1 s → 12 s with the
- * offset, and ten times the calls spent fifteen refusals and locked all three
- * keys for an hour. The width a portal answers is a measurement; a default is
- * not one.
+ * does not name it is silently 100. Measured: eleven operations of one portal
+ * were seeded that way when the width moved from the job to the operation, and
+ * the jobs that had walked those feeds in 1,000-row pages went on walking them
+ * in 100-row ones - one feed took 2,462 windows and 7.5 hours against 247
+ * windows, per-window latency climbing 1.1 s → 12 s with the offset, and ten
+ * times the calls spent fifteen refusals and locked all three keys for an hour.
+ * The width a portal answers is a measurement; a default is not one.
+ *
+ * The rule binds every seed revision: the squashed baseline states the width on
+ * every operation it seeds, so there is no applied history left to exempt.
  */
-const WINDOW_RULE_FROM_REVISION = 269;
 
 function checkSeededOperationsStateTheirWindow(): string[] {
   const issues: string[] = [];
@@ -99,18 +100,12 @@ function checkSeededOperationsStateTheirWindow(): string[] {
     if (!filename.endsWith(".py") || !filename.includes("_integration_operation")) continue;
     if (!filename.includes("_seed_") && !filename.includes("_replace_")) continue;
     const content = readFileSync(join(versionsDir, filename), "utf-8");
-    // Applied history is history: revision 269 corrected the eleven 식품안전나라
-    // operations that had drifted onto the default, and editing the seeds that
-    // wrote them would rewrite migrations every environment has already run.
-    // The rule binds every revision written after that correction.
-    const number = Number(/^(\d+)_/.exec(filename)?.[1] ?? 0);
-    if (number <= WINDOW_RULE_FROM_REVISION) continue;
     if (!/bulk_insert|\.insert\(/.test(content)) continue;
     if (/"page_size"|page_size=/.test(content)) continue;
     issues.push(
       `alembic/versions/${filename}: seeds an integration operation without a page_size - ` +
         "the column's server_default is 100, so a walk that used to read 1,000 rows a window " +
-        "silently reads ten times as many windows (measured on the barcode feed: " +
+        "silently reads ten times as many windows (measured on a 1,000-row-window feed: " +
         "ten times the windows, hours instead of minutes)",
     );
   }
@@ -593,7 +588,7 @@ export function checkIntegrationConfiguration(): string[] {
   }
 
   // A screen is a transport, not a second stack (rule: "A Screen Is a Transport").
-  // Every trap below was measured on the first one (impfood).
+  // Every trap below was measured on the first screen portal this transport served.
   issues.push(...listScreenDefects(fixtureDir));
 
   return issues;
@@ -731,8 +726,8 @@ function listScreenDefects(fixtureDir: string): string[] {
  * feed, read in chunks. Three shapes cannot apply to it and one must:
  *
  * - no ENVELOPE row — a file's success has no wrapper and its refusal is an
- *   HTTP 429 (measured on 식품안전나라 I0460: `INFO-500` and `INFO-330` both
- *   arrive as 429 with an XML body; decks/ledger-measurements §14);
+ *   HTTP 429 (measured on the first file feed: a busy key and the day's
+ *   download quota both arrive as 429 with an XML body);
  * - no paging input — a chunk of `page_size` rows is the walk's page, and a
  *   window sent to the file door is ignored;
  * - no `response_root` — the file is the page;

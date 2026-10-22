@@ -34,16 +34,16 @@ filter with nothing to type, and the same rows are a screen a reader can scan.
 
 **A tab named for a shape it does not draw is the same defect one level up.**
 The product dialog had one 이력 tab over one table of seven columns, and the
-two registries fill different halves of it: a 수입식품 declares crossings
-(처리일자, 수출국, 소비기한) and every other registry declares a year's figures
-(보고년도, 생산량, 연간생산능력). No product carries both shapes, so three or
+two registries fill different halves of it: an imported record declares
+crossings (처리일자, 수출국, 유효기한) and every other registry declares a year's
+figures (보고년도, 수량, 연간능력). No record carries both shapes, so three or
 four cells of every row were an em dash, and the section under the tab was
-headed "수입신고 이력" on a domestic product, which files no 수입신고 at all.
+headed "수입신고 이력" on a domestic record, which files no 수입신고 at all.
 The registry chooses the tab's name and its columns, not just its wording.
 
 **An action attaches to an event, never to an aggregate.** The authority's
 조치 column belongs on the 수입신고 table, where a recall sits on one crossing;
-a 생산실적 row is a year's total and nothing an authority did lands on it. A
+a 연간실적 row is a year's total and nothing an authority did lands on it. A
 column that paired them would be joining two facts that share only a year. The
 asymmetry between the two tables is the asymmetry of what is being declared.
 
@@ -54,7 +54,7 @@ been inspected at all is not noise - 84,212 of 1,856,644 carry a record
 has no such thing" rather than "nothing was published". So the section is
 drawn either way and says which: rows when there are rows, one sentence when
 there are none. The sentence names the key it is true of - 이 제품 **번호로**
-공표된 이력이 없다 - because two thirds of 수거검사 rows carry no 품목보고번호
+공표된 이력이 없다 - because two thirds of 검사 rows carry no 보고번호
 at all, and "no inspection" would be a claim the data does not support. The
 label card and the history tab already answer this way; the record section was
 the one that vanished.
@@ -69,7 +69,7 @@ that had done nothing wrong.
 
 **Presence is mechanical, wording is not.** What the section then *says* is
 the component's business and no hook governs it: the history tab draws
-수입신고 with six columns for an import and 생산실적 with three for a domestic
+수입신고 with six columns for an import and 연간실적 with three for a domestic
 report, one section reading two registries. That is a difference of what the
 row is, decided where the registry is known - not a section appearing and
 disappearing.
@@ -93,7 +93,7 @@ Two readings a screen owes its reader, both refused mechanically by
   **A grid column is the same rule and was the gap.** The first check read the
   JSX (`<ClippedText text={row.event_date}>`), and a list has none: it declares
   a column and `ServerDataGrid` injects the cell, so the raw value never appears
-  beside a component name. `/food/item-report` printed `20260915` under 보고일자
+  beside a component name. The widest record list printed a raw `YYYYMMDD` under 보고일자
   and the 검사·조치 이력 list did the same under 기록일, both green. Now the column itself
   is read: a `*_date`/`*_at` field must name its formatter in `valueFormatter`
   or `renderCell`.
@@ -120,12 +120,12 @@ a grid column's `floor`, a dialog column's percentage of
 `RECORD_SURFACE.TABLE_WIDTH` - and compares it with the ink of what the cell
 prints: the header's locale string in **either** language, and every value of
 the badge's vocabulary (the keys under the prefix the cell reads,
-`t(\`item_report.kind.${row.report_kind}\`)`). The per-character ink was measured
+`t(\`title.kind.${row.title_kind}\`)`). The per-character ink was measured
 in the running app through the canvas API (grid header `600 14px`,
 badge `700 12px`) and each character class is rounded up, so the check asks for
 a pixel more than the browser needs and never for less.
 
-Measured before the rule: `/food/item-report` printed `국내 제조 식…` on every
+Measured before the rule: the widest record list printed `국내 제조 기…` on every
 row (the badge needs 124px, the column floored at 90), `등급 · 기관` lost its
 last character on the event list, and five headers of the declarations table did
 not fit their share at the English reading. Thirty-three columns across five
@@ -139,7 +139,7 @@ The dialog opens at `RECORD_SURFACE.DIALOG_MAX_WIDTH` for the same reason: at
 | Type | File | Exemplar |
 |---|---|---|
 | List + CRUD | `sections/<domain>/<Domain>List.tsx` | `sections/user/UserList.tsx` |
-| Derived list (read-only) | `sections/<domain>/<Domain><Table>DerivedList.tsx` | `sections/food/FoodItemReportDerivedList.tsx` |
+| Derived list (read-only) | `sections/<domain>/<Domain><Table>DerivedList.tsx` | `sections/library/LibraryTitleDerivedList.tsx` |
 | Form dialog | `sections/<domain>/<Domain>FormDialog.tsx` | `sections/user/UserFormDialog.tsx` |
 | Detail + tabs | `sections/<domain>/<Domain>DetailDialog.tsx` + `detail/*Tab.tsx` | `sections/integration/` |
 | Run history | `sections/<domain>/<Domain>RunsDialog.tsx` | `sections/batch/BatchRunsDialog.tsx` |
@@ -148,7 +148,7 @@ The dialog opens at `RECORD_SURFACE.DIALOG_MAX_WIDTH` for the same reason: at
 
 ## Streaming Screen
 
-A screen whose answer arrives over time - the 식품 챗 - is not a list and not a
+A screen whose answer arrives over time - the 도서관 챗 - is not a list and not a
 record: no collection, no page, no filter, so none of the list template's five
 pieces apply. What it owns is a transcript, one input, and the single request
 in flight.
@@ -196,7 +196,7 @@ mid-answer leaves what had arrived, with the send button back and no toast.
 ## Column Width
 
 Every grid column has a **floor** and a **share**, and every list screen keeps
-them in one table - the 품목제조보고 list's shape, copied:
+them in one table - the widest record list's shape, copied:
 
 ```tsx
 const COLUMN: Record<string, { floor: number; share: number }> = {
@@ -213,8 +213,8 @@ const sized = (field: keyof typeof COLUMN) => ({
 The floor is the width at which the column's widest measured value stops
 clipping; the share is how much of a reader's attention the column earns, and
 spare width is spread by share across **all** columns. MUI's default is 100px
-with no floor, which clipped 14-character codes and `식품원료(A코드)` on the raw
-material ledger; `flex` on two columns alone piled a 1920px screen's spare
+with no floor, which clipped 14-character codes and long category labels on a
+ledger list; `flex` on two columns alone piled a 1920px screen's spare
 width into those two while the rest stayed clipped; and a `width:` literal is a
 column that cannot grow, so on a wide screen it sat at its floor while the flex
 columns beside it took everything. A table puts every number in one place and
@@ -246,7 +246,7 @@ actions column is **last** - so what falls off is the controls, and a button a
 reader has to scroll sideways to find is a button they do not know exists.
 Measured on `/batch`: seven floors totalling 1,132, with 실행 and 중지 outside
 the card. A grid that renders no actions is not held to the
-budget: the 품목 보고 list asks for 1,690px of nine columns and scrolling a wide
+budget: the widest record list asks for 1,690px of nine columns and scrolling a wide
 registry is how it is read - nothing there is unreachable, only unread.
 `checkGridsFitTheirCard` computes the actions width from `rowActionsColumn`'s
 own arithmetic rather than a copy of it, so a change to the button metrics
@@ -255,7 +255,7 @@ moves the budget with it.
 The fix is a column, not a smaller floor: a floor is the widest measured value,
 so trimming one clips what it prints. `/batch` carried a `name` beside its
 `code`, and on all 33 rows the name was the code restyled
-(`sync_food_ledger_recall` / "Sync food_ledger_recall") - a 217px column
+(`sync_library_ledger_title` / "Sync library_ledger_title") - a 217px column
 carrying no fact. Dropping it end to end (column, inline edit, filter, create
 field, and the table column) bought the fit and left `cron` room to stop
 ellipsising `30 20 * * 0` into `30 20 * ...`.
@@ -293,7 +293,7 @@ server) is a select whose options are the contract's constant
 (`types/<domain>.ts`), not a facets read - the values cannot change overnight,
 so there is nothing to fetch. **Its options are codes, and a code owes
 `optionLabel`**: a facets value is the row's own text and reads as itself, but
-`food` in a Korean select is not a word (measured: it shipped that way with
+`domestic` in a Korean select is not a word (measured: it shipped that way with
 every gate green, because the i18n check reads literal text and the option was
 a value). `check-frontend-screens` demands `optionLabel` on any field whose
 `options:` is not a `.data` read. `check-frontend-screens` reads the router's
@@ -447,8 +447,8 @@ screen:
 
 A field becomes a select by carrying `options` (`ListFilters`), and the select
 is an `Autocomplete`: **the reader types to narrow it**. The vocabularies are
-the columns' own values and some are long - hundreds of 식품유형 on the item
-report list, dozens of 상태 on the raw material one - so a plain
+the columns' own values and some are long - hundreds of categories on one
+list, dozens of 상태 on another - so a plain
 dropdown makes a reader who knows their value hunt for it. Typing filters the
 options by contains, and what the box sends is still one of them, so the
 router's equals holds; clearing is "all", and `allLabel` is what the empty box
@@ -508,8 +508,8 @@ once a parent is chosen and the flat list otherwise, and **clears a child the
 new parent does not have** - a filter that can match nothing must not stand.
 The rule lives beside the field list, not in `ListFilters`: which field narrows
 which is domain knowledge, and the component renders what it is handed.
-Measured: `건강기능식품(C코드)` → 3 children, `개별인정` → 976; switching the
-parent to `위생용품(E코드)` cleared the child and answered 1,118.
+Measured: one large class → 3 children, one of them → 976 rows; switching the
+parent to another large class cleared the child and answered 1,118.
 
 The filter boxes are a grid of equal cells (`ListCardHead`, `repeat(auto-fit,
 minmax(FILTER_MIN, 1fr))`), one column below `sm`: as many per row as fit, and
@@ -723,7 +723,7 @@ tab that fetches refetches on every tab switch and can show a different version
 of the row than its siblings.
 
 **One exception, and it is declared, not argued**: an **execution log**
-(`EXECUTION_LOG` in `hooks/lib/hook-product-areas.ts`, rule://product-areas) is not
+(a nav item's `executionLog:` in `NAV_GROUPS`, rule://product-areas) is not
 part of the entity — a row per call for ever, server-paged, written by whatever
 exercised the configuration — so it cannot arrive as a prop from the entity read
 its siblings share, and there is no second version of those rows to disagree
@@ -763,7 +763,7 @@ a second route into the same panel, differing only in the mode it landed in —
 
 **A value that is a sentence is read whole; a table clips.** A table earns its
 place when every cell is a word or a number and the row is the unit of reading.
-When the value *is* the content - a clause of the Food Code, a condition and a
+When the value *is* the content - a clause of a standards code, a condition and a
 sentence and a judgement per row - a table with `ClippedText` hides exactly
 what the reader opened the record for (measured: the standards table showed
 `제품은 고유의 형태, 색택을 가…` and `…` on every row, and its heading
@@ -776,9 +776,9 @@ whether a table was easier to write.
 
 **A row's key is the row's identity, never its words.** `rowKey` is what
 React keeps a row's DOM by; built from rendered values (`type:item:clause`) it
-collides the moment the server writes two rows alike - which the Food Code
-does (가공식품 lists 금속성이물 twice under one heading with the same clause and
-detail) - and a collided key keeps a stale row on every page after the first
+collides the moment the server writes two rows alike - which a standards
+registry does (one category lists the same item twice under one heading with the
+same clause and detail) - and a collided key keeps a stale row on every page after the first
 (measured: nineteen rows on a page of ten). So every `rowKey` reads
 `.id`, a prefix beside it allowed; `check-frontend-screens` refuses one that
 does not, following a named key function to its body. The other half is the
@@ -799,7 +799,7 @@ reads too: MUI core has no locale bundle here and MUI X's koKR is half-translate
 clip on purpose — `text-overflow: ellipsis` is what keeps a row at one height and
 a column at its declared share — so a cell that prints a value renders
 `ClippedText`, and `ServerDataGrid` injects it for every text column it is given.
-Measured before it did: `mfds-food-safety-korea` read as `mfds-food-safet...` and
+Measured before it did: `library-union-portal` read as `library-union-po...` and
 the rest of the value existed nowhere on screen. Header labels are values too: a
 label clipped at 9% of the width is as unreadable as a clipped row.
 

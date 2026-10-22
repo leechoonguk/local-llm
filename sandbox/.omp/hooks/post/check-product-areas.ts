@@ -1,8 +1,8 @@
 /**
  * Check-Product-Areas Post Hook
  *
- * Validates product-areas.md: the navigation's three areas each carry one
- * screen pattern, and every domain standing in an area carries that pattern's
+ * Validates product-areas.md: each navigation group declares one screen
+ * pattern in `NAV_GROUPS`, and every domain standing in an area carries that pattern's
  * legs — across both halves of the stack, because the leg that was missing was
  * a backend read and a frontend surface at once.
  *
@@ -24,7 +24,7 @@ import { guarded } from "../lib/hook-visibility.ts";
 import { printRuleHint } from "../lib/hook-rule-hint.ts";
 import { MUTATING_TOOLS } from "../lib/hook-mutating-tools.ts";
 import { resolveProjectRoot } from "../lib/hook-project-root.ts";
-import { EXECUTION_LOG, navEntries, patternOf } from "../lib/hook-product-areas.ts";
+import { NAV_FILE_LABEL, executionLogs, isAreaPattern, navEntries, pascal, patternOf } from "../lib/hook-product-areas.ts";
 import type { ExecutionLog, NavEntry } from "../lib/hook-product-areas.ts";
 
 const projectRoot = resolveProjectRoot();
@@ -65,6 +65,7 @@ export function checkProductAreasSync(): string[] {
   }
   const issues: string[] = [];
   issues.push(...checkGroupsDeclareAPattern(entries));
+  const logs = executionLogs(entries);
   for (const entry of entries) {
     const pattern = patternOf(entry);
     if (pattern === null) continue;
@@ -73,29 +74,33 @@ export function checkProductAreasSync(): string[] {
     // SSE conversation): the area's pattern has nothing to bind to.
     if (lists.length === 0) continue;
     if (pattern === "record") issues.push(...checkRecordArea(entry, lists));
-    if (pattern === "operations") issues.push(...checkOperationsArea(entry, lists));
+    if (pattern === "operations") issues.push(...checkOperationsArea(entry, lists, logs));
     if (pattern === "derived") issues.push(...checkDerivedArea(entry, lists));
   }
   return [...new Set(issues)];
 }
 
 /**
- * Every group a nav entry stands under maps to a pattern.
+ * Every group a nav entry stands under declares its pattern in the navigation.
  *
  * The ungrouped head is exempt by construction (`patternOf` answers `null` for
- * it), which is where the dashboard lives. A *named* group with no pattern is
- * the failure: its screens would answer to nothing while looking grouped.
+ * it), which is where the dashboard lives. A *named* group with no `pattern:`,
+ * or with a word that is not a pattern, is the failure: its screens would answer
+ * to nothing while looking grouped.
  */
 function checkGroupsDeclareAPattern(entries: NavEntry[]): string[] {
   const issues: string[] = [];
   for (const group of new Set(entries.map((entry: NavEntry) => entry.group))) {
     if (group === null) continue;
-    const members = entries.filter((entry: NavEntry) => entry.group === group);
-    if (members.some((entry: NavEntry) => patternOf(entry) !== null)) continue;
+    const declared = entries.find((entry: NavEntry) => entry.group === group)?.pattern ?? null;
+    if (isAreaPattern(declared)) continue;
     issues.push(
-      `frontend/src/layouts/dashboard/config-navigation.tsx: nav group '${group}' has no pattern in ` +
-        ".omp/hooks/lib/hook-product-areas.ts (AREA_PATTERNS) — an area nobody assigned a pattern to is " +
-        "an area whose screens answer to nothing (product-areas.md, The Three Areas)",
+      declared === null
+        ? `${NAV_FILE_LABEL}: nav group '${group}' declares no \`pattern:\` — an area nobody assigned a ` +
+            "pattern to is an area whose screens answer to nothing; add `pattern: 'record' | 'operations' | " +
+            "'derived'` to the group in NAV_GROUPS (product-areas.md, The Areas)"
+        : `${NAV_FILE_LABEL}: nav group '${group}' declares \`pattern: '${declared}'\`, which is not a pattern — ` +
+            "use 'record', 'operations' or 'derived' (product-areas.md, The Areas)",
     );
   }
   return issues;
@@ -135,7 +140,7 @@ function checkRecordArea(entry: NavEntry, lists: string[]): string[] {
  * The third leg is the reason this check exists: every file-level check passed
  * while `integration_call` was written on each call and read by nothing.
  */
-function checkOperationsArea(entry: NavEntry, lists: string[]): string[] {
+function checkOperationsArea(entry: NavEntry, lists: string[], logs: Record<string, ExecutionLog>): string[] {
   const issues: string[] = [];
   const domain = entry.domain;
   for (const list of lists) {
@@ -176,11 +181,12 @@ function checkOperationsArea(entry: NavEntry, lists: string[]): string[] {
         "try is a configuration nobody can trust (product-areas.md, Pattern: operations)",
     );
   }
-  const log = EXECUTION_LOG[domain];
+  const log = logs[domain];
   if (log === undefined) {
     issues.push(
-      `.omp/hooks/lib/hook-product-areas.ts: ${domain} stands in the operations area with no EXECUTION_LOG entry — ` +
-        "declare the child collection its executions are logged into (product-areas.md, Adding A Domain)",
+      `${NAV_FILE_LABEL}: ${domain} stands in the operations area with no \`executionLog:\` — ` +
+        "declare on its nav item the child collection its executions are logged into " +
+        "(product-areas.md, Adding A Domain)",
     );
     return issues;
   }
@@ -270,10 +276,6 @@ function sectionFiles(domain: string): string[] {
 
 function readIfPresent(path: string): string | null {
   return existsSync(path) ? readFileSync(path, "utf-8") : null;
-}
-
-function pascal(domain: string): string {
-  return domain.replace(/(^|_)(\w)/g, (_match: string, _sep: string, char: string) => char.toUpperCase());
 }
 
 // Direct execution (make check-product-areas): run the check and print results.

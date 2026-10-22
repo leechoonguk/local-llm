@@ -108,7 +108,7 @@ export function checkFrontendDomainSync(): string[] {
 
 /**
  * A domain is a ledger when a provider job replaces its tables feed by feed -
- * the `FEEDS` of `backend/app/batch/sync_<provider>_ledgers.py`, the same fact
+ * the `FEED` of `backend/app/batch/sync_<domain>_ledger_<table>.py`, the same fact
  * `check-backend-domain` reads to make the router read-only.
  */
 function isLedgerDomain(domain: string): boolean {
@@ -123,7 +123,7 @@ function isLedgerDomain(domain: string): boolean {
  * template's form dialog, create/update/remove service methods and mutation
  * hooks are not merely optional here - they are refused, because each would
  * edit a copy the next rebuild overwrites. Per table rather than per domain:
- * `food` derives several tables, and each screen
+ * `library` derives several tables, and each screen
  * (`<Domain><Table>DerivedList.tsx`) owes its own hook, page and query key.
  */
 function checkLedgerDomain(domain: string, name: string, queryKeys: string): string[] {

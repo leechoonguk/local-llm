@@ -345,8 +345,8 @@ function checkLayoutLiterals(position: string, line: string, fileLabel: string):
  *
  * The icon column is the sidebar's fastest read - a reader aims at the shape,
  * not the word - and a shape shared by four items says nothing about which row
- * it is. Measured: `food_chat`, `food_item_report`, `food_item_report_event` and
- * `food_raw_material` all pointed at `ic_food.svg`, so half the sidebar was one
+ * it is. Measured: four items of one domain - its chat, its main list and two
+ * sibling lists - all pointed at the domain's one SVG, so half the sidebar was one
  * drawing and every gate was green, because each name existed in the registry
  * and each file existed on disk.
  *
@@ -426,8 +426,8 @@ function checkDetailSurface(): string[] {
  *
  * `DetailSection` carries no margin on purpose — the gap belongs between two
  * cards, not on one — so a component that returns several cards from a bare
- * fragment draws them touching. Measured on the 품목제조보고 dialog:
- * the 표시사항 tab's two cards stood at 0px while the 기준규격 tab's three,
+ * fragment draws them touching. Measured on a record dialog:
+ * one tab's two cards stood at 0px while a sibling tab's three,
  * wrapped in `<Stack spacing={2}>`, stood at 16 and 16. Nothing else saw it:
  * every gate was green and the tab strip reads the same either way.
  *

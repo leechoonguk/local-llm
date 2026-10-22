@@ -203,7 +203,7 @@ const IDENTIFIER_LIMIT = 63;
 /**
  * A constraint name carries its kind and its table, or says why it cannot.
  *
- * `uq_food_common_standard_natural_key` on `food_ledger_common_standard` is a
+ * `uq_library_title_standard_natural_key` on `library_ledger_title_standard` is a
  * name that points at a table that no longer exists - measured after the ledger
  * rename, where `alembic check` stayed green because it compares indexes by name
  * and constraints not at all. The one licence to deviate is PostgreSQL's 63-byte

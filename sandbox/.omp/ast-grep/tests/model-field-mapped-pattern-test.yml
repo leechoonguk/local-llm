@@ -7,8 +7,8 @@ valid:
     class Integration(Base, AuditMixin):
         operations: Mapped[list[IntegrationOperation]] = relationship(back_populates="provider")
   - |
-    class FoodNutrition(Base, AuditMixin):
-        livestock_item_report_raw_material: Mapped[FoodLivestockItemReportRawMaterial | None] = (
+    class LibraryTitle(Base, AuditMixin):
+        branch_holding_loan_stat: Mapped[LibraryLedgerHoldingLoanStat | None] = (
             relationship(primaryjoin=lambda: a == b, viewonly=True, lazy="raise_on_sql")
         )
 invalid:

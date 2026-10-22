@@ -5,9 +5,9 @@
  * repository.
  *
  * The ledgers are written over nightly by their own feeds, and one feed's
- * pass must not fail on another's gaps (measured:
- * `food_ledger_common_standard.common_standard_type_code` → I2590 dangles on
- * a quarter of its rows). A ledger stores answers, so it states no question either:
+ * pass must not fail on another's gaps (measured: a code column in one
+ * ledger pointing at a code-table ledger fed by a different operation dangled
+ * on a quarter of its rows). A ledger stores answers, so it states no question either:
  * measured: fourteen relationships were declared across the ledger
  * models and none was read outside the tests. What a ledger holds reaches a
  * derived table through its feed's pass - the pass that builds the derived row -
@@ -24,14 +24,14 @@
  * 5. a list-valued edge (`Mapped[list[...]]`) says `uselist=True` - measured:
  *    with `foreign()` on the local side the mapper reads the edge
  *    as many-to-one and hands back one object under a `list` annotation;
- * 6. no query layer joins a domain model by its class - `.join(Food…` outside
+ * 6. no query layer joins a domain model by its class - `.join(Library…` outside
  *    `models/` is the edge spelled a second time; join along the attribute
- *    (`.outerjoin(FoodX.rel)`), which is where LEFT is chosen;
- * 7. every derivation that resolves a product's registry reads every registry
+ *    (`.outerjoin(LibraryTitle.holdings)`), which is where LEFT is chosen;
+ * 7. every derivation that resolves a record's registry reads every registry
  *    (`checkRegistriesAgree`).
  *
- * **The domain is discovered, never named.** `food` was written into this file
- * as a constant, and a second domain of ledgers would have been checked by
+ * **The domain is discovered, never named.** The first ledger domain was
+ * written into this file as a constant, and a second domain of ledgers would have been checked by
  * nothing at all while every gate stayed green - the same shape as the defect
  * §7 exists for. A domain is a folder under `models/` holding at least one
  * model whose `__tablename__` starts `<folder>_ledger_`, and its ledger class
@@ -63,7 +63,7 @@ const LEDGER_TABLE_OF = (domain: string) =>
   new RegExp(`__tablename__\\s*=\\s*"${domain}_ledger_`);
 
 /**
- * `FoodLedgerRecall` from `food` - a ledger model's name, as an edge reads it.
+ * `LibraryLedgerTitle` from `library` - a ledger model's name, as an edge reads it.
  *
  * Non-global on purpose: a `/g` regex carries `lastIndex` between `.test()`
  * calls, so the second edge in a file would be asked from where the first
@@ -71,7 +71,7 @@ const LEDGER_TABLE_OF = (domain: string) =>
  */
 const LEDGER_CLASS_OF = (domain: string) => new RegExp(`\\b${pascal(domain)}Ledger\\w+`);
 
-/** `food` → `Food`, `item_report` → `ItemReport` - the class-name spelling. */
+/** `library` → `Library`, `loan_stat` → `LoanStat` - the class-name spelling. */
 function pascal(name: string): string {
   return name
     .split("_")
@@ -82,7 +82,7 @@ function pascal(name: string): string {
 /**
  * Every folder under `models/` that holds ledgers, by its own name.
  *
- * Discovered rather than listed: a second domain added beside `food` is
+ * Discovered rather than listed: a second domain added beside `library` is
  * checked the day its first ledger lands, and nobody has to remember this
  * file exists.
  */
@@ -111,9 +111,12 @@ const HAND_JOIN_OF = (domains: string[]) =>
 /**
  * The derived table a registry column keys, found by its shape: its
  * `NATURAL_KEY` names more than one column and one of those columns carries a
- * closed vocabulary (`CheckConstraint("report_kind IN (…)")`). In `food` that
- * is `food_item_report` — the product, keyed (report_kind, item_report_no).
- * Found rather than named, so a second domain needs no edit in this file.
+ * closed vocabulary (`CheckConstraint("id_kind IN (…)")`) - e.g. a title keyed
+ * (id_kind, id_no), where ISBN, ISSN and a national bibliography number each
+ * number in their own space. `library` has no such table today (`library_title`
+ * is keyed by `isbn` alone), so this finds no owner there and §7 is silent -
+ * by shape, not by name. Found rather than named, so a domain that grows one
+ * needs no edit in this file.
  */
 function registryOwners(domain: string): Owner[] {
   const modelsDir = join(MODELS_DIR, domain);
@@ -129,9 +132,9 @@ function registryOwners(domain: string): Owner[] {
     const columns = [...key[1].matchAll(/"(\w+)"/g)].map((match: RegExpMatchArray) => match[1]);
     const kind = vocabulary[1];
     const number = columns.find((column: string) => column !== kind);
-    // Exactly two: the kind and the number, and nothing else. `food_standard`
-    // (5) and `food_item_report_ingredient` (3, extending the product's own
-    // key with a position) also close a key column's vocabulary, and picking
+    // Exactly two: the kind and the number, and nothing else. A standards table
+    // (five key columns) and a child table extending the owner's own key with a
+    // position (three) also close a key column's vocabulary, and picking
     // whichever the directory listed first would have made the owner - and so
     // the expected registry set - an accident of file names.
     if (columns.length !== 2 || !columns.includes(kind) || number === undefined) continue;
@@ -164,7 +167,7 @@ export function checkRelationsSync(): string[] {
         if (handJoin.test(line)) {
           issues.push(
             `${layer}/${file}:${index + 1}: joins a domain model by its class — join along the ` +
-              "relationship (`.outerjoin(FoodX.rel)`) so the edge is spelled once, on the model",
+              "relationship (`.outerjoin(LibraryTitle.holdings)`) so the edge is spelled once, on the model",
           );
         }
       });
@@ -251,18 +254,17 @@ function checkDomain(domain: string): string[] {
             "the mapper reads the edge as many-to-one and hands back one object",
         );
       }
-      // The product is keyed by two columns, so an edge to it spells two.
-      // `food_item_report` holds four registries that number in their own
-      // spaces (rule://backend-ledger), so `item_report_no` alone names a row
-      // of whichever registry got there first. Measured before the
-      // rule: `food_barcode`, `food_label` and `food_nutrition` each joined on
-      // the number alone, and 119,638 barcode rows resolved against a table
-      // where the same number can belong to a 국내 report and a 축산물 one.
+      // The owner is keyed by two columns, so an edge to it spells two. It
+      // holds several registries that number in their own spaces
+      // (rule://backend-ledger), so the number alone names a row of whichever
+      // registry got there first. Measured before the rule: three child tables
+      // each joined on the number alone, and 119,638 rows of one of them
+      // resolved against a table where the same number belongs to two registries.
       if (owner !== undefined) {
         const edge = new RegExp(`\\b${owner.cls}\\s*\\.\\s*${owner.number}\\b`);
         if (edge.test(body) && !new RegExp(`\\b${owner.kind}\\b`).test(body)) {
           issues.push(
-            `${where} joins the ${domain} product on ${owner.number} alone - its key is ` +
+            `${where} joins ${owner.cls} on ${owner.number} alone - its key is ` +
               `(${owner.kind}, ${owner.number}), and the registries number in separate ` +
               "spaces, so a number without its kind names whichever row was written first",
           );
@@ -271,8 +273,8 @@ function checkDomain(domain: string): string[] {
       // An edge without a constraint is a claim about two tables' data, and the
       // claim is only as good as the count behind it: the comment above the
       // edge states what share resolves, dated. Measured before the rule: an edge
-      // declared on a name (`FoodItemReportIngredient.raw_materials`) read as
-      // "resolves" until the count said 18.5 %, and it was removed on that
+      // declared on a name (a free-text column matched to a registry's names) read
+      // as "resolves" until the count said 18.5 %, and it was removed on that
       // number. Without the date, nobody can tell a fresh count from a stale one.
       const above = content.slice(0, match.index).split("\n").slice(-EVIDENCE_LINES).join("\n");
       if (!/#[^\n]*\b20\d\d-\d\d-\d\d\b/.test(above) || !/#[^\n]*\d/.test(above)) {
@@ -296,43 +298,43 @@ const REGISTRIES_DECL = /REGISTRIES[^=\n]*=\s*\(/;
  * `async def _registry(self) -> dict[str, str]:` - the lookup, by its signature.
  *
  * The signature is the signal because neither looser one holds. The method
- * *name* alone matches `item_report_ingredient`, whose `_registry()` indexes
- * raw materials (I2520) and has nothing to do with which registry numbered a
- * report - it returns a `_Registry`, not a number→kind map. A line matching
- * `"report_kind": … registry` misses a resolver that puts the answer in a
- * local first. What every real one has is this: a map from a 품목제조보고번호
- * to the registry that numbers it.
+ * *name* alone matched a child-table derivation whose `_registry()` indexed a
+ * name registry and had nothing to do with which registry numbered a record -
+ * it returned a `_Registry`, not a number→kind map. A line matching
+ * `"id_kind": … registry` misses a resolver that puts the answer in a local
+ * first. What every real one has is this: a map from a number to the registry
+ * that numbers it.
  */
 const REGISTRY_LOOKUP = /async def _registry\(self\)\s*->\s*dict\[str,\s*str\]:/;
 
-/** `UNRESOLVED_REGISTRIES = {"FoodLedgerX": "why"}` - a registry left out on purpose. */
+/** `UNRESOLVED_REGISTRIES = {"LibraryLedgerX": "why"}` - a registry left out on purpose. */
 const UNRESOLVED_REGISTRIES = /UNRESOLVED_REGISTRIES[^=]*=\s*\{([\s\S]*?)\}/;
 
-/** `NATURAL_KEY = ("report_kind", "item_report_no")` - a derived table's own key. */
+/** `NATURAL_KEY = ("id_kind", "id_no")` - a derived table's own key. */
 const NATURAL_KEY = /NATURAL_KEY\s*[^=]*=\s*\(([^)]*)\)/;
 
-/** `CheckConstraint("report_kind IN ('a', 'b')", …)` - a key column's closed vocabulary. */
+/** `CheckConstraint("id_kind IN ('a', 'b')", …)` - a key column's closed vocabulary. */
 const KEY_VOCABULARY = /CheckConstraint\(\s*\n?\s*"(\w+) IN \(/;
 
 /**
- * Every derivation that resolves a product's registry reads every registry.
+ * Every derivation that resolves a record's registry reads every registry.
  *
- * `food_item_report` is keyed by (`report_kind`, `item_report_no`) and four
+ * The owner (`registryOwners`) is keyed by (kind, number) and several
  * registries number in separate spaces, so a derivation holding a bare number
  * has to ask which registry it belongs to (`_registry()`). The lookup is only
  * as complete as the ledgers it reads, and an incomplete one does not fail - it
  * resolves to nothing.
  *
- * Measured: `safety_record` read two registries where its siblings read three.
- * Every 수거검사 of a 건강기능식품 - 18,536 records of 5,648 products - then
+ * Measured: one derivation read two registries where its siblings read three.
+ * Every record numbered by the third - 18,536 records of 5,648 owners - then
  * carried its number with no kind, and the read layer dropped them as naming no
- * product we hold. Every gate was green: each kind it *did* write was legal and
+ * row we hold. Every gate was green: each kind it *did* write was legal and
  * the edge was declared correctly.
  *
  * Three readings, each of which is a hole this closes:
  *
  * - **The truth is the owner's, not the siblings' agreement.** The expected set
- *   is every registry ledger `item_report.py` derives the table from, so three
+ *   is every registry ledger the owner's derivation builds the table from, so three
  *   derivations forgetting the same new registry together still fails.
  * - **A lookup is found by its name, not by a constant.** Checking for a
  *   `REGISTRIES` tuple made the very shape the defect had - an inline
@@ -343,9 +345,9 @@ const KEY_VOCABULARY = /CheckConstraint\(\s*\n?\s*"(\w+) IN \(/;
  *   matches nothing is a file this check never looked at.
  *
  * A registry a derivation genuinely cannot resolve is a decision, and is
- * declared: `UNRESOLVED_REGISTRIES = {"FoodLedgerImportFoodLabel": "why"}`.
- * 수입식품 numbers a product by a digest this codebase mints, so no published
- * record can carry one.
+ * declared: `UNRESOLVED_REGISTRIES = {"LibraryLedgerX": "why"}` - e.g. a
+ * registry whose numbers are a digest this codebase mints, which no published
+ * record can carry.
  */
 function checkRegistriesAgree(domain: string): string[] {
   const issues: string[] = [];
@@ -369,14 +371,14 @@ function checkRegistriesAgree(domain: string): string[] {
   if (owner === undefined || !existsSync(ownerPath)) {
     if (resolvers.length > 0) {
       issues.push(
-        `services/${domain}/: ${resolvers.length} derivation(s) resolve a product's registry, but ` +
+        `services/${domain}/: ${resolvers.length} derivation(s) resolve a record's registry, but ` +
           (candidates.length === 0
             ? "no derived table in this domain is keyed by one — nothing to compare them against, " +
               "so this check would pass on anything. The owner is the model whose NATURAL_KEY is " +
               "(kind, number) with a CheckConstraint closing the kind"
             : `${candidates.length} tables are (${candidates
                 .map((candidate: Owner) => candidate.file)
-                .join(", ")}) — which one numbers the products cannot be guessed from the shape`),
+                .join(", ")}) — which one numbers the records cannot be guessed from the shape`),
       );
     }
     return issues;
@@ -409,7 +411,7 @@ function checkRegistriesAgree(domain: string): string[] {
     const declaration = REGISTRIES_DECL.exec(content);
     if (declaration === null) {
       issues.push(
-        `${label}: resolves a product's registry with no REGISTRIES tuple - the ledgers a ` +
+        `${label}: resolves a record's registry with no REGISTRIES tuple - the ledgers a ` +
           "_registry() reads are the whole of what it can resolve, so they are named once, " +
           "where the next derivation and this check can both read them",
       );
@@ -436,8 +438,8 @@ function checkRegistriesAgree(domain: string): string[] {
     if (missing.length > 0) {
       issues.push(
         `${label}: REGISTRIES omits ${missing.join(", ")}, which ${owner.file} derives the ` +
-          "product from - a number of that registry then carries no kind and the row resolves " +
-          'to no product; name it, or declare it as UNRESOLVED_REGISTRIES = {"<model>": "why"}',
+          "table from - a number of that registry then carries no kind and the row resolves " +
+          'to no row; name it, or declare it as UNRESOLVED_REGISTRIES = {"<model>": "why"}',
       );
     }
     for (const model of declared) {

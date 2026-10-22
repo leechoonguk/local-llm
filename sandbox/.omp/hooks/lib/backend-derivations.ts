@@ -6,7 +6,7 @@ import { layerFiles } from "./backend-layout.ts";
 
 /**
  * The derivations of the derive jobs, read off `DERIVATIONS` the way
- * `backend-ledger-feeds.ts` reads `FEEDS`: one reader, so no check derives a
+ * `backend-ledger-feeds.ts` reads `FEED`: one reader, so no check derives a
  * table from a file name, and a `Derivation(...)` the reader cannot place is
  * reported rather than dropped.
  *

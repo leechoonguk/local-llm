@@ -347,7 +347,7 @@ function checkOmpRulesSync(): string[] {
 
   // Check 9: no dated history in the harness. A rule states an invariant and a
   // hook comment states a reason; the dated incident that produced either lives
-  // in decks/harness-history (harness) or decks/ledger-measurements (domain).
+  // in decks/harness-history (harness) or beside the code as a dated docstring (domain).
   // A harness file that carries `YYYY-MM-DD` is an incident log wearing a
   // rule's clothes. A line that *teaches* the dated format for backend code
   // (backend docstrings are required to carry dated counts) says `history-ok`.
@@ -391,7 +391,8 @@ function checkProcedureSections(file: string, body: string): string[] {
 /**
  * The harness carries no dated history. Rules state invariants, hook comments
  * state reasons; the dated incident behind either lives in a deck
- * (`decks/harness-history`, `decks/ledger-measurements`). Scanned: rules,
+ * (`decks/harness-history`) or, for a domain measurement, beside the code.
+ * Scanned: rules,
  * hooks, skills, extensions and ast-grep sources under `.omp/`. A line that
  * must show the dated format itself (the backend-relations message that
  * *requires* dated counts in backend model comments) carries `history-ok`.
@@ -412,7 +413,7 @@ function checkNoDatedHistory(): string[] {
         if (!DATED.test(line) || line.includes("history-ok")) return;
         issues.push(
           `${full.slice(cwd.length + 1)}:${index + 1}: dated history in the harness — an incident's ` +
-            "date belongs in decks/harness-history (or the domain deck), not in a rule or hook; " +
+            "date belongs in decks/harness-history (or, for a domain measurement, a dated docstring beside the code), not in a rule or hook; " +
             "state the invariant timelessly, or mark a deliberate format example with history-ok",
         );
       });

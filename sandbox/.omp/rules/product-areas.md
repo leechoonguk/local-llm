@@ -1,5 +1,5 @@
 ---
-description: Product areas — the navigation's three areas each carry one screen pattern, and every domain in an area carries that pattern's legs
+description: Product areas — each navigation group declares one screen pattern (`pattern:` in NAV_GROUPS), and every domain in the group carries that pattern's legs
 globs:
       - frontend/src/layouts/dashboard/config-navigation.tsx
       - frontend/src/sections/**/*.tsx
@@ -31,12 +31,17 @@ same kind of thing.
 So the unit here is the **area**: the navigation's own grouping, which is the
 product's statement of what belongs together, paired with one pattern per area.
 
-## The Three Areas
+## The Areas
 
-`NAV_GROUPS` in `config-navigation.tsx` is the source of membership — the same
-list `check-frontend-routing` already compares against the path registry. Each
-group's `subheaderKey` maps to exactly one pattern in
-`.omp/hooks/lib/hook-product-areas.ts`:
+`NAV_GROUPS` in `config-navigation.tsx` is the single source — the same list
+`check-frontend-routing` already compares against the path registry. It states
+membership (which items stand under which `subheaderKey`), each group's
+**pattern** (`pattern: 'record' | 'operations' | 'derived'` on the group), and
+each operations domain's **execution log** (`executionLog:` on the item).
+`.omp/hooks/lib/hook-product-areas.ts` only *reads* it: a pattern mapping kept
+in a hook is a second list that agrees with the navigation until someone adds a
+group, and a hook that names a nav group (`'group.<x>'`) is refused by
+`check-omp-hooks` (`hook-domain-literals`). Today:
 
 | Area (nav group) | Pattern | Domains today |
 |---|---|---|
@@ -45,8 +50,9 @@ group's `subheaderKey` maps to exactly one pattern in
 | `group.agent` (에이전트) | **operations** — the row is configuration; the work is elsewhere | `llm`, `component`, `agent` |
 | `group.library` (도서관) | **derived** — nothing is written from this side | `library_*` |
 
-A group whose `subheaderKey` has no declared pattern fails the check: an area
-nobody assigned a pattern to is an area whose screens answer to nothing.
+A named group with no `pattern:` — or with a word that is not one of the three —
+fails the check: an area nobody assigned a pattern to is an area whose screens
+answer to nothing.
 `dashboard` is its own screen type (`frontend-screens.md`, Dashboard) and sits in
 the ungrouped head of the navigation; a nav item whose section directory has no
 list screen — the library chat — is exempt for the same reason.
@@ -78,9 +84,10 @@ one that was missing:
    read-only surface that shows it, **entered from the row**:
    `GET /batch/{batch_id}/runs` → `BatchRunsDialog`,
    `GET /integration/{integration_id}/calls` → the detail dialog's calls tab.
-   The log's child collection per domain is declared in
-   `lib/hook-product-areas.ts` (`EXECUTION_LOG`), because the word differs by domain
-   (`runs`, `calls`) while the leg does not.
+   The log's child collection is declared on the domain's nav item
+   (`executionLog: 'runs'`), because the word differs by domain (`runs`,
+   `calls`, `uses`) while the leg does not; the query hook that reads it is
+   derived from it (`use<Domain><Row>List` — `useBatchRunList`).
 
 The row is the door to that log surface, and the area therefore carries **no
 view/history button**: one intent, one control (`frontend-screens.md`, the door
@@ -97,15 +104,17 @@ area without any file looking wrong.
 
 ## Adding A Domain
 
-1. Put it in a nav group — that is the area, and the area is the pattern.
-2. Carry that pattern's legs. For `operations`, declare its log collection in
-   `EXECUTION_LOG` in the same change; a domain in the area with no declared log
-   fails, because the third leg is exactly what a file-level check cannot see.
+1. Put it in a nav group — that is the area, and the group's `pattern:` is the
+   pattern. A new group declares its `pattern:` in the same change.
+2. Carry that pattern's legs. For `operations`, set `executionLog:` on its nav
+   item in the same change; a domain in the area with no declared log fails,
+   because the third leg is exactly what a file-level check cannot see.
 3. Run `make check-product-areas`.
 
 ## Never Do These
 
-- Add a nav group without mapping its `subheaderKey` to a pattern.
+- Add a nav group without a `pattern:`, or map groups to patterns anywhere but
+  `NAV_GROUPS`.
 - Put an operations domain in the navigation with no exercise verb or no log
   read — the configuration then has no evidence it ever ran.
 - Keep a view/history button beside a row that is already the door to the same

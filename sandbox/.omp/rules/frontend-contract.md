@@ -82,7 +82,7 @@ disagreeing is a bug that was measured in this repository:
   email `not-an-email` and the password `x`, and the API answered **201**. A
   rule the browser enforces alone is a rule every other client ignores.
 - **Invented rule** — the integration dialog demanded `^[a-z][a-z0-9_]*$` for
-  `code`, which rejects `mfds-food-safety-korea`: the provider the app itself
+  `code`, which rejects `library-union-portal`: the provider the app itself
   seeds. The server only capped the length, so the form blocked input the API
   accepts.
 - **Stale rule** — the server tightens `max_length` and the form keeps the old

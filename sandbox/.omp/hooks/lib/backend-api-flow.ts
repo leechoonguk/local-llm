@@ -181,8 +181,8 @@ export async function runApiFlow(verbose = false): Promise<string[]> {
   if (missing !== null) return [missing];
   const failures: string[] = [];
   // The hooks read migrations, hermetically — nothing they can see says whether
-  // the database agrees. Measured consequence: `search-domestic-food-products`
-  // was seeded by revision 16 and erased by the provider replace at revision 20
+  // the database agrees. Measured consequence: a search operation was seeded by
+  // one revision and erased by a later revision that replaced its provider
   // (operation.provider_id is ON DELETE CASCADE), and every static gate kept
   // demanding a request file for a row no database had. This gate reads the rows,
   // so the comparison belongs here.
@@ -533,7 +533,7 @@ function render(
       return String(1 + Math.floor(Math.random() * 1_000_000));
     }
     // `{{$datetime 'YYYYMMDD' -1 d}}` - a date relative to today, for a provider
-    // filter the clock bounds (foodsafetykorea's CHNG_DT refuses anything older
+    // filter the clock bounds (a change-date filter that refuses anything older
     // than seven days, so a literal date is a block that stops answering 200).
     const relative = DATETIME_REF.exec(expression);
     if (relative !== null) {

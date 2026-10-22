@@ -66,7 +66,7 @@ must not leave the socket open. `check-frontend-contract` reads
 still owes a caller and its constant still has to be used.
 
 A stream has no cache: the screen reaches it through a hook that owns the
-transcript and the request in flight (`useFoodChat`), not through `useQuery` -
+transcript and the request in flight (`useLibraryChat`), not through `useQuery` -
 there is nothing to invalidate, and the server keeps no conversation either.
 
 ## Services

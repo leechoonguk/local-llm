@@ -298,8 +298,8 @@ function checkBackendTestsSync(): string[] {
         const path = m[2] === "/" ? `${prefix}/` : `${prefix}${m[2]}`;
         // A parameterised path is exercised through an f-string that carries the
         // literal head up to its first `{`: `/user/{user_id}` as `f"/api/v1/user/{`,
-        // and `/food/raw-material/{food_raw_material_id}` as
-        // `f"/api/v1/food/raw-material/{`. Matching only `<prefix>/{` missed
+        // and `/library/title/{library_title_id}` as
+        // `f"/api/v1/library/title/{`. Matching only `<prefix>/{` missed
         // every sub-resource path - measured on the first folder-domain router.
         const head = path.split("{")[0];
         const pathRe = new RegExp(

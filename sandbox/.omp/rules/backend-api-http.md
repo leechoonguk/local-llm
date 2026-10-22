@@ -22,7 +22,7 @@ Everything below is machine-checked by `check-backend-api-http.ts`.
 Every `.http` file lives in the **repository-root `api/` directory** —
 `backend/api/` is not a recognized location:
 
-- a file's **router is its first dot-segment**: `integration.search-food-nutrition.http`
+- a file's **router is its first dot-segment**: `integration.search-library-title.http`
   is anchored to `routers/integration.py`, so a router owns one primary file and
   any number of companions
 - an `api/*.http` whose first dot-segment names no router is an orphan
@@ -88,7 +88,7 @@ into a companion never uncovers an endpoint.
 | That status is true against the stack | `make check-api-flow` | the declaration rots; the runner compares every block |
 | A recorded exchange anchors the operation | `check-backend-integration-configuration` (fixture in `tests/core/fixtures/integration/<code>.json`) | request rendering and response normalization go unproven. The fixture never restates the seeded rows - the parametrized test builds the client from the replayed seeds, so a copy cannot agree with itself while disagreeing with the database |
 | Discovery cannot drift between the two languages | `test_every_seeded_operation_owns_a_request_file` mirrors the TypeScript rule | two readers of the same migrations disagreeing is how the first gap opened |
-| Every seeded CALLER input has a **200** block that sends it **alone** | `check-backend-api-http`, joining the operation's `integration_field` REQUEST rows | a seeded input nobody sends is an untested wire mapping — measured: six of `search-food-nutrition`'s seven CALLER fields had never been called once. A kitchen-sink block does not count, and the status is not what disqualifies it: seven filters together match no record, so once a page maps an empty result it answers 200 and would cover all seven while proving none. Only the one filter a block sends is proven by it; paging keys are exempt because every block states the window |
+| Every seeded CALLER input has a **200** block that sends it **alone** | `check-backend-api-http`, joining the operation's `integration_field` REQUEST rows | a seeded input nobody sends is an untested wire mapping — measured: six of one search operation's seven CALLER fields had never been called once. A kitchen-sink block does not count, and the status is not what disqualifies it: seven filters together match no record, so once a page maps an empty result it answers 200 and would cover all seven while proving none. Only the one filter a block sends is proven by it; paging keys are exempt because every block states the window |
 | A paging operation names its page | `check-backend-api-http` (seed side) + `IntegrationProviderService._validate_response_root` (write side) | paging inputs with no `response_root` return a record for a call that asked for a window, and a root that pins an index (`/body/items/0`) returns the first row however large the page was — measured, and the reason the page-size input was unobservable |
 
 Seed rows as `op.bulk_insert(<table var>, [ … "code": "…" … ])`. An operation

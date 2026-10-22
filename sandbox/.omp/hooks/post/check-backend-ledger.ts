@@ -25,8 +25,8 @@ import { listDerivations, type Derivation } from "../lib/backend-derivations.ts"
  *
  * After tool execution, validates the feed → ledger → derived chain of
  * .omp/rules/backend-ledger.md:
- *   1. A provider job (`sync_<provider>_ledgers.py`) states one provider, one
- *      window, one end code set, and a `FEEDS` tuple that ties every operation
+ *   1. A ledger job (`sync_<domain>_ledger_<table>.py`, one per ledger) states one
+ *      provider, one window, one end code set, and a `FEED` that ties the operation
  *      it walks to the `replace_<table>_ledger` of that table's service.
  *   2. Every code it names is a row some Alembic revision seeded, of that
  *      provider, and its feeds page by one family.
@@ -110,15 +110,15 @@ function checkBackendLedgerSync(): string[] {
  * A ledger job is `app/batch/sync_<table>.py`, and it holds one feed.
  *
  * One job, one ledger: the module's name is the table it fills
- * (`sync_food_ledger_recall` → `food_ledger_recall`), its `FEED` is the one
+ * (`sync_library_ledger_title` → `library_ledger_title`), its `FEED` is the one
  * operation it walks, and its four constants say which provider, how wide a
  * window, what the portal answers past the last row, and who the rows say
  * wrote them. The walk itself is `sync_ledger`'s, where the pinned ledger
  * session, the steps and the failure live.
  *
- * The portal decided the shape. 식품안전나라 answers ERROR-503 to every service
- * and every key from 09:00 to 19:00 KST (measured), so a night is
- * fourteen hours and this provider's feeds are about eighteen - which no order
+ * The portal decided the shape. A portal measured shut for its own working day
+ * answered an error to every service and every key from 09:00 to 19:00, so a
+ * night was fourteen hours and that provider's feeds about eighteen - which no order
  * of one tuple fits. Separate jobs take separate nights. What the provider
  * still owns is its turn: the jobs of one provider are serialised by the
  * scheduler (`JOB_PROVIDERS`), one at a time.
@@ -194,8 +194,8 @@ function checkProviderJobShape(file: string, content: string, feeds: LedgerFeed[
       continue;
     }
     // The `ledger_` prefix is on the table because the table is one
-    // (`food_ledger_nutrition`, rule://backend-relations); saying it again in the
-    // method would read `replace_ledger_nutrition_ledger`.
+    // (`library_ledger_title`, rule://backend-relations); saying it again in the
+    // method would read `replace_ledger_title_ledger`.
     const replace = `replace_${feed.table.replace(/^ledger_/, "")}_ledger`;
     if (feed.replace !== replace) {
       issues.push(
@@ -389,8 +389,8 @@ function checkLedgerReadsTheContract(feed: LedgerFeed): string[] {
  * Eleven ledgers once wrapped every column in `source_text(record.get(...))` -
  * two hundred calls to a helper that laundered `object` into `str | None` for
  * the type checker and normalised nothing the type could not. The wire dialect
- * is a set of `Annotated` types in `schemas/<provider>.py` (`MfdsText`,
- * `MfdsDatetime`), the mutable model extends the provider's record base, and
+ * is a set of `Annotated` types in `schemas/<provider>.py` (`LibraryPortalText`,
+ * `LibraryPortalDatetime`), the mutable model extends the provider's record base, and
  * `from_record` builds through `model_validate` so a raw `record.get("key")`
  * reaches a typed field. A schema that wraps or calls a public parse helper is
  * a second dialect beside the first, and the two drift a timezone apart.
@@ -426,14 +426,13 @@ function checkLedgerValidatesThroughWireTypes(feed: LedgerFeed): string[] {
 /**
  * A pass walks positions; it never sends a filter.
  *
- * Every operation here seeds optional caller inputs beside its paging keys -
- * `change_date`, `changed_from`, `last_updated_from`, `update_date`, a product
- * name, a licence number. Each reads a *subset*, and a subset is not a ledger:
- * a job that sent `change_date` would import what changed since a date and
- * call the ledger whole. The temptation is real - measured on
- * `search-food-item-report`, the unfiltered walk is capped at 100 calls an hour
- * (`INFO-320`) and the date filter is not - and the answer is to pay the quota
- * in hours, which the walk's quota wait exists for.
+ * A portal operation may seed optional caller inputs beside its paging keys -
+ * `changed_from`, `last_updated_from`, a subject code, a branch code. Each
+ * reads a *subset*, and a subset is not a ledger: a job that sent
+ * `changed_from` would import what changed since a date and call the ledger
+ * whole. The temptation is real - measured on one portal, the unfiltered walk
+ * was capped at 100 calls an hour and the date filter was not - and the answer
+ * is to pay the quota in hours, which the walk's quota wait exists for.
  *
  * So the window a walk sends holds the paging family's keys and nothing the
  * seed lists as a caller input. Read as dict-key syntax (`"key":`), because the
@@ -482,7 +481,6 @@ function checkEveryPagingOperationIsAFeed(): string[] {
   const backendApp = join(projectRoot, "backend", "app");
   const feeds = listLedgerFeeds(backendApp);
   const walked = new Set(feeds.map((feed) => feed.operation));
-  const jobOf = new Map(feeds.map((feed) => [feed.provider, feed.job]));
   const inputs = listIntegrationCallerInputs();
   for (const operation of listIntegrationOperations()) {
     if (!operation.configured || walked.has(operation.code)) continue;
@@ -490,13 +488,11 @@ function checkEveryPagingOperationIsAFeed(): string[] {
     const isFile = operation.format === "CSV";
     if (!isFile && !keys.includes("range_start") && !keys.includes("page_no")) continue;
     const provider = operation.provider ?? "its provider";
-    const job = jobOf.get(provider) ?? `sync_${provider.replace(/-/g, "_")}_ledgers`;
     issues.push(
-      `app/batch/${job}.py: seeded operation '${operation.code}' (${provider}) ${isFile ? "is a file" : "pages"} but no Feed ` +
+      `app/batch/sync_<domain>_ledger_<table>.py: seeded operation '${operation.code}' (${provider}) ${isFile ? "is a file" : "pages"} but no Feed ` +
         "walks it - an integration target is a ledger: build the table and its " +
-        "`replace_<table>_ledger` (the `ledger` skill), then add " +
-        `Feed("${operation.code}", <Table>Service, <Table>Service.replace_<table>_ledger) ` +
-        `to FEEDS${jobOf.has(provider) ? "" : " of a new provider job"}`,
+        "`replace_<table>_ledger` (the `ledger` skill), then add a job whose " +
+        `FEED = Feed("${operation.code}", <Table>Service, <Table>Service.replace_<table>_ledger)`,
     );
   }
   return issues;
@@ -505,7 +501,7 @@ function checkEveryPagingOperationIsAFeed(): string[] {
 /**
  * Every derived table is rebuilt by some derive job, and by its own service.
  *
- * A derived table (`food_*` under `models/food/` without the ledger prefix,
+ * A derived table (`<domain>_*` under `models/<domain>/` without the ledger prefix,
  * rule://backend-relations) is a function of the ledgers that nothing but the
  * derive job writes: one nobody rebuilds is empty forever, and every screen
  * that reads it is green on nothing. Measured on the tree this check landed
@@ -513,7 +509,7 @@ function checkEveryPagingOperationIsAFeed(): string[] {
  * derive job they were exactly that - empty, with every other gate passing.
  *
  * The shape held: `Derivation(<Svc>, <Svc>.rebuild_<table>)` in an
- * `app/batch/derive_*.py`, `<Svc>` imported from `app.services.food.<table>`,
+ * `app/batch/derive_*.py`, `<Svc>` imported from `app.services.<domain>.<table>`,
  * the same chain a `Feed` walks (`hooks/lib/backend-ledger-feeds.ts`).
  */
 function checkEveryDerivedTableIsRebuilt(derivations: Derivation[]): string[] {
@@ -561,8 +557,8 @@ function checkEveryDerivedTableIsRebuilt(derivations: Derivation[]): string[] {
  * only while the tuple stays in that order, and empty the night it is
  * reordered, with every gate green. Read off the imports, not the call sites:
  * a `scan_table(` call names a loop variable as easily as a class (measured on
- * the ingredient split, `for kind, ledger in SOURCES`), and the import list
- * cannot. A derived service imports from `app.models.food` its own model
+ * a list split, `for kind, ledger in SOURCES`), and the import list
+ * cannot. A derived service imports from `app.models.<domain>` its own model
  * module and `ledger_*` modules, nothing else.
  *
  * And the registry calls `rebuild_<table>(synced_by)` by name: a service whose

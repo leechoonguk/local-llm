@@ -55,6 +55,21 @@
  * Two shapes are deliberately silent, and were checked: `join(dir, "auth.py")`
  * (addressing, not classifying) and this file's own prose, which names every
  * defect above.
+ *
+ * ## Navigation groups are names too
+ *
+ * The domain set above is discovered from service files, so a classifier keyed
+ * by a **nav group** walked straight past it: `hook-product-areas.ts` carried a
+ * `{ "group.user": "record", "group.batch": "operations", … }` map — every key a
+ * group name, none of them a domain name — and the gate measured it clean. It
+ * was the same defect one level up: a fourth group added to `NAV_GROUPS` would
+ * have matched nothing and reported success. So a quoted nav-group key
+ * (`'group.<x>'`, the i18n key shape every `subheaderKey` has) in **any code
+ * position** of a hook is flagged: there is no file a group key addresses, so
+ * every use of one is classification. Area membership and pattern are read from
+ * `NAV_GROUPS` (`lib/hook-product-areas.ts`). Planted as an object key
+ * (`{ "group.library": "derived" }`), an equality (`group === 'group.agent'`)
+ * and a membership (`.has("group.user")`): all three fired.
  */
 
 // @ts-expect-error - Node builtin, not project-compiled
@@ -78,6 +93,9 @@ const ANNOTATION = /\/\/\s*domain-literal:\s*(.*)$/;
  */
 const MIN_REASON_LENGTH = 20;
 
+/** A quoted nav-group key — the i18n shape of every `subheaderKey` in `NAV_GROUPS`. */
+const NAV_GROUP_LITERAL = /["'`](group\.[a-z][a-z0-9_]*)["'`]/g;
+
 /** A model/repository/router file stem that names no table of its own. */
 const NOT_A_DOMAIN = new Set(["base", "__init__", "health"]);
 
@@ -95,7 +113,8 @@ export function checkHookDomainLiterals(): string[] {
     const scanned = scanLines(source);
 
     scanned.forEach((line: ScannedLine, index: number) => {
-      const named = classifiedNames(line.code, entities, patterns);
+      const groups = navGroupLiterals(line.code);
+      const named = [...classifiedNames(line.code, entities, patterns), ...groups];
       const annotation = ANNOTATION.exec(line.comment);
 
       if (named.length === 0) {
@@ -110,7 +129,10 @@ export function checkHookDomainLiterals(): string[] {
         return;
       }
 
-      const unowned = named.filter((name) => !fileName.includes(owningDomain(name, domains) ?? name));
+      // A nav group has no owning hook: no file is about one group.
+      const unowned = named.filter(
+        (name) => groups.includes(name) || !fileName.includes(owningDomain(name, domains) ?? name),
+      );
       if (unowned.length === 0) return;
 
       const reason = (annotation?.[1] ?? annotationAbove(scanned, index)).trim();
@@ -119,6 +141,14 @@ export function checkHookDomainLiterals(): string[] {
         issues.push(
           `${relative}:${index + 1}: \`// domain-literal:\` needs a reason, not a marker - ` +
             `say why '${unowned.join(", ")}' is right here`,
+        );
+        return;
+      }
+      if (groups.length > 0) {
+        issues.push(
+          `${relative}:${index + 1}: names nav group(s) ('${groups.join(", ")}') - area membership and ` +
+            "pattern are declared in NAV_GROUPS (frontend/src/layouts/dashboard/config-navigation.tsx, " +
+            "`pattern:` per group); read them through lib/hook-product-areas.ts instead of mapping groups here",
         );
         return;
       }
@@ -240,8 +270,13 @@ function classifiedNames(line: string, entities: string[], patterns: RegExp[]): 
   );
 }
 
+/** Every quoted nav-group key on a code line — any position counts (see the module comment). */
+function navGroupLiterals(line: string): string[] {
+  return [...line.matchAll(NAV_GROUP_LITERAL)].map((match: RegExpMatchArray) => match[1]);
+}
+
 function annotates(nextLine: string, entities: string[], patterns: RegExp[]): boolean {
-  return classifiedNames(nextLine, entities, patterns).length > 0;
+  return classifiedNames(nextLine, entities, patterns).length > 0 || navGroupLiterals(nextLine).length > 0;
 }
 
 /** The annotation may sit above the line when the line is already long. */

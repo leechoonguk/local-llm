@@ -56,7 +56,7 @@ const SERVICE_CALL =
   /api\.(get|post|put|patch|delete)<[^<>]*(?:<[^<>]*>)?[^<>]*>\(\s*(\w+_ENDPOINTS\.\w+)/g;
 
 /**
- * `api.stream(FOOD_ENDPOINTS.CHAT, …)` - the one verb with no response
+ * `api.stream(LIBRARY_ENDPOINTS.CHAT, …)` - the one verb with no response
  * generic, because a server-sent stream's events are not one model: the
  * endpoint answers many `patch` frames and one `end`. It is a POST (the
  * question is a body, and the browser's own `EventSource` cannot carry a

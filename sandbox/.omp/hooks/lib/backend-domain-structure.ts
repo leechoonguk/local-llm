@@ -50,12 +50,12 @@ const SCHEMA_PUBLIC_FUNCTIONS = new Set(["to_read", "to_read_list"]);
  * class (`<Class>.from_record`), and keep a caller's detail in the caller.
  */
 /**
- * `user` → `User`, `food_barcode` → `FoodBarcode`.
+ * `user` → `User`, `library_title` → `LibraryTitle`.
  *
  * Capitalising the first letter alone was enough while every flat domain was one
- * word: the first two-word table (`food_barcode`, the first of five sibling
- * ledgers from one provider) made this check demand a class called
- * `Food_barcode`, which no Python file would ever be allowed to declare.
+ * word: the first two-word table (`library_title`, one of several sibling
+ * tables of one domain) made this check demand a class called
+ * `Library_title`, which no Python file would ever be allowed to declare.
  */
 /**
  * One entry per schema file: `[leaf, source]`, with `null` for a flat domain.
@@ -765,9 +765,9 @@ export function checkDomainStructure(): string[] {
        * The class family, which is the domain's own name **or a leaf's**.
        *
        * A single-file domain has one entity, so the family is `<Domain>*`. A
-       * folder domain need not: `food` is two sibling ledgers with no root
-       * between them (`FoodBarcode*`, `FoodRawMaterial*`), and demanding
-       * `FoodBase` would invent an entity nothing stores. `integration` passes
+       * folder domain need not: `library` is sibling tables with no root
+       * between them (`LibraryTitle*`, `LibraryHolding*`), and demanding
+       * `LibraryBase` would invent an entity nothing stores. `integration` passes
        * either way — its aggregate root happens to carry the domain's own name
        * while `IntegrationSecret*` and `IntegrationOperation*` are leaves — and
        * that coincidence is what made "one domain, one root" look like a rule.
@@ -782,15 +782,15 @@ export function checkDomainStructure(): string[] {
        * are the rest of it.
        *
        * The family's name is the domain's own or a leaf's: `integration/
-       * provider.py` declares `Integration*` while `food` — two sibling ledgers
-       * with no root between them — declares `FoodBarcode*` and
-       * `FoodRawMaterial*` and no `Food*` at all. Nested aggregates carry only
+       * provider.py` declares `Integration*` while `library` — sibling tables
+       * with no root between them — declares `LibraryTitle*` and
+       * `LibraryHolding*` and no bare `Library*` at all. Nested aggregates carry only
        * what they need (`IntegrationSecretCreateRequest` with no `Base`), and
        * the `Base` is exactly what tells the two apart.
        *
        * Checked per file, because a family is complete or it is not: against the
-       * folder's concatenated text a sibling's `FoodBarcodeUpdateInternal`
-       * answered for the `raw_material` leaf that had lost its own - measured,
+       * folder's concatenated text a sibling's `<Domain><Leaf>UpdateInternal`
+       * answered for another leaf that had lost its own - measured,
        * on a planted deletion this check reported nothing.
        */
       const suffixes = [
@@ -842,16 +842,16 @@ export function checkDomainStructure(): string[] {
       // a client that cannot see `version` cannot know which row it edited, and
       // its next write is either a blind overwrite or a 409 it cannot explain.
       // Stated for every table in backend-table-design.md; enforced only for
-      // `integration` until a planted omission on a food ledger stayed green.
+      // `integration` until a planted omission on a ledger stayed green.
       for (const [leaf, source] of schemaLeafSources(schemaDir, name)) {
         for (const declaration of source.matchAll(
           /^class\s+(\w+ReadResponse)\((BaseModel|\w+)\):\n((?:[ \t].*\n|\n)*)/gm,
         )) {
-          // A read that extends another read (`FoodItemReportDetailReadResponse(FoodItemReportReadResponse)`)
+          // A read that extends another read (`LibraryTitleDetailReadResponse(LibraryTitleReadResponse)`)
           // inherits the revision and the identity with the rest of the row.
           if (declaration[2].endsWith("ReadResponse")) continue;
           // A composition of reads - every field another `*ReadResponse` or a list
-          // of them (`FoodItemReportStandardsReadResponse { types: list[...] }`) -
+          // of them (`LibraryTitleHoldingsReadResponse { holdings: list[...] }`) -
           // is not a row and holds no revision; the rows inside carry their own.
           const fields = [...declaration[3].matchAll(/^\s+(\w+):\s*([^=\n]+?)\s*(?:=|$)/gm)]
             .filter((f) => f[1] !== "model_config")
@@ -944,7 +944,7 @@ export function checkDomainStructure(): string[] {
 
     // Router: the CRUD template has 5 endpoints and UUID path params. A
     // **ledger domain** - one whose tables a provider job replaces feed by feed
-    // (a `Feed` of `app/batch/sync_<provider>_ledgers.py`) - is read-only instead: a row
+    // (a `Feed` of `app/batch/sync_<domain>_ledger_<table>.py`) - is read-only instead: a row
     // written by hand is compared against the provider's record on the next
     // pass and overwritten, so a write endpoint there is a lie the sync corrects
     // nightly. The check refuses the write verbs rather than requiring them.
@@ -955,7 +955,7 @@ export function checkDomainStructure(): string[] {
       if (ledger) {
         // Per table, not per domain: a domain may hold a ledger beside a table
         // people edit. A route is held to the table its first path segment
-        // names (`/item-report/` -> `item_report`). A ledger has no route at
+        // names (`/title/` -> `title`). A ledger has no route at
         // all - it is the provider's copy, and what the API serves is the
         // derived table rebuilt off it (rule://backend-ledger); a derived
         // table refuses the write verbs, since the derive job rewrites it
@@ -995,8 +995,8 @@ export function checkDomainStructure(): string[] {
         issues.push(`${name}: router missing GET endpoint`);
       }
       // A flat domain's row is `<name>_id`; a folder domain's row belongs to a
-      // leaf, and `food_id` would name none of `food`'s four tables. The service
-      // already spells it `food_raw_material_id`, so the router matches.
+      // leaf, and `library_id` would name none of `library`'s tables. The service
+      // already spells it `library_title_id`, so the router matches.
       const idParam = new RegExp(`\\b${name}(?:_[a-z0-9_]+)?_id: UUID`);
       // Only where a path carries an id: a ledger that publishes its page and
       // nothing by id has no parameter to type.
@@ -1048,7 +1048,7 @@ export function checkDomainStructure(): string[] {
     // Required **only where a router exists**, because an `Annotated[X,
     // Depends(...)]` alias has exactly one consumer: an endpoint signature.
     // Demanded of a router-less domain it produced guaranteed dead code -
-    // measured: `barcode` and `batch_checkpoint` are reached only by a batch
+    // measured: a lookup ledger and `batch_checkpoint` are reached only by a batch
     // job, which constructs `Service(session)` itself (rule://backend-batch),
     // and their two aliases sat unused while this rule insisted on them.
     const depsServicesPath = join(base, "dependencies", "services.py");
@@ -1068,8 +1068,8 @@ export function checkDomainStructure(): string[] {
         // Required of the services an endpoint injects, not of every service
         // that exists. An `Annotated[X, Depends(...)]` alias has exactly one
         // consumer — an endpoint signature — so demanding one for a service no
-        // router mentions produces guaranteed dead code, and did: `barcode`
-        // (no router at all) and `batch_checkpoint` (a leaf of a domain whose
+        // router mentions produces guaranteed dead code, and did: a lookup
+        // ledger (no router at all) and `batch_checkpoint` (a leaf of a domain whose
         // router publishes the other three) each carried an alias nothing
         // injected, kept alive by this rule. `check-backend-contract` owns the
         // other direction, so the pair reads: declare exactly the aliases your

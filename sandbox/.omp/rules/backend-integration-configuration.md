@@ -27,29 +27,29 @@ there is no configuration revision, configuration cache, or invalidation path.
 
 `integration_operation.page_size` has a `server_default` of 100, so a seed that
 does not name it is 100 - silently, and only the clock says so. Measured:
-eleven 식품안전나라 operations were seeded that way when the width moved
+eleven operations of one portal were seeded that way when the width moved
 from the job to the operation, and the walks that had read 1,000 rows a
 window went on reading 100 - a tenfold pass, hours instead of minutes,
 per-window latency climbing as the offset grew, and ten times the calls
-spending quota refusals that locked the whole key pool (numbers:
-`decks/ledger-measurements` §10). A corrective revision set the eleven to
-1,000 (the portal's own ceiling - a wider window answers `INFO-320`).
+spending quota refusals that locked the whole key pool. A corrective revision
+set the eleven to 1,000 (the portal's own ceiling).
 
-Every seed written from revision 270 on states `page_size` explicitly;
-`check-backend-integration-configuration` refuses one that does not. The current
-widths per provider are in `decks/ledger-measurements` §10.
+Every seed states `page_size` explicitly (the library union portal's three
+operations: 500, its documented cap);
+`check-backend-integration-configuration` refuses one that does not.
 
 ## A Service Says How Its Feed Is Addressed
 
 `segment_key` and `segment_values` are the same kind of fact as the width:
-which caller input a service publishes one set per (`report_year` on 생산실적), and
+which caller input a service publishes one set per (a year on a per-year statistics
+feed), and
 the values that input takes. A `CHECK` stores them together or not at all — a key
 with no values has nothing to ask for, values with no key have nothing to be put
 in — and a second `CHECK` refuses an empty list.
 
 **The values are listed, never derived.** Code that generated candidates would
 have to know what the coordinate is; listing them leaves the walk ignorant of
-whether a 보고년도 counts upward or a region code does not. Listing ahead of the
+whether a year counts upward or a region code does not. Listing ahead of the
 portal is free: an unpublished value answers zero rows to a one-row probe and is
 skipped, so the next year is already on the row before it opens.
 
@@ -65,21 +65,19 @@ revision is one every environment shares.
 They are configuration and not job constants for the same reason the width is:
 the walk that reads them is shared by every provider job, and a coordinate is
 knowledge only the service has. The cost is not cosmetic — a feed read flat
-costs the square of its windows, ~48 h against ~6 h on I0300 (rule://backend-ledger,
-`decks/ledger-measurements` §13).
+costs the square of its windows, ~48 h against ~6 h on a million-row feed
+(rule://backend-ledger).
 
 ## Data Model
 
 - `integration_provider` owns `code`, HTTPS `base_url`, display name, and enablement.
   **A provider is a portal, never a dataset**: one host and one credential, with an
-  operation per dataset under it. The seeded row read
-  `공공데이터포털 식품영양성분DB` / `data-go-kr-food-nutrition`, which named a
-  dataset in the provider — and a dataset in the provider leaves the portal's second
-  dataset nowhere to go but a duplicate provider row holding a second copy of the
-  same `service-key`. It is now `공공데이터포털` / `data-go-kr`, and the dataset is
-  what its endpoint already says: `search-food-nutrition` on
-  `/1471000/FoodNtrCpntDbInfo02/…`. The sibling portal is the shape that works —
-  `mfds-food-safety-korea` carries four operations under one key.
+  operation per dataset under it. A provider row named after a dataset (a
+  `<portal>-<dataset>` code) leaves the portal's second dataset nowhere to go but a
+  duplicate provider row holding a second copy of the same `service-key`. The shape
+  that works is the seeded one: `library-union-portal` carries three operations
+  (`search-library-title`, `search-library-holding`, `search-library-loan-stat`)
+  under one key.
   `check-backend-migrations` reads this **by host**, because the name is the thing
   that drifted: two provider seeds resolving to one `base_url` host are refused.
 - `integration_secret` owns one **named** credential per provider (`(provider_id, name)`
@@ -89,7 +87,7 @@ costs the square of its windows, ~48 h against ~6 h on I0300 (rule://backend-led
   **A pool is a property of the secret.** Secrets of one provider sharing a
   `rotation_group` are interchangeable, and the caller sees one credential. The group
   lives on the secret and not on the field or the operation because the keys are the
-  portal's and so is their quota: six operations under `mfds-food-safety-korea` would
+  portal's and so is their quota: six operations under one provider would
   otherwise each carry a list of the same three keys, and the list that missed the
   fourth key would be the one running that night. `exhausted_until` is the only runtime
   state on the table - when a member answered one of the operation's quota codes, plus
@@ -100,7 +98,7 @@ costs the square of its windows, ~48 h against ~6 h on I0300 (rule://backend-led
   idempotency, request JSON Schema, `response_format` (JSON|XML), `response_root` —
   the whole response contract — and `quota_codes`: the envelope values that mean "not
   this key right now" rather than "this answer is wrong", each with the seconds the key
-  sits out (`{"INFO-320": 3600, "INFO-500": 60}` on the mfds portal: the hour's quota
+  sits out (`{"INFO-320": 3600, "INFO-500": 60}` on a portal with an hourly cap: the hour's quota
   recovers within the hour, a "busy key" within seconds - an hour for a moment would
   shrink a three-key pool to one). Disjoint from the ENVELOPE row's accepted values by
   construction (`_validate_quota_codes`): a code that is "success" and "spent" at once
@@ -128,11 +126,11 @@ costs the square of its windows, ~48 h against ~6 h on I0300 (rule://backend-led
 | `location` | Direction | What it means |
 |---|---|---|
 | `PATH` | REQUEST | fills a `{placeholder}` in the path template |
-| `PATH_QUERY` | REQUEST | a query string the provider only reads **as a path segment**: the enabled rows are joined `k=v&k=v` and appended. Measured on I1250 — sent as a real query string the filters are accepted and silently ignored, so the location names the transport |
+| `PATH_QUERY` | REQUEST | a query string the provider only reads **as a path segment**: the enabled rows are joined `k=v&k=v` and appended. Measured on a portal's report operation — sent as a real query string the filters are accepted and silently ignored, so the location names the transport |
 | `QUERY` | REQUEST | ordinary `?k=v` |
 | `HEADER` | REQUEST/RESPONSE | header name; RESPONSE headers may carry `match_mode` |
 | `BODY` | REQUEST/RESPONSE | JSON pointer into the body; RESPONSE BODY rows build the canonical payload |
-| `ENVELOPE` | RESPONSE | absolute pointers into the body **wrapper**, checked before the page is mapped. A row with a `match_mode` is a verdict (`ONE_OF ['INFO-000','INFO-200']`); a row without one is carried into `metadata`. Measured on I1250: every outcome is HTTP 200, so an invalid key (`INFO-100`, no rows) is indistinguishable from "no data" (`INFO-200`, no rows) until the wrapper is part of the contract |
+| `ENVELOPE` | RESPONSE | absolute pointers into the body **wrapper**, checked before the page is mapped. A row with a `match_mode` is a verdict (`ONE_OF ['INFO-000','INFO-200']`); a row without one is carried into `metadata`. Measured on the same operation: every outcome is HTTP 200, so an invalid key (`INFO-100`, no rows) is indistinguishable from "no data" (`INFO-200`, no rows) until the wrapper is part of the contract |
 
 One operation belongs to one provider. Every field uses an operation UUID FK;
 never duplicate provider or operation code strings across configuration tables.
@@ -142,8 +140,7 @@ never duplicate provider or operation code strings across configuration tables.
 **No operation uses this transport today, and the code stays anyway.** The
 first screen feed was walked whole and then retired the moment its records
 were found published in bulk as an API - which dataset, and the comparison
-that decided it, are the `integration` skill's record (§8b; walk timings:
-`decks/ledger-measurements` §5). What is kept here is the transport and its
+that decided it, are the `integration` skill's record. What is kept here is the transport and its
 measurements - the HTML client, the session bootstrap, `min_interval_ms`, and
 the four locator kinds - because the next portal without an API needs exactly
 them.
@@ -154,7 +151,7 @@ switch: `HTTP_JSON` is an API — a credential in, a JSON or XML body back —, 
 is already this configuration's vocabulary, so a screen is seeded like any other
 provider: an operation per screen, `integration_field` rows for its form and its
 cells, `quota_codes` and retries unchanged. There is no crawler domain, no second
-client, and no browser in the batch — measured on impfood.mfds.go.kr: the
+client, and no browser in the batch — measured on the first screen portal: the
 list answers a plain `httpx` POST.
 
 What the screen adds is three columns:
@@ -175,7 +172,7 @@ What the screen adds is three columns:
 |---|---|---|
 | `POINTER` | RFC 6901 into the decoded body | every JSON and XML row; the default, and the only kind a REQUEST row may carry |
 | `CSS` | a selector inside the row (`td:nth-child(3)`) | a list screen numbers its columns and names none of them |
-| `LABEL` | the `td` beside the `th` with that text | measured on `CFCCC01F03`: a record carrying 부적합/회수 blocks moves every later header, so a positional locator reads a neighbour's value |
+| `LABEL` | the `td` beside the `th` with that text | measured on a detail screen: a record carrying optional blocks moves every later header, so a positional locator reads a neighbour's value |
 | `SECTION` | `<heading>|<selector>` - the selector inside the block that heading introduces | a detail screen's repeating groups are tables sharing one class inside anonymous divs, so a positional selector reads a different group per record kind; the `h3` above each is the only stable anchor |
 | `REGEX` | the first group in the document's text | a screen states its total in prose (`총 29,930건`), which is the only place the walk can read how far to go |
 
@@ -195,7 +192,7 @@ operation's `request_schema` — `"required": FORM_FIELDS` and
 before the portal's 302, and `check-backend-integration-configuration` refuses a
 form operation whose schema does not close the set.
 
-Four more facts of the first screen feed (`search-import-food`), each
+Four more facts of the first screen feed, each
 of which is a gate because each was a live defect:
 
 - **A screen draws "no rows" as a row.** Past the last page, and for an empty
@@ -205,8 +202,8 @@ of which is a gate because each was a live defect:
   fixture, `<code>.empty.json`, recording that page with `canonical_payload: []` -
   without it the walk would stage the placeholder as a record and never see the end.
 - **The identity is in the link.** Nothing a reader sees on the row is unique; the
-  `a@href` reads `javascript:fnFoodDetail('202600642199');` and the ledger takes the
-  number out (`MfdsRecord.link_number`). A `CSS` locator ending in `@attribute` reads
+  `a@href` reads `javascript:fnDetail('202600642199');` and the ledger takes the
+  number out (a `link_number` on the provider's record base). A `CSS` locator ending in `@attribute` reads
   that attribute instead of the text.
 - **The total is printed once.** `총 N건` is the whole feed on page 1 and `총 0건`
   from page 2 on (the screen echoes the empty `totalCnt` it was sent). Nothing reads
@@ -219,13 +216,13 @@ of which is a gate because each was a live defect:
 Two more forms a `CSS` (or `SECTION`) selector may take, each measured: `a@href`
 reads an attribute, because a list screen keeps a record's identity in its link and
 nowhere a reader can see; `td:nth-child(2)[]` reads **every** match, newline-joined,
-because a screen repeats a value down a column (원재료 한글명, one `td` per
-ingredient) and a ledger keeps a published list as the wire printed it - the split
+because a screen repeats a value down a column (a record's author names, one
+`td` per author) and a ledger keeps a published list as the wire printed it - the split
 into rows is a derived table's job.
 
 **A screen may serve a different layout to a non-browser.** Measured on
 the detail screen: `python-httpx` was answered the mobile markup
-(`td.mo-td`) where 한글명 and 영문명 share one cell as `정제수 / WATER`, and a Chrome
+(`td.mo-td`) where 한글명 and 영문명 share one cell as `홍길동 / HONG Gil-dong`, and a Chrome
 agent the desktop one (`td.pc-td`, one value per cell). So a screen
 operation seeds a `User-Agent` LITERAL header, and its selectors name the layout's
 own class - served the other one they read nothing, which is a NULL and not a
@@ -233,7 +230,7 @@ silently merged value.
 
 **A host's rate is the provider's**: `integration_provider.min_interval_ms` is the
 floor on the gap between two calls, enforced by the client, which is one client per
-pass. Measured on impfood: 2 calls a second were answered and 3 got **every**
+pass. Measured on the first screen portal: 2 calls a second were answered and 3 got **every**
 connection to the host refused for ~15 minutes - the nightly list job included. It
 is 0 for every API provider here, whose limit is a quota code instead.
 
@@ -249,14 +246,13 @@ screen's default.
 `integration_operation.response_format = 'CSV'` is a **file door**: one GET
 answers the whole feed as a gzip CSV, and `IntegrationClient.stream` reads it
 off the wire in chunks of `page_size` records. It exists because a feed was
-measured unwalkable by page: 식품안전나라 I0460 is 2,047 windows against a daily
+measured unwalkable by page: one feed was 2,047 windows against a daily
 ceiling of ~500 calls a key (three keys reached 498/496/497 successful calls
-and answered `INFO-300`; the job died at window 1,495 with the ledger,
-correctly, untouched), while the portal's own `/api/{key}/I0460/file` answered
-the same 2,046,504 rows in four seconds on a quota of its own - ten downloads
-a day, a key and a service (measurements: `decks/ledger-measurements` §14).
-The paged operation was replaced by the file (revisions 286/287); nothing
-above the walk changed.
+and answered their quota code; the job died at window 1,495 with the ledger,
+correctly, untouched), while the portal's own `/api/{key}/<service>/file`
+answered the same 2,046,504 rows in four seconds on a quota of its own - ten
+downloads a day, a key and a service. The paged operation was replaced by the
+file; nothing above the walk changed.
 
 What a file operation is, and is not:
 
@@ -274,8 +270,8 @@ What a file operation is, and is not:
 
 Measured facts the shape rests on: the file is exact - the recorded API window's
 rows are in it column for column, to the microsecond; a naive line split loses
-~450 rows to quoted newlines, so the reader cuts at balanced quotes; `/I0460/csv`
-as a `data_type` is `ERROR-301`, the file is a path of its own.
+~450 rows to quoted newlines, so the reader cuts at balanced quotes; asking for
+`csv` as the paged API's `data_type` is an error, the file is a path of its own.
 
 Write-time (`_validate_file`) and the hook (`checkFileOperations`) refuse the
 three shapes that cannot apply - a root, an envelope row, a paging input - and
@@ -318,7 +314,7 @@ client-side convention. The canonical `key` is ours and standardised; the
 **A family is added by the first live operation that needs it**, together with its wire
 mapping and its `.http` proof — never before. `RANGE` was written here once for an
 operation a provider replace had already deleted, and deleted again for that reason; it
-is back because I1250 (식품(첨가물)품목제조보고) pages by row index and has no page
+is back because a live report operation paged by row index and had no page
 number at all. A standard with no caller cannot be wrong out loud, and every reader
 still has to implement it.
 
@@ -365,16 +361,15 @@ Enforcement is split by what each side can see, and both sides check the seed:
 ### A Seed the Database Does Not Have
 
 `integration_operation.provider_id` is **ON DELETE CASCADE**, so a provider
-`_replace_` (delete + insert) takes every operation seeded before it. Revisions
-16/17/18 seeded `search-domestic-food-products`; the provider replace at revision
-20 erased it, and nothing re-seeded it. Measured today: the API lists one provider
-with one operation, and the execute endpoint answers that code exactly like a code
-that never existed.
+`_replace_` (delete + insert) takes every operation seeded before it. Measured:
+an operation seeded three revisions before a provider replace was erased by it,
+and nothing re-seeded it — the API listed the provider with one operation fewer,
+and the execute endpoint answered that code exactly like a code that never
+existed.
 
-It is **closed, not pending**: reviving it means a new revision pair (operation,
-then fields) with the provider and credential it actually needs — its path
-(`/api/{service_key}/I1250/json/{start}/{end}/…`) belongs to
-`openapi.foodsafetykorea.go.kr`, not to the seeded `apis.data.go.kr` provider.
+Such an operation is **closed, not pending**: reviving it means a new revision
+pair (operation, then fields) with the provider and credential it actually
+needs — a path that belongs to another host belongs to another provider row.
 Until then the discovery in `lib/backend-migration-policy.ts` and
 `test_every_seeded_operation_owns_a_request_file` both honour the cascade, so no
 gate demands a request file, a contract-test anchor or a paging contract for a row
@@ -551,7 +546,7 @@ The first two resolve through the same `integration_field.wire_path` mapping:
   `/body/items/item/0/FIELD`.
 - Malformed bodies map to `IntegrationError` (502) — "not valid JSON" or
   "not valid XML" — never a raw parser traceback.
-- A provider offering both formats (e.g. MFDS `type=xml|json`) keeps the wire
+- A provider offering both formats (e.g. a `type=xml|json` parameter) keeps the wire
   parameter as a `LITERAL` request field whose value matches `response_format`.
 
 ## Schema Naming and Ordering
@@ -594,14 +589,14 @@ Machine-checked by `check-backend-integration-configuration.ts`.
   operation seeded before it, so a change that touches no operation — a wrong
   `display_name`, a `code` that names a different portal than its own `base_url`
   — is an UPDATE on the seeded id. The seed string in `PROVIDER_ID` keeps its
-  historical spelling: it is the primary key thirty revisions derive ids from.
+  historical spelling: it is the primary key every later revision derives ids from.
   `check-backend-migrations` rejects a delete inside a `_correct_` upgrade.
   Corrections are **cumulative, not superseding**: `_replay_newest_integration_seeds`
   takes the newest seed per (owner, table) *and* every later correction, in
   revision order. Replaying only the newest file would run the UPDATE without the
   INSERT it corrects and leave the row absent — and skipping corrections entirely
-  left the replayed database answering `mfds-food-nutrition` (measured) while every
-  real database answered `data-go-kr`.
+  left the replayed database answering a provider's pre-rename code (measured) while
+  every real database answered the renamed one.
 - Register all four models in `alembic/env.py` and test conftest metadata.
 - Integration unit tests (`tests/core/test_integration.py`) cover
   `IntegrationClient` mechanics: request rendering, request-schema failure,

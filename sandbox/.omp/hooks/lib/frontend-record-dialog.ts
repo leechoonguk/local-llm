@@ -325,7 +325,7 @@ export function checkClippedCellsRevealOnHover(): string[] {
       issues.push(
         `${grid.label}: its injected renderCell does not render ClippedText — the grid ` +
           "clips with ellipsis, and a native title cannot be verified to appear " +
-          "(measured: `mfds-food-safety-korea` read as `mfds-food-safet...` with no tooltip)",
+          "(measured: `library-union-portal` read as `library-union-po...` with no tooltip)",
       );
     }
   }
@@ -416,23 +416,23 @@ export function checkColumnShares(): string[] {
 /**
  * A section of a record's screen is drawn whether or not it has rows.
  *
- * `{report.record_count > 0 && <FoodSafetyRecordsTab …/>}` is how 검사·조치 이력
- * disappeared from 95.5% of products (84,212 of 1,856,644 carry a record). The
- * reader could not tell "nothing was published about this product" from "this
- * screen does not know about inspections" — and every neighbouring section, the
- * label card and the declarations tab, already answered the first way.
+ * `{record.history_count > 0 && <RecordHistoryTab …/>}` is how a history section
+ * disappeared from 95.5% of records (84,212 of 1,856,644 carry an entry). The
+ * reader could not tell "nothing was published about this record" from "this
+ * screen does not know about history" — and every neighbouring section already
+ * answered the first way.
  *
  * Narrow on purpose, and this is the part that took two passes to get right:
  * only a **section** is required to answer. An `Alert` exists because there is
- * something to warn about, an inner `Stack` of 주의사항 sits inside a card that
+ * something to warn about, an inner `Stack` of notes sits inside a card that
  * is itself already drawn, and a `Typography` prefix is part of a sentence.
  * Requiring those to have an empty twin fired on three screens that had done
  * nothing wrong, so the trigger is the element the guard renders: a
  * `DetailSection`, a `PagedTableSection`, or a tab component.
  *
  * What the check does *not* govern is what the section then says. The history
- * tab reads 수입신고 for an import and 생산실적 for a domestic report - different
- * title, different columns, same section - and that choice lives inside the
+ * tab carries one heading for one kind of record and another for the other kind -
+ * different title, different columns, same section - and that choice lives inside the
  * component where the registry is known. Presence is mechanical; wording is not.
  */
 const SECTION_GUARD = /\{([^{}\n]*?)&&\s*\(\s*\n\s*<([A-Z][A-Za-z0-9]*)/g;

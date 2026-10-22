@@ -121,7 +121,7 @@ export function resolveFields(name: string, shapes: Map<string, TypeShape>): Set
  *
  * A form that validates more than this rejects input the API accepts (measured:
  * the integration dialog demanded `^[a-z][a-z0-9_]*$` and could not create the
- * app's own `mfds-food-safety-korea`). A form that validates less lets a value
+ * app's own `library-union-portal`). A form that validates less lets a value
  * reach the server and come back as a generic 422 toast with no field named.
  */
 export interface YupRule {
@@ -395,8 +395,8 @@ export function readBackendModule(projectRoot: string, ...segments: string[]): s
 }
 
 /**
- * A field typed with an imported `Annotated` alias (`name: MfdsText = None`,
- * `MfdsText = Annotated[str | None, BeforeValidator(...)]` in `schemas/mfds.py`)
+ * A field typed with an imported `Annotated` alias (`name: LibraryPortalText = None`,
+ * `LibraryPortalText = Annotated[str | None, BeforeValidator(...)]` in `schemas/library_portal.py`)
  * is, on the wire, its inner type: the validator runs on the way in and the
  * response carries a `str | None`. Substitute the inner type into every
  * annotation so the field parsers read what the client receives. The alias

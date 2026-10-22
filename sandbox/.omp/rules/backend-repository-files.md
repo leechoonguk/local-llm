@@ -18,7 +18,7 @@ its filename names.
 ```
 repositories/
   user.py                UserRepository → table user
-  food_ledger_test_item.py      FoodLedgerTestItemRepository → table food_ledger_test_item
+  llm.py                 LlmRepository → table llm
   batch/                 # three repositories → a folder
     schedule.py          BatchScheduleRepository   → batch_schedule
     run.py               BatchRunRepository        → batch_run
