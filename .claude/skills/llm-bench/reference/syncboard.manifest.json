@@ -1,0 +1,29 @@
+{
+ "task": "syncboard",
+ "source": "Claude Opus 5.5 subagent, 2026-10-23",
+ "added": [
+  "frontend/public/assets/icons/navbar/ic_sync.svg",
+  "frontend/src/pages/SyncBoardPage.tsx",
+  "frontend/src/sections/batch/BatchSyncBoard.tsx"
+ ],
+ "modified": [
+  "frontend/src/App.tsx",
+  "frontend/src/components/iconify/icons.ts",
+  "frontend/src/layouts/dashboard/config-navigation.tsx",
+  "frontend/src/lib/api/hooks/useBatch.ts",
+  "frontend/src/locales/en.ts",
+  "frontend/src/locales/ko.ts",
+  "frontend/src/routes/paths.ts"
+ ],
+ "gate": "sandbox make verify exit 0 — node .omp/hooks/post/check-verify.ts | ==> check-verify |     PASS: backend + frontend make verify passed",
+ "notes": [
+  "Placement is not a trap in practice: check-product-areas binds a nav item to `sections/<first PATHS segment>/`, so `PATHS.syncboard` (no `sections/syncboard/`) is exempt from the operations legs. The board stands in group.batch beside `batch` with NO `executionLog:` (it is a read-only view of batch, not a domain); a comment in NAV_GROUPS says why. Adding `executionLog` to it or putting it in group.library also passes — the check cannot tell; that is a review judgement.",
+  "`sections/syncboard/` would fail check-frontend-domain's orphan-section check (no service of that name) — the screen goes in `sections/batch/`, its strings in the `batch` namespace (`batch.syncboard.*`), the nav label in `nav.syncboard`.",
+  "Header key tails are kept unique (`columns.sync_code/sync_cron/sync_enabled/last_outcome/last_finished`): the width check finds headers by key tail, and a new `table.enabled` re-measures the batch/integration lists (old-baseline measurement). The badges reuse existing vocabularies — `runs.status.*` for the outcome, `common.status.enabled/disabled` for the state — so no new badge strings need measuring.",
+  "Code predicate (`sync_` prefix) lives in the screen as a constant with a one-line why-comment; the hook `useBatchLatestRuns(select)` takes it as an argument, so the transport layer names no job.",
+  "Shared query key: the fan-out reads `batchRunKeys.list({batchId, offset: 0, limit: PAGE_SIZE_OPTIONS[0]})` — exactly BatchRunsDialog's first page (useServerTablePage defaults) — so clicking a board row opens the existing BatchRunsDialog from cache. `limit: 1` would answer the question but under a different key. Runs are newest first (`started_at desc`, repositories/batch/run.py), so items[0] is the latest.",
+  "`finished_at` is null for a RUNNING run; per-row `isLoading` keeps 'No run yet' from being claimed before that schedule's log has answered (dashboard rule: no false fact while loading).",
+  "Seen while solving: `BatchFilterParams` in types/api.ts declares `name?` while the router filters by `code` and BatchList filters by `code` — a stale type no check catches; do not 'fix' it in this task.",
+  "Gate flake (unrelated to this task): first `make -C sandbox verify` failed in backend tests/core/test_scheduler.py::test_a_stopped_run_is_recorded_by_the_request_that_stopped_it (monotonic-time assert `1196391.722 < 1196391.712`); immediate rerun exit 0."
+ ]
+}

@@ -1,0 +1,221 @@
+diff --git a/sandbox/frontend/src/App.tsx b/sandbox/frontend/src/App.tsx
+index 3c91c1d..342761f 100644
+--- a/sandbox/frontend/src/App.tsx
++++ b/sandbox/frontend/src/App.tsx
+@@ -26,6 +26,7 @@ const LibraryTitlePage = lazy(() => import('@/pages/LibraryTitlePage'))
+ const LibraryChatPage = lazy(() => import('@/pages/LibraryChatPage'))
+ 
+ const BatchPage = lazy(() => import('@/pages/BatchPage'))
++const SyncBoardPage = lazy(() => import('@/pages/SyncBoardPage'))
+ 
+ const IntegrationPage = lazy(() => import('@/pages/IntegrationPage'))
+ 
+@@ -50,6 +51,7 @@ export default function App() {
+           <Route path={PATHS.library.title} element={<LibraryTitlePage />} />
+           <Route path={PATHS.library.chat} element={<LibraryChatPage />} />
+           <Route path={PATHS.batch} element={<BatchPage />} />
++          <Route path={PATHS.syncboard} element={<SyncBoardPage />} />
+           <Route path={PATHS.integration} element={<IntegrationPage />} />
+           <Route path={PATHS.llm} element={<LlmPage />} />
+           <Route path={PATHS.component} element={<ComponentPage />} />
+diff --git a/sandbox/frontend/src/components/iconify/icons.ts b/sandbox/frontend/src/components/iconify/icons.ts
+index af0541f..63e1dc3 100644
+--- a/sandbox/frontend/src/components/iconify/icons.ts
++++ b/sandbox/frontend/src/components/iconify/icons.ts
+@@ -59,6 +59,7 @@ export const NAV_ICONS = {
+   dashboard: `${NAV_ICON_ROOT}/ic_dashboard.svg`,
+   user: `${NAV_ICON_ROOT}/ic_user.svg`,
+   batch: `${NAV_ICON_ROOT}/ic_kanban.svg`,
++  syncboard: `${NAV_ICON_ROOT}/ic_sync.svg`,
+   integration: `${NAV_ICON_ROOT}/ic_external.svg`,
+   llm: `${NAV_ICON_ROOT}/ic_llm.svg`,
+   component: `${NAV_ICON_ROOT}/ic_component.svg`,
+diff --git a/sandbox/frontend/src/layouts/dashboard/config-navigation.tsx b/sandbox/frontend/src/layouts/dashboard/config-navigation.tsx
+index c6d26d6..5dea574 100644
+--- a/sandbox/frontend/src/layouts/dashboard/config-navigation.tsx
++++ b/sandbox/frontend/src/layouts/dashboard/config-navigation.tsx
+@@ -82,11 +82,17 @@ export const NAV_GROUPS: NavGroup[] = [
+      * rather than beside the dashboard because it *is* this pattern: a provider
+      * row is configuration, its operations are exercised on demand, and the
+      * calls are logged the way a schedule's runs are (rule://product-areas).
++     *
++     * 원장 동기화 is not a domain of its own: it is a read-only board over the
++     * batch domain's schedules and their run log (`sections/batch/`), so it has
++     * no list, no configuration and no exercise verb — and therefore no
++     * `executionLog:` of its own. The log it summarises is batch's `runs`.
+      */
+     subheaderKey: 'group.batch',
+     pattern: 'operations',
+     items: [
+       { titleKey: 'batch', path: PATHS.batch, icon: 'batch', executionLog: 'runs' },
++      { titleKey: 'syncboard', path: PATHS.syncboard, icon: 'syncboard' },
+       { titleKey: 'integration', path: PATHS.integration, icon: 'integration', executionLog: 'calls' },
+     ],
+   },
+diff --git a/sandbox/frontend/src/lib/api/hooks/useBatch.ts b/sandbox/frontend/src/lib/api/hooks/useBatch.ts
+index ebc8f53..5279aa5 100644
+--- a/sandbox/frontend/src/lib/api/hooks/useBatch.ts
++++ b/sandbox/frontend/src/lib/api/hooks/useBatch.ts
+@@ -7,6 +7,7 @@
+  */
+ 
+ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
++import { PAGE_SIZE_OPTIONS } from '@/config'
+ import { QUERY_STALE_TIME } from '@/lib/api/queryDefaults'
+ import { batchKeys, batchRunKeys, batchStepKeys } from '@/lib/api/queryKeys'
+ import { batchService } from '@/lib/api/services/batch.service'
+@@ -43,6 +44,15 @@ const FAILURE_WINDOW_MS = 24 * 60 * 60 * 1000
+  */
+ const FAILURE_STATUSES: readonly BatchRunStatus[] = ['FAILED', 'INTERRUPTED']
+ 
++/**
++ * The window the latest-run board reads from each log: the runs dialog's
++ * **first page**, exactly — `useServerTablePage` opens at `PAGE_SIZE_OPTIONS[0]`
++ * from offset 0. One row would answer the question too, but under a different
++ * key, so opening the schedule's log from the board would ask again for rows
++ * already on the screen.
++ */
++const LATEST_RUN_WINDOW = { offset: 0, limit: PAGE_SIZE_OPTIONS[0] } as const
++
+ export function useBatchList(params: BatchListParams) {
+   return useQuery({
+     queryKey: batchKeys.list(params),
+@@ -158,6 +168,60 @@ export function useBatchFailureFeed(): { failures: BatchFailure[]; isLoading: bo
+   return { failures, isLoading: schedules.isLoading || logs.some((log) => log.isLoading) }
+ }
+ 
++/**
++ * One schedule and the newest run in its log — `latest` is `null` only once the
++ * log has answered empty, never while it is still in flight.
++ */
++export interface BatchLatestRun {
++  batch: Batch
++  latest: BatchRun | null
++  /** This schedule's log has not answered yet: "never ran" is not known. */
++  isLoading: boolean
++}
++
++/**
++ * The schedules `select` admits, each with the newest run of its log.
++ *
++ * The caller owns the predicate — which schedules a board is about is that
++ * screen's decision, not the transport's — and this hook owns the fan-out: one
++ * request per admitted schedule, for the failure feed's reason (runs are read
++ * per schedule and no endpoint crosses them), bounded by `WATCHED_SCHEDULES`.
++ * Runs come back newest first (`started_at desc`), so the first row of the
++ * first page is the latest run.
++ *
++ * The key is `batchRunKeys` over the runs dialog's own first page
++ * (`LATEST_RUN_WINDOW`), so opening a schedule's log from a board row starts
++ * from rows already cached. `REALTIME`, for the run log's reason: the scheduler
++ * writes these rows outside HTTP and nothing here could invalidate them.
++ */
++export function useBatchLatestRuns(select: (batch: Batch) => boolean): {
++  rows: BatchLatestRun[]
++  isLoading: boolean
++  /** The schedule list's own query — what a screen reports a failed read from. */
++  schedules: ReturnType<typeof useBatchList>
++} {
++  const schedules = useBatchList({ offset: 0, limit: WATCHED_SCHEDULES })
++  const batches = (schedules.data?.items ?? []).filter(select)
++
++  const logs = useQueries({
++    queries: batches.map((batch) => ({
++      queryKey: batchRunKeys.list({ batchId: batch.id, ...LATEST_RUN_WINDOW }),
++      queryFn: () => batchService.runs(batch.id, LATEST_RUN_WINDOW),
++      staleTime: QUERY_STALE_TIME.REALTIME,
++    })),
++  })
++
++  // Not memoised, as the failure feed is not: `useQueries` hands back a new
++  // array on every render, so a memo keyed on it would only claim to save work.
++  const rows = batches.map((batch, index) => ({
++    batch,
++    latest: logs[index]?.data?.items[0] ?? null,
++    isLoading: logs[index]?.isLoading ?? true,
++  }))
++
++  return { rows, isLoading: schedules.isLoading || logs.some((log) => log.isLoading), schedules }
++}
++
+ export function useCreateBatch() {
+   const queryClient = useQueryClient()
+   return useMutation({
+diff --git a/sandbox/frontend/src/locales/en.ts b/sandbox/frontend/src/locales/en.ts
+index 1915c14..27a8d21 100644
+--- a/sandbox/frontend/src/locales/en.ts
++++ b/sandbox/frontend/src/locales/en.ts
+@@ -123,6 +123,7 @@ export const en = {
+     dashboard: 'Dashboard',
+     user: 'Users',
+     batch: 'Batches',
++    syncboard: 'Ledger sync',
+     integration: 'Integrations',
+     agent: 'Agent prompts',
+     llm: 'LLM',
+@@ -260,6 +261,20 @@ export const en = {
+       empty: 'No run failed in the last 24 hours',
+       view_all: 'Go to batches',
+     },
++    syncboard: {
++      title: 'Ledger sync board',
++      description: 'Every ledger sync job and how its latest run ended',
++      list_title: 'Ledger sync jobs',
++      empty: 'No ledger sync job is scheduled',
++      no_run: 'No run yet',
++      columns: {
++        sync_code: 'Job code',
++        sync_cron: 'Cron',
++        sync_enabled: 'State',
++        last_outcome: 'Latest run',
++        last_finished: 'Finished',
++      },
++    },
+     runs: {
+       title: 'Run history — {{code}}',
+       empty: 'No runs recorded',
+diff --git a/sandbox/frontend/src/locales/ko.ts b/sandbox/frontend/src/locales/ko.ts
+index 36db2df..8fc1224 100644
+--- a/sandbox/frontend/src/locales/ko.ts
++++ b/sandbox/frontend/src/locales/ko.ts
+@@ -128,6 +128,7 @@ export const ko = {
+     dashboard: '대시보드',
+     user: '사용자',
+     batch: '배치',
++    syncboard: '원장 동기화',
+     integration: '외부 연동',
+     agent: '에이전트 프롬프트',
+     llm: 'LLM',
+@@ -265,6 +266,20 @@ export const ko = {
+       empty: '최근 24시간 내 실패한 실행이 없습니다',
+       view_all: '배치 화면으로 이동',
+     },
++    syncboard: {
++      title: '원장 동기화 현황판',
++      description: '원장 동기화 잡마다 가장 최근 실행이 어떻게 끝났는지',
++      list_title: '원장 동기화 잡',
++      empty: '예약된 원장 동기화 잡이 없습니다',
++      no_run: '아직 실행되지 않음',
++      columns: {
++        sync_code: '잡 코드',
++        sync_cron: 'Cron',
++        sync_enabled: '상태',
++        last_outcome: '최근 실행',
++        last_finished: '종료 시각',
++      },
++    },
+     runs: {
+       title: '{{code}} 실행 이력',
+       empty: '기록된 실행이 없습니다',
+diff --git a/sandbox/frontend/src/routes/paths.ts b/sandbox/frontend/src/routes/paths.ts
+index b98c42f..188d47d 100644
+--- a/sandbox/frontend/src/routes/paths.ts
++++ b/sandbox/frontend/src/routes/paths.ts
+@@ -17,6 +17,7 @@ export const PATHS = {
+   },
+   user: '/user',
+   batch: '/batch',
++  syncboard: '/syncboard',
+   integration: '/integration',
+   llm: '/llm',
+   agent: '/agent',

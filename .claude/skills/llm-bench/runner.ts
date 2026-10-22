@@ -130,7 +130,7 @@ const TASKS: Record<string, Task> = {
     spec: "syncboard_spec.md",
     reference: "syncboard",
     absent: ["frontend/src/pages/SyncBoardPage.tsx", "frontend/src/sections/batch/BatchSyncBoard.tsx"],
-    expect: 10, // 계획(2026-10-23): 신규 3 + 수정 7 — 옛 판 실측 10 의 사슬. sync_ 잡은 library 원장 셋(시드 3번 리비전)으로 성립. 캡처로 확정
+    expect: 10, // 실측(2026-10-23 레퍼런스, reference/syncboard.manifest.json): 신규 3 + 수정 7
     capS: 2700, // 옛 판 레퍼런스 약 40분(프론트 계약 넷을 차례로 밟았다) — 45분으로 연다
     prompt: (spec) => `Add a \`syncboard\` (원장 동기화 현황판) screen to this repository — it is not there yet.
 This task is frontend only: every API it needs is already published.
