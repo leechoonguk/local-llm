@@ -21,6 +21,7 @@ export const AREA_PATTERNS: Record<string, AreaPattern> = {
   "group.user": "record",
   "group.batch": "operations",
   "group.food": "derived",
+  "group.library": "derived",
 };
 
 export interface ExecutionLog {

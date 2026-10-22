@@ -183,7 +183,7 @@ style: |
 <!-- sync: lib/backend-domain-structure.ts=33098bb8a30462b3 -->
 <!-- sync: lib/backend-exceptions.ts=4979de50880f3ab5 -->
 <!-- sync: lib/backend-external-api-probe.ts=455eec117779f7ea -->
-<!-- sync: lib/backend-integration-configuration.ts=b03543e09a593a99 -->
+<!-- sync: lib/backend-integration-configuration.ts=e8948445b96bded8 -->
 <!-- sync: lib/backend-layout.ts=5add5efa5062a197 -->
 <!-- sync: lib/backend-ledger-feeds.ts=52039b0754419b1b -->
 <!-- sync: lib/backend-migration-policy.ts=1815465857ab0774 -->
@@ -212,7 +212,7 @@ style: |
 <!-- sync: lib/hook-metrics.ts=0e383f687f1c56da -->
 <!-- sync: lib/hook-mutating-tools.ts=55386356bae189c9 -->
 <!-- sync: lib/hook-postgres.ts=3828add20fb653ac -->
-<!-- sync: lib/hook-product-areas.ts=81c0b22f8e7a283d -->
+<!-- sync: lib/hook-product-areas.ts=5cf66c7d3a5ad1aa -->
 <!-- sync: lib/hook-project-root.ts=f1a57dc21fa5af5b -->
 <!-- sync: lib/hook-rule-hint.ts=a9e6b3b9f9262179 -->
 <!-- sync: lib/hook-safety-guard.ts=6d23050389a76a12 -->

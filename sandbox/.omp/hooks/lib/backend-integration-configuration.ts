@@ -397,8 +397,8 @@ export function checkIntegrationConfiguration(): string[] {
       "fixture-driven contract test",
     ],
     [
-      "test_mfds_seed_migration_persists_executable_configuration",
-      "MFDS seed migration test",
+      "test_seed_migration_persists_executable_configuration",
+      "seed migration test",
     ],
     ["MigrationContext.configure", "isolated migration execution"],
     ["description", "request/response field description seed assertion"],
