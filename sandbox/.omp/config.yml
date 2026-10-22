@@ -18,7 +18,8 @@ bashInterceptor:
 #
 # 그래서 자동 실행만 끈다. 파일·make 타깃·마감 게이트는 그대로다:
 #   - pre/strict-* 훅은 살아 있다(파괴적 작업을 *막는* 장치라 사후 검사로 대체 불가)
-#   - continuity 확장의 마감 게이트가 마지막 변경 이후 루트 게이트 미실행 종료를 막는다
+#   - continuity 확장의 마감 게이트가 마지막 변경 이후 단위 검증 없이 끝내는 것을 막고,
+#     루트 전수 게이트는 작업을 넘긴 뒤 한 번 돈다
 #
 # id 형식은 `hook:<type>:<tool>:<name>` (omp://extension-loading.md, 훅 capability
 # toExtensionId). 배열은 전역 설정을 확장하지 않고 **대체**한다.

@@ -65,7 +65,7 @@ check("S6 tests 통과",
   !blocked(structure("write", { path: "backend/tests/test_notice.py" })));
 
 // --- strict-frontend-app-structure.ts — 선언된 frontend/src/ 레이아웃(SRC_LAYOUT) 밖 생성 금지 ---
-// 백엔드 쌍둥이(2026-09-06 fas 이식). 재귀 스캔은 낯선 디렉터리를 보긴 하지만 디렉터리 역할에
+// 백엔드 쌍둥이(2026-09-06). 재귀 스캔은 낯선 디렉터리를 보긴 하지만 디렉터리 역할에
 // 걸린 규칙(sections=화면·lib/api=전송)이 조용히 적용되지 않는다 — 그래서 write 시점에 막는다.
 const fstructure = await load("strict-frontend-app-structure.ts");
 check("F1 src/ 아래 새 디렉터리 BLOCK",

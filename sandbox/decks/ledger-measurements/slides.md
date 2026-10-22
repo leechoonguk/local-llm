@@ -102,21 +102,21 @@ style: |
 <!-- sync: omp-ast-rules.md=0c012436afb7797a -->
 <!-- sync: omp-conventions.md=aeb17a00b82c1ee4 -->
 <!-- sync: omp-hook-crash-guard.md=a738e96b64572770 -->
-<!-- sync: omp-hooks.md=d7acae5f73299fa8 -->
+<!-- sync: omp-hooks.md=89325cbee77f3207 -->
 <!-- sync: omp-naming-consistency.md=0517ece90d59ff30 -->
 <!-- sync: omp-skills.md=56f2c3fa305af5c7 -->
 <!-- sync: product-areas.md=e6eb731c0bf54c22 -->
 <!-- sync: root-git-workflow.md=f0426b4545558ce8 -->
-<!-- sync: root-makefile.md=288b1f949e93aea8 -->
+<!-- sync: root-makefile.md=609adb19a4c64c06 -->
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
 <!-- sync: strict-additive-writes.ts=0e318ce25f5fb130 -->
 <!-- sync: strict-backend-app-structure.ts=78a545055f47d91c -->
-<!-- sync: strict-backend-migrations.ts=6802e1e07834ea19 -->
+<!-- sync: strict-backend-migrations.ts=7500a9a131c153ac -->
 <!-- sync: strict-command-routing.ts=57662e7973207b0a -->
 <!-- sync: strict-frontend-app-structure.ts=ff3bfbaaae973a76 -->
 <!-- sync: strict-no-subagents.ts=442ea25cec44fa09 -->
 <!-- sync: strict-no-vcs-publish.ts=7de84b0e1ac4d6fa -->
-<!-- sync: strict-tooling.ts=d9beaa05c7b33a51 -->
+<!-- sync: strict-tooling.ts=7381618d84ac6b83 -->
 <!-- sync: check-ast-rules.ts=02939fa97e028c08 -->
 <!-- sync: check-backend-api-http.ts=81e8838988ca3c17 -->
 <!-- sync: check-backend-api-keys.ts=354c757e938e3642 -->
@@ -127,7 +127,7 @@ style: |
 <!-- sync: check-backend-batch.ts=12b6c0b152683cfc -->
 <!-- sync: check-backend-contract.ts=a0462a878c8e5007 -->
 <!-- sync: check-backend-core-config.ts=80bf2b91f94b74c4 -->
-<!-- sync: check-backend-domain.ts=8b1ad47629cb3c90 -->
+<!-- sync: check-backend-domain.ts=00b63a93091fd651 -->
 <!-- sync: check-backend-exceptions.ts=3c31efcca50c31b1 -->
 <!-- sync: check-backend-file-upload.ts=b24433ded49eb052 -->
 <!-- sync: check-backend-integration-configuration.ts=4b408258d26c231e -->
@@ -151,7 +151,7 @@ style: |
 <!-- sync: check-code-layout.ts=9de763bb10f5a558 -->
 <!-- sync: check-decks-sync.ts=3aa02d4778e4b828 -->
 <!-- sync: check-duplicate-blocks.ts=4c03b54946771f2b -->
-<!-- sync: check-environment.ts=574c8405173e84cd -->
+<!-- sync: check-environment.ts=1bc9b1123a251575 -->
 <!-- sync: check-frontend-api-layer.ts=4038458acebdf783 -->
 <!-- sync: check-frontend-code.ts=1bc3d307fdaef446 -->
 <!-- sync: check-frontend-components.ts=3785d33d702d0e62 -->
@@ -162,9 +162,9 @@ style: |
 <!-- sync: check-frontend-routing.ts=0012c29f0d99d8fe -->
 <!-- sync: check-frontend-screens.ts=bb669c18d6be3275 -->
 <!-- sync: check-frontend-types.ts=9b5dc67623a0882f -->
-<!-- sync: check-makefiles.ts=bdbaa144083c13a0 -->
+<!-- sync: check-makefiles.ts=30bc1f153b716e01 -->
 <!-- sync: check-omp-hooks.ts=1db35cba05aaa853 -->
-<!-- sync: check-omp-rules.ts=d59c8839abde8338 -->
+<!-- sync: check-omp-rules.ts=52c272d07aa35f9e -->
 <!-- sync: check-omp-skills.ts=86069fd4693d7065 -->
 <!-- sync: check-omp-types.ts=38ca205797d33401 -->
 <!-- sync: check-product-areas.ts=3bbfe5c888d82dde -->
@@ -172,7 +172,7 @@ style: |
 <!-- sync: check-verify.ts=b8bc201e3f6eb167 -->
 <!-- sync: lib/ast-rules.ts=7d8313da1927a4d5 -->
 <!-- sync: lib/backend-api-flow.ts=e0403082dd6ac77c -->
-<!-- sync: lib/backend-api-http.ts=683c0ef3f0218636 -->
+<!-- sync: lib/backend-api-http.ts=7a49cfc468c55ad0 -->
 <!-- sync: lib/backend-auth.ts=6a1ea97072e8c938 -->
 <!-- sync: lib/backend-closed-vocab.ts=d51f7d4da416232b -->
 <!-- sync: lib/backend-derivations.ts=60d21f928ddf965f -->
@@ -214,7 +214,7 @@ style: |
 <!-- sync: lib/hook-rule-hint.ts=a9e6b3b9f9262179 -->
 <!-- sync: lib/hook-safety-guard.ts=6d23050389a76a12 -->
 <!-- sync: lib/hook-scope.ts=7bdf79caa1d5a523 -->
-<!-- sync: lib/hook-tool-paths.ts=09a48e5003bcd92d -->
+<!-- sync: lib/hook-tool-paths.ts=0517b61f2aa28b28 -->
 <!-- sync: lib/hook-visibility.ts=378b831827345c84 -->
 <!-- sync: ast-grep/rules/audit/=fa43ff9131409a46 -->
 <!-- sync: ast-grep/rules/audit-readonly/=4371bf3c9670540a -->
@@ -243,7 +243,7 @@ style: |
 <!-- sync: ast-grep/rules/sse/=22cb7d807c4ea3fb -->
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/continuity/=b31fe7b69488f60f -->
+<!-- sync: extensions/continuity/=c1ac5eec61b63f02 -->
 
 # 원장 실측 & 설계 판단 이력
 

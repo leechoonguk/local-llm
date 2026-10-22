@@ -186,7 +186,7 @@ function checkOmpRulesSync(): string[] {
   }
 
   // Check 5: stale port literals. sandbox 포트는 전부 1-프리픽스(18000/15173/15432/16379…)다.
-  // fast-api-standard 원본 포트(8000 등)가 룰 본문에 남으면 훅과 문서가 어긋난다 —
+  // 내부 포트(8000 등)가 호스트 포트로 룰 본문에 남으면 훅과 문서가 어긋난다 —
   // 실측: backend-api-http.md 가 "port other than 8000" 을 남겨 훅(:18000 강제)과 모순됐다.
   // Stale-port set is derived from docker-compose port mappings ("1XXXX:XXXX"):
   // every internal port whose host side is its 1-prefixed twin is a legacy port

@@ -63,46 +63,64 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
 
 
 { // H: finishing after mutations with no verification observed -> finish-check fires
-  // 계약 변경(2026-09-24, fas 수렴): 비례 규칙(≤2파일이면 타깃 검증으로 마감, 2026-08-28)은 철회됐다.
-  // post 훅 자동 실행을 .omp/config.yml disabledExtensions 로 끈 뒤(실측 변이 호출당 3.8초·세션당 ~570초)
-  // 타깃 검증만으로 끝내면 하네스 검사 52개가 그 세션에서 한 번도 돌지 않는다 — 마감은 변경 규모와 무관하게 루트 게이트 하나다.
+  // 계약 변경(2026-10-22): 마감은 "변경 뒤 그 변경을 덮는 검증 성공" 이다(단위 테스트·lint·typecheck·check-*).
+  // 루트 전수 게이트는 작업을 넘긴 뒤 한 번 돈다 — 작업 하나에 전수 게이트를 서너 번 돌던 비용(회당 수 분)을 없앤다.
   const { handlers, sent } = makePi();
   now += 30_000; editOk(handlers);
   handlers.turn_end({}, ctx); // prose-only turn = finishing signal
-  check("H: 1 file + no gate ever + prose finish -> full-gate FINISH-BLOCK", sent.length === 1 && /has not run since your last change/.test(sent[0] ?? ""));
+  check("H: 1 file + no verification ever + prose finish -> FINISH-BLOCK", sent.length === 1 && /nothing has verified your last change/.test(sent[0] ?? ""));
 }
 
-{ // H2: 규모가 커지면 예전 그대로 풀 게이트를 요구한다 (벤치 셀은 13~15 파일이라 항상 이 경로)
+{ // H2: 규모와 무관하게 검증 없는 마감은 막힌다
   const { handlers, sent } = makePi();
   now += 30_000; editOk(handlers, "a.py"); editOk(handlers, "b.py"); editOk(handlers, "c.py");
   handlers.turn_end({}, ctx);
-  check("H2: 3 files + gate older than the change -> full-gate FINISH-BLOCK", sent.length === 1 && /has not run since your last change/.test(sent[0] ?? ""));
+  check("H2: 3 files + no verification -> FINISH-BLOCK", sent.length === 1 && /nothing has verified your last change/.test(sent[0] ?? ""));
 }
 
-{ // H3: 타깃 검증(make -C backend verify)은 루트 게이트가 아니다 — 작은 변경도 막는다(2026-09-24 계약)
+{ // H3: 변경 뒤의 단위 검증은 마감을 푼다 — 명령 모양마다 하나씩(2026-10-22 계약)
+  for (const cmd of ["make -C backend verify", "make lint", "make typecheck", "make check-backend-domain",
+                     "cd backend && uv run pytest tests/api/test_user.py", "npx vitest run src/x.test.ts"]) {
+    const { handlers, sent } = makePi();
+    now += 30_000; editOk(handlers);
+    now += 5_000; bash(handlers, cmd, "ok");
+    handlers.turn_end({}, ctx);
+    check(`H3: unit verification after the edit releases the finish (${cmd})`, sent.length === 0);
+  }
+}
+
+{ // H3b: 실패한 검증은 마감을 풀지 않는다 — 빨간 검증 위의 "끝났다" 를 잡는 장치의 본체
   const { handlers, sent } = makePi();
   now += 30_000; editOk(handlers);
-  now += 5_000; bash(handlers, "make -C backend verify", "3 passed");
+  now += 5_000; bash(handlers, "make lint", "1 error", true);
   handlers.turn_end({}, ctx);
-  check("H3: 1 file + backend-only gate after the edit -> still full-gate FINISH-BLOCK", sent.length === 1 && /has not run since your last change/.test(sent[0] ?? ""));
+  check("H3b: a failed unit verification does not release the finish", sent.length >= 1);
 }
 
-{ // H4: 타깃 검증이 편집보다 먼저면 덮은 게 아니다 — 다시 막는다
+{ // H3c: 검증이 아닌 명령(cat·ls·git status)은 마감을 풀지 않는다
+  const { handlers, sent } = makePi();
+  now += 30_000; editOk(handlers);
+  now += 5_000; bash(handlers, "cat backend/app/main.py", "...");
+  handlers.turn_end({}, ctx);
+  check("H3c: a non-verification command does not release the finish", sent.length === 1 && /nothing has verified your last change/.test(sent[0] ?? ""));
+}
+
+{ // H4: 검증이 편집보다 먼저면 덮은 게 아니다 — 다시 막는다
   const { handlers, sent } = makePi();
   bash(handlers, "make -C backend verify", "3 passed");
   now += 30_000; editOk(handlers);
   handlers.turn_end({}, ctx);
-  check("H4: backend-only gate BEFORE the edit -> still blocked", sent.length === 1 && /has not run since your last change/.test(sent[0] ?? ""));
+  check("H4: verification BEFORE the edit -> still blocked", sent.length === 1 && /nothing has verified your last change/.test(sent[0] ?? ""));
 }
 
-{ // H5: 서 있는 check-* 경고가 있으면 작은 변경이라도 풀 게이트다
+{ // H5: 서 있는 check-* 경고가 있으면 그 뒤에 검증이 다시 성공해야 한다
   const { handlers, sent } = makePi();
   now += 30_000; editOk(handlers);
   bash(handlers, "make verify", "green");            // 게이트 1회 (lastGateAt 세팅)
   now += 5_000; editOk(handlers);
   bash(handlers, "cat notice", "[check-backend-naming] found 1 issue in app/x.py");
   handlers.turn_end({}, ctx);
-  check("H5: standing check-* notice -> full-gate FINISH-BLOCK even for 1 file", sent.length === 1 && /harness check notice/.test(sent[0] ?? ""));
+  check("H5: standing check-* notice -> FINISH-BLOCK", sent.length === 1 && /harness check notice/.test(sent[0] ?? ""));
 }
 
 { // I: scope green (red cleared by a narrow success) -> finish-check still fires, once
@@ -200,12 +218,11 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
 
 
 { // R1: finish-block is uncapped and releases after a real gate run
-  // 규모 보정(2026-08-28): 풀 게이트 요구는 이제 SMALL_FOOTPRINT 초과에서만 걸리므로 세 파일로 세운다.
   const { handlers, sent } = makePi();
   editOk(handlers, "a.py"); editOk(handlers, "b.py"); editOk(handlers, "c.py");
   handlers.turn_end({}, ctx); handlers.turn_end({}, ctx); handlers.turn_end({}, ctx);
   check("R1a: three gate-less finishes -> three blocks, third names the command",
-    sent.length === 3 && /has not run since your last change/.test(sent[2] ?? "") && /single next action/.test(sent[2] ?? ""));
+    sent.length === 3 && /nothing has verified your last change/.test(sent[2] ?? "") && /single next action/.test(sent[2] ?? ""));
   now += 10_000; bash(handlers, "make verify", "all green, 150 passed");
   handlers.turn_end({}, ctx);
   check("R1b: after a gate run the finish is silent (block released)", sent.length === 3);
@@ -220,7 +237,7 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
     content: [{ type: "text", text: "wrote ok <system-notice> [check-backend-domain] 3 issue(s): - notice: missing repository file" }] }, ctx);
   handlers.turn_end({}, ctx);
   check("R2a: standing check-* notice after the gate -> FINISH-BLOCK",
-    sent.length === 1 && /notice was raised after your last full verification/.test(sent[0] ?? ""));
+    sent.length === 1 && /notice was raised after your last successful verification/.test(sent[0] ?? ""));
   now += 10_000; bash(handlers, "make verify", "all green again");
   handlers.turn_end({}, ctx);
   check("R2b: fresh gate after the notice -> finish is silent", sent.length === 1);
@@ -240,7 +257,7 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
     sent.length === 1 && /runtime error/.test(sent[0] ?? ""));
   handlers.turn_end({ message: { role: "assistant", stopReason: "end_turn" } }, ctx);
   check("S1c: 정상 마감은 그대로 막힌다(가드가 게이트를 죽이지 않는다)",
-    sent.length === 2 && /has not run since your last change/.test(sent[1] ?? ""));
+    sent.length === 2 && /nothing has verified your last change/.test(sent[1] ?? ""));
 }
 
 { // S2: 오류 중단의 재개 요청도 END_GATE_MAX 예산을 공유한다(무한 재구동 금지)
@@ -279,15 +296,12 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
   process.chdir(REPO);
 }
 
-{ // R3: verify-fast green is NOT a full gate — the finish stays blocked
-  // 규모 보정(2026-08-28): 작은 변경(<=SMALL_FOOTPRINT)은 타깃 검증으로 마감할 수 있다(H3).
-  // 이 케이스의 계약은 "규모가 큰 변경에서는 백엔드 게이트가 풀 게이트를 대신하지 못한다" 이다.
+{ // R3: 규모가 큰 변경도 단위 검증으로 마감한다 — 전수 게이트는 작업을 넘긴 뒤 한 번 돈다
   const { handlers, sent } = makePi();
   editOk(handlers, "a.py"); editOk(handlers, "b.py"); editOk(handlers, "c.py");
   now += 10_000; bash(handlers, "make -C backend verify", "all green");
   handlers.turn_end({}, ctx);
-  check("R3: verify-fast green + prose finish -> FINISH-BLOCK stands",
-    sent.length === 1 && /has not run since your last change/.test(sent[0] ?? ""));
+  check("R3: 3 files + backend unit gate green -> finish is silent", sent.length === 0);
 }
 
 
@@ -319,8 +333,8 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
 
   now += 30_000; editOk(p2.handlers, "b.py");              // 새 변경
   p2.handlers.turn_end({}, ctx);
-  check("X4: a change after the carried gate -> blocked again (full gate)",
-    p2.sent.length === 1 && /has not run since your last change/.test(p2.sent[0] ?? ""));
+  check("X4: a change after the carried verification -> blocked again",
+    p2.sent.length === 1 && /nothing has verified your last change/.test(p2.sent[0] ?? ""));
 }
 
 

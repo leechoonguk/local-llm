@@ -554,7 +554,7 @@ ollama/
 bench/
   README.md                        # 결과 기록 표준 + 인덱스 + 종합. 수행 환경(스크립트)은 두지 않는다
   <date>.<s1|s2>.<subject>.md/.json # 캠페인별 기록과 원본
-sandbox/                           # 2단계 피험자 트리 — fast-api-standard 사본, 포트 분리 (SANDBOX.md)
+sandbox/                           # 2단계 피험자 트리 — 독립 최소 FastAPI 트리, 포트 분리 (SANDBOX.md)
 .claude/
   settings.json                    # 훅 배선 (PreToolUse Bash / Edit|Write, PostToolUse Edit|Write)
   rules/<name>.md                  # 표준 (paths 프런트매터 = 로드 조건 = 훅 트리거)

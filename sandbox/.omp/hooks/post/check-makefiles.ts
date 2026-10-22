@@ -48,7 +48,7 @@ const makefileRules: Array<{ ruleFile: string; makefilePath: string; label: stri
  * 하네스 텍스트가 부르는 `make <target>` 은 실재해야 한다.
  *
  * 실측된 충돌 부류 "실행 불가능한 지시": 마감 게이트가 제거된 `make verify-fast` 를 지시했고,
- * fas 의 문서가 제거된 `make continuity-report` 를 안내했다 — 둘 다 사람이 우연히 발견했다.
+ * 문서가 제거된 `make continuity-report` 를 안내했다 — 둘 다 사람이 우연히 발견했다.
  * 규칙·훅·확장·스킬의 make 참조를 세 Makefile 의 실타깃과 대조한다. bare 참조는 합집합으로
  * 판정한다(문서 문맥상 하위 트리 타깃을 bare 로 부르는 것이 정상). "존재하지 않는다" 고
  * 경고하는 문장 자신은 제외한다.

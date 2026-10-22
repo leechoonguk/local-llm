@@ -65,10 +65,9 @@ function checkBackendDomainSync(): string[] {
   // AST rules apply to simple CRUD models. A multi-table aggregate contains
   // SQLAlchemy relationships and is validated by its dedicated configuration
   // hook — excluded by measure (aggregateDomains), never by filename: the
-  // hardcoded `integration.py` skip is what silently stopped matching in
-  // fast-api-standard the day that file became five files.
-  // (fast-api-standard 쪽은 field-mapped-pattern.yml 이 relationship() 을 알아 무필터로 돌린다 —
-  // 이 트리의 yml 은 아직 몰라서 측정 필터를 유지한다. 트리별 차이.)
+  // hardcoded `integration.py` skip is what silently stopped matching the
+  // day that file became five files.
+  // (field-mapped-pattern.yml 이 relationship() 을 아직 몰라서 측정 필터를 유지한다.)
   const modelRules = join(projectRoot, ".omp", "ast-grep", "rules", "model");
   const modelsDir = join(base, "models");
   if (existsSync(modelRules) && existsSync(modelsDir)) {

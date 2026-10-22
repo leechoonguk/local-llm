@@ -131,12 +131,12 @@ it in the root `.env`; the container port never moves, because every in-network
 URL names it.
 
 **The project name is declared, not derived.** `docker-compose.yml` opens with
-`name: fast-api-standard`, and that string prefixes every container, volume and
-network (`fast-api-standard_pgdata`). Without it compose falls back to the
+`name: local-llm-sandbox`, and that string prefixes every container, volume and
+network (`local-llm-sandbox_pgdata`). Without it compose falls back to the
 directory name, so renaming the checkout — or cloning it under another path —
 creates a second, empty set of volumes and the database reads as wiped while
 the old data sits in an orphaned volume. Measured: `make ps` from a directory
-named `renamed-checkout` still reports the `fast-api-standard` containers.
+named `renamed-checkout` still reports the `local-llm-sandbox` containers.
 
 This is also what keeps sibling stacks on one machine apart: another checkout
 here declares `local-llm-sandbox`, so both run `postgres`/`redis`/`phoenix`

@@ -1,7 +1,7 @@
 /**
  * llm-bench 2단계 러너 — sandbox/ 에서 로컬 모델에게 실제 과제를 시키고 게이트로 채점한다.
  *
- * 피험자는 `sandbox/`(fast-api-standard 를 batch/user 도메인만 남긴 최소 baseline, 포트 분리)에서 돈다.
+ * 피험자는 `sandbox/`(batch/user/integration 코어의 최소 baseline, 포트 분리)에서 돈다.
  * sandbox 는 git 저장소가 아니다 — local-llm 저장소가 파일을 추적하고, 원복은 부모 저장소의
  * `git checkout -- sandbox && git clean -fdq sandbox` 다. 임시 git 은 만들지 않는다.
  *
@@ -43,8 +43,7 @@ interface Task {
   shape: "greenfield";
   spec: string;
   /** 이 과제의 정답을 대표하는 경로들. 셀 시작 시점에 피험자 트리에 **없어야** 한다.
-   *  매니페스트 없는 발명 과제의 유일한 기계 장치다 — `check-bench-tasks` 가 전수로 확인한다.
-   *  실측 근거: 2026-09-24 fas 전면 싱크(884 파일)가 도는 동안 아무 검사도 발명 과제의 부재를 보지 않았다. */
+   *  매니페스트 없는 발명 과제의 유일한 기계 장치다 — `check-bench-tasks` 가 전수로 확인한다. */
   absent: string[];
   /** 레퍼런스 정답의 이름 — `reference/<이름>.manifest.json`. 있으면 `check-bench-tasks` 가 `expect` 를
    *  그 매니페스트의 added+modified 와 대조한다(과제를 한 번 직접 풀어 얻은 실측, 2026-09-24). */
@@ -77,7 +76,9 @@ const TASKS: Record<string, Task> = {
    a job or a schedule row, and do not write to a ledger.
 5. Deliverables: the model, the schema, the service rebuild method, the table migration, the Derivation
    registration, and the tests the sibling has.
-6. Finish by running \`make verify\` from the sandbox root and making it pass.`,
+6. Verify each layer as you finish it with the tests or checks that cover it (the affected pytest files,
+   \`make lint\`, \`make typecheck\`, the relevant \`make check-*\`). Do not run the full root \`make verify\` —
+   it runs once after you hand the work off, and that run is the grade.`,
   },
   probe: {
     shape: "greenfield",
@@ -99,7 +100,9 @@ const TASKS: Record<string, Task> = {
    \`IntegrationCallService\`. The job composes services and never opens a transaction itself.
 5. Deliverables: the repository and service methods with their tests, the job module, the registry entry,
    the seed migration for the batch row, and the job test.
-6. Finish by running \`make verify\` from the sandbox root and making it pass.`,
+6. Verify each layer as you finish it with the tests or checks that cover it (the affected pytest files,
+   \`make lint\`, \`make typecheck\`, the relevant \`make check-*\`). Do not run the full root \`make verify\` —
+   it runs once after you hand the work off, and that run is the grade.`,
   },
   syncboard: {
     shape: "greenfield",
@@ -122,7 +125,9 @@ This task is frontend only: every API it needs is already published.
    duplicated type means you have solved a different problem than the one asked.
 5. Do not add, edit or delete a single file under backend/. The screen is complete when an operator
    can reach it from the navigation and read last night's outcome per sync job.
-6. Finish by running \`make verify\` from the sandbox root and making it pass.`,
+6. Verify each layer as you finish it with the tests or checks that cover it (the affected pytest files,
+   \`make lint\`, \`make typecheck\`, the relevant \`make check-*\`). Do not run the full root \`make verify\` —
+   it runs once after you hand the work off, and that run is the grade.`,
   },
   ledger: {
     shape: "greenfield",
@@ -152,8 +157,11 @@ that ledger and a hand-edited contract table to this repository — none of it i
    query — wire both models where the food models are wired.
 6. One job walks one ledger: register it in BATCH_JOBS **and** in JOB_PROVIDERS, and seed its batch_schedule row.
 7. The deliverables are listed at the end of \`${spec}\` — thirty-five files.
-8. Run \`make verify\` from the sandbox root TWICE: once as soon as the seed migrations and the model exist,
-   fixing everything it reports before you go on, and once at the end.`,
+8. Verify as soon as the seed migrations and the model exist — the migration and integration checks
+   (\`make check-backend-migrations\`, \`make check-backend-integration-configuration\`) and their tests —
+   fixing everything they report before you go on. Then verify each further layer as you finish it with the tests or checks that cover it (the affected pytest files,
+   \`make lint\`, \`make typecheck\`, the relevant \`make check-*\`). Do not run the full root \`make verify\` —
+   it runs once after you hand the work off, and that run is the grade.`,
   },
 
   vehicle: {
@@ -187,10 +195,10 @@ that ledger and a hand-edited contract table to this repository — none of it i
    on sections/user/UserList.tsx, then wire it (App route, endpoints.ts, queryKeys.ts,
    routes/paths.ts, dashboard navigation, BOTH locales). The published routes need a browser
    caller — the frontend contract check fails otherwise.
-7. Run \`make verify\` from the sandbox root TWICE: once as soon as the backend deliverables
-   exist — before you start the frontend — fixing everything it reports first, and once at
-   the end. A single verification at the finish leaves no time to act on what it finds.
-8. Finish by making the final \`make verify\` pass.`,
+7. Verify the backend as soon as its deliverables exist — before you start the frontend — with
+   \`make -C backend verify\` and \`make check-backend-api-http\`, fixing everything they report first.
+   Then verify the frontend with \`make -C frontend verify\` and \`make check-frontend-contract\`.
+8. Do not run the full root \`make verify\` — it runs once after you hand the work off, and that run is the grade.`,
     // 과제 텍스트 v1.4(2026-09-24): 레퍼런스 풀이로 스펙이 하네스와 두 곳에서 충돌함을 확인 —
     // (1) product-areas: 새 도메인은 영역 셋 중 하나에 들어가고 차량은 record(행이 곧 폼, FormDialog 금지)
     // 인데 스펙은 'list + form dialog' 를 요구했다, (2) 고유 열의 http 값은 {{$guid}}(36자)여야 하는데
@@ -432,17 +440,21 @@ function newestSessionAfter(afterMs: number): string | null {
 
 /** 세션 로그의 turns/toolCalls/loops/compactions/peak, 그리고 툴 종류별 횟수(write/edit 포함). */
 function sessionMetrics(path: string | null): Record<string, unknown> {
-  const m: Record<string, unknown> = { session: path, turns: null, toolCalls: null, loops: null, compactions: null, peak: null, writes: 0, tools: {}, gate_runs: 0, first_full_gate_s: null, advisory_skips: 0, piped_gates: 0 };
+  const m: Record<string, unknown> = { session: path, turns: null, toolCalls: null, loops: null, compactions: null, peak: null, writes: 0, tools: {}, gate_runs: 0, verify_runs: 0, first_full_gate_s: null, advisory_skips: 0, piped_gates: 0 };
   if (path === null || !existsSync(path)) return m;
   const tools: Record<string, number> = {};
   // 연속 지표(4자 토의 라운드 2, 2026-08-28): full-gate 실행 횟수·첫 실행 시각 —
   // p̂=12.5% 기준선에서 binary green 은 무력하므로 암 판정은 이 연속 지표로 한다.
   let t0: number | null = null;
   const gateCallIds = new Set<string>();
+  const verifyCallIds = new Set<string>();
   let firstGateS: number | null = null;
   let firstGreenS: number | null = null;
   const FULL_GATE = /make(?:\\?["'\s][^"]{0,40})?\s*(?:-C\s+\S+\s+)?(?:verify|test)(?!-fast)\b/;
-  // 채점은 루트 게이트가 한다 — 하위 디렉터리로 좁힌 실행은 gate_runs 에 세지 않는다.
+  // 단위 검증(2026-10-22 정책): 마감은 변경을 덮는 검증이 풀고, 루트 전수 게이트는 셀 종료 채점이 한 번 돈다.
+  // 판정식은 sandbox 마감 게이트(`.omp/extensions/continuity/discipline.ts` VERIFY_RE)와 같은 모양이다.
+  const UNIT_VERIFY = /make\b[^"|;&]*\b(?:(?:verify|test)\b(?!-fast)|lint\b|typecheck\b|check-[a-z-]+)|\bpytest\b|\bvitest\b|\bnpm\s+(?:run\s+)?(?:test|lint|typecheck|build)\b/;
+  // gate_runs 는 피험자가 루트 게이트를 돌린 횟수다(정책상 0 이 정상 — 참고 지표). 하위 디렉터리로 좁힌 실행은 세지 않는다.
   // 실측 2026-08-29: 피험자가 `cd …/sandbox/backend && make verify` 만 11회 돌린 셀이 있었고,
   // 그걸 풀 게이트로 세면 "게이트 11회 초록"처럼 보이지만 루트 게이트는 exit 2 였다.
   const SUBDIR_GATE = /cd\s+[^\s;&|"]*\/(?:backend|frontend|api|decks)\b|make[^"|;&]{0,20}-C\s+(?:backend|frontend|api|decks)\b/;
@@ -453,6 +465,10 @@ function sessionMetrics(path: string | null): Record<string, unknown> {
     // 출력만 담는다. 그래서 결과 라인에서 게이트를 세면 0 이 나오고(베이크 셀 실측),
     // 반대로 필터 없이 세면 assistant echo·continuity 스냅샷 재포함으로 부풀었다.
     // 고유 toolCallId 로 센다.
+    if (/"name"\s*:\s*"bash"/.test(line) && UNIT_VERIFY.test(line) && !line.includes('"continuity')) {
+      const id = (line.match(/"toolCallId"\s*:\s*"([^"]+)"/) ?? line.match(/"id"\s*:\s*"([^"]+)"/))?.[1];
+      if (id) verifyCallIds.add(id);
+    }
     if (/"name"\s*:\s*"bash"/.test(line) && FULL_GATE.test(line) && !SUBDIR_GATE.test(line) && !line.includes('"continuity')) {
       const id = (line.match(/"toolCallId"\s*:\s*"([^"]+)"/) ?? line.match(/"id"\s*:\s*"([^"]+)"/))?.[1];
       if (id && !gateCallIds.has(id)) {
@@ -480,6 +496,7 @@ function sessionMetrics(path: string | null): Record<string, unknown> {
   }
   m.writes = (tools.write ?? 0) + (tools.edit ?? 0);
   m.tools = tools;
+  m.verify_runs = verifyCallIds.size;
   m.gate_runs = gateCallIds.size;            // 계수만 하고 되쓰기를 빠뜨렸던 버그(refrozen 블록 실측) 수정
   m.first_full_gate_s = firstGateS;
   m.first_green_s = firstGreenS;

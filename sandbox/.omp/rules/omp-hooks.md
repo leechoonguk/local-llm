@@ -621,10 +621,11 @@ What this changes for an author:
 - A check now reports only when the gate runs, so its message must stand alone
   without the tool call that caused it — the *Every warning says where it
   applies* contract is what keeps it readable.
-- The finish gate in `.omp/extensions/continuity/discipline.ts` is what forces
-  that single run: finishing after a change with no successful root `make
-  verify` since is blocked. There is no proportional/targeted exemption —
-  `make -C backend verify` does not run any of the 52 checks.
+- That single run happens once, after the work is handed off. The finish gate
+  in `.omp/extensions/continuity/discipline.ts` only requires that *some*
+  verification covering the change — a pytest file, `make lint`, `make
+  typecheck`, a `make check-*` — succeeded after the last change. A full root
+  `make verify` per task cost minutes each time and ran several times per task.
 - Pre hooks (`.omp/hooks/pre/strict-*.ts`) stay loaded. They *block* destructive
   calls before they land, which no after-the-fact gate can undo.
 

@@ -242,8 +242,7 @@ function checkBackendEnvironmentSync(): string[] {
   if (existsSync(composePath)) {
     const compose = readFileSync(composePath, "utf-8");
     const rootEnvAll = `${rootEnvContent}\n${rootEnvExampleContent}`;
-    // 트리 고유: 이 sandbox 는 backend 도 키별 \${VAR} 매핑을 유지한다(포트를 compose 에
-    // 고정한 축소 사본). fast-api-standard 쪽은 checkBackendEnvFile 이 env_file 매핑을 강제한다.
+    // backend 도 키별 \${VAR} 매핑을 유지한다(포트를 compose 에 고정한다).
     issues.push(...checkComposeIndirection(compose, rootEnvAll));
   }
 

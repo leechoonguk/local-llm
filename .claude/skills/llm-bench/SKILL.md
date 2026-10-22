@@ -5,13 +5,13 @@ description: 로컬 모델에게 sandbox/(최소 FastAPI baseline)의 실제 CRU
 
 # llm-bench — 2단계(장기 세션) 벤치
 
-합성 과제는 전이되지 않는다. 답할 질문은 하나다 — **이 모델이 우리 레포 규약을 지키는 단위 작업을 처음부터 만들어 낼 수 있는가**. fast-api-standard 의 하네스로 채점하되, 피험자는 그 레포를 최소로 줄인 `sandbox/` 에서 돈다. 근거 실측은 `bench/2026-08-2*.s2.*.md`.
+합성 과제는 전이되지 않는다. 답할 질문은 하나다 — **이 모델이 우리 레포 규약을 지키는 단위 작업을 처음부터 만들어 낼 수 있는가**. 피험자는 최소 FastAPI 트리 `sandbox/` 에서 돌고, 그 트리의 하네스로 채점한다. 근거 실측은 `bench/2026-08-2*.s2.*.md`.
 
 ## 구성
 
 | 경로 | 역할 |
 |---|---|
-| `sandbox/` | 피험자 트리. fast-api-standard 를 **batch·user 도메인 + auth·health + core + 하네스**로 줄인 최소 baseline. 포트 분리(18000/15173/15432/16379). git 저장소 아님 — local-llm 이 추적. `sandbox/SANDBOX.md` |
+| `sandbox/` | 피험자 트리. **batch·user·integration 도메인 + auth·health + core + 하네스**의 독립 최소 baseline. 포트 분리(18000/15173/15432/16379). git 저장소 아님 — local-llm 이 추적. `sandbox/SANDBOX.md` |
 | `runner.ts` | 셀 하나 = 세팅 → `omp -p` 독립 프로세스 → 하드 타임아웃 → `make verify` 채점 → 무결성 → 원복 → JSON 1행 |
 | `tasks/<name>_spec.md` | 피험자에게 넘기는 요구사항·계측 브리핑(과제마다 하나) |
 | `bench/` | 결과. 표준은 `bench/README.md` — 러너가 `<date>.s2.<campaign>.json` 을 쓰고, `.md` 는 사람이 쓴다 |
@@ -30,8 +30,7 @@ description: 로컬 모델에게 sandbox/(최소 FastAPI baseline)의 실제 CRU
 | `ledger` | 가공 포털의 프로바이더·오퍼레이션 시드 + 원장 + 잡 + 새 도메인(원장 옆 CRUD 계약 표) | 35 | 150분 | 미측정(2026-09-24 등록, 레퍼런스 실측 35) |
 | `vehicle` | 풀스택 CRUD + 화면(record 영역 — 행이 곧 폼) | 32 | 100분 | 구 `notice` n=16, 초록 1(스펙 v1.3 — 하네스와 충돌하던 판) |
 
-**다섯 과제 전부 발명이다** — 정답이 이 레포 역사에 존재한 적이 없어 누출이 구조적으로 0이고, fas 싱크에
-영향을 받지 않으며, 재도려내기 유지보수도 없다. 그 대가로 부재를 기계가 확인해야 한다(`absent`).
+**다섯 과제 전부 발명이다** — 정답이 이 레포 역사에 존재한 적이 없어 누출이 구조적으로 0이고, 재도려내기 유지보수도 없다. 그 대가로 부재를 기계가 확인해야 한다(`absent`).
 
 연동 축은 실제 포털을 쓰지 않는다. 가공 포털 `city-mobility-portal`(공영주차장 피드)이 그 자리를
 맡는다 — 사용자 결정(2026-09-24): **구현과 벤치는 격리한다**. 식품 도메인이나 실제로 연동할 대상을
@@ -96,7 +95,7 @@ node .claude/skills/llm-bench/runner.ts --revert-only                         # 
 `bench/README.md` 표준대로 `bench/<date>.s2.<campaign>.md` 를 쓴다(조건·과제·결과·판단·출처). 무효 셀도 사유와 함께 남긴다. 캠페인 간 종합은 `bench/README.md` "종합" 절, 기본 코더 결정에 영향을 주면 루트 `README.md` 매트릭스와 `CLAUDE.md` 환경 사실까지 갱신한다.
 
 ### 4. 하네스 변경은 딱 한 경우
-**게이트가 통과했는데 필요한 사실이 거짓이었을 때**만 sandbox 하네스를 고친다(= 구멍 실측). 고친 뒤 위반을 주입해 발화를 확인한다. 임계값·루프 상수는 벤치 하나로 조정하지 않는다. sandbox 하네스 변경은 fast-api-standard 로 되돌려 보낼 후보이지 자동 동기화가 아니다.
+**게이트가 통과했는데 필요한 사실이 거짓이었을 때**만 sandbox 하네스를 고친다(= 구멍 실측). 고친 뒤 위반을 주입해 발화를 확인한다. 임계값·루프 상수는 벤치 하나로 조정하지 않는다.
 
 ## 연속성 하네스 (ext/continuity.ts, 옵트인)
 
@@ -113,7 +112,7 @@ node .claude/skills/llm-bench/runner.ts --revert-only                         # 
 이 하네스의 최종 사용처는 40분 무인 셀이 아니라 사람이 프롬프트를 주는 인터랙티브다. 프롬프트 단위로 재보니 셀 기준 튜닝이 그대로는 안 맞았다 — 그 결과 지금 하네스에 들어간 계약:
 
 - **피험자의 하네스 수정은 탐지로 잡는다.** 실측에서 모델이 검사 통과를 위해 채점 정규식을 고쳤다. 차단 훅은 두지 않는다(실무 편집을 막아 귀찮다 — 2026-08-29 사용자 결정). 대신 러너가 셀 종료 시 `omp_touched` 를 세어 0 이 아니면 **그 행을 무효**로 표시하고 원복 명령을 출력한다. 셀 채점 전에 이 줄을 확인한다.
-- ~~마감 요구는 변경 규모에 비례한다~~ → **2026-09-24 fas 계약으로 수렴: 마감은 변경 규모와 무관하게 루트 `make verify` 하나다.** fas 가 post 훅 자동 실행을 `.omp/config.yml` `disabledExtensions` 로 껐으므로(실측 변이 호출당 3.8초·세션당 ~570초, 루트 verify 는 52초·`-j8` 21초) 타깃 검증으로 끝내면 하네스 검사 52개가 그 세션에서 한 번도 돌지 않는다. 옛 비례 규칙의 실측(한 줄 편집 321→220초)은 편집마다 post 훅이 돌던 전제 위의 값이라 더는 성립하지 않는다(프루프 H·H3·H4·X4 갱신).
+- **마감은 단위 검증, 전수 게이트는 채점 1회**(2026-10-22, fas d82355f 정책 이식). 피험자는 바뀐 단위를 덮는 검증(해당 pytest·`make lint`·`make typecheck`·`make check-*`)으로 마감하고, 루트 `make verify` 는 작업 중 돌리지 않는다 — 셀 종료 채점(`grade()`)이 한 번 돈다. 이전 계약(2026-09-24, 마감 = 루트 `make verify` 하나)에서는 작업 하나에 전수 게이트(회당 수 분)가 서너 번 돌았다. 과제 프롬프트도 같은 문구로 맞췄다. 러너는 `verify_runs`(단위 검증 수)와 `gate_runs`(피험자의 루트 게이트 수, 정책상 0 이 정상)를 따로 기록한다.
 - **상태는 프롬프트 경계를 넘는다**(`.omp/state/discipline.json`, gitignore·러너가 셀마다 삭제). 브리핑 1회, 게이트/경고 시각 유지. 마감 판정은 "게이트를 돌았나"가 아니라 **"마지막 변경 이후에 돌았나"**.
 - **훅은 자기 경로에만 돈다**(`lib/hook-scope.ts` + `check-omp-hooks` 강제). 새 post 훅은 `touchesPath`/`touchesStrict` 를 부르거나 `// hook-scope: global — 사유` 를 단다. 도구 결과 1회 비용 bash 4.89→1.56초.
 - **모델은 항상 명시한다.** 맨몸 `omp -p` 는 라이브 `modelRoles.default` 를 탄다 — 이 실측 1차 시도가 그렇게 조용히 Sonnet 으로 돌았다(세션 jsonl 의 `"model"` 로 사후 확인 필수). 베이크 모드가 아니면 `--model` 을 붙인다.
@@ -137,7 +136,7 @@ node .claude/skills/llm-bench/runner.ts --revert-only                         # 
 **통계**
 - 이 게이트의 단발 초록률은 3.6-35B 기준 **scored 20% / 게이트@50m 40%(풀링 n=10)**. n=1~2 의 2/2 는 대부분 꼬리 추첨이었다(동결 널 n=8 에서 1/8 실증) — **한 판으로 설정을 판정하지 않는다**.
 - 목표는 재시도를 포함한 SLA 로 잡는다(≤2회 시도, 캡 50분). "단발 45분 100%" 는 이 모델 밖이다.
-- 개입 A/B 는 binary green 으로는 검정력이 없다 — 연속 지표(종료 시점 미완성 수, 첫 full 게이트 시각, 첫 초록 시각)를 1차 지표로 사전 등록한다. 러너가 `bundle`/`attempt`/`gate_runs`/`first_full_gate_s`/`first_green_s` 를 기록한다.
+- 개입 A/B 는 binary green 으로는 검정력이 없다 — 연속 지표(종료 시점 미완성 수, 첫 full 게이트 시각, 첫 초록 시각)를 1차 지표로 사전 등록한다. 러너가 `bundle`/`attempt`/`verify_runs`/`gate_runs`/`first_full_gate_s`/`first_green_s` 를 기록한다(2026-10-22 부터 `gate_runs`·`first_full_gate_s` 는 정책상 0/null 이 정상이라 그 이전 셀과 비교하지 않는다).
 - 러너의 `writes`/`gate_runs` 원시값은 세션 포맷상 부풀 수 있다(도구 1회가 3레코드 + continuity 스냅샷 재포함) — 중복 제거 후 인용한다.
 
 **하네스 신호(현행 discipline)**

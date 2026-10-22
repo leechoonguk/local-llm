@@ -29,12 +29,15 @@ existing `with`/`try` wrapper while keeping the code it wraps.
 
 Run the verification after wiring each layer or file group, not only at the
 end — failures discovered early are cheaper than one pile at the finish.
-Before declaring work done, run the full `make verify` and confirm it is green.
+Verify by unit while working: the tests, `make lint`, `make typecheck` or the
+`make check-*` that cover what changed. Do not run the full root `make verify`
+during work — it runs once, after the work is handed off.
+Before declaring work done, the unit checks covering the last change must be green.
 
 ## Working pattern
 
-- 프로젝트 루트에서 전체 검증을 돌린다. 하위 디렉터리(`backend/`, `frontend/`) 안에서 돌린 게이트는 그것이 아니다 —
-  루트에만 있는 검사가 배선·요청 파일·레이아웃을 본다.
+- 작업 중 검증은 바뀐 단위만 돌린다(해당 pytest 파일·`make lint`·`make typecheck`·해당 `make check-*`). 루트 전수 검증
+  `make verify` 는 작업을 넘긴 뒤 한 번 돈다 — 루트에만 있는 검사(배선·요청 파일·레이아웃)는 거기서 본다.
 - 한 계층이 서면 그 계층의 테스트를 곧바로 쓴다. 끝에 몰아서 쓰지 않는다.
 - 마이그레이션은 프로젝트의 생성 명령으로만, 실제 메시지를 붙여 만든다.
 - 배선 파일(import·라우터 등록·DI 별칭)에 이미 다른 항목이 있으면 **나란히 추가**한다. 기존 줄을 교체하지 않는다.

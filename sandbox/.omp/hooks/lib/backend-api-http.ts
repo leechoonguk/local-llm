@@ -117,9 +117,9 @@ function readOrNull(p: string): string | null {
 }
 
 export function expectedUpdateMethod(schemaPath: string): "PUT" | "PATCH" | null {
-  // 도메인 폴더 분할(schemas/<name>/*.py — fas 의 integration)을 지원한다: 플랫 파일이 없거나
+  // 도메인 폴더 분할(schemas/<name>/*.py — integration)을 지원한다: 플랫 파일이 없거나
   // UpdateRequest 가 없으면 폴더에서 그 클래스를 가진 첫 파일을 쓴다. 실측: 이
-  // 조회가 플랫 파일만 볼 때 fas 의 all-optional IntegrationUpdateRequest 뒤의 PUT 이 침묵 통과했다.
+  // 조회가 플랫 파일만 볼 때 all-optional IntegrationUpdateRequest 뒤의 PUT 이 침묵 통과했다.
   let text: string | null = readOrNull(schemaPath);
   if (text === null || !/class \w+UpdateRequest\(/.test(text)) {
     const dir = schemaPath.replace(/\.py$/, "");
@@ -138,7 +138,7 @@ export function expectedUpdateMethod(schemaPath: string): "PUT" | "PATCH" | null
   const end = rest.search(/^\S/m); // 다음 톱레벨 선언에서 클래스 본문이 끝난다
   const body = end < 0 ? rest : rest.slice(0, end);
   // 필드 선언은 여러 줄일 수 있다 — `x: str | None = Field(` 다음 줄에 `default=None,` 이 오는
-  // 스타일(실측: fast-api-standard user/batch UpdateRequest)을 한 줄 판정이 "필수" 로 오독했다.
+  // 스타일(실측: user/batch UpdateRequest)을 한 줄 판정이 "필수" 로 오독했다.
   // 선언 단위로 이어 붙인 뒤 판정한다.
   const fields: string[] = [];
   for (const raw of body.split("\n")) {
@@ -217,7 +217,7 @@ export function checkDomainApiHttp(): string[] {
     const expected = expectedUpdateMethod(join(base, "schemas", `${name}.py`));
     if (expected !== null) {
       // item 루트(`/<name>/{id}`)만 UpdateRequest 와 비교한다. 하위 리소스는 자기 계약을 가진다 —
-      // fas 의 `PUT /{id}/secrets/{name}` 은 명명 시크릿의 전체 교체라 의미상 올바른 PUT 인데,
+      // `PUT /{id}/secrets/{name}` 은 명명 시크릿의 전체 교체라 의미상 올바른 PUT 인데,
       // 경로 끝 {param} 만 보면 도메인 UpdateRequest 와 비교돼 오탐이 난다(실측).
       const itemRoot = new RegExp(`^/${name}/\\{[^}]+\\}/?$`);
       for (const e of endpoints.filter((e) => UPDATE_METHODS.includes(e.method) && itemRoot.test(e.path))) {

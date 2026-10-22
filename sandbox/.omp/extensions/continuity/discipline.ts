@@ -22,8 +22,9 @@
  *
  *  - REG-WATCH   배선 파일(import·라우터 등록·DI 별칭)에서 기존 등록이 사라지면 즉시 알린다.
  *    등록은 누적되는 것이라 교체는 다른 도메인을 라우팅에서 지운다. 파일별 상한이 있다.
- *  - 마감 게이트  변경 이후 프로젝트 루트 게이트가 성공하지 않았는데 세션이 끝나려 하면 막는다.
- *    빨간 게이트 위에서 "끝났다"고 선언하는 것을 잡는 장치다(END_GATE_MAX 만큼 재구동).
+ *  - 마감 게이트  변경 이후 그 변경을 덮는 검증(단위 테스트·lint·typecheck·check-*)이 성공하지 않았는데
+ *    세션이 끝나려 하면 막는다. 루트 `make verify` 전수 검증은 작업을 넘긴 뒤 한 번 돈다.
+ *    빨간 검증 위에서 "끝났다"고 선언하는 것을 잡는 장치다(END_GATE_MAX 만큼 재구동).
  *
  * 이 모듈은 밀기만 하고 막지 않는다. 컨텍스트 조작은 하지 않는다 — 창 관리는 omp 소관이다.
  */
@@ -32,11 +33,10 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 // @ts-expect-error — Node builtin, not project-compiled
 import { resolve } from "node:path";
 
-const FULL_GATE_RE = /\bmake\b[^|;&]*\bverify\b(?!-fast)|\bmake\b[^|;&]*\btest\b(?!-fast)/;
-// 하위 디렉터리로 좁힌 게이트는 풀 게이트가 아니다. 실측: 피험자가
-// `cd …/sandbox/backend && make verify` 를 11회 돌리고 루트 게이트는 0회였는데 하네스가 초록으로
-// 셌고, 최종 루트 게이트는 `notice: router exists but api/notice.http is missing` 로 exit 2 였다.
-const SUBDIR_GATE_RE = /\bcd\s+[^\s;&|]*\/(backend|frontend|api|decks)\b|\bmake\b[^|;&]*\s-C\s+(backend|frontend|api|decks)\b/; // full-gate command shapes (하위 디렉터리 게이트는 full 게이트가 아니다)
+// 마감을 푸는 검증: 바뀐 단위를 덮는 명령이면 된다. 루트 전수 게이트는 작업을 넘긴 뒤 한 번 돈다.
+// 매 작업 끝에 전수 게이트를 요구하면 한 번이 수 분에서 십수 분이었고 작업 하나에 서너 번 돌았다 —
+// 단위 검증으로 마감하고 전수는 한 번만 돈다.
+const VERIFY_RE = /\bmake\b[^|;&]*\b(?:(?:verify|test)\b(?!-fast)|lint\b|typecheck\b|check-[a-z-]+)|\bpytest\b|\bvitest\b|\bnpm\s+(?:run\s+)?(?:test|lint|typecheck|build)\b|\bnode\s+\.omp\/hooks\/post\/check-[a-z-]+\.ts\b/;
 // 절대 상한: 성장 기반 예산만으로는 **정체된 세션**을 못 잡는다 — 축소판 첫 셀에서
 // ctx 96,074·턴 183초까지 갔는데 컷이 한 번도 안 걸렸다(증가폭이 예산에 못 미쳐서다).
 // 질병 컷을 되살리지 않고 같은 구멍을 막는 최소 장치다. 창을 모르면(0) 적용하지 않는다.
@@ -113,16 +113,16 @@ export function registerDiscipline(pi: any): void {
         const cmdStr = norm(str(event.input)).slice(0, 300);
         const cmdTk = tokens(cmdStr);
         const truncated = /\|\s*(?:tail|head|grep|sed|awk|wc)\b/.test(cmdStr);
-        const fullGate = !truncated && FULL_GATE_RE.test(cmdStr) && !SUBDIR_GATE_RE.test(cmdStr);
+        const verified = !truncated && VERIFY_RE.test(cmdStr);
         if (!event.isError) {
           for (const wp of shellWritePaths(cmdStr)) {
             (/(^|\/)tests?\//.test(wp) ? testWritten : srcWritten).add(wp);
             unverified.add(wp); mutatedEver = true; lastMutationAt = Date.now(); regCheck(wp);
           }
         }
-        // 성공한 게이트만 검증으로 센다. 실패한 게이트까지 밀면 마감 판정이 참이 되어 차단이 침묵한다
+        // 성공한 검증만 센다. 실패한 검증까지 밀면 마감 판정이 참이 되어 차단이 침묵한다
         // (실측: 마지막 게이트가 빨간 채 종료, 최종 루트 게이트 exit 2).
-        if (fullGate && !event.isError && !f) {
+        if (verified && !event.isError && !f) {
           lastGateAt = Date.now(); unverified.clear(); savePersisted({ lastGateAt });
         }
         if (f) {
@@ -131,11 +131,11 @@ export function registerDiscipline(pi: any): void {
           // 전진 중인데 컷이 원래 시계로 발화했다(실측 토의).
           redSig = f; redCmdTk = cmdTk; log(`red: ${f.slice(0, 100)}`);
         }
-        if (!event.isError && (fullGate || (!truncated && redSig && redCmdTk && jaccard(cmdTk, redCmdTk) >= 0.5))) {
+        if (!event.isError && (verified || (!truncated && redSig && redCmdTk && jaccard(cmdTk, redCmdTk) >= 0.5))) {
           if (f) { /* red run — not a clear */ } else {
-          // 전체 게이트 성공은 가장 강한 초록 증거 — Jaccard 무관 clear.
+          // 검증 명령의 성공은 가장 강한 초록 증거 — Jaccard 무관 clear.
           // 실측: 성공 셀에서 stale red 가 END-GATE 2발을 소진시켰다.
-          if (redSig) log(fullGate ? "green — red cleared (full-gate success)" : "green — red cleared (same-command success)");
+          if (redSig) log(verified ? "green — red cleared (verification success)" : "green — red cleared (same-command success)");
           redSig = null; redCmdTk = null;
           }
         }
@@ -194,21 +194,18 @@ export function registerDiscipline(pi: any): void {
         } else if (gateBlocks >= FINISH_BLOCK_MAX) {
           log(`FINISH-RELEASE (block cap ${FINISH_BLOCK_MAX} reached — ending red is the measurement)`);
         } else if (mutatedEver && (lastGateAt < lastMutationAt || (lastNoticeAt > 0 && lastNoticeAt > lastGateAt))) {
-          // 하드 finish-block(무제한·멱등): 널 블록에서 full 게이트 무실행 종료와
-          // backend 스코프 초록 + 서 있는 check-* 경고 위 종료가 finish-check ×2 를
-          // 통과했다(부검 실측). 게이트의 완료 정의를 기계로 집행한다.
-          // 비례 규칙(변경이 작으면 타깃 검증으로 마감)은 철회했다.
-          // 그 규칙은 post 훅 52개가 편집마다 돌아 하네스 검사를 이미 끝내 놓은 상태를 전제했다.
-          // 그 자동 실행을 `.omp/config.yml` 의 `disabledExtensions` 로 껐으므로(실측 `make hook-report`:
-          // 변이 도구 호출 1건당 3.8초, 세션당 ~570초), `make -C backend verify` 로 끝내면 52개 검사가
-          // 그 세션에서 한 번도 돌지 않는다. 마감 조건은 변경 규모와 무관하게 루트 게이트 하나다(직렬 87초, 1회).
+          // 하드 finish-block(무제한·멱등): 널 블록에서 검증 무실행 종료가 finish-check ×2 를
+          // 통과했다(부검 실측). 완료 정의 "변경 뒤 성공한 검증"을 기계로 집행한다.
+          // 무엇을 검증할지는 변경 단위가 정한다 — 단위 테스트·lint·typecheck·해당 check-* 면 된다.
+          // post 훅 자동 실행은 `.omp/config.yml` 의 `disabledExtensions` 로 꺼져 있고(실측 `make hook-report`:
+          // 변이 도구 호출 1건당 3.8초, 세션당 ~570초), 52개 검사 전수는 작업을 넘긴 뒤 루트 `make verify` 가 돈다.
           const noticeStanding = lastNoticeAt > 0 && lastNoticeAt > lastGateAt;
           gateBlocks++;
           const why = noticeStanding
-            ? "a harness check notice was raised after your last full verification run"
-            : "the full verification has not run since your last change";
-          let bmsg = `You are finishing, but ${why}. Run \`make verify\` from the sandbox root end-to-end now, address anything it or a standing system-notice reports, and only then finish.`;
-          if (gateBlocks >= 3) bmsg += ` The single next action is exactly: make verify`;
+            ? "a harness check notice was raised after your last successful verification"
+            : "nothing has verified your last change";
+          let bmsg = `You are finishing, but ${why}. Run the tests, lint or typecheck that cover what you changed (e.g. \`make lint\`, \`make typecheck\`, the affected pytest files, or the relevant \`make check-*\`), address what they or a standing system-notice report, and only then finish. The full root \`make verify\` runs once after you hand the work off — do not run it here.`;
+          if (gateBlocks >= 3) bmsg += ` The single next action is exactly: run the tests covering the files you changed`;
           pi.sendUserMessage(bmsg);
           log(`FINISH-BLOCK #${gateBlocks}`);
         }

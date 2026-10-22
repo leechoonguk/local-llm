@@ -79,7 +79,7 @@ for (const line of log === "" ? [] : log.split("\n")) {
   const added = sh("git", ["show", "--pretty=", "--name-only", "--diff-filter=A", hash])
     .split("\n").map((l) => l.trim()).filter(Boolean);
   // 위험의 실체는 도메인 경로 일반이 아니라 **현재 벤치 과제의 정답이 트리에 남는 것**이다
-  // (2026-09-01 정밀화). 기준선 채택 커밋(fas 소스 통째 이식)은 마이그레이션 수십 개를 정당하게
+  // (2026-09-01 정밀화). 기준선 채택 커밋(소스 통째 교체)은 마이그레이션 수십 개를 정당하게
   // 더한다 — 경로 휴리스틱은 그걸 사고로 읽었다. 사고였던 notice 커밋은 그때의 과제 정답을
   // 담았었다: 판정은 reference/*.manifest.json 의 added 목록과의 교집합으로 한다.
   const artifactAdded = added.filter((f) => taskAnswers().has(f.replace(/^sandbox\//, "")));

@@ -8,7 +8,7 @@ import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
  * bad path is fix-forward work, and blocking its `edit` strands it there with
  * nothing but the post check to nag about it. The one `edit` form that DOES
  * land a file somewhere new is `MV` (a patch move target), so that is checked
- * too (fas 병합). The policy itself:
+ * too. The policy itself:
  *
  *   - Python is application code only — `backend/app`, `backend/tests`,
  *     `backend/alembic`. A Python script anywhere else is automation, and
@@ -68,7 +68,7 @@ export default function strictTooling(pi: ExtensionAPI): void {
   });
 }
 
-/** 한 경로에 대한 tooling 정책 판정 — write 와 edit 의 MV 대상이 같은 규칙을 본다(fas 병합). */
+/** 한 경로에 대한 tooling 정책 판정 — write 와 edit 의 MV 대상이 같은 규칙을 본다. */
 function toolingViolation(path: string): { block: true; reason: string } | null {
   if (path === "") return null;
 
