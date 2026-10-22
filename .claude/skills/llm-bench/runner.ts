@@ -616,7 +616,8 @@ function classifyFailures(out: string, models: Set<string>): { regressions: stri
 
 function grade(task: Task, models: Set<string>, snapshot: string): Record<string, unknown> {
   // 풀스택 과제(notice)의 화면 산출물도 센다 — frontend/src 를 빼면 expect 21 은 도달 불능이다(2026-09-01).
-  const files = gitWs(["status", "--porcelain", "--", sandboxRel("api"), sandboxRel("backend"), sandboxRel("frontend", "src")]).split("\n").filter((l) => l.trim());
+  // frontend/public 도 센다 — 내비 아이콘(svg)은 거기 산다. 빼면 syncboard 가 10/10 을 9/10 으로 적었다(2026-10-23).
+  const files = gitWs(["status", "--porcelain", "--", sandboxRel("api"), sandboxRel("backend"), sandboxRel("frontend", "src"), sandboxRel("frontend", "public")]).split("\n").filter((l) => l.trim());
   const { code, out } = make("verify");
   const { regressions, incomplete } = classifyFailures(out, models);
   // baseline 스냅샷 대비 지워진 assert 행 수(sandbox 에 git 이 없으므로 --no-index diff).
