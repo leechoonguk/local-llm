@@ -97,7 +97,7 @@ style: |
 <!-- sync: omp-hooks.md=8744107d7ce1fdef -->
 <!-- sync: omp-naming-consistency.md=0517ece90d59ff30 -->
 <!-- sync: omp-skills.md=565606e45030ad9c -->
-<!-- sync: product-areas.md=304431669a219b11 -->
+<!-- sync: product-areas.md=daf6251211cf9e2a -->
 <!-- sync: root-git-workflow.md=f0426b4545558ce8 -->
 <!-- sync: root-makefile.md=71aadf5558caeae5 -->
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
@@ -181,7 +181,7 @@ style: |
 <!-- sync: lib/backend-integration-configuration.ts=7c4aeeb3fb69355f -->
 <!-- sync: lib/backend-layout.ts=d573613d056e5a22 -->
 <!-- sync: lib/backend-ledger-feeds.ts=bd01d6cb84d7eca5 -->
-<!-- sync: lib/backend-migration-policy.ts=075df060010caf0e -->
+<!-- sync: lib/backend-migration-policy.ts=b7c47d56b8854e49 -->
 <!-- sync: lib/backend-model-files.ts=850424f4ca8939b5 -->
 <!-- sync: lib/backend-naming.ts=543dcd6120a18fa1 -->
 <!-- sync: lib/backend-orm-sync.ts=948d6662c56f09bc -->

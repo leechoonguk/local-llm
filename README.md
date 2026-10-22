@@ -540,6 +540,19 @@ make check-<name>      # 검사 하나
 
 훅(`.claude/settings.json`): `PreToolUse Bash` 가 금지 명령(brew services 로 Ollama 기동, sudo, ollama pull, hf download, install.sh)을 deny, `PreToolUse Edit|Write` 가 레이아웃 위반(bench/ 하위 디렉터리 등)을 deny, `PostToolUse Edit|Write` 가 편집 파일에 매치되는 규칙의 검사를 돌려 위반을 모델에 돌려준다. 규칙 파일의 `paths` 가 곧 훅의 트리거다.
 
+## 피험자 트리 (`sandbox/`, 2026-10-23 일반화)
+
+2단계 벤치(`/llm-bench`)의 피험자 트리다. 외부 레포와 싱크하지 않는 독립 트리이고(2026-10-22 fas 싱크 절단), 특정 업무에 묶이지 않는 **재사용 템플릿**으로 정리했다. 세부는 `sandbox/SANDBOX.md`.
+
+| 항목 | 내용 |
+|---|---|
+| 도메인 | 인프라 `user`·`batch`·`integration` + 가공 `library`(포털 1·오퍼레이션 3·원장 3·파생 표 2, 실제 서비스 아님) + 에이전트 서브시스템(도메인 레지스트리·툴·역할·화면 생성, `library` 하나에 꽂힘). food 도메인은 지웠고 마이그레이션은 14개 리비전 기준선이다 |
+| 하네스 | `sandbox/.omp/` — 규칙·검사는 도메인 이름을 들지 않는다. 고치면 `cd sandbox/decks && make build` |
+| 검증 정책 | 작업 중에는 단위 검증(해당 pytest·`make lint`·`make typecheck`·`make check-*`), 루트 `make verify` 는 채점 때 한 번. 기준선은 `make -C sandbox db-init && make -C sandbox verify` exit 0 |
+| 과제 | 7개 — derived·probe·syncboard·ledger·vehicle·agent-tool·agent-role(`.claude/skills/llm-bench/runner.ts` `TASKS`, 레퍼런스는 `reference/`) |
+| 복제 | `make new-sandbox DIR=<경로> NAME=<compose 프로젝트> PORT_BASE=<1..5> [GIT=1]`(`scripts/new-sandbox.sh`). 러너·검사가 볼 트리는 `LLM_BENCH_SANDBOX`(`.claude/hooks/lib/sandbox.ts`, 기본 `sandbox`) |
+| 원복 | 부모 저장소의 `git checkout -- sandbox && git clean -fdq sandbox` 뒤 무시 파일(`__pycache__`)만 남은 디렉터리를 지운다 — 남기면 다음 셀의 정답 부재 가드가 그 디렉터리를 정답으로 읽는다(2026-10-23 실측) |
+
 ## 파일
 
 ```
@@ -554,7 +567,7 @@ ollama/
 bench/
   README.md                        # 결과 기록 표준 + 인덱스 + 종합. 수행 환경(스크립트)은 두지 않는다
   <date>.<s1|s2>.<subject>.md/.json # 캠페인별 기록과 원본
-sandbox/                           # 2단계 피험자 트리 — 독립 최소 FastAPI 트리, 포트 분리 (SANDBOX.md). 이름·포트의 단일 진실은 sandbox/.env.example
+sandbox/                           # 2단계 피험자 트리이자 재사용 템플릿 — user/batch/integration + 가공 library 도메인 + 에이전트, 포트 분리 (SANDBOX.md). 이름·포트의 단일 진실은 sandbox/.env.example
 scripts/
   new-sandbox.sh                   # 피험자 트리 복제(다른 위치·compose 이름·포트 블록) — `make new-sandbox DIR=.. NAME=.. PORT_BASE=1..5`, SANDBOX.md "템플릿 복제"
 .claude/
@@ -562,7 +575,8 @@ scripts/
   rules/<name>.md                  # 표준 (paths 프런트매터 = 로드 조건 = 훅 트리거)
   hooks/check-<name>.ts            # 규칙마다 검사 하나. lib/harness.ts(공용), lib/hook-io.ts(훅 프로토콜), lib/sandbox.ts(피험자 트리 위치 — env LLM_BENCH_SANDBOX, 기본 sandbox; Makefile 은 SANDBOX ?= sandbox)
   hooks/pre-bash.ts, pre-write.ts, post-edit.ts  # 훅 진입점
-  skills/bench-model, llm-bench, add-model  # 1단계 단발 벤치 / 2단계 장기 세션 벤치(runner.ts, tasks/, reference/) / 모델 추가
+  skills/bench-model, llm-bench, add-model, bake-config  # 1단계 단발 벤치 / 2단계 장기 세션 벤치(runner.ts, tasks/, reference/) / 모델 추가 / 구성 굽기·검증
+  skills/llm-bench/capture-reference.ts  # 푼 과제를 레퍼런스 정답(reference/answers/, manifest)으로 기록 — `make capture-reference TASK=.. ARGS=..`, --revert 는 부모 git 원복 + 무시 파일만 남은 디렉터리 제거
 CLAUDE.md                          # Claude 작업 규칙과 환경 사실
 omlx/
   install.sh                       # ~/.omlx 설정 동기화 + 서비스 잔재 정리 + 앱 서버 재시작 (멱등, 앱은 DMG 로 먼저. 모델은 앱 스토어 관리)

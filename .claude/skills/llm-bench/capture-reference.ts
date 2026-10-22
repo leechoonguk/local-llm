@@ -29,13 +29,13 @@
  *  --gate "<문장>"   --verify 대신 게이트 결과를 직접 적는다(이미 돌린 경우)
  *  --notes <파일>    함정 메모 — JSON 문자열 배열 또는 한 줄에 하나인 텍스트
  *  --update-expect   runner.ts 의 그 과제 `expect` 를 added+modified 로 고친다
- *  --revert          기록 뒤 피험자 트리를 HEAD 로 되돌린다(`git checkout -- <dir> && git clean -fdq <dir>`)
+ *  --revert          기록 뒤 피험자 트리를 HEAD 로 되돌린다(`git checkout -- <dir> && git clean -fdq <dir>` + 무시 파일만 남은 디렉터리 제거)
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { SANDBOX_DIR } from "../../hooks/lib/sandbox.ts";
+import { SANDBOX_DIR, pruneLeftoverDirs } from "../../hooks/lib/sandbox.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WORKSPACE = resolve(HERE, "..", "..", "..");
@@ -258,7 +258,9 @@ function main(): void {
   if (has("--revert")) {
     git("checkout", "--", SANDBOX_DIR);
     git("clean", "-fdq", SANDBOX_DIR);
-    console.log(`${SANDBOX_DIR}/ 를 HEAD 로 되돌렸다`);
+    // clean 은 `__pycache__` 만 남은 정답 패키지 디렉터리를 남긴다 — 그대로 두면 check-bench-tasks 가 정답이 있다고 읽는다.
+    const leftovers = pruneLeftoverDirs(WORKSPACE);
+    console.log(`${SANDBOX_DIR}/ 를 HEAD 로 되돌렸다${leftovers.length > 0 ? ` (무시 파일만 남은 디렉터리 ${leftovers.length}개 제거)` : ""}`);
   }
 }
 

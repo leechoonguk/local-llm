@@ -29,7 +29,7 @@ import { dirname, join, resolve } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { homedir, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { SANDBOX_DIR, sandboxRel } from "../../hooks/lib/sandbox.ts";
+import { SANDBOX_DIR, pruneLeftoverDirs, sandboxRel } from "../../hooks/lib/sandbox.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WORKSPACE = resolve(HERE, "..", "..", "..");
@@ -395,6 +395,8 @@ function revert(): void {
   gitWs(["checkout", "--", SANDBOX_DIR]);
   gitWs(["clean", "-fdq", "--", SANDBOX_DIR]);
   purgeCellResidue();
+  // clean·purge 뒤에도 무시 파일만 든(또는 비게 된) 정답 패키지 디렉터리가 남는다 — 다음 셀의 assertTaskAbsent 가 그것을 정답으로 읽는다.
+  pruneLeftoverDirs(WORKSPACE);
   make("db-init");
 }
 

@@ -1185,7 +1185,7 @@ function checkChangedVocabulariesAreMigrated(upstream: string | null): string[] 
   const changed: string[] = [];
   for (const vocabulary of listClosedVocabularies()) {
     const path = join("backend", vocabulary.file);
-    const shown = spawnSync("git", ["show", `${upstream}:${path}`], {
+    const shown = spawnSync("git", ["show", `${upstream}:${repositoryPrefix()}${path}`], {
       cwd: projectRoot,
       encoding: "utf-8",
     });
@@ -1206,6 +1206,10 @@ function checkChangedVocabulariesAreMigrated(upstream: string | null): string[] 
   const carried = new Set<string>();
   for (const filename of readdirSync(versionsDir)) {
     if (!filename.endsWith(".py")) continue;
+    // A grandfathered revision is history, not this branch's work: it names
+    // every constraint the baseline created, so counting it carried every
+    // changed vocabulary and the check could never fire.
+    if (isGrandfatheredMigration(filename)) continue;
     if (isPushedMigration(join("backend", "alembic", "versions", filename))) continue;
     const content = readFileSync(join(versionsDir, filename), "utf-8");
     for (const name of changed) {
@@ -1385,7 +1389,10 @@ function upstreamState(upstream: string): { pushed: Set<string>; modified: Set<s
   );
   const changed = spawnSync(
     "git",
-    ["diff", "--name-only", upstream, "--", MIGRATIONS_PATH],
+    // `--relative`, because `diff` names paths from the repository root while
+    // `ls-tree` names them from the working directory - and the two sets are
+    // compared against the same project-relative path.
+    ["diff", "--relative", "--name-only", upstream, "--", MIGRATIONS_PATH],
     { cwd: projectRoot, encoding: "utf-8" },
   );
   const state = {
@@ -1394,6 +1401,24 @@ function upstreamState(upstream: string): { pushed: Set<string>; modified: Set<s
   };
   upstreamCache.set(key, state);
   return state;
+}
+
+/**
+ * Where this project sits inside its git repository - `""` when the project is
+ * the repository, `"<dir>/"` when it is a directory of a larger one.
+ *
+ * `git show <rev>:<path>` reads the path from the repository root whatever the
+ * working directory is. Measured: in a project nested one directory down, every
+ * `git show` of a model exited 128, and the vocabulary check read that as "a
+ * model this branch adds" and compared nothing - silently, on every run.
+ */
+let cachedPrefix: string | null = null;
+function repositoryPrefix(): string {
+  if (cachedPrefix !== null) return cachedPrefix;
+  const shown = spawnSync("git", ["rev-parse", "--show-prefix"], { cwd: projectRoot, encoding: "utf-8" });
+  const prefix: string = shown.status === 0 ? String(shown.stdout).trim() : "";
+  cachedPrefix = prefix;
+  return prefix;
 }
 
 function splitLines(output: string): string[] {

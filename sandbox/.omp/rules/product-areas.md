@@ -41,14 +41,19 @@ each operations domain's **execution log** (`executionLog:` on the item).
 `.omp/hooks/lib/hook-product-areas.ts` only *reads* it: a pattern mapping kept
 in a hook is a second list that agrees with the navigation until someone adds a
 group, and a hook that names a nav group (`'group.<x>'`) is refused by
-`check-omp-hooks` (`hook-domain-literals`). Today:
+`check-omp-hooks` (`hook-domain-literals`). The patterns, by the group that
+declares each:
 
-| Area (nav group) | Pattern | Domains today |
-|---|---|---|
-| `group.user` (사용자) | **record** — the row *is* the record | `user` |
-| `group.batch` (배치) | **operations** — the row is configuration; the work is elsewhere | `batch`, `integration` |
-| `group.agent` (에이전트) | **operations** — the row is configuration; the work is elsewhere | `llm`, `component`, `agent` |
-| `group.library` (도서관) | **derived** — nothing is written from this side | `library_*` |
+| Area (nav group) | Pattern |
+|---|---|
+| `group.user` (사용자) | **record** — the row *is* the record |
+| `group.batch` (배치) | **operations** — the row is configuration; the work is elsewhere |
+| `group.agent` (에이전트) | **operations** — the row is configuration; the work is elsewhere |
+| `group.library` (도서관) | **derived** — nothing is written from this side |
+
+Which domains stand in an area is that group's `items:` — read it there. A
+membership list copied into this file is the second list the paragraph above
+refuses, and it goes stale the first time a domain is added.
 
 A named group with no `pattern:` — or with a word that is not one of the three —
 fails the check: an area nobody assigned a pattern to is an area whose screens
@@ -68,7 +73,7 @@ The record is the row, so:
 - the row is not a door: a row that opens a record when clicked cannot also be
   the row that record is typed into.
 
-## Pattern: operations (배치, 외부 연동)
+## Pattern: operations (배치, 에이전트)
 
 A configuration row whose effect is elsewhere. Three legs, and the third is the
 one that was missing:
