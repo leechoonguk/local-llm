@@ -17,7 +17,7 @@ import axios from 'axios'
 import type { AxiosRequestConfig, InternalAxiosRequestConfig } from 'axios'
 import { API_BASE_URL, API_TIMEOUT_MS } from '@/config'
 import type { ApiErrorBody } from '@/types/api'
-import { ApiError, toApiError } from '@/lib/api/errors'
+import { ApiError, NETWORK_ERROR_CODE, toApiError } from '@/lib/api/errors'
 import { emitSessionExpired, getAccessToken, setAccessToken } from '@/lib/api/token'
 
 /**
@@ -129,47 +129,45 @@ export const api = {
     apiClient.delete<T>(url, config).then((res) => res.data),
 
   /**
+   * A file the server makes, with the name it gives it (`Content-Disposition`,
+   * the RFC 5987 `filename*` first). No timeout: the reader asked for the file
+   * and the server reads every row before it answers.
+   */
+  download: (url: string, data: unknown): Promise<{ file: Blob; name: string | null }> =>
+    apiClient
+      .post<Blob>(url, data, { responseType: 'blob', timeout: 0 })
+      .then((res) => ({ file: res.data, name: dispositionName(res.headers['content-disposition']) })),
+
+  /**
    * A server-sent stream, event by event, until the server ends it or the
    * caller's signal aborts it.
    *
    * Yields the frames as the network delivers them: a chunk can split an
    * event in half and can carry three, so the buffer keeps what is left over
    * rather than assuming a chunk is a frame. A non-2xx is an `ApiError`
-   * before the first frame, the same shape a failed `get` throws.
+   * before the first frame, the same shape a failed `get` throws; a 401 is
+   * retried once after a refresh, as the interceptor does for every other
+   * call (measured before: an expired token mid-chat read as "wrong user name
+   * or password"). A request that never reached the server, or a stream the
+   * network cut, is `network_error` - not the unknown fallback. POST carries a
+   * body; GET is for taking a running stream up again by its id.
    */
   stream: async function* (
     url: string,
     body: unknown,
     signal?: AbortSignal,
+    method: 'POST' | 'GET' = 'POST',
   ): AsyncGenerator<ServerSentEvent> {
-    const token = getAccessToken()
-    const response = await fetch(`${API_BASE_URL}${url}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'text/event-stream',
-        ...(token === null ? {} : { Authorization: `Bearer ${token}` }),
-      },
-      body: JSON.stringify(body),
-      credentials: 'include',
-      signal,
-    })
-    if (!response.ok || response.body === null) {
-      // The same body every failure has, read here because there is no
-      // interceptor on this path (`ApiErrorBody`).
-      const body = (await response.json().catch(() => null)) as ApiErrorBody | null
-      throw new ApiError(
-        response.status,
-        body?.code ?? 'unknown_error',
-        body?.detail ?? response.statusText,
-        body?.request_id ?? null,
-      )
-    }
-    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+    const response = await openStream(url, body, signal, method, false)
+    const stream = response.body
+    if (stream === null) throw new ApiError(response.status, 'unknown_error', response.statusText, null)
+    const reader = stream.pipeThrough(new TextDecoderStream()).getReader()
     let buffer = ''
     try {
       for (;;) {
-        const { done, value } = await reader.read()
+        const { done, value } = await reader.read().catch((error: unknown) => {
+          throw signal?.aborted === true ? error : networkError(error)
+        })
         if (done) break
         buffer += value
         let boundary = buffer.indexOf('\n\n')
@@ -187,8 +185,72 @@ export const api = {
   },
 }
 
+/**
+ * The stream's response once it is a 2xx: a 401 spends the session cookie
+ * once and asks again, the same refresh every axios call gets; a second 401,
+ * or a refresh refused, ends the session.
+ */
+async function openStream(
+  url: string,
+  body: unknown,
+  signal: AbortSignal | undefined,
+  method: 'POST' | 'GET',
+  retried: boolean,
+): Promise<Response> {
+  const token = getAccessToken()
+  const response = await fetch(`${API_BASE_URL}${url}`, {
+    method,
+    headers: {
+      ...(method === 'GET' ? {} : { 'Content-Type': 'application/json' }),
+      Accept: 'text/event-stream',
+      ...(token === null ? {} : { Authorization: `Bearer ${token}` }),
+    },
+    body: method === 'GET' ? undefined : JSON.stringify(body),
+    credentials: 'include',
+    signal,
+  }).catch((error: unknown) => {
+    throw signal?.aborted === true ? error : networkError(error)
+  })
+  if (response.status === 401 && !retried) {
+    const refreshed = await refreshAccessToken().catch(() => null)
+    if (refreshed !== null) {
+      setAccessToken(refreshed)
+      return openStream(url, body, signal, method, true)
+    }
+  }
+  if (response.status === 401) {
+    setAccessToken(null)
+    emitSessionExpired()
+  }
+  if (!response.ok) {
+    // The same body every failure has, read here because there is no
+    // interceptor on this path (`ApiErrorBody`).
+    const failure = (await response.json().catch(() => null)) as ApiErrorBody | null
+    throw new ApiError(
+      response.status,
+      failure?.code ?? 'unknown_error',
+      failure?.detail ?? response.statusText,
+      failure?.request_id ?? null,
+    )
+  }
+  return response
+}
+
+/** A request the network never delivered, or a stream it cut - no server code to read. */
+function networkError(error: unknown): ApiError {
+  return new ApiError(0, NETWORK_ERROR_CODE, error instanceof Error ? error.message : String(error), null)
+}
+
+/** The file name a `Content-Disposition` gives: `filename*=UTF-8''…` decoded, else `filename="…"`. */
+function dispositionName(header: unknown): string | null {
+  if (typeof header !== 'string') return null
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header)?.[1]
+  if (encoded !== undefined) return decodeURIComponent(encoded)
+  return /filename="([^"]+)"/i.exec(header)?.[1] ?? null
+}
+
 export interface ServerSentEvent {
-  /** The event's name, as the server wrote it (`token`, `end`, `error`). */
+  /** The event's name, as the server wrote it (`patch`, `end`, `error`). */
   event: string
   /** Its `data` line, parsed - the server sends one JSON object per event. */
   data: unknown

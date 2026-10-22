@@ -64,3 +64,41 @@ export const integrationKeys = createQueryKeys('integrations')
  * them invalid, and a prefix relation would claim exactly that.
  */
 export const integrationCallKeys = createQueryKeys('integration-calls')
+
+export const llmKeys = createQueryKeys('llms')
+
+/**
+ * A model's call log — its own scope: the spans are written by chat turns of
+ * every user, outside any request of this client, so a row's own edits must
+ * not mark them invalid.
+ */
+export const llmCallKeys = createQueryKeys('llm-calls')
+
+export const componentKeys = createQueryKeys('components')
+
+/**
+ * A component's uses — its own scope: every chat turn that places it writes
+ * one, outside any request of this client.
+ */
+export const componentUseKeys = createQueryKeys('component-uses')
+
+export const agentKeys = createQueryKeys('agents')
+
+/**
+ * An agent wording's model calls — its own scope for the reason `llmCallKeys`
+ * is: every chat turn and report writes one, outside any request of this client.
+ */
+export const agentCallKeys = createQueryKeys('agent-calls')
+
+/**
+ * A report the chat handed off — written by the server's runner outside any
+ * request of this client, so it is polled while it works, and is its own
+ * scope for the reason `batchRunKeys` is.
+ */
+export const libraryChatReportKeys = createQueryKeys('library-chat-reports')
+
+/**
+ * The reader's chat conversations — every turn files a message on the server,
+ * so the stream's end invalidates them (`useLibraryChat`).
+ */
+export const libraryChatConversationKeys = createQueryKeys('library-chat-conversations')

@@ -67,6 +67,23 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    /**
+     * 에이전트 — the chat agent's configuration, the operations pattern like
+     * 배치: a model row is configuration, the connection test exercises it now,
+     * and its calls are read back from Phoenix as its log (rule://product-areas).
+     * 프롬프트 is the agents' written rules, the same pattern: a wording is
+     * configuration, the preview shows what the agent is given, and its calls
+     * are the log. 컴포넌트 is the catalog the agent draws its screens from: a
+     * row is configuration, the preview draws it now, and its uses are the log.
+     */
+    subheaderKey: 'group.agent',
+    items: [
+      { titleKey: 'llm', path: PATHS.llm, icon: 'llm' },
+      { titleKey: 'component', path: PATHS.component, icon: 'component' },
+      { titleKey: 'agent', path: PATHS.agent, icon: 'agent' },
+    ],
+  },
+  {
     subheaderKey: 'group.food',
     items: [
       { titleKey: 'food_chat', path: PATHS.food.chat, icon: 'food_chat' },
@@ -82,6 +99,9 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     subheaderKey: 'group.library',
-    items: [{ titleKey: 'library_title', path: PATHS.library.title, icon: 'library_title' }],
+    items: [
+      { titleKey: 'library_chat', path: PATHS.library.chat, icon: 'library_chat' },
+      { titleKey: 'library_title', path: PATHS.library.title, icon: 'library_title' },
+    ],
   },
 ]

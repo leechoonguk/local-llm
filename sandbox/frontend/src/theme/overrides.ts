@@ -15,6 +15,26 @@ import { GREY } from '@/theme/palette'
 /** The base radius; a card doubles it, matching the reference application. */
 export const BORDER_RADIUS = 8
 
+/**
+ * The smallest target a finger hits reliably (WCAG 2.5.5, Apple's 44pt).
+ *
+ * A line of text that is a link - a link in an answer, a phrase with a note -
+ * reaches that far under a coarse pointer with an `::after` that grows past the
+ * box by half the shortfall on each side, and by nothing once the box is
+ * already that big; the drawn text keeps its size.
+ */
+export const TOUCH_TARGET = 44
+
+const TOUCH_REACH = `min(0px, calc((100% - ${TOUCH_TARGET}px) / 2))`
+
+/** The reach above, for a line of text that is a target. */
+export const TOUCH_REACH_SX = {
+  position: 'relative',
+  '@media (pointer: coarse)': {
+    '&::after': { content: '""', position: 'absolute', inset: TOUCH_REACH },
+  },
+} as const
+
 export function componentOverrides(theme: Theme): Components<Theme> {
   return {
     MuiCssBaseline: {

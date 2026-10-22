@@ -136,6 +136,18 @@ export interface FoodBusinessFilterParams {
   status?: string
 }
 
+export interface LlmFilterParams {
+  code?: string
+}
+
+export interface ComponentFilterParams {
+  code?: string
+}
+
+export interface AgentFilterParams {
+  code?: string
+}
+
 export interface LibraryTitleFilterParams {
   title?: string
   author?: string

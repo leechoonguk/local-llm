@@ -28,10 +28,15 @@ const FoodRawMaterialPage = lazy(() => import('@/pages/FoodRawMaterialPage'))
 const FoodBusinessPage = lazy(() => import('@/pages/FoodBusinessPage'))
 const FoodChatPage = lazy(() => import('@/pages/FoodChatPage'))
 const LibraryTitlePage = lazy(() => import('@/pages/LibraryTitlePage'))
+const LibraryChatPage = lazy(() => import('@/pages/LibraryChatPage'))
 
 const BatchPage = lazy(() => import('@/pages/BatchPage'))
 
 const IntegrationPage = lazy(() => import('@/pages/IntegrationPage'))
+
+const LlmPage = lazy(() => import('@/pages/LlmPage'))
+const ComponentPage = lazy(() => import('@/pages/ComponentPage'))
+const AgentPage = lazy(() => import('@/pages/AgentPage'))
 
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 
@@ -53,8 +58,12 @@ export default function App() {
           <Route path={PATHS.food.business} element={<FoodBusinessPage />} />
           <Route path={PATHS.food.chat} element={<FoodChatPage />} />
           <Route path={PATHS.library.title} element={<LibraryTitlePage />} />
+          <Route path={PATHS.library.chat} element={<LibraryChatPage />} />
           <Route path={PATHS.batch} element={<BatchPage />} />
           <Route path={PATHS.integration} element={<IntegrationPage />} />
+          <Route path={PATHS.llm} element={<LlmPage />} />
+          <Route path={PATHS.component} element={<ComponentPage />} />
+          <Route path={PATHS.agent} element={<AgentPage />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />

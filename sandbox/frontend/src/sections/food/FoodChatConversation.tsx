@@ -51,7 +51,7 @@ import {
 } from '@mui/material'
 import { alpha } from '@mui/material/styles'
 import Iconify from '@/components/iconify/Iconify'
-import { useChatConversations } from '@/hooks/useChatConversations'
+import { useFoodChatConversations } from '@/sections/food/useFoodChatConversations'
 import type { FoodChatConversation as Conversation } from '@/types/food'
 
 /**
@@ -82,8 +82,8 @@ export default function FoodChatConversation() {
   const [draft, setDraft] = useState('')
   const transcript = useRef<HTMLDivElement | null>(null)
   // The transcript belongs to the conversation the history has open, so it
-  // lives above both (`ChatConversationsProvider`) and this renders what it holds.
-  const chat = useChatConversations()
+  // lives above both (`FoodChatConversationsProvider`) and this renders what it holds.
+  const chat = useFoodChatConversations()
   const { turns, streaming } = chat
 
   // The newest line is the one being written: follow it as tokens land.

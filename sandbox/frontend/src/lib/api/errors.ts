@@ -10,7 +10,7 @@ import axios from 'axios'
 import type { ApiErrorBody, UpstreamResponse } from '@/types/api'
 
 /** A network failure never reached a handler, so it has no server code. */
-const NETWORK_ERROR_CODE = 'network_error'
+export const NETWORK_ERROR_CODE = 'network_error'
 
 const UNKNOWN_ERROR_CODE = 'unknown_error'
 

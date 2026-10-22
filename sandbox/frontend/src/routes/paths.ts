@@ -18,8 +18,12 @@ export const PATHS = {
   user: '/user',
   batch: '/batch',
   integration: '/integration',
+  llm: '/llm',
+  agent: '/agent',
+  component: '/component',
   library: {
     title: '/library/title',
+    chat: '/library/chat',
   },
   food: {
     itemReport: '/food/item-report',

@@ -50,6 +50,7 @@ export const ACTION_ICONS = {
   moon: 'eva:moon-fill',
   sun: 'eva:sun-fill',
   contrast: 'eva:color-palette-fill',
+  download: 'eva:download-fill',
 } as const
 
 const NAV_ICON_ROOT = '/assets/icons/navbar'
@@ -59,6 +60,9 @@ export const NAV_ICONS = {
   user: `${NAV_ICON_ROOT}/ic_user.svg`,
   batch: `${NAV_ICON_ROOT}/ic_kanban.svg`,
   integration: `${NAV_ICON_ROOT}/ic_external.svg`,
+  llm: `${NAV_ICON_ROOT}/ic_llm.svg`,
+  component: `${NAV_ICON_ROOT}/ic_component.svg`,
+  agent: `${NAV_ICON_ROOT}/ic_agent.svg`,
   // One glyph per destination. Four food screens shared `ic_food.svg`, so half
   // the sidebar was the same drawing and the icon column said nothing about
   // which row it was; the name stays with the screen it means.
@@ -67,6 +71,7 @@ export const NAV_ICONS = {
   food_event: `${NAV_ICON_ROOT}/ic_event.svg`,
   food_raw_material: `${NAV_ICON_ROOT}/ic_food.svg`,
   food_business: `${NAV_ICON_ROOT}/ic_business.svg`,
+  library_chat: `${NAV_ICON_ROOT}/ic_chat.svg`,
   library_title: `${NAV_ICON_ROOT}/ic_library.svg`,
 } as const
 

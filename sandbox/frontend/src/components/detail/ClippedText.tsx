@@ -21,10 +21,18 @@
  * reader to ignore the one that matters. Overflow is read from the node
  * (`scrollWidth > clientWidth`) and re-read when the element resizes, because a
  * column narrows when the window does.
+ *
+ * Given `lines`, it wraps to that many lines before it clips (the chat's
+ * table, which never scrolls sideways), and the overflow read is the height.
+ * Given a `title`, the bubble holds that instead and opens whether or not the
+ * value clips: a tier's name stands for its whole path.
+ *
+ * A snake_case code has no break of its own, so it may break after each
+ * underscore (`<wbr>`, nothing copied) before it breaks inside a word.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { MouseEvent } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import { Box, Tooltip } from '@mui/material'
 
 /** Long enough not to fire while the pointer crosses a row on its way elsewhere. */
@@ -36,6 +44,15 @@ const HOVER_DELAY_MS = 300
  */
 const CURSOR_GAP: [number, number] = [0, 12]
 
+/**
+ * Named so a frame can let the value wrap where clipping is not the contract: a
+ * phone's card row (`phoneCardRows`) prints a value whole rather than cut.
+ */
+export const CLIPPED_TEXT_CLASS = 'clipped-text'
+
+/** The same value given `lines`: a frame whose line height is its row's (a grid cell) sets a text one. */
+export const CLIPPED_LINES_CLASS = 'clipped-text--lines'
+
 const CLIP_SX = {
   display: 'block',
   overflow: 'hidden',
@@ -43,7 +60,20 @@ const CLIP_SX = {
   whiteSpace: 'nowrap',
 } as const
 
-export default function ClippedText({ text }: { text: string }) {
+/** The value wrapped to `lines` lines, the last one ending in an ellipsis. */
+const clampSx = (lines: number) =>
+  ({
+    display: '-webkit-box',
+    WebkitBoxOrient: 'vertical',
+    WebkitLineClamp: lines,
+    overflow: 'hidden',
+    whiteSpace: 'normal',
+    // Hangul breaks between words, as Latin does; a word longer than the line still breaks.
+    wordBreak: 'keep-all',
+    overflowWrap: 'anywhere',
+  }) as const
+
+export default function ClippedText({ text, lines, title }: { text: string; lines?: number; title?: string }) {
   const node = useRef<HTMLElement | null>(null)
   const [overflows, setOverflows] = useState(false)
   /** Where the pointer entered. Captured once, so the bubble does not chase it. */
@@ -52,8 +82,12 @@ export default function ClippedText({ text }: { text: string }) {
   const measure = useCallback(() => {
     const element = node.current
     if (element === null) return
-    setOverflows(element.scrollWidth > element.clientWidth + 1)
-  }, [])
+    setOverflows(
+      lines === undefined
+        ? element.scrollWidth > element.clientWidth + 1
+        : element.scrollHeight > element.clientHeight + 1,
+    )
+  }, [lines])
 
   useEffect(() => {
     measure()
@@ -77,20 +111,21 @@ export default function ClippedText({ text }: { text: string }) {
     <Box
       component="span"
       ref={node}
-      sx={CLIP_SX}
+      className={lines === undefined ? CLIPPED_TEXT_CLASS : `${CLIPPED_TEXT_CLASS} ${CLIPPED_LINES_CLASS}`}
+      sx={lines === undefined ? CLIP_SX : clampSx(lines)}
       onMouseEnter={(event: MouseEvent<HTMLElement>) =>
         setEntry({ x: event.clientX, y: event.clientY })
       }
     >
-      {text}
+      {lines === undefined ? text : breakable(text)}
     </Box>
   )
 
-  if (!overflows) return body
+  if (!overflows && (title === undefined || title === text)) return body
 
   return (
     <Tooltip
-      title={text}
+      title={title ?? text}
       enterDelay={HOVER_DELAY_MS}
       placement="top"
       slotProps={{
@@ -102,5 +137,19 @@ export default function ClippedText({ text }: { text: string }) {
     >
       {body}
     </Tooltip>
+  )
+}
+
+/** The text with a break opportunity after every underscore. */
+function breakable(text: string): ReactNode {
+  if (!text.includes('_')) return text
+  return text.split('_').map((part, index, parts) =>
+    index === parts.length - 1 ? (
+      part
+    ) : (
+      <Fragment key={index}>
+        {part}_<wbr />
+      </Fragment>
+    ),
   )
 }
