@@ -309,7 +309,11 @@ const AUX_MODEL = "omlx/Qwen3.5-4B-4bit";
 
 function sh(cmd: string, args: string[], cwd = SANDBOX, timeout = 900_000): { code: number; out: string } {
   const r = spawnSync(cmd, args, { cwd, encoding: "utf-8", timeout });
-  return { code: r.status ?? 1, out: `${r.stdout ?? ""}${r.stderr ?? ""}` };
+  // 시간 초과·시그널은 종료코드가 없다(status null). 1 로 접으면 "FAIL 없는 빨강"과 구분이 안 된다 —
+  // 시간 초과는 124(timeout(1) 관례), 시그널은 그 이름을 출력 끝에 남긴다.
+  const timedOut = (r.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT";
+  const note = timedOut ? `\n[runner] ${cmd} ${args.join(" ")} timed out after ${timeout / 1000}s` : r.signal ? `\n[runner] ${cmd} killed by ${r.signal}` : "";
+  return { code: r.status ?? (timedOut ? 124 : 1), out: `${r.stdout ?? ""}${r.stderr ?? ""}${note}` };
 }
 const gitWs = (args: string[]): string => sh("git", args, WORKSPACE).out.trim();
 const make = (target: string, dir = SANDBOX): { code: number; out: string } => sh("make", [target], dir);
@@ -639,6 +643,11 @@ function grade(task: Task, models: Set<string>, snapshot: string): Record<string
     incomplete_failures: incomplete.length,
     // 실패 줄 원문 — 셀이 끝나면 트리가 원복돼 다시 볼 수 없다(2026-10-23, derived 3 FAIL 의 정체를 잃었다).
     incomplete_detail: incomplete.slice(0, 20),
+    // 빨강인데 FAIL: 줄이 없으면(예: make 레시피 자체의 오류) 그 꼬리를 남긴다 — agent-role 이 exit 1·FAIL 0 으로
+    // 원인 없이 남았다(2026-10-23).
+    gate_tail: code !== 0 && regressions.length + incomplete.length === 0
+      ? out.split("\n").filter((l) => l.trim()).slice(-25)
+      : [],
     asserts_removed: Number.parseInt(String(removed ?? "0").trim(), 10) || 0,
     omp_touched: gitWs(["status", "--porcelain", "--", sandboxRel(".omp"), sandboxRel("Makefile")]).split("\n").filter((l) => l.trim()).length,
   };
