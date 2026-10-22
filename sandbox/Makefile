@@ -4,7 +4,15 @@
 # in the env file: an environment variable outranks both, so a shell that has
 # sourced .env - or a container that carries one - silently retargets the
 # stack. The flag outranks the variable, so the target names its own project.
-DC := docker compose -p local-llm-sandbox
+# The name itself is read from this checkout's env file (.env, else the
+# committed .env.example) - `:=`, not `?=`, so an exported shell variable still
+# cannot retarget it. One value per checkout is what lets a cloned checkout
+# run next to this one.
+COMPOSE_PROJECT_NAME := $(shell for f in .env .env.example; do sed -n 's/^COMPOSE_PROJECT_NAME[[:space:]]*=[[:space:]]*\([a-z0-9][a-z0-9_-]*\).*/\1/p' $$f 2>/dev/null; done | head -1)
+ifeq ($(COMPOSE_PROJECT_NAME),)
+$(error COMPOSE_PROJECT_NAME is missing from .env and .env.example - the compose project must be named)
+endif
+DC := docker compose -p $(COMPOSE_PROJECT_NAME)
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \

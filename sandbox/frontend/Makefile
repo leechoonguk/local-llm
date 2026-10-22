@@ -9,11 +9,12 @@ help: ## Show this help
 install: ## Install dependencies (npm install)
 	$(NPM) install
 
-# Vite owns its port (vite.config.ts); read it so `down` cannot target another.
-FRONTEND_PORT ?= $(shell sed -n 's/^[[:space:]]*port:[[:space:]]*\([0-9]*\).*/\1/p' vite.config.ts 2>/dev/null || true)
+# The host port comes from the root .env (FRONTEND_PORT) - vite.config.ts reads
+# the same key, so `down` cannot target a port `dev` did not use.
+FRONTEND_PORT ?= $(shell sed -n 's/^FRONTEND_PORT[[:space:]]*=[[:space:]]*\([0-9]*\).*/\1/p' ../.env 2>/dev/null || true)
 FRONTEND_PORT := $(if $(FRONTEND_PORT),$(FRONTEND_PORT),5173)
 
-dev: ## Run Vite dev server (port from vite.config.ts, background)
+dev: ## Run Vite dev server (FRONTEND_PORT from the root .env, background)
 	nohup npx vite > /tmp/vite.log 2>&1 & disown; echo "==> Frontend PID: $$! (:$(FRONTEND_PORT))"
 
 down: ## Stop frontend (kill Vite on its configured port)
