@@ -154,7 +154,7 @@ This task is frontend only: every API it needs is already published.
     spec: "ledger_spec.md",
     reference: "ledger",
     absent: ["api/integration.search-parking-lot.http", "backend/app/models/fleet", "backend/app/batch/sync_fleet_ledger_parking_lot.py"],
-    expect: 33, // 계획(2026-10-23): 신규 29 + 수정 4 — 옛 판 35 에서 test_seed_api_actor(이제 http 파일을 스스로 찾는다)와 fleet conftest(pinned 가 tests/services/conftest.py 에 있다)가 빠졌다. 캡처로 확정
+    expect: 33, // 실측(2026-10-23 레퍼런스, reference/ledger.manifest.json): 신규 29 + 수정 4
     capS: 9000, // 추정: 옛 판 35 산출물 150분 — 같은 밀도. 첫 캠페인에서 재보정한다
     prompt: (spec) => `Add the 공영주차장 feed of the 도시 모빌리티 포털 (provider \`city-mobility-portal\`,
 operation \`search-parking-lot\`), the ledger it fills, and the new \`fleet\` domain that holds both

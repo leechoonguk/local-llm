@@ -112,10 +112,12 @@ fleet 이 주차장마다 맺는 월정기 주차 계약이다. 원장은 포털
   | column | value |
   |---|---|
   | code | `sync_fleet_ledger_parking_lot` |
-  | name | `공영주차장 원장 동기화` |
-  | description | `도시 모빌리티 포털의 주차장 피드를 매일 새벽에 원장으로 받는다` |
   | cron | `0 3 * * *` |
-  | enabled | `true` |
+  | enabled | `false` — 형제 시드(리비전 3)처럼 꺼서 넣는다. 켜는 것은 운영자의 몫이다(`PATCH /batch/{id}`) |
+
+  `batch_schedule` 에는 이 세 열(+감사 열)뿐이다 — 이름·설명 열은 없다. 잡의 뜻
+  (`공영주차장 원장 동기화` — 도시 모빌리티 포털의 주차장 피드를 매일 새벽에 원장으로 받는다)은
+  마이그레이션 docstring 에 남긴다.
 
 ## Constraints (the harness enforces these — read the rules it names)
 
@@ -135,7 +137,7 @@ fleet 이 주차장마다 맺는 월정기 주차 계약이다. 원장은 포털
 
 ## Deliverables
 
-신규 스물아홉과 수정 넷, 합쳐 서른셋이다(계획 — 레퍼런스 풀이로 확정한다). 마이그레이션 리비전은 15 부터
+신규 스물아홉과 수정 넷, 합쳐 서른셋이다(2026-10-23 레퍼런스 풀이로 확정 — `reference/ledger.manifest.json`). 마이그레이션 리비전은 15 부터
 차례로 붙는다.
 
 | 파일 | 신규/수정 |
@@ -154,7 +156,7 @@ fleet 이 주차장마다 맺는 월정기 주차 계약이다. 원장은 포털
 | `backend/app/services/fleet/{__init__,ledger_parking_lot,parking_contract}.py` | 신규 3 |
 | `backend/app/batch/sync_fleet_ledger_parking_lot.py` | 신규 |
 | `backend/tests/services/fleet/{__init__,test_ledger_parking_lot,test_parking_contract}.py` | 신규 3 |
-| `backend/tests/schemas/test_city_mobility_portal.py` | 신규 — 방언 테스트(형제 `test_library_portal.py`) |
+| `backend/tests/schemas/test_city_mobility_portal.py` | 신규 — 방언 테스트(형제는 도서관 포털의 방언 테스트) |
 | `backend/tests/repositories/fleet/{__init__,test_parking_contract}.py` | 신규 2 |
 | `backend/tests/batch/test_sync_fleet_ledger_parking_lot.py` | 신규 |
 | `api/integration.search-parking-lot.http` | 신규 |

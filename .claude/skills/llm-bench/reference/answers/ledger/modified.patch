@@ -1,0 +1,66 @@
+diff --git a/sandbox/backend/alembic/env.py b/sandbox/backend/alembic/env.py
+index 66cbcb2..e397675 100644
+--- a/sandbox/backend/alembic/env.py
++++ b/sandbox/backend/alembic/env.py
+@@ -19,6 +19,8 @@ from app.models.batch.run import BatchRun  # noqa: F401 — on metadata
+ from app.models.batch.schedule import BatchSchedule  # noqa: F401 — on metadata
+ from app.models.batch.step import BatchStep  # noqa: F401 — on metadata
+ from app.models.component import Component  # noqa: F401 — on metadata
++from app.models.fleet.ledger_parking_lot import FleetLedgerParkingLot  # noqa: F401 — on metadata
++from app.models.fleet.parking_contract import FleetParkingContract  # noqa: F401 — on metadata
+ from app.models.integration.call import IntegrationCall  # noqa: F401 — on metadata
+ from app.models.integration.field import IntegrationField  # noqa: F401 — on metadata
+ from app.models.integration.operation import IntegrationOperation  # noqa: F401 — on metadata
+diff --git a/sandbox/backend/app/core/scheduler.py b/sandbox/backend/app/core/scheduler.py
+index f8a9d69..1ad9e51 100644
+--- a/sandbox/backend/app/core/scheduler.py
++++ b/sandbox/backend/app/core/scheduler.py
+@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
+ from app.batch.derive_library_tables import derive_library_tables
+ from app.batch.purge_expired_refreshes import purge_expired_refreshes
+ from app.batch.purge_old_batch_runs import purge_old_batch_runs
++from app.batch.sync_fleet_ledger_parking_lot import sync_fleet_ledger_parking_lot
+ from app.batch.sync_library_ledger_holding import sync_library_ledger_holding
+ from app.batch.sync_library_ledger_loan_stat import sync_library_ledger_loan_stat
+ from app.batch.sync_library_ledger_title import sync_library_ledger_title
+@@ -61,6 +62,7 @@ BATCH_JOBS: Mapping[str, BatchJob] = MappingProxyType(
+         "derive_library_tables": derive_library_tables,
+         "purge_expired_refreshes": purge_expired_refreshes,
+         "purge_old_batch_runs": purge_old_batch_runs,
++        "sync_fleet_ledger_parking_lot": sync_fleet_ledger_parking_lot,
+         "sync_library_ledger_holding": sync_library_ledger_holding,
+         "sync_library_ledger_loan_stat": sync_library_ledger_loan_stat,
+         "sync_library_ledger_title": sync_library_ledger_title,
+@@ -74,6 +76,7 @@ BATCH_JOBS: Mapping[str, BatchJob] = MappingProxyType(
+ # the purges, the derive job - waits for nobody.
+ JOB_PROVIDERS: Mapping[str, str] = MappingProxyType(
+     {
++        "sync_fleet_ledger_parking_lot": "city-mobility-portal",
+         "sync_library_ledger_holding": "library-union-portal",
+         "sync_library_ledger_loan_stat": "library-union-portal",
+         "sync_library_ledger_title": "library-union-portal",
+diff --git a/sandbox/backend/tests/conftest.py b/sandbox/backend/tests/conftest.py
+index dec877f..c6bacc3 100644
+--- a/sandbox/backend/tests/conftest.py
++++ b/sandbox/backend/tests/conftest.py
+@@ -35,6 +35,8 @@ from app.models.batch.run import BatchRun  # noqa: F401 — on metadata
+ from app.models.batch.schedule import BatchSchedule  # noqa: F401 — on metadata
+ from app.models.batch.step import BatchStep  # noqa: F401 — on metadata
+ from app.models.component import Component  # noqa: F401 — on metadata
++from app.models.fleet.ledger_parking_lot import FleetLedgerParkingLot  # noqa: F401 — on metadata
++from app.models.fleet.parking_contract import FleetParkingContract  # noqa: F401 — on metadata
+ from app.models.integration.call import IntegrationCall  # noqa: F401 — on metadata
+ from app.models.integration.field import IntegrationField  # noqa: F401 — on metadata
+ from app.models.integration.operation import IntegrationOperation  # noqa: F401 — on metadata
+diff --git a/sandbox/backend/tests/core/test_integration_external_api.py b/sandbox/backend/tests/core/test_integration_external_api.py
+index 01d3677..f56fa71 100644
+--- a/sandbox/backend/tests/core/test_integration_external_api.py
++++ b/sandbox/backend/tests/core/test_integration_external_api.py
+@@ -455,6 +455,7 @@ def test_every_seeded_operation_owns_a_request_file() -> None:
+         "search-library-title",
+         "search-library-holding",
+         "search-library-loan-stat",
++        "search-parking-lot",
+     }
+     for code, seed in seed_of.items():
+         request_file = api_dir / f"integration.{code}.http"

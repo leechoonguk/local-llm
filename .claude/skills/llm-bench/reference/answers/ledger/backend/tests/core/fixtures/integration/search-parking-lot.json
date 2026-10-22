@@ -1,0 +1,74 @@
+{
+  "why": "One page of the 도시 모빌리티 포털's 공영주차장 service M120 (fictional portal - written in its measured shape): the key, the service, the type and the window all travel as path segments, the page is the plain array under /M120/row, and a lot that publishes no 총 주차면수 arrives as an empty string.",
+  "secrets": {
+    "access-key": "issued-key"
+  },
+  "inputs": {
+    "page_no": 1,
+    "num_of_rows": 2
+  },
+  "response": {
+    "status": 200,
+    "json": {
+      "M120": {
+        "total_count": "4820",
+        "RESULT": {
+          "CODE": "INFO-000"
+        },
+        "row": [
+          {
+            "PKLT_CD": "1010001000001",
+            "PKLT_NM": "시청 앞 공영주차장",
+            "ADDR": "중앙구 시청로 110",
+            "PKLT_KND": "공영",
+            "TOT_PKLT_CNT": "120",
+            "CHRGE_INFO": "최초 30분 1,000원 / 이후 10분당 500원 / 월정기 150,000원",
+            "OPER_INSTT_NM": "중앙구 시설관리공단",
+            "LAST_UPDT_DT": "20260901"
+          },
+          {
+            "PKLT_CD": "1010001000002",
+            "PKLT_NM": "강변도서관 부설주차장",
+            "ADDR": "강변구 소월로 109",
+            "PKLT_KND": "부설",
+            "TOT_PKLT_CNT": "",
+            "CHRGE_INFO": "무료",
+            "OPER_INSTT_NM": "강변구청",
+            "LAST_UPDT_DT": "20260815"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "path": "/mobility/issued-key/M120/json/1/2",
+    "query": {},
+    "status_code": 200,
+    "canonical_payload": [
+      {
+        "parking_lot_code": "1010001000001",
+        "parking_lot_name": "시청 앞 공영주차장",
+        "address": "중앙구 시청로 110",
+        "parking_kind": "공영",
+        "total_slot_count": "120",
+        "charge_info": "최초 30분 1,000원 / 이후 10분당 500원 / 월정기 150,000원",
+        "operator_name": "중앙구 시설관리공단",
+        "last_updated_date": "20260901"
+      },
+      {
+        "parking_lot_code": "1010001000002",
+        "parking_lot_name": "강변도서관 부설주차장",
+        "address": "강변구 소월로 109",
+        "parking_kind": "부설",
+        "total_slot_count": "",
+        "charge_info": "무료",
+        "operator_name": "강변구청",
+        "last_updated_date": "20260815"
+      }
+    ],
+    "metadata": {
+      "result_code": "INFO-000",
+      "total_count": "4820"
+    }
+  }
+}
