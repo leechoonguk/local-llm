@@ -683,16 +683,6 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
   const extra: string[] = [];
   if (local && !baked) {
     overlayDir = mkdtempSync(join(tmpdir(), "llm-bench-cfg-"));
-    // 실험 옵트인: BENCH_ADVISOR=1 이면 벤치 셀에만 advisor 를 켠다(라이브 config 는 불변).
-    // BENCH_ADVISOR=<모델id> 면 advisor.model 도 지정 — 예: omlx/Qwen3.5-4B-4bit 는 tiny 로 이미 상주해
-    // 물리 모델의 프로파일이라 추가 상주 0 으로 35B 어드바이저가 된다(사용자 아이디어, 2026-08-27).
-    // 이전 실측(2026-08-26)은 헤드리스 셀에서 advisor 무동작(aux 호출 0)이었다 — 재검증용 스위치.
-    const adv = process.env.BENCH_ADVISOR;
-    // 역할 키 정정(2026-08-28, 사용자 제공 문서): 어드바이저 모델은 modelRoles.advisor 로
-    // 지정한다 — 과거 4중 무동작 프로브는 advisor.model 키를 쓴 탓일 수 있다. 두 형식과
-    // --advisor 플래그를 모두 태워 재검증한다.
-    const advisorRole = adv && adv !== "1" ? `  advisor: ${adv}\n` : "";
-    const advisor = adv ? `advisor:\n  enabled: true\n  immuneTurns: 3\n${adv !== "1" ? `  model: ${adv}\n` : ""}` : "";
     // 실험 옵트인: BENCH_THINKING_BUDGET=<n> 이면 코더의 extraBody thinking_budget 을
     // 오버레이로 덮는다(라이브 config 불변). models.yml 실측 주석 참고: thinking_budget 은
     // 3.6 에서 실제로 먹는 유일한 thinking 제어(64→3000 비례 반응). 오버레이 딥머지가
@@ -708,11 +698,8 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
     if (tb) ov.push(`        api: openai-completions\n        compat:\n          extraBody:\n            thinking_budget: ${tb}`);
     if (mt) ov.push(`        maxTokens: ${mt}`);
     const budget = ov.length ? `providers:\n  omlx:\n    modelOverrides:\n      "${model.replace(/^omlx\//, "")}":\n${ov.join("\n")}\n` : "";
-    writeFileSync(join(overlayDir, "overlay.yml"), `modelRoles:\n  tiny: ${AUX_MODEL}\n${advisorRole}${advisor}${budget}`);
+    writeFileSync(join(overlayDir, "overlay.yml"), `modelRoles:\n  tiny: ${AUX_MODEL}\n${budget}`);
     extra.push("--config", join(overlayDir, "overlay.yml"), "--smol", AUX_MODEL);
-    // 실측(2026-08-27): config(advisor.enabled)만으로는 헤드리스에서 무동작(4중 0건),
-    // --advisor CLI 플래그를 줘야 런타임이 깬다(플래그 프로브에서 세션 advisor 흔적 12건).
-    if (adv) extra.push("--advisor");
   }
   // 실험 옵트인: BENCH_HOOK=<확장 .ts 경로> 면 그 훅을 로드한다(예: stuck-reset). 미설정이면 기존 동작.
   const benchHook = process.env.BENCH_HOOK;
@@ -722,10 +709,14 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
   // advisor.enabled 토글이 동작, 오버레이 advisor 블록·과거 키는 무반응). 셀 단위로
   // sandbox/.omp/config.yml 에 블록을 주입하고 채점 전에 원문 복원한다. 비어드바이저
   // 셀은 enabled:false 를 강제해 사용자의 전역(홈) 토글이 암을 오염시키지 않게 한다.
+  // 켜고 끄는 길은 이것 하나다(2026-10-23 사용자 결정) — `--config` 오버레이의 advisor 블록과
+  // `--advisor` CLI 플래그는 무반응이 실측된 옛 경로라 걷어냈다. BENCH_ADVISOR=<모델id> 가 옵트인.
   const projCfg = join(SANDBOX, ".omp", "config.yml");
   const projCfgOrig = readFileSync(projCfg, "utf-8");
-  const advEnv = baked ? undefined : process.env.BENCH_ADVISOR;
-  const advBlock = advEnv && advEnv !== "1"
+  // BENCH_ADVISOR=1 은 옛 CLI 경로의 "모델 미지정" 이었다 — 이제는 상주 aux 를 어드바이저로 쓴다.
+  const advRaw = baked ? undefined : process.env.BENCH_ADVISOR;
+  const advEnv = advRaw === "1" ? AUX_MODEL : advRaw;
+  const advBlock = advEnv
     ? `\n# bench-advisor (runner-injected)\nmodelRoles:\n  advisor: ${advEnv}\nadvisor:\n  enabled: true\n  immuneTurns: 3\n  syncBacklog: "off"\n`
     : `\n# bench-advisor off (runner-injected)\nadvisor:\n  enabled: false\n`;
   // 베이크 모드는 **아무것도 주입하지 않는다** — 라이브 설정이 그대로 실행 경로다.
@@ -734,7 +725,7 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
   // 헤드리스에서 transcript(__advisor.<slug>.jsonl)에 usage 9회 실측. 어드바이저 암은
   // sandbox 루트에 로스터를 놓고(untracked — revert 가 지움) 채점 전 제거한다.
   const watchdog = join(SANDBOX, "WATCHDOG.yml");
-  if (advEnv && advEnv !== "1") {
+  if (advEnv) {
     writeFileSync(watchdog, `advisors:\n  - name: bench-advisor\n    model: ${advEnv}\n`);
   }
 
