@@ -98,7 +98,7 @@ export interface UserFilterParams {
 }
 
 export interface BatchFilterParams {
-  name?: string
+  code?: string
 }
 
 export interface IntegrationFilterParams {

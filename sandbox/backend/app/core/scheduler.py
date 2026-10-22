@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from asyncio import CancelledError, Lock, Task, current_task
+from asyncio import CancelledError, Event, Lock, Task, current_task, wait_for
 from collections.abc import Awaitable, Callable, Mapping
 from contextlib import suppress
 from types import MappingProxyType
@@ -51,6 +51,11 @@ BATCH_JOB_UNREGISTERED_CODE = "batch_job_unregistered"
 #: `settings.env == "test"` disables the scheduler, so a run request reaches a
 #: process that would execute nothing.
 SCHEDULER_UNAVAILABLE_CODE = "scheduler_unavailable"
+
+#: How long a stop waits for the run's opening write. The write is one insert
+#: under the start gate; a gate that never frees must not hold the stop request
+#: with it, so past this the stop cancels without the row, as it did before.
+OPEN_WAIT_SECONDS = 10.0
 
 # The only place a job code becomes runnable Python. A `batch` row names a key
 # here, so adding a job is one function plus one row — the lifespan never grows
@@ -144,6 +149,10 @@ class BatchScheduler:
         # The run each executing row is writing into, so a stop can close it
         # from the request — the one place that is not being cancelled.
         self._runs: dict[UUID, UUID] = {}
+        # Set once each executing row's run is written (or known unwritable):
+        # a stop that lands before then waits for it, because a cancellation
+        # inside that write loses the row it would close.
+        self._opened: dict[UUID, Event] = {}
 
     def start(self) -> None:
         self._scheduler.start()
@@ -234,6 +243,13 @@ class BatchScheduler:
         task = self._running.get(batch_id)
         if task is None:
             return False
+        # Not before the run's row exists: measured 2026-10-23, a stop that
+        # landed while the row was being written found no run to close, and
+        # its cancellation tore through that write - the row stayed RUNNING
+        # and the execution never left the run map. The wait is one insert,
+        # bounded so a stalled start gate cannot hang the stop request.
+        with suppress(TimeoutError):
+            await wait_for(self._opened[batch_id].wait(), OPEN_WAIT_SECONDS)
         # Recorded here, before the cancellation: a write inside the cancelled
         # task is itself cancelled — measured, the row never landed and the
         # stop took seconds. This caller is not being cancelled.
@@ -293,18 +309,42 @@ class BatchScheduler:
         task = current_task()
         if task is not None:
             self._running[batch_id] = task
+        opened = self._opened[batch_id] = Event()
         # The job's task is a copy of whichever context last woke the
         # scheduler, a request's included: measured 2026-09-08, a night's
         # 3,505 provider calls carried the `request_id` of the PATCH that had
         # edited a cron hours before. Cleared here, so the run's log lines and
         # call rows name the run and nothing else.
         structlog.contextvars.clear_contextvars()
-        run_id = await self._open_run(batch_id, code, trigger, triggered_by)
+        # Everything after the registration is inside this `finally`, the
+        # opening write included: a cancellation that lands there must still
+        # take the row out of the run map, or the row reads as running - and
+        # refuses every later run - until the process restarts.
+        try:
+            try:
+                run_id = await self._open_run(batch_id, code, trigger, triggered_by)
+            finally:
+                opened.set()
+            if run_id is not None:
+                self._runs[batch_id] = run_id
+            await self._execute(batch_id, code, job, run_id, trigger)
+        finally:
+            self._running.pop(batch_id, None)
+            self._runs.pop(batch_id, None)
+            self._opened.pop(batch_id, None)
+
+    async def _execute(
+        self,
+        batch_id: UUID,
+        code: str,
+        job: BatchJob,
+        run_id: UUID | None,
+        trigger: BatchTrigger,
+    ) -> None:
+        """Run the job against its opened row and write the ending it reached."""
         structlog.contextvars.bind_contextvars(
             batch_id=str(batch_id), code=code, run_id=str(run_id), trigger=trigger
         )
-        if run_id is not None:
-            self._runs[batch_id] = run_id
         token = current_run_id.set(run_id)
         provider = self._providers.get(code)
         lock = self._provider_locks.setdefault(provider, Lock()) if provider else None
@@ -346,8 +386,6 @@ class BatchScheduler:
             await self._close_run(run_id, "SUCCEEDED", result=result)
         finally:
             current_run_id.reset(token)
-            self._running.pop(batch_id, None)
-            self._runs.pop(batch_id, None)
 
     async def _open_run(
         self, batch_id: UUID, code: str, trigger: BatchTrigger, triggered_by: str

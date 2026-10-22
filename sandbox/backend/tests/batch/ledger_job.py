@@ -20,6 +20,7 @@ from typing import Any
 import pytest
 
 import app.services.batch.ledger_feed as ledger_feed
+from app.core.integration import paging_family
 from tests.batch.scripted import (
     rows,
     run_in_context,
@@ -32,13 +33,30 @@ from tests.batch.scripted import (
 FIXTURES = Path(__file__).resolve().parents[1] / "core" / "fixtures" / "integration"
 
 
+def _fixture(operation: str) -> dict[str, Any]:
+    return json.loads((FIXTURES / f"{operation}.json").read_text(encoding="utf-8"))
+
+
 def canonical_records(operation: str) -> list[dict[str, Any]]:
     """The records that operation answered when its contract was recorded."""
-    fixture = json.loads((FIXTURES / f"{operation}.json").read_text(encoding="utf-8"))
-    expected = fixture["expect"]
+    expected = _fixture(operation)["expect"]
     # A file operation's execute answers the download and its rows are what
     # stream read (`expect.rows`); a paged one's canonical payload is its page.
     return list(expected.get("rows") or expected["canonical_payload"])
+
+
+def feed_family(operation: str) -> str:
+    """The paging family that operation's walk asks windows in.
+
+    Read off the inputs its recorded contract sent, with the app's own reader:
+    the contract test executes those inputs against the seeded REQUEST fields,
+    and the paging standard makes every paging field a required caller input -
+    so the recorded inputs carry exactly the family the seed declares. Guessing
+    it from the job's end codes named a PAGE feed with end codes RANGE.
+    """
+    family = paging_family(_fixture(operation)["inputs"])
+    assert family is not None, f"{operation} records no paging inputs - it is not a paged feed"
+    return family
 
 
 async def assert_job_fills_its_ledger(
@@ -60,7 +78,7 @@ async def assert_job_fills_its_ledger(
     async with swapped_engine(ledger_feed) as engine:
         asked = script_walk(
             monkeypatch,
-            "RANGE" if module.END_CODES else "PAGE",
+            feed_family(module.FEED.operation_code),
             {module.FEED.operation_code: [records]},
             page_size=module.PAGE_SIZE,
         )

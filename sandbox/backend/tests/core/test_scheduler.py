@@ -18,6 +18,7 @@ from app.models.base import Base
 from app.models.batch.run import BatchRun
 from app.models.batch.schedule import BatchSchedule
 from app.schemas.batch.run import ERROR_DETAIL_MAX_LENGTH
+from app.services.batch.run import BatchRunService
 
 
 @pytest.fixture(autouse=True)
@@ -454,6 +455,74 @@ async def test_a_stopped_run_is_recorded_by_the_request_that_stopped_it(run_log_
     runs = await _runs(factory)
     assert [run.status for run in runs] == ["STOPPED"]
     assert runs[0].stopped_by == "operator"
+
+
+@pytest.mark.asyncio
+async def test_a_stop_during_the_opening_write_waits_for_the_row(
+    run_log_engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A stop that lands while the run row is being written still closes that row.
+
+    Measured: the stop found no run to close, its cancellation tore through the
+    write, and the row read as running for the rest of the process. The write
+    is held open here so the stop arrives inside it every time, not by luck.
+    """
+    batch_id, factory = await _scheduled_row(run_log_engine)
+    writing = asyncio.Event()
+    written = asyncio.Event()
+    create_started_run = BatchRunService.create_started_run
+
+    async def _held(self, *args, **kwargs):
+        writing.set()
+        await written.wait()
+        return await create_started_run(self, *args, **kwargs)
+
+    monkeypatch.setattr("app.core.scheduler.BatchRunService.create_started_run", _held)
+    release = asyncio.Event()
+    scheduler = _blocking_scheduler(release)
+    scheduler.start()
+    scheduler.run_now(batch_id, JOB_CODE, "tester")
+    await _until(writing.is_set)
+
+    stopping = asyncio.create_task(scheduler.stop(batch_id, "operator"))
+    await asyncio.sleep(POLL_SECONDS)
+    assert not stopping.done()
+    written.set()
+    assert await stopping is True
+    await _until(lambda: not scheduler.is_running(batch_id))
+    release.set()
+    scheduler.shutdown()
+
+    runs = await _runs(factory)
+    assert [(run.status, run.stopped_by) for run in runs] == [("STOPPED", "operator")]
+
+
+@pytest.mark.asyncio
+async def test_a_stop_does_not_wait_forever_on_a_stalled_opening_write(
+    run_log_engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A start gate that never frees must not hold the stop request with it.
+
+    The wait for the row is bounded: past it the stop cancels without the row,
+    and the execution still leaves the run map.
+    """
+    batch_id, _ = await _scheduled_row(run_log_engine)
+    writing = asyncio.Event()
+
+    async def _stalled(self, *args, **kwargs):
+        writing.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr("app.core.scheduler.BatchRunService.create_started_run", _stalled)
+    monkeypatch.setattr("app.core.scheduler.OPEN_WAIT_SECONDS", POLL_SECONDS)
+    scheduler = _blocking_scheduler(asyncio.Event())
+    scheduler.start()
+    scheduler.run_now(batch_id, JOB_CODE, "tester")
+    await _until(writing.is_set)
+
+    assert await scheduler.stop(batch_id, "operator") is True
+    await _until(lambda: not scheduler.is_running(batch_id))
+    scheduler.shutdown()
 
 
 @pytest.mark.asyncio
