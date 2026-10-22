@@ -16,7 +16,7 @@
 
 ## 벤치 예약 이름
 
-과제의 정답 이름이라 트리에 **비어 있어야** 한다 — `check-bench-tasks` 의 `absent` 와 러너의 셀 시작 가드가 집행한다(rule://bench-tasks 5). 연동 축은 실제 포털을 쓰지 않고 가공 포털 하나가 그 자리를 맡는다. 목록: `vehicle`(업무 차량 도메인+화면), `syncboard`(원장 동기화 현황판 화면), `purge_stale_users`·`purge_old_integration_calls`(배치 잡), `city-mobility-portal`·`search-parking-lot`(가공 포털과 그 오퍼레이션), `fleet` 도메인과 `fleet_ledger_parking_lot`(원장)·`fleet_parking_contract`(계약 표), `food_barcode_conflict`(파생). 과제 목록은 `.claude/skills/llm-bench/runner.ts` 의 `TASKS`.
+과제의 정답 이름이라 트리에 **비어 있어야** 한다 — `check-bench-tasks` 의 `absent` 와 러너의 셀 시작 가드가 집행한다(rule://bench-tasks 5). 연동 축은 실제 포털을 쓰지 않고 가공 포털 하나가 그 자리를 맡는다. 목록: `vehicle`(업무 차량 도메인+화면), `syncboard`(원장 동기화 현황판 화면), `purge_stale_users`·`purge_old_integration_calls`(배치 잡), `city-mobility-portal`·`search-parking-lot`(가공 포털과 그 오퍼레이션), `fleet` 도메인과 `fleet_ledger_parking_lot`(원장)·`fleet_parking_contract`(계약 표), `library_title_shortage`(파생), `library_loan_stat`(파생)과 그 위의 에이전트 조회 엔티티 `loan_stat`(툴 `library_search_loan_stats`·`library_rank_loan_stats`·`library_list_loan_stat_facets`), 에이전트 역할 코드 `SUMMARY` 와 서브에이전트 `summarizer`. 과제 목록은 `.claude/skills/llm-bench/runner.ts` 의 `TASKS`.
 
 ## 설치 (새 기계)
 
