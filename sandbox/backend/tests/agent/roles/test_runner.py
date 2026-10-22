@@ -597,7 +597,12 @@ async def test_a_run_stopped_by_another_process_stops_at_its_next_step(factory, 
     try:
         agent_run_id.append(await runner.request(_asked("a", None), None, "api-actor"))
         run = await _ended(factory, agent_run_id[0])
-        await asyncio.sleep(0.05)
+        # The row ends inside the hook; the runner reads it at its next step.
+        # A fixed 50 ms here let a loaded worker close the runner before that
+        # step (a flaky coverage miss on the stop branch, measured 2026-10-23).
+        async with asyncio.timeout(5):
+            while runner.current is not None:
+                await asyncio.sleep(0.01)
     finally:
         await runner.aclose()
 
