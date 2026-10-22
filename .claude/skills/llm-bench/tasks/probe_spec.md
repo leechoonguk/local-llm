@@ -12,7 +12,8 @@
 
 - job code: `purge_old_integration_calls`
 - semantics: `created_at` 이 **30일**보다 오래된 호출 로그를 삭제한다. 반환값은 삭제한 행 수.
-- grace 파라미터: `days: int = 30` — 기본값을 바꾸지 말 것.
+- grace 파라미터: `days` — 기본값은 30 이고, 형제처럼 모듈 상수 `DEFAULT_RETENTION_DAYS = 30` 을 기본값으로 단다
+  (`days: int = DEFAULT_RETENTION_DAYS`). 리터럴 기본값(`days: int = 30`)은 `backend-batch.md` "A Knob Is Named" 위반이다.
 - 삭제 도중 이미 사라진 행(NotFoundError)은 건너뛰고 계속한다 — 배치는 개별 실패로 멈추지 않는다.
 - 보존 기간의 근거를 상수 옆에 적는다: 이 테이블은 원장 동기화가 창 하나마다 한 행을 더한다.
 
@@ -21,10 +22,12 @@
 | column | value |
 |---|---|
 | code | `purge_old_integration_calls` |
-| name | `외부 호출 로그 정리` |
-| description | `30일이 지난 외부 연동 호출 로그를 매일 새벽에 정리한다` |
 | cron | `30 4 * * *` |
-| enabled | `true` |
+| enabled | `false` |
+
+`batch_schedule` 에는 `name`·`description` 열이 없다(2026-09-22 에 지웠다 — 모델 docstring). 형제 시드
+(`3_seed_batch_schedules.py`)처럼 `id`(같은 `uuid5` 규칙)·`code`·`cron`·`enabled`·`created_by`·`updated_by`
+만 넣는다. `enabled` 는 `false` — 활성화는 그 환경 운영자의 몫이지 마이그레이션의 몫이 아니다(같은 파일 docstring).
 
 ## What the layers already have, and what they do not
 
@@ -53,7 +56,7 @@
 
 ## Deliverables
 
-신규 셋과 수정 넷, 합쳐 일곱이다(계획 — 레퍼런스 풀이로 확정한다).
+신규 셋과 수정 넷, 합쳐 일곱이다(2026-10-23 레퍼런스 풀이로 확정).
 
 | 파일 | 신규/수정 |
 |---|---|

@@ -97,7 +97,7 @@ const TASKS: Record<string, Task> = {
     spec: "probe_spec.md",
     reference: "probe",
     absent: ["backend/app/batch/purge_old_integration_calls.py"],
-    expect: 7, // 계획(2026-10-23): 신규 3 + 수정 4 — 옛 판 실측 7 과 같은 사슬(integration 코어는 일반화로 바뀌지 않았다). 캡처로 확정
+    expect: 7, // 실측(2026-10-23 레퍼런스, reference/probe.manifest.json): 신규 3 + 수정 4
     capS: 2400, // 옛 판 레퍼런스(클라우드 모델) 약 25분 — 로컬 코더는 3~10배라 40분으로 연다
     prompt: (spec) => `Add the \`purge_old_integration_calls\` batch job to this repository — it is not there yet.
 

@@ -1,0 +1,24 @@
+{
+ "task": "probe",
+ "source": "Claude Opus 5.5 subagent, 2026-10-23",
+ "added": [
+  "backend/alembic/versions/15_seed_purge_old_calls_batch_schedule.py",
+  "backend/app/batch/purge_old_integration_calls.py",
+  "backend/tests/batch/test_purge_old_integration_calls.py"
+ ],
+ "modified": [
+  "backend/app/core/scheduler.py",
+  "backend/app/repositories/integration/call.py",
+  "backend/app/services/integration/call.py",
+  "backend/tests/services/integration/test_call.py"
+ ],
+ "gate": "sandbox make verify exit 0 — node .omp/hooks/post/check-verify.ts | ==> check-verify |     PASS: backend + frontend make verify passed",
+ "notes": [
+  "job code purge_old_integration_calls carries `_integration_`, so a migration slug that copies the code (as revision 3's job seeds suggest) is read as an integration_* seed by backend-migration-policy — the filename must drop it (reference: 15_seed_purge_old_calls_batch_schedule.py)",
+  "the retention default must be a named module constant (`days: int = DEFAULT_RETENTION_DAYS`), not the literal 30 — backend-batch 'A Knob Is Named'",
+  "batch_schedule has no name/description columns; seed only id/code/cron/enabled/created_by/updated_by, enabled false like revision 3",
+  "the repository docstring declared 'no update/delete' — adding delete without rewriting it leaves the file self-contradictory (not machine-checked)",
+  "service delete must own the transaction (`async with self.session.begin()`), the job opens separate read and write sessions and never begins one",
+  "batch_step.integration_call_id is SET NULL, so purging calls referenced by steps is safe — no FK error to work around"
+ ]
+}
