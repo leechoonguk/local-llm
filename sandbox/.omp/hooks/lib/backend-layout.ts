@@ -38,6 +38,12 @@ export const APP_LAYERS: Record<string, { depth: 0 | 1 | null }> = {
   dependencies: { depth: 0 },
   core: { depth: 0 },
   batch: { depth: 0 },
+  // The query engine the agent API and its tools read through (rule://backend-agent).
+  engine: { depth: 0 },
+  // The agent layer: its generic modules beside one folder per concern
+  // (`harness/`, `reads/`, `roles/`, `screen/`, `memory/`, `tools/`,
+  // `domains/`) - rule://backend-agent, Layout.
+  agent: { depth: 1 },
   tests: { depth: null },
 };
 

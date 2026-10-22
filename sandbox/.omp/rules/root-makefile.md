@@ -31,8 +31,9 @@ enforced by `check-makefiles`:
   **must** be a prerequisite of `verify`. Post hooks are hermetic by design, so
   there is no reason for one to stay outside the gate.
 - Targets backed by `.omp/hooks/lib/` (`check-api-flow`,
-  `check-api-flow-verbose`) need a running stack and write to the database;
-  they stay out of `verify` and are run on request.
+  `check-api-flow-verbose`, `agent-trace`) need a running stack -
+  `agent-trace` a Phoenix, the others the database they write to; they stay
+  out of `verify` and are run on request.
 - The `make verify` row in the table below lists **exactly** the Makefile's
   prerequisites, joined by ` + `, in the same order. The doc is the reviewable
   contract, the Makefile is the executed one — `check-makefiles` diffs them in
@@ -64,7 +65,7 @@ Run from the project root.
 | `make config` | `docker compose config --quiet` | Resolve and validate the compose configuration — the only command that interpolates every variable without touching a container |
 | `make clean` | `make -C backend clean` + `make -C frontend clean` | Remove backend and frontend caches |
 | `make docker-clean` | `docker compose down -v` | Stop services and remove volumes (data loss!) |
-| `make verify` | `check-backend-domain + check-backend-contract + check-backend-migrations + check-backend-table-design + check-backend-model-files + check-backend-repository-files + check-backend-service-injection + check-backend-relations + check-backend-auth + check-backend-exceptions + check-backend-api-http + check-backend-router-params + check-backend-naming + check-backend-transaction + check-backend-batch + check-backend-ledger + check-backend-tests + check-backend-middleware + check-backend-app-setup + check-backend-core-config + check-backend-rate-limit + check-backend-background-tasks + check-backend-ownership + check-backend-audit-log + check-backend-redis-cache + check-backend-file-upload + check-backend-sse + check-backend-api-keys + check-backend-integration + check-backend-integration-configuration + check-environment + check-duplicate-blocks + check-code-layout + check-tooling + check-frontend-code + check-frontend-domain + check-frontend-api-layer + check-frontend-screens + check-frontend-design + check-frontend-components + check-frontend-routing + check-frontend-contract + check-frontend-types + check-frontend-i18n + check-product-areas + check-ast-rules + check-omp-types + check-omp-hooks + check-omp-rules + check-omp-skills + check-makefiles + check-decks-sync + check-verify` | Run all OMP hooks + backend + frontend verify (hermetic — no running stack needed) |
+| `make verify` | `check-backend-domain + check-backend-contract + check-backend-migrations + check-backend-table-design + check-backend-model-files + check-backend-repository-files + check-backend-service-injection + check-backend-agent + check-backend-agent-contract + check-backend-relations + check-backend-auth + check-backend-exceptions + check-backend-api-http + check-backend-router-params + check-backend-naming + check-backend-transaction + check-backend-batch + check-backend-ledger + check-backend-tests + check-backend-middleware + check-backend-app-setup + check-backend-core-config + check-backend-rate-limit + check-backend-background-tasks + check-backend-ownership + check-backend-audit-log + check-backend-redis-cache + check-backend-file-upload + check-backend-sse + check-backend-api-keys + check-backend-integration + check-backend-integration-configuration + check-environment + check-duplicate-blocks + check-code-layout + check-tooling + check-frontend-code + check-frontend-domain + check-frontend-api-layer + check-frontend-screens + check-frontend-design + check-frontend-components + check-frontend-routing + check-frontend-contract + check-frontend-types + check-frontend-i18n + check-product-areas + check-ast-rules + check-omp-types + check-omp-hooks + check-omp-rules + check-omp-skills + check-makefiles + check-decks-sync + check-verify` | Run all OMP hooks + backend + frontend verify (hermetic — no running stack needed) |
 | `make check-verify` | `node .omp/hooks/post/check-verify.ts` | Run backend + frontend verify (lint, typecheck, test/build) |
 | `make check-backend-domain` | `node .omp/hooks/post/check-backend-domain.ts` | Check backend CRUD domain structure |
 | `make check-backend-contract` | `node .omp/hooks/post/check-backend-contract.ts` | Check every backend surface is reachable from an entry point |
@@ -73,6 +74,8 @@ Run from the project root.
 | `make check-backend-model-files` | `node .omp/hooks/post/check-backend-model-files.ts` | Check model files — one table, one class, one file (`rule://backend-model-files`) |
 | `make check-backend-repository-files` | `node .omp/hooks/post/check-backend-repository-files.ts` | Check repository files — one repository, one table, named after it (`rule://backend-repository-files`) |
 | `make check-backend-service-injection` | `node .omp/hooks/post/check-backend-service-injection.ts` | Check no service imports another service (`rule://backend-service-injection`) |
+| `make check-backend-agent` | `node .omp/hooks/post/check-backend-agent.ts` | Check agent boundaries — confined LLM/Phoenix SDKs, import direction, tool names, store keys (`rule://backend-agent`) |
+| `make check-backend-agent-contract` | `node .omp/hooks/post/check-backend-agent-contract.ts` | Check the agent contract — registered and worded refusals, typed tool schemas, typed screens, the contract test (`rule://backend-agent-contract`) |
 | `make check-backend-relations` | `node .omp/hooks/post/check-backend-relations.ts` | Check no ledger is an edge's endpoint, edges are viewonly with their own primaryjoin, no ForeignKey, no join by class (`rule://backend-relations`) |
 | `make check-backend-auth` | `node .omp/hooks/post/check-backend-auth.ts` | Check backend auth conventions |
 | `make check-backend-exceptions` | `node .omp/hooks/post/check-backend-exceptions.ts` | Check core exception policy (raise only core exceptions) |
@@ -118,6 +121,7 @@ Run from the project root.
 | `make check-omp-skills` | `node .omp/hooks/post/check-omp-skills.ts` | Check skills catalog ↔ discovered `SKILL.md` files |
 | `make check-makefiles` | `node .omp/hooks/post/check-makefiles.ts` | Check Makefile targets consistency |
 | `make check-decks-sync` | `node .omp/hooks/post/check-decks-sync.ts` | Check decks mention all rules/hooks/AST dirs |
+| `make agent-trace` | `node .omp/hooks/lib/backend-agent-trace.ts` | Print one chat conversation's Phoenix traces as the agent's flow — `c=<conversation id or chat URL>` (`skill://agent-trace`) |
 | `make check-api-flow` | `node .omp/hooks/lib/backend-api-flow.ts` | Run every `api/*.http` against the running stack (proves state neutrality) |
 | `make hook-report` | `node .omp/hooks/lib/hook-metrics.ts` | Report what the post hooks cost per run and which ones never warned |
 | `make check-api-flow-verbose` | `node .omp/hooks/lib/backend-api-flow.ts --verbose` | Same, printing every block's declared vs actual status |

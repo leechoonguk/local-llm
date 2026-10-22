@@ -68,6 +68,20 @@ const PAGINATION: Array<[string, string, string]> = [
   ["limit", "LimitQuery", "settings.items_per_user"],
 ];
 
+/**
+ * The agent API's page (`routers/agent_*.py`, rule://backend-agent): read by a
+ * model's tool, not a screen, so it pages by the tool's own default and lets
+ * the Excel export read its window in one request - `AgentLimitQuery` is capped
+ * at that window, declared once beside `LimitQuery`.
+ */
+const AGENT_PAGINATION: Array<[string, string, string]> = [
+  ["offset", "OffsetQuery", "0"],
+  ["limit", "AgentLimitQuery", "TOOL_PAGE_DEFAULT"],
+];
+
+/** A router of the agent API - the chat's tools' own routes, not a screen's. */
+const AGENT_ROUTER = /^agent_\w+\.py$/;
+
 interface Parameter {
   name: string;
   annotation: string;
@@ -129,7 +143,7 @@ export function checkBackendRouterParamsSync(): string[] {
       const label = `${file}:${endpoint.name}`;
       issues.push(...checkPathParams(label, endpoint));
       issues.push(...checkBody(label, endpoint));
-      issues.push(...checkQuery(label, endpoint, source));
+      issues.push(...checkQuery(label, endpoint, source, AGENT_ROUTER.test(file) ? AGENT_PAGINATION : PAGINATION));
       issues.push(...checkOrder(label, endpoint));
     }
   }
@@ -416,7 +430,12 @@ function checkBody(label: string, endpoint: Endpoint): string[] {
  * passing green over endpoints it no longer read — and `list[...]` so a new
  * endpoint cannot quietly go back to an array nobody can page.
  */
-function checkQuery(label: string, endpoint: Endpoint, source: string): string[] {
+function checkQuery(
+  label: string,
+  endpoint: Endpoint,
+  source: string,
+  pagination: Array<[string, string, string]> = PAGINATION,
+): string[] {
   const issues: string[] = [];
 
   for (const parameter of endpoint.parameters) {
@@ -439,7 +458,7 @@ function checkQuery(label: string, endpoint: Endpoint, source: string): string[]
     );
   }
 
-  for (const [name, alias, expected] of PAGINATION) {
+  for (const [name, alias, expected] of pagination) {
     const parameter = endpoint.parameters.find((candidate) => candidate.name === name);
     if (parameter === undefined) {
       issues.push(
@@ -465,7 +484,7 @@ function checkQuery(label: string, endpoint: Endpoint, source: string): string[]
   // Accepting pagination and not passing it on is worse than not accepting it:
   // the caller is told the page was applied.
   const body = endpointBody(source, endpoint);
-  for (const [name] of PAGINATION) {
+  for (const [name] of pagination) {
     if (body !== "" && !new RegExp(`\\b${name}\\b`).test(body)) {
       issues.push(
         `${label}: ${name} is accepted but never used in the handler — pass it to the service ` +
@@ -621,6 +640,10 @@ function checkSortAliases(source: string): string[] {
       if (depth === 0) break;
     }
     const inner = source.slice(open + 1, close);
+    // A query entity's sort is the entity's own columns, closed by the
+    // declaration (rule://backend-agent) - `<ENTITY>.sort_literal()`, or the
+    // three fields every ranking row carries.
+    if (/^\s*(?:[A-Z_]+\.sort_literal|rank_sort_literal)\(\)\s*\|\s*None\s*,\s*Query\(\)\s*$/.test(inner)) continue;
     const literal = /Literal\[([\s\S]*?)\]\s*\|\s*None\s*,\s*Query\(\)/.exec(inner);
     if (literal === null) {
       issues.push(

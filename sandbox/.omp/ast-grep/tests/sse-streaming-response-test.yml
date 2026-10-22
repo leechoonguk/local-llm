@@ -3,7 +3,16 @@ valid:
   - |
     async def stream() -> EventSourceResponse:
         return EventSourceResponse(events())
+  - |
+    async def export() -> StreamingResponse:
+        return StreamingResponse(rows(), media_type="text/csv")
 invalid:
   - |
     async def stream() -> StreamingResponse:
         return StreamingResponse(events(), media_type="text/event-stream")
+  - |
+    async def stream() -> StreamingResponse:
+        return StreamingResponse(
+            events(),
+            headers={"Content-Type": "text/event-stream"},
+        )

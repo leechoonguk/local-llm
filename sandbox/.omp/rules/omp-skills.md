@@ -24,6 +24,7 @@ Lifecycle columns do not change OMP discovery, prompt exposure, `skill://`, or
 | `integration` | User asks to integrate an external API, add a provider or operation, or change an integration's fields, paging, or response contract | `make check-api-flow` runs every `api/*.http` against the live stack and reports state neutral; a paging operation hands off to `ledger` (`check-backend-batch` names the missing `Feed`) | active |
 | `ledger` | User asks to migrate an external feed into a table, add a sync batch job for a provider operation, or extend an existing ledger | A live pass reports rows received and written, a second pass reports `written = count(*)` with every `id` unchanged and `max(version) = 1`; `make verify` green | active |
 | `slidev` | User asks to create or present a technical slide deck | `make build` succeeds in `decks/` | active |
+| `agent-trace` | User asks to check a chat conversation in Phoenix, read an answer's or a report's flow, or why a turn called, refused or skipped a tool | `make agent-trace c=<conversation id or chat URL>` prints the Phoenix session's traces, each turn and report as its tree of model and tool spans with the UI links | active |
 | `screen-check` | User asks to verify, fix, or refine anything visible in the web UI - layout, spacing, click behaviour, dialogs, grids | A browser run reports the before/after numbers for the changed surface, taken from a fresh entry with a real pointer; `make verify` green | active |
 
 ## Skill Harness (`enforced-by`)

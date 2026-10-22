@@ -159,6 +159,14 @@ so every endpoint reads the same.
   holds each grid's sortable columns to the same `Literal`, and a column outside
   it says `sortable: false`. A sub-collection (`GET /{id}/runs`) is read in a
   dialog table without sortable headers and stays unsorted.
+- **The agent API pages by the tool's page.** A router named `agent_*.py`
+  (rule://backend-agent) is read by a model's tool, not a screen: its lists take
+  `limit: AgentLimitQuery = TOOL_PAGE_DEFAULT` - the alias declared beside
+  `LimitQuery` and capped at the Excel export's window, so one request reads a
+  window whole. Its sorts are the query entity's own columns
+  (`<ENTITY>.sort_literal()`) or a ranking row's three fields
+  (`rank_sort_literal()`), closed by the declaration rather than a written
+  `Literal`. The same check, a second contract keyed on the file name.
 - Routers never declare their own `Annotated` alias, and never call `Query()`,
   `Depends()`, `Path()`, `Body()` or `Header()` inline — the alias is the single
   place a parameter's validation lives.

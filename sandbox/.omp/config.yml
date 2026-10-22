@@ -47,6 +47,8 @@ disabledExtensions:
   - hook:post:check-backend-ownership:check-backend-ownership.ts
   - hook:post:check-backend-rate-limit:check-backend-rate-limit.ts
   - hook:post:check-backend-redis-cache:check-backend-redis-cache.ts
+  - hook:post:check-backend-agent:check-backend-agent.ts
+  - hook:post:check-backend-agent-contract:check-backend-agent-contract.ts
   - hook:post:check-backend-relations:check-backend-relations.ts
   - hook:post:check-backend-repository-files:check-backend-repository-files.ts
   - hook:post:check-backend-router-params:check-backend-router-params.ts

@@ -52,11 +52,13 @@ A lib module name mirrors its rule: `backend-domain.md` →
 `lib/backend-domain-structure.ts` (rule name + `-structure` for the 5-layer
 checks).
 
-A lib is normally imported by its hook. One exception is documented rather than
-guessed at: `lib/backend-api-flow.ts` is **CLI-only** (`make check-api-flow`).
+A lib is normally imported by its hook. Two exceptions are documented rather
+than guessed at: `lib/backend-api-flow.ts` is **CLI-only** (`make check-api-flow`).
 It executes `api/*.http` against the running stack, so it writes to the database
 and calls external APIs — work that must be asked for, never triggered by a
-post hook after every edit.
+post hook after every edit. `lib/backend-agent-trace.ts` is CLI-only too
+(`make agent-trace`): it reads a running Phoenix and prints one conversation's
+traces as the agent's flow.
 
 | Rule (`.omp/rules/`) | Pre Hook | Post Hook |
 |---|---|---|
@@ -73,6 +75,8 @@ post hook after every edit.
 | `backend-model-files.md` | — | `check-backend-model-files.ts` |
 | `backend-repository-files.md` | — | `check-backend-repository-files.ts` |
 | `backend-service-injection.md` | — | `check-backend-service-injection.ts` |
+| `backend-agent.md` | — | `check-backend-agent.ts` |
+| `backend-agent-contract.md` | — | `check-backend-agent-contract.ts` |
 | `backend-relations.md` | — | `check-backend-relations.ts` |
 | `backend-batch.md` | — | `check-backend-batch.ts` |
 | `backend-ledger.md` | — | `check-backend-ledger.ts` |
@@ -374,6 +378,8 @@ in `.omp/ast-grep/rules/<scope>/` and executed by post hooks via the shared runn
   +-- check-backend-model-files.ts # Read-only: validates one table / one class / one file
   +-- check-backend-repository-files.ts # Read-only: validates one repository / one table / named after it
   +-- check-backend-service-injection.ts # Read-only: validates a service imports no other service
+  +-- check-backend-agent.ts       # Read-only: validates agent boundaries (confined LLM/Phoenix SDKs, import direction, tool names, store keys)
+  +-- check-backend-agent-contract.ts # Read-only: validates the agent contract (registered and worded refusals, typed tool schemas, typed screens, the contract test)
   +-- check-backend-relations.ts   # Read-only: validates no ledger is an edge's endpoint, edges are viewonly with a primaryjoin, no ForeignKey, no join by class
   +-- check-backend-auth.ts        # Read-only: validates auth + domain exceptions
   +-- check-backend-exceptions.ts  # Read-only: validates the core exception policy (raise/handler/body)
@@ -643,6 +649,8 @@ drifted out of it.
 |`check-backend-model-files.ts`|Model files in `backend/app/models/`|One `__tablename__` per file, the file named after its table, one mapped class per file — measured: four tables in one file forced a filename exception into three separate readers|
 |`check-backend-repository-files.ts`|Repository files in `backend/app/repositories/`|A file's own `select(Model)` targets only the table its name declares; child-table column projections and aggregate-root child construction are exempt|
 |`check-backend-service-injection.ts`|Service files in `backend/app/services/`|No `from app.services` import — a service composes repositories, never another service|
+|`check-backend-agent.ts`|The chat agent layer `backend/app/agent/` and its two core modules|The `openai` SDK imported by `app/core/llm.py` alone and `opentelemetry.sdk`/`opentelemetry.exporter` by `app/core/tracing.py` alone (one transport, one exporter); `app.agent` imported only from `routers/`, `dependencies/`, `main.py` and itself; no `app.repositories` import under `agent/` (data through services, which own the transaction); every `agent/tools/<domain>.py` declares `TOOLS` and names each tool `<domain>_<verb>_<noun>` (the OpenAI wire refuses dots) (a module whose `TOOLS` names nothing is a finding, not a pass); the `agent:v1:` store namespace spelled in `agent/reads/store.py` alone; **vocabulary** — every `<domain>_<verb>_<noun>` tool name, `/<ref>/…` bind path and chart key (`xKey`/`yKey`/`nameKey`/`valueKey`) spelled in `agent/roles/prompt.py`, a tool description or an enabled component's description (the database row an operator edits) is a declared tool, a key `_state_value`/`Page` leaves, and a field of a declared tool's item model (bases resolved) — measured by planting a misspelt tool, a `/data/rows` path and a `"count"` chart key, all three caught; **llm registration** — every unpushed revision that seeds `llm` declares `CODE`/`PROVIDER`/`MODEL`, writes the row `"active": False` with no `api_token` key, is named `<rev>_seed_<code>_llm.py`, and carries a code the app's own `code_follows_model` accepts for its model (planted cases self-tested); an unreadable component table is dormancy with its reason; the agent half is dormant, with its reason, until `app/agent/` exists|
+|`check-backend-agent-contract.ts`|`backend/app/agent/`, `tests/agent/test_contract.py`, `frontend/src/locales/`|Every `refused(` names a constant `harness/answer.py` declares as a row of `REFUSALS` (never a literal); every registered code has `errors.<code>` in each locale; no hand-written `*_SCHEMA` has a `{}` property or an object with no `properties`; no tool takes a `screen` text; `tests/agent/test_contract.py` exists (it holds the generated schemas and every offered tool)|
 |`check-backend-relations.ts`|The models under `models/food/` and every query layer|No model declares a `ForeignKey` (one feed's pass must not fail on another's gaps — measured: a quarter of the rows dangled on I2600→I2590); **a ledger is no edge's endpoint** — no `food_ledger_*` model declares a `relationship()` (measured: fourteen were declared and none was read outside the tests) and none is the target of one, because what a ledger holds reaches a derived table as a column its feed's pass fills, where the gap can be counted; every relationship is `viewonly=True` with a `primaryjoin=` that marks a `foreign(...)` side (without a constraint the mapper cannot tell the direction); a `Mapped[list[...]]` edge says `uselist=True` (measured: `foreign()` on the local side reads as many-to-one and hands back one object); no query layer joins a `Food…` model by its class — the edge is spelled once, on the derived model, and a query joins along the attribute; every relationship carries a dated count (`YYYY-MM-DD` and a number) in the comment block above it - an edge without a constraint is a claim, and the claim is the measurement|
 |`check-backend-exceptions.ts`|Core exception policy across `backend/app/`|`ast-grep/rules/exceptions/` (no builtin raise outside a Pydantic validator, no `HTTPException` raised **or constructed**, no `raise stored_instance`); every raised class defined in `app/core/exceptions.py`; class ↔ `@app.exception_handler` both ways with a parent-handler allowance for subclasses; one handler per class; uniform body (`detail`, `code`, `request_id`) with an explicit `status_code`; every code a snake_case identifier (it is the locale key `errors.<code>`, not prose); **a class carrying only `detail` is not raised for two different reasons** — the difference would live solely in the string no screen may render, so the causes reach the user as one sentence (measured: `ConflictError` had 8 raise sites all answering `conflict`, and a form had guessed `conflict: 'name'` for failures about no field at all; exempt by construction — no `detail`, an existing `code` parameter, structured fields beyond `detail`, or a single raise site); `*Error` naming; third-party mappings (`StaleDataError`) declared in the allowlist|
 |`check-backend-api-http.ts`|`api/*.http` structure, runnable sequencing, endpoint + external API coverage|File ↔ router both ways and location (`api/`, not `backend/api/`); structure (`### <Name> API` title, `### 전제:`, `@base`, named login block before the first token use, sections numbered 1..n with the status declared after a dash); Bearer on non-public requests (a `— 401` block omits it on purpose); one request block per `@router.<method>`; no literal UUID in a request line; CRUD sequencing (create → list → get → update → [409] → delete → [404]) with the id chained from the named create block and a dynamic create body when the model declares uniqueness; **state neutrality** — balanced `— 201` creates vs `— 200` deletes per collection, the actor contract — `auth.http` alone creates/deletes the account it logs in as, every domain file logs in as the seeded actor (`@actorUsername`/`@actorPassword`, `make db-init` named in `### 전제:`; the row comes from `57_seed_api_actor_user.py`), and seeded rows never deleted; a success-path (`— 200`) execute block per seeded integration operation; **runtime proof** — `lib/backend-api-flow.ts` and the `check-api-flow` target must exist and be wired to each other|
@@ -948,6 +956,8 @@ Post hooks surface drift **immediately** after an edit; `make verify` (or indivi
 - `make check-backend-model-files` → `node .omp/hooks/post/check-backend-model-files.ts`
 - `make check-backend-repository-files` → `node .omp/hooks/post/check-backend-repository-files.ts`
 - `make check-backend-service-injection` → `node .omp/hooks/post/check-backend-service-injection.ts`
+- `make check-backend-agent` → `node .omp/hooks/post/check-backend-agent.ts`
+- `make check-backend-agent-contract` → `node .omp/hooks/post/check-backend-agent-contract.ts`
 - `make check-backend-relations` → `node .omp/hooks/post/check-backend-relations.ts`
 - `make check-backend-batch` → `node .omp/hooks/post/check-backend-batch.ts`
 - `make check-backend-ledger` → `node .omp/hooks/post/check-backend-ledger.ts`

@@ -1,13 +1,13 @@
 ---
 description: Backend service-boundary tokens — transactions, raw streaming, and bare tasks outside the service layer, injected while the edit is being written
-condition: "async with [\\w.]*session\\.begin\\(|return StreamingResponse\\(|asyncio\\.create_task\\(|\\bhttpx2\\b"
+condition: "async with [\\w.]*session\\.begin\\(|media_type\\W{1,6}text/event-stream|asyncio\\.create_task\\(|\\bhttpx2\\b"
 scope: "tool:edit(backend/app/routers/*.py), tool:write(backend/app/routers/*.py), tool:edit(backend/app/repositories/*.py), tool:write(backend/app/repositories/*.py), tool:edit(backend/app/batch/*.py), tool:write(backend/app/batch/*.py)"
 interruptMode: always
 alwaysApply: false
 ---
 
 <!-- fires-on backend/app/routers/*.py: async with self.session.begin(): -->
-<!-- fires-on backend/app/repositories/*.py: return StreamingResponse(stream()) -->
+<!-- fires-on backend/app/repositories/*.py: return StreamingResponse(stream(), media_type="text/event-stream") -->
 <!-- fires-on backend/app/batch/*.py: asyncio.create_task(run_job()) -->
 
 # Backend Service Boundary Tokens
@@ -27,11 +27,14 @@ transaction either nests one inside the service's own or commits work the
 service did not decide to commit. Move the call into the service method.
 Details: `rule://backend-transaction`.
 
-## StreamingResponse()
+## StreamingResponse() serving text/event-stream
 
 SSE endpoints return `EventSourceResponse` yielding `ServerSentEvent`, never a
-raw `StreamingResponse`: the raw form drops the `text/event-stream` framing
-(`event`, `id`, `retry`) that clients reconnect with. Details: `rule://backend-sse`.
+raw `StreamingResponse` with `media_type="text/event-stream"`: the raw form
+drops the SSE framing (`event`, `id`, `retry`) that clients reconnect with.
+Details: `rule://backend-sse`. The trigger is the SSE media type, not the
+class: a file streamed as a download - a table's whole result as an `.xlsx`
+workbook - is no event stream, and `StreamingResponse` is its transport.
 
 ## asyncio.create_task()
 

@@ -38,6 +38,8 @@ style: |
     font-size: 0.85em;
   }
 ---
+<!-- sync: backend-agent-contract.md=fdacc2a8b44a2967 -->
+<!-- sync: backend-agent.md=e76c901ceae40249 -->
 <!-- sync: backend-api-http.md=4f875edfe82e8016 -->
 <!-- sync: backend-api-keys.md=240f10d0c15e7197 -->
 <!-- sync: backend-app-forbidden-tokens.md=8b80f9d9fabee937 -->
@@ -49,7 +51,7 @@ style: |
 <!-- sync: backend-code-conventions.md=0bf48fdb99b9c4f1 -->
 <!-- sync: backend-contract.md=c69f238167228219 -->
 <!-- sync: backend-core-config.md=2df96e9e761e6fea -->
-<!-- sync: backend-domain.md=dbe6792be6b862e9 -->
+<!-- sync: backend-domain.md=f2bfb6ec2e7b5655 -->
 <!-- sync: backend-exceptions.md=f553445ca7629751 -->
 <!-- sync: backend-file-upload.md=417dc0174bf98a36 -->
 <!-- sync: backend-identity-tokens.md=e3d64c5cb15a48f5 -->
@@ -66,9 +68,9 @@ style: |
 <!-- sync: backend-redis-cache.md=86ce5ccbbe5436f0 -->
 <!-- sync: backend-relations.md=5222b6cba034cb29 -->
 <!-- sync: backend-repository-files.md=28870f5cf797f563 -->
-<!-- sync: backend-router-params.md=3bdb62c32da93dcc -->
+<!-- sync: backend-router-params.md=bedbfff47843b98e -->
 <!-- sync: backend-router-wiring-tokens.md=3cc0419cfed317b6 -->
-<!-- sync: backend-service-boundary-tokens.md=1a3a836df0cd5829 -->
+<!-- sync: backend-service-boundary-tokens.md=b2fba2160ead87a3 -->
 <!-- sync: backend-service-injection.md=84cf67e2155221a8 -->
 <!-- sync: backend-sse.md=69de863a0eaf5e50 -->
 <!-- sync: backend-table-design.md=d91692922aa21be9 -->
@@ -91,12 +93,12 @@ style: |
 <!-- sync: omp-ast-rules.md=0c012436afb7797a -->
 <!-- sync: omp-conventions.md=aeb17a00b82c1ee4 -->
 <!-- sync: omp-hook-crash-guard.md=a738e96b64572770 -->
-<!-- sync: omp-hooks.md=72040d73526b2b7c -->
+<!-- sync: omp-hooks.md=855c786af124082b -->
 <!-- sync: omp-naming-consistency.md=0517ece90d59ff30 -->
-<!-- sync: omp-skills.md=56f2c3fa305af5c7 -->
+<!-- sync: omp-skills.md=565606e45030ad9c -->
 <!-- sync: product-areas.md=e6eb731c0bf54c22 -->
 <!-- sync: root-git-workflow.md=f0426b4545558ce8 -->
-<!-- sync: root-makefile.md=386b55ab6bc35a2c -->
+<!-- sync: root-makefile.md=55780e89a151b248 -->
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
 <!-- sync: strict-additive-writes.ts=0e318ce25f5fb130 -->
 <!-- sync: strict-backend-app-structure.ts=78a545055f47d91c -->
@@ -107,11 +109,13 @@ style: |
 <!-- sync: strict-no-vcs-publish.ts=7de84b0e1ac4d6fa -->
 <!-- sync: strict-tooling.ts=f7d4539448fee996 -->
 <!-- sync: check-ast-rules.ts=02939fa97e028c08 -->
+<!-- sync: check-backend-agent-contract.ts=359ae4216bed3fc2 -->
+<!-- sync: check-backend-agent.ts=2b91a739d34eee7e -->
 <!-- sync: check-backend-api-http.ts=81e8838988ca3c17 -->
 <!-- sync: check-backend-api-keys.ts=354c757e938e3642 -->
-<!-- sync: check-backend-app-setup.ts=84c011c766a386e2 -->
+<!-- sync: check-backend-app-setup.ts=521ec2a82950bf47 -->
 <!-- sync: check-backend-audit-log.ts=556ba3b7e59fb9a4 -->
-<!-- sync: check-backend-auth.ts=33be64d56f12c2f8 -->
+<!-- sync: check-backend-auth.ts=36aa2f114b7893e5 -->
 <!-- sync: check-backend-background-tasks.ts=ce650499e3873dae -->
 <!-- sync: check-backend-batch.ts=12b6c0b152683cfc -->
 <!-- sync: check-backend-contract.ts=a0462a878c8e5007 -->
@@ -120,7 +124,7 @@ style: |
 <!-- sync: check-backend-exceptions.ts=3c31efcca50c31b1 -->
 <!-- sync: check-backend-file-upload.ts=b24433ded49eb052 -->
 <!-- sync: check-backend-integration-configuration.ts=4b408258d26c231e -->
-<!-- sync: check-backend-integration.ts=b8ca9d81a1e1830a -->
+<!-- sync: check-backend-integration.ts=ced6b4ddedab32af -->
 <!-- sync: check-backend-ledger.ts=5f087d56f6ac99b0 -->
 <!-- sync: check-backend-middleware.ts=cf8567c4fcca47f3 -->
 <!-- sync: check-backend-migrations.ts=08d80fb2be254758 -->
@@ -131,7 +135,7 @@ style: |
 <!-- sync: check-backend-redis-cache.ts=e6d84753c9616e41 -->
 <!-- sync: check-backend-relations.ts=5839cc44e1cd71cb -->
 <!-- sync: check-backend-repository-files.ts=1e0f1787cf35cc59 -->
-<!-- sync: check-backend-router-params.ts=5953f150de13780d -->
+<!-- sync: check-backend-router-params.ts=ce40814e456927a5 -->
 <!-- sync: check-backend-service-injection.ts=3ab6ab63323b8bf6 -->
 <!-- sync: check-backend-sse.ts=f3cc51a43e2638dd -->
 <!-- sync: check-backend-table-design.ts=17ab15c178be28e7 -->
@@ -144,7 +148,7 @@ style: |
 <!-- sync: check-frontend-api-layer.ts=4038458acebdf783 -->
 <!-- sync: check-frontend-code.ts=1bc3d307fdaef446 -->
 <!-- sync: check-frontend-components.ts=3785d33d702d0e62 -->
-<!-- sync: check-frontend-contract.ts=18773fbccf249d57 -->
+<!-- sync: check-frontend-contract.ts=8fd60554f0fd7234 -->
 <!-- sync: check-frontend-design.ts=7972bf12bf2a32d7 -->
 <!-- sync: check-frontend-domain.ts=8cc4e64303de315c -->
 <!-- sync: check-frontend-i18n.ts=8eb8db6d586b60e6 -->
@@ -160,9 +164,12 @@ style: |
 <!-- sync: check-tooling.ts=457b639e2a8b54c7 -->
 <!-- sync: check-verify.ts=b8bc201e3f6eb167 -->
 <!-- sync: lib/ast-rules.ts=7d8313da1927a4d5 -->
+<!-- sync: lib/backend-agent-contract.ts=b335037b0b39748e -->
+<!-- sync: lib/backend-agent-trace.ts=79823bf6a7eeb24c -->
+<!-- sync: lib/backend-agent.ts=c9324efdbb4bd25e -->
 <!-- sync: lib/backend-api-flow.ts=aa41b8587468cefa -->
 <!-- sync: lib/backend-api-http.ts=8cf02b39ecf78f34 -->
-<!-- sync: lib/backend-auth.ts=6a1ea97072e8c938 -->
+<!-- sync: lib/backend-auth.ts=37171f1e127f8dfb -->
 <!-- sync: lib/backend-closed-vocab.ts=d51f7d4da416232b -->
 <!-- sync: lib/backend-derivations.ts=60d21f928ddf965f -->
 <!-- sync: lib/backend-domain-layers.ts=c966d9426fed0a28 -->
@@ -170,9 +177,9 @@ style: |
 <!-- sync: lib/backend-exceptions.ts=4979de50880f3ab5 -->
 <!-- sync: lib/backend-external-api-probe.ts=455eec117779f7ea -->
 <!-- sync: lib/backend-integration-configuration.ts=e8948445b96bded8 -->
-<!-- sync: lib/backend-layout.ts=5add5efa5062a197 -->
+<!-- sync: lib/backend-layout.ts=d573613d056e5a22 -->
 <!-- sync: lib/backend-ledger-feeds.ts=52039b0754419b1b -->
-<!-- sync: lib/backend-migration-policy.ts=1815465857ab0774 -->
+<!-- sync: lib/backend-migration-policy.ts=1e918827d44a0077 -->
 <!-- sync: lib/backend-model-files.ts=850424f4ca8939b5 -->
 <!-- sync: lib/backend-naming.ts=543dcd6120a18fa1 -->
 <!-- sync: lib/backend-orm-sync.ts=948d6662c56f09bc -->
@@ -229,7 +236,7 @@ style: |
 <!-- sync: ast-grep/rules/ownership-router/=cf764d3af48ee904 -->
 <!-- sync: ast-grep/rules/router/=8090e6b2d97520f9 -->
 <!-- sync: ast-grep/rules/service/=45cc71c05ceb3001 -->
-<!-- sync: ast-grep/rules/sse/=22cb7d807c4ea3fb -->
+<!-- sync: ast-grep/rules/sse/=4783690ba4800aa2 -->
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
 <!-- sync: extensions/continuity/=c1ac5eec61b63f02 -->

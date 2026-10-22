@@ -34,19 +34,24 @@ backend/app/
 ├── repositories/        # async CRUD repositories (session-scoped)
 ├── services/            # thin service layer (business logic adapter)
 ├── routers/             # FastAPI APIRouter endpoints (RESTful CRUD)
-└── batch/               # scheduled background jobs (APScheduler)
+├── batch/               # scheduled background jobs (APScheduler)
+├── engine/              # the query engine the agent API reads through
+│                        #   (query entities, edges, the field glossary)
+└── agent/               # the chat and report agents (rule://backend-agent)
 ```
 
 | Folder | Contains | Composition rule |
 |---|---|---|
-| `core/` | `settings.py`, `database.py`, `exceptions.py`, `security.py`, `logging.py`, `cache.py`, `integration.py`, `scheduler.py`, `ledger.py` | Process infrastructure and mechanism - nothing here knows a portal or a domain. A provider's wire dialect is a set of Pydantic *types* in `schemas/<provider>.py` (`schemas/mfds.py`), named after the source. No routers, no repositories. One module per concern. |
-| `dependencies/` | `core.py`, `auth.py`, `query.py`, `services.py`, `integrations.py` | DI wiring only — `Annotated[T, Depends(factory)]` aliases and their factories. No business logic. |
+| `core/` | `settings.py`, `database.py`, `exceptions.py`, `security.py`, `logging.py`, `cache.py`, `integration.py`, `scheduler.py`, `ledger.py`, `sorting.py`, `llm.py`, `tracing.py`, `widths.py` | Process infrastructure and mechanism - nothing here knows a portal or a domain. A provider's wire dialect is a set of Pydantic *types* in `schemas/<provider>.py` (`schemas/mfds.py`), named after the source. No routers, no repositories. One module per concern. |
+| `dependencies/` | `core.py`, `auth.py`, `query.py`, `services.py`, `integrations.py`, `entity.py` | DI wiring only — `Annotated[T, Depends(factory)]` aliases and their factories. No business logic. |
 | `models/` | `base.py` + one file per table | `base.py` holds `Base` + `AuditMixin`; a table per file, named after the table, in `models/<domain>/` once a domain owns several (`backend-model-files.md`). |
 | `schemas/` | one file per domain, or `schemas/<domain>/`; one file per external provider whose wire several schemas read (`mfds.py`) | Pydantic classes only — `Request`/`Response`/`Internal` suffixes, `to_read()`/`to_read_list()` helpers; a provider file is `Annotated` types and a base model, its parsers module-private. |
 | `repositories/` | one file per table | Async CRUD — `get`/`list`/`create`/`update`/`delete` + `__init__`; `repositories/<domain>/` once a domain owns several (`backend-repository-files.md`). |
 | `services/` | one file per domain, or `services/<domain>/` | Thin adapter — `session.begin()` transactions, `NotFoundError`, domain-prefixed collaborators. |
 | `routers/` | one file per domain | REST endpoints only — no business logic, no inline `Depends()`. |
 | `batch/` | one file per job | Scheduled jobs — engine/session via services, never raw session usage. |
+| `engine/` | `query.py`, `relations.py`, `glossary.py` | The query engine - a derived table declared as a query entity, compiled over its repository's bindings; the edges read off the models; what each field name means. Knows no domain: a domain declares its entities in `schemas/<domain>/` and binds them in `repositories/<domain>/`. |
+| `agent/` | `harness/`, `reads/`, `roles/`, `screen/`, `memory/`, `tools/`, `domains/`, plus `domain.py`, `registry.py` | The chat and report agents (rule://backend-agent). Imported only by routers, dependencies and `main.py`. |
 
 **Composition rules:**
 - **One file per domain per layer while the domain is one file; a folder named
@@ -77,7 +82,7 @@ backend/app/
 before any check runs. Recognized locations only:
 
 - `backend/app/<allowedDir>/...` — models, schemas, repositories, services,
-  routers, dependencies, core, batch, tests
+  routers, dependencies, core, batch, engine, agent, tests
 - `backend/app/main.py` and `backend/app/__init__.py` — the only files at the
   app root
 - `backend/tests/`, `backend/alembic/`, `backend/scripts/` — standard backend dirs

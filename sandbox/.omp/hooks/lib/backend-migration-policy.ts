@@ -1007,6 +1007,15 @@ function checkRenameCarriesItsPrimaryKey(filename: string, content: string): str
  */
 const RAW_EXECUTE_PATTERN = /op\.execute\(\s*(?:f?["']|(?:sa\.)?text\()/;
 
+/**
+ * A revision that creates a schema a library owns the tables of - the agent's
+ * checkpointer threads (`agent_checkpoint`): the library's `setup()` creates
+ * and migrates its own tables, and a schema autogenerate does not read is what
+ * keeps them from being proposed for a drop. Such a revision names a schema,
+ * through SQLAlchemy's own construct, and no table.
+ */
+const SCHEMA_MIGRATION = /op\.execute\(\s*sa\.schema\.CreateSchema\(/;
+
 /** The metadata block alembic generates, in the order it generates it. */
 const METADATA_FIELDS = ["revision", "down_revision", "branch_labels", "depends_on"];
 
@@ -1293,6 +1302,9 @@ export function checkMigrationPolicy(): string[] {
     // at 57 characters against a 50-wide column). Such a revision names the
     // mixin and reads its tables off the database, so it names no table here.
     if (MIXIN_MIGRATION.test(content)) continue;
+
+    // A library's schema is a unit of its own, as a mixin is: it names no table.
+    if (tables.size === 0 && SCHEMA_MIGRATION.test(content)) continue;
 
     // Schema and data migrations both target exactly one table. `table(...)`
     // declarations make a bulk seed's target explicit to this checker.

@@ -80,6 +80,7 @@ function checkBackendAuthSync(): string[] {
         join(base, "services"),
         join(base, "repositories"),
         join(base, "core"),
+        join(base, "engine"),
         join(base, "dependencies"),
         join(base, "models"),
         join(base, "schemas"),

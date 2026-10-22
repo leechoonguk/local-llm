@@ -1,11 +1,19 @@
 id: infra-sse-streaming-response
 language: python
-# A raw streaming response leaves the SSE framing to the caller: no event
-# delimiters, no reconnect id, no keep-alive. `EventSourceResponse` is the
-# protocol; `StreamingResponse` is only the transport.
+# A raw streaming response that serves `text/event-stream` leaves the SSE
+# framing to the caller: no event delimiters, no reconnect id, no keep-alive.
+# `EventSourceResponse` is the protocol; `StreamingResponse` is only the
+# transport. The claim is SSE, so the match is a StreamingResponse carrying the
+# event-stream media type (`has` with `stopBy: end` reads every argument): a
+# file streamed as `text/csv` - a table's whole result, too large to hold in
+# memory - is a download, not an event stream.
 rule:
   kind: call
   pattern: StreamingResponse($$$ARGS)
+  has:
+    kind: string
+    regex: "event-stream"
+    stopBy: end
 owns:
   - "StreamingResponse"
 message: "SSE must use EventSourceResponse (fastapi.sse) — not raw StreamingResponse"

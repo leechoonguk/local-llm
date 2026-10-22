@@ -133,8 +133,13 @@ function checkBackendAppSetupSync(): string[] {
     issues.push("main.py: OpenAPI metadata missing — FastAPI(title=..., version=...)");
   }
 
-  // API versioning
-  if (!/\/api\/v1/.test(main)) {
+  // API versioning: the prefix is in main.py, or declared once in core/settings.py
+  // (`API_V1_PREFIX`) and imported by it - the agent's in-process client reads
+  // the same constant, so the prefix is spelled nowhere twice.
+  const settingsPath = join(appDir, "core", "settings.py");
+  const settings = existsSync(settingsPath) ? readFileSync(settingsPath, "utf-8") : "";
+  const declared = /API_V1_PREFIX\s*=\s*"\/api\/v1"/.test(settings) && /\bAPI_V1_PREFIX\b/.test(main);
+  if (!/\/api\/v1/.test(main) && !declared) {
     issues.push("API versioning missing — mount routers under /api/v1 (health stays at /health)");
   }
 

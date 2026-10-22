@@ -201,6 +201,11 @@ function checkBackendIntegrationSync(): string[] {
 function checkTransportContainment(): string[] {
   const allowed = new Set([
     join("core", "integration.py"), // the client itself
+    // Reads spans back from our own Phoenix. Not an external provider: it is
+    // infrastructure this stack runs, over plain http on the compose network,
+    // which a DB-managed provider (HTTPS origins only) cannot describe.
+    // rule://backend-agent owns its contract.
+    join("core", "tracing.py"),
     join("main.py"), // lifespan owns the shared client
     join("dependencies", "integrations.py"), // injects the shared client
   ]);

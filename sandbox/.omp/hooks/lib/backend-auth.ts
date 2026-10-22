@@ -92,11 +92,24 @@ function checkServiceDomainExceptions(base: string): string[] {
   const servicesDir = join(base, "services");
   if (!existsSync(exceptionsPath) || !existsSync(servicesDir)) return issues;
 
-  // Domain exception classes: `class <Name>Error(Exception):` at module level.
+  // Domain exception classes: `class <Name>Error(Exception):` at module level,
+  // and every subclass of one - `LlmUnavailableError(ServiceUnavailableError)` is
+  // answered by its parent's handler (`check-backend-exceptions` proves that
+  // allowance), so reading only direct `Exception` subclasses refused it.
   const exceptionsContent = readFileSync(exceptionsPath, "utf-8");
+  const declared = [...exceptionsContent.matchAll(/^class\s+(\w+Error)\((\w+)\):/gm)];
   const domainExceptions = new Set(
-    [...exceptionsContent.matchAll(/^class\s+(\w+Error)\(Exception\):/gm)].map((m) => m[1]),
+    declared.filter((m) => m[2] === "Exception").map((m) => m[1]),
   );
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const [, name, parent] of declared) {
+      if (!domainExceptions.has(name) && domainExceptions.has(parent)) {
+        domainExceptions.add(name);
+        grew = true;
+      }
+    }
+  }
 
   // Folder domains keep their services one level down; a flat scan saw three of
   // ten. Measured: `raise MadeUpError(...)` passed in `services/batch/run.py`.
