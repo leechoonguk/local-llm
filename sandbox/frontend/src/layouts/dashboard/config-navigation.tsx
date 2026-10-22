@@ -28,29 +28,52 @@ export interface NavItem {
   path: string
   /** Key into `NAV_ICONS` — a local SVG drawn through `SvgColor`. */
   icon: NavIcon
+  /**
+   * The child collection an **operations** domain's executions are logged into
+   * (`GET /{id}/<collection>`) — the one word per domain the area pattern cannot
+   * derive (rule://product-areas). The query hook that reads it follows from it:
+   * `use<Domain><Row>List` (`runs` → `useBatchRunList`). Absent outside the
+   * operations area.
+   */
+  executionLog?: 'runs' | 'calls' | 'uses'
 }
+
+/**
+ * The screen pattern an area's domains carry (rule://product-areas): `record` —
+ * the row is the record; `operations` — the row is configuration and the work
+ * happens elsewhere; `derived` — rebuilt from the ledgers, nothing is written.
+ */
+export type AreaPattern = 'record' | 'operations' | 'derived'
 
 export interface NavGroup {
   /**
    * Key inside the `nav` namespace, rendered as the group's subheader — and the
-   * **area** the group's screens answer to (rule://product-areas): the pattern
-   * every domain under it must carry is mapped from this key.
+   * **area** the group's screens answer to (rule://product-areas).
    *
    * `null` for the ungrouped head, which is the dashboard: an overview of every
    * area is in none of them, and a subheader over a single item is a label for a
    * group that does not exist.
    */
   subheaderKey: NavKey | null
+  /**
+   * The pattern every domain under this group must carry — declared here, beside
+   * the membership it governs, so a new group cannot exist without one.
+   * `check-product-areas` reads it; a named group with no pattern fails. `null`
+   * only for the ungrouped head.
+   */
+  pattern: AreaPattern | null
   items: NavItem[]
 }
 
 export const NAV_GROUPS: NavGroup[] = [
   {
     subheaderKey: null,
+    pattern: null,
     items: [{ titleKey: 'dashboard', path: PATHS.dashboard, icon: 'dashboard' }],
   },
   {
     subheaderKey: 'group.user',
+    pattern: 'record',
     items: [{ titleKey: 'user', path: PATHS.user, icon: 'user' }],
   },
   {
@@ -61,9 +84,10 @@ export const NAV_GROUPS: NavGroup[] = [
      * calls are logged the way a schedule's runs are (rule://product-areas).
      */
     subheaderKey: 'group.batch',
+    pattern: 'operations',
     items: [
-      { titleKey: 'batch', path: PATHS.batch, icon: 'batch' },
-      { titleKey: 'integration', path: PATHS.integration, icon: 'integration' },
+      { titleKey: 'batch', path: PATHS.batch, icon: 'batch', executionLog: 'runs' },
+      { titleKey: 'integration', path: PATHS.integration, icon: 'integration', executionLog: 'calls' },
     ],
   },
   {
@@ -77,14 +101,16 @@ export const NAV_GROUPS: NavGroup[] = [
      * row is configuration, the preview draws it now, and its uses are the log.
      */
     subheaderKey: 'group.agent',
+    pattern: 'operations',
     items: [
-      { titleKey: 'llm', path: PATHS.llm, icon: 'llm' },
-      { titleKey: 'component', path: PATHS.component, icon: 'component' },
-      { titleKey: 'agent', path: PATHS.agent, icon: 'agent' },
+      { titleKey: 'llm', path: PATHS.llm, icon: 'llm', executionLog: 'calls' },
+      { titleKey: 'component', path: PATHS.component, icon: 'component', executionLog: 'uses' },
+      { titleKey: 'agent', path: PATHS.agent, icon: 'agent', executionLog: 'calls' },
     ],
   },
   {
     subheaderKey: 'group.library',
+    pattern: 'derived',
     items: [
       { titleKey: 'library_chat', path: PATHS.library.chat, icon: 'library_chat' },
       { titleKey: 'library_title', path: PATHS.library.title, icon: 'library_title' },

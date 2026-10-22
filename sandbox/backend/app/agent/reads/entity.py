@@ -183,7 +183,7 @@ class EntityCatalog:
         names = set(self.declared)
         self.tools: dict[str, dict[str, Tool]] = {}
         # Each entity's declared edges by name (`EDGES`), and the tool each is walked by:
-        # `edges["item_report"]["ingredients"]`. A route one segment past an id
+        # `edges["<entity>"]["<edge>"]`. A route one segment past an id
         # that is no declared edge (`/declarations`) stays a tool of its own.
         self.declared_edges: dict[str, dict[str, tuple[Edge, Entity]]] = {}
         for source, edge, target in DOMAIN.edges:
@@ -260,7 +260,7 @@ class EntityCatalog:
         """Each database name a reader is never shown, with the words to write instead.
 
         The glossary's every compound name (`business_name` → 업소명), each
-        compound entity name (`item_report` → 제품) and each code the screens
+        compound entity name (`library_title` → 서명) and each code the screens
         word (`ACTIVE` → 영업중) - what a screen's prose is held to. A one-word
         entity name (`label`) is an ordinary word too often to refuse.
         """
@@ -287,14 +287,14 @@ class EntityCatalog:
         """The prompt's line per entity: what its rows are, and the names it filters by.
 
         The names without their meanings: measured on gemini-3.1-flash-lite, an
-        index of purposes alone was read as "no name filter" - asked for pork
-        products high in protein, the model filtered 영양성분 by protein only,
+        index of purposes alone was read as "no name filter" - asked for one name
+        with a high measurement, the model filtered by the measurement only,
         described the entity after the fact and still left the name column out.
-        The groups too: a ranking by `business_name` of 생산실적 was refused
-        twice before the model found `license_no`, and the turn ran out of calls.
-        A column another entity's rows fill (생산실적's `ingredient_material_name`
-        is the 원재료 등록부's name) says so: measured, asked for the top 원재료
-        user's production, the model ranked the users and the producers apart
+        The groups too: a ranking by a name column was refused
+        twice before the model found the code column, and the turn ran out of calls.
+        A column another entity's rows fill (a ledger's name column that is a
+        registry's name) says so: measured, asked for the top registry entry's
+        users, the model ranked the users and the entries apart
         and could not join them - the one narrowing that joins them was a name
         among forty. A closed vocabulary the screens word (`status`, a
         record's kind and verdict) is listed with its words: measured on the
@@ -371,8 +371,8 @@ class EntityCatalog:
         exact value (`=`) one more value of its select, a day bound (`>=`,
         `<=`) the column's `_from` or `_to`. A condition naming no column, or
         with an operator its role does not take, is a problem named back -
-        never guessed into another match: `식품유형~과자` read as an exact
-        `과자` would quietly answer a different question. So is a second
+        never guessed into another match: `분류~문학` read as an exact
+        `문학` would quietly answer a different question. So is a second
         condition on a parameter that takes one value: measured on oMLX
         Qwen3.6-35B, `raw_material_code=…000` and `=…001` reached the tool as
         the last alone, and the answer counted one code's rows as both's.

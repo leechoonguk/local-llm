@@ -80,9 +80,9 @@ TURN_CONTEXT_HEADING = "# 이번 턴의 맥락 (읽는 사람이 쓴 말이 아�
 #: What a turn says of the question before it when that run never ended. The
 #: question stays in the thread as it was asked - a thread is only appended to
 #: - and this says it went unanswered and is still what a follow-up is read
-#: against. Measured (oMLX Qwen3.6-35B): after a stopped "업종별 영업 중인 업소
-#: 수를 알려줘", "그럼 식품제조가공업만 몇 곳이야?" was answered with every status
-#: (92,322) instead of the 영업 중 30,578 in 1 of 2 runs with the stopped
+#: against. Measured (oMLX Qwen3.6-35B): after a stopped "분류별 운영 중인 곳
+#: 수를 알려줘", "그럼 그 분류만 몇 곳이야?" was answered with every status
+#: (92,322) instead of the active 30,578 in 1 of 2 runs with the stopped
 #: question's note alone, and in 1 of 5 with that note telling it to keep the
 #: question's conditions - the note far back in the thread, the new question
 #: last. This note sits right before the new question.
@@ -142,10 +142,10 @@ def _earlier(
 ) -> list[str]:
     """The conversation's earlier calls, each as the model would make it, and its subject.
 
-    Measured on conversation fc972aed: asked "거기서 제일 많이 생산하는거" after a
-    list narrowed by 업체 and 식품유형, the model ranked the 업체's every product -
-    the 식품유형 was dropped - and the next answer called that ranking
-    "효소처리스테비아 제품". Re-writing the conditions was the model's to get
+    Measured on conversation fc972aed: asked "거기서 제일 많은 거" after a
+    list narrowed by a record and a category, the model ranked the record's every
+    row - the category was dropped - and the next answer named that ranking
+    after the category it no longer held. Re-writing the conditions was the model's to get
     right; now it says only whether a question continues the subject
     (`query_entity`'s `continues`) and the server carries the conditions
     (`Toolkit._query`). Each call is listed with the conditions it set, in ref
@@ -294,7 +294,7 @@ def _today(today: date) -> str:
     business whose six failures were all in 2026 was reported as having none.
 
     A day after today is the source's typo, not the newest row: measured on
-    the 품목제조보고 table, seven reports dated 2103 led every "newest" table
+    a ledger table, seven records dated 2103 led every "newest" table
     over 1.85M rows, an answer called them the latest, and the follow-ups
     retyped them by hand, each differently.
     """

@@ -185,8 +185,8 @@ class AgentRunner:
         whole of what the planner is given: a hand-off stands on its own, as
         deepagents' own `task` does, and the chat's thread is not the report's.
         Measured: "모든 제품으로 보고서 만들어줘", asked after a report on one
-        원재료's users, was rewritten as "모든 식품 제품 목록" and the report
-        counted every product in the country (1,856,644). The subject is the
+        registry entry's users, was rewritten as "모든 제품 목록" and the report
+        counted every row in the ledger (1,856,644). The subject is the
         chat's `query_entity`-shaped statement of what the report is about -
         checked as a query before the run was filed - so the question alone
         no longer carries it; `request_report` asks for a question that names

@@ -5,7 +5,7 @@
  * own edge: **vertical** (280px, glyph beside label) and **mini** (88px, glyph
  * above a smaller label). Mini is not a hidden nav — folding a menu away costs
  * more than it saves — it is the same list at a width a wide table can use: the
- * 품목 보고 grid gets 193px back, measured at 1440.
+ * widest ledger grid gets 193px back, measured at 1440.
  *
  * The design is specific and every part of it carries meaning: a 280px column
  * with a dashed right border, `overline`-styled subheaders, 48px items with an
@@ -152,7 +152,7 @@ export default function NavVertical({ open, onClose }: { open: boolean; onClose:
             {group.items.map((item) => (
               // The item and whatever it owns below it are one row of the
               // list, so a sub-list cannot drift to the end of the group -
-              // measured: the chat rows rendered under 원재료, three items
+              // measured: the chat rows rendered under another domain, three items
               // away from the item they belong to.
               <Box key={item.path}>
                 <StyledItem

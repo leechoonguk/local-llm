@@ -1201,7 +1201,7 @@ class IntegrationClient:
         - `a@href` - that match's attribute, because a list screen keeps a record's
           identity in its link and nowhere a reader can see;
         - `td:nth-child(2)[]` - every match, newline-joined, because a screen
-          repeats a value down a column (원재료 한글명, one `td` per ingredient) and
+          repeats a value down a column (an author list, one `td` per author) and
           the ledger keeps a published list as the wire prints it. The split into
           rows is a derived table's job (rule://backend-ledger).
         """
@@ -1220,8 +1220,8 @@ class IntegrationClient:
     def _section(node: HTMLParser | Node, heading: str) -> Node | None:
         """The block a heading introduces: the first following sibling holding a table.
 
-        A detail screen states several repeating groups (원재료 정보, 세부품목(유형)
-        정보, 회수판매중지 정보) in tables that share one class and sit in anonymous
+        A detail screen states several repeating groups (저자 정보, 세부분류
+        정보, 이력 정보) in tables that share one class and sit in anonymous
         divs, so a positional selector picks a different group per record kind -
         measured 2026-09-13, the set of tables differs between two record kinds.
         What is stable is the `h3` above each group, and that is the only anchor the

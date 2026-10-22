@@ -113,10 +113,10 @@ class LedgerStage:
 
     A key the pass sends twice is staged once. Which reading stands is the
     stage's `newest` column when it has one — the reading with the greater
-    value, because a feed may hand over every revision of a record (C006
-    sends one 품목제조번호 under several `CHNG_DT`, the oldest an empty shell
-    the newest replaced; measured 2026-09-08: 1,627 repeats in 569,537
-    records, 419 with a different 원재료 list) and the ledger wants the
+    value, because a feed may hand over every revision of a record (one feed
+    sent the same record number under several change dates, the oldest an
+    empty shell the newest replaced; measured 2026-09-08: 1,627 repeats in
+    569,537 records, 419 with a different list column) and the ledger wants the
     current one — and the first reading otherwise, since a provider that
     only re-sends across windows hands over the same record both times.
 

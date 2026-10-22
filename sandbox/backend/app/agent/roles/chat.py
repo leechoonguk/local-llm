@@ -568,8 +568,8 @@ def _framed(
 def _unanswered_screen(turn: Screen, toolkit: Toolkit) -> list[Patch] | None:
     """What a turn that read rows and ended with no answer shows: its newest results, as read.
 
-    Measured on oMLX Qwen3.6-35B: "경기도에서 영업 중인 식품제조가공업 업소 몇 곳이야?"
-    read 7,950 businesses, then spent its closing calls on a read nothing ran
+    Measured on oMLX Qwen3.6-35B: "경기도에서 운영 중인 곳 몇 곳이야?"
+    read 7,950 records, then spent its closing calls on a read nothing ran
     and ended `agent_answer_missing` - the reader got a failure over rows the
     turn held. Each of the last `UNANSWERED_RESULTS` results is a line of its
     conditions and its table (which says its whole), so a reader sees which

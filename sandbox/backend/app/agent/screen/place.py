@@ -35,7 +35,7 @@ PAGE_BINDING = re.compile(r"^/(?P<ref>[A-Za-z0-9_]+)/data/items$")
 WHOLE_PROPS = ("total", "query")
 
 # A Latin word of the prose. One that is a field's or an entity's own name
-# (`business_name`, `item_report`) or a code the screens word (`ACTIVE`,
+# (`library_name`, `library_title`) or a code the screens word (`ACTIVE`,
 # `inspection_failure`) is refused with its words (`_named`).
 LATIN_WORD = re.compile(r"(?<![A-Za-z0-9_])[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)*(?![A-Za-z0-9_])")
 # A condition written the way a call writes it: `status=ACTIVE`, `report_year>=2020`.
@@ -170,7 +170,7 @@ class Screen:
 
     And a prop its row marks `readOnly` - a Table's rows, a chart's data, a
     Metric's number - is a tool result's alone: written out by hand, it is
-    refused (`_written`). Measured: a table of three 식품유형 with
+    refused (`_written`). Measured: a table of three categories with
     descriptions no tool answered, and a report's Metrics typed as numbers
     the model had copied - one of them from the wrong ref.
     """
@@ -415,8 +415,8 @@ def _element_read(element: dict[str, Any], problems: list[str]) -> tuple[str, di
 def _named(bodies: Mapping[str, dict[str, Any]], names: Mapping[str, str]) -> list[str]:
     """Every prose prop that spells a field or entity's own name where its words belong.
 
-    Measured on the reports: "품목제조보고(item_report) 엔티티를 기준으로",
-    "업체명(-business_name)별로", "'packaging_material'별 분포" - a reader is
+    Measured on the reports: "서명(library_title) 엔티티를 기준으로",
+    "도서관명(-library_name)별로", "'shelf_code'별 분포" - a reader is
     not told the database's names. A prop that names a field for the renderer
     (`key`, `xKey`, a binding) is no prose and is not read.
     """
@@ -454,7 +454,7 @@ def _prose(value: Any, key: str = "") -> list[str]:
 def _untitled_under_headings(bodies: Mapping[str, dict[str, Any]]) -> None:
     """A chart's title dropped where the heading right above it says the same.
 
-    Measured on the reports: "상위 10개 업체 제품 수" twice, one line under the
+    Measured on the reports: "상위 10개 도서관 소장 수" twice, one line under the
     other - the model headed the section and titled the chart with one phrase.
     """
     for body in bodies.values():
@@ -668,7 +668,7 @@ def _unread_claims(
     it holds; a year must be in some result's conditions or rows. Measured on
     the chat's question set: "영업 중인 곳은 총 2,979개" over a read with no
     status condition (1,273 are), "7,950곳" where the ranking held 7,951, and
-    "삼양식품의 라면 제품" over records read with no 라면. And a period a
+    "한 도서관의 소설 서명" over records read with no 소설. And a period a
     bound result was narrowed by (`report_year>=2020`) is said: a reader asked
     for the newest products and got 2020 onward unsaid.
     Nothing is checked on a screen that read nothing - a greeting, a refusal.

@@ -52,7 +52,7 @@ export default function Providers({ children }: { children: ReactNode }) {
           /**
            * One toast per sentence while it is on screen.
            *
-           * A record dialog fires five reads at once (the 품목제조보고 dialog does),
+           * A record dialog fires five reads at once (the widest ledger's detail dialog did),
            * so a backend that is down answered with five stacked copies of the
            * same sentence — three shown, two queued behind them, and the reader
            * had to dismiss a wall to reach the screen. Identical text is one

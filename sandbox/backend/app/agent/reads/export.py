@@ -46,8 +46,8 @@ from app.engine.query import EXPORT_WINDOW, UNQUERIED_COLUMNS, Query
 # ============================================================
 
 # What the file is: a workbook Excel opens as one, not a text file it guesses
-# at. Measured on the first CSV files: a 14-digit 품목번호 read as a number and
-# showed as `2.01403E+12`, and a barcode lost its leading zero.
+# at. Measured on the first CSV files: a 14-digit record number read as a number
+# and showed as `2.01403E+12`, and a 13-digit code lost its leading zero.
 XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 # The rows one sheet holds below its header - Excel's own limit. A result past
@@ -280,7 +280,7 @@ def exported(
     route of its own a window at a time through the agent API. The request is
     checked before the first byte: a tool that is no list, or arguments it
     refuses, is a 422 the reader sees - never a file that stops halfway.
-    Measured: a report asked for "every business" using a 원재료 showed twenty
+    Measured: a report asked for "every business" of one registry entry showed twenty
     of 355,046 rows and had no way to the rest.
 
     The file reads as the screen does: the entity's own columns (not the row's

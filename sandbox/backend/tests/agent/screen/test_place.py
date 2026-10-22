@@ -44,7 +44,7 @@ def _screen() -> Screen:
 
 
 def test_prose_that_spells_a_database_name_is_refused_with_its_words() -> None:
-    """Measured on the reports: "업체명(-business_name)별로", "(item_report) 엔티티를 기준으로".
+    """Measured on the reports: "도서관명(-library_name)별로", "(library_title) 엔티티를 기준으로".
 
     A prose prop naming a field or an entity is refused with the words to write
     instead; a prop that names a field for the renderer (`key`) is no prose.
@@ -52,10 +52,10 @@ def test_prose_that_spells_a_database_name_is_refused_with_its_words() -> None:
     text = Component(
         id=uuid4(), code="Text", kind="PRIMITIVE", description="문장", props_schema={}, slots=[]
     )
-    names = {"business_name": "업소명", "item_report": "제품"}
+    names = {"library_name": "도서관명", "library_title": "서명"}
     screen = Screen({"Text": text}, TracerProvider().get_tracer("t"))
-    said = {"text": "제품(item_report)을 업소명(business_name)별로 셌다"}
-    keyed = {"text": "업소명별로 셌다", "key": "business_name"}
+    said = {"text": "서명(library_title)을 도서관명(library_name)별로 셌다"}
+    keyed = {"text": "도서관명별로 셌다", "key": "library_name"}
 
     _pieces, refused = place_elements(
         screen, "t", [{"id": "t", "type": "Text", "props": said}], names
@@ -65,7 +65,7 @@ def test_prose_that_spells_a_database_name_is_refused_with_its_words() -> None:
     )
 
     assert refused == [
-        "t: 글에 데이터 이름을 그대로 썼다 (business_name → 업소명, item_report → 제품) "
+        "t: 글에 데이터 이름을 그대로 썼다 (library_name → 도서관명, library_title → 서명) "
         "- 읽는 사람의 말로 쓴다"
     ]
     assert taken == []

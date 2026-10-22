@@ -545,8 +545,8 @@ class ClosingCall(AgentMiddleware):
         """Whether the call about to be made is a closing call.
 
         A run whose last reads all came back empty or refused gets the closing
-        call's place for one read more: measured on "식품첨가물제조엄 영업중인 곳
-        몇개?", the last exploring call read `business_state~영업중` (0 rows),
+        call's place for one read more: measured on a "운영 중인 곳
+        몇개?" question, the last exploring call read `state~운영중` (0 rows),
         and the closing call wrote `status=ACTIVE` five times over as calls
         nothing ran - the answer said the 2,979 of every status instead. A
         role that answers in words (the collector) hands back what it found.
@@ -828,7 +828,7 @@ def _read_once(state: Mapping[str, Any], reply: ModelResponse, answer: str | Non
     """Whether a closing reply that calls reads alone has them run, once a run - marked so.
 
     Measured on oMLX Qwen3.6-35B: a closing call wanted the read that answers
-    the question (삼양식품's records, a 설탕 ranking for its chart) and sent it
+    the question (one record's rows, a ranking for its chart) and sent it
     again on every closing call, each refused, until the turn ended with no
     answer. Run once, the closing call after it answers over its result.
     """

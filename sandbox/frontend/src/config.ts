@@ -134,7 +134,7 @@ export const RECORD_SURFACE = {
    * one between two *groups* of cards (24px).
    *
    * Measured 2026-09-16 across the report dialog's seven tabs: the standards tab
-   * stood its cards 16px apart and its type groups 24px apart, the nutrition and
+   * stood its cards 16px apart and its type groups 24px apart, the measurement and
    * label tabs stood theirs at 16px, and the record tab rendered its cards
    * straight into the dialog body with no stack at all - 0px, cards touching.
    * The standards tab is the reference because it is the one surface that draws

@@ -51,9 +51,9 @@ AgentRunStatus = Literal["QUEUED", "RUNNING", "SUCCEEDED", "FAILED", "STOPPED", 
 class AgentRunSubject(BaseModel):
     """What a report is about, as a `query_entity` call states it: an entity and its conditions.
 
-    Measured: "모든 업체 데이터를 담게 보고서 만들어", after a report on one
-    원재료's users, was filed as a question without the 원재료 - and the
-    report counted the country. The subject is settled by the chat, checked
+    Measured: "모든 데이터를 담게 보고서 만들어", after a report on one
+    registry entry's users, was filed as a question without the entry - and
+    the report counted the whole ledger. The subject is settled by the chat, checked
     as a query is, and read by the planner as it was settled.
     """
 

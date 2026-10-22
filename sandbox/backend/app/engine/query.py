@@ -543,9 +543,9 @@ class Query:
     async def resolved[F: BaseModel | None](self, session: AsyncSession, filters: F) -> F:
         """The filters with each resolved column's values read into what its predicate takes.
 
-        A 원재료 name is matched through the registry's codes, and asked as the
-        names the planner cannot know how many products stand behind one: it
-        estimated 262 for 정제수 and met 452,089, hashed them all and sorted
+        A registry name is matched through the registry's codes, and asked as the
+        names the planner cannot know how many rows stand behind one: it
+        estimated 262 for its most common name and met 452,089, hashed them all and sorted
         them for a page of 25 (3.8 s, measured 2026-10-07). Read into the codes
         first, the codes are literals it has statistics for.
 

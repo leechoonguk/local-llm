@@ -171,10 +171,10 @@ class Tool:
     #: A ranking's row is small and every field of it is the answer, so a rank
     #: tool declares none and shows its whole row (`shown_fields`).
     summary_fields: tuple[str, ...] = ()
-    #: Measurements a summary row carries wherever the row holds one: a nutrition row
+    #: Measurements a summary row carries wherever the row holds one: a measurement row
     #: is its values, and a read that names none (a name alone) is still
-    #: asked for one - measured on QA, "두부에 식이섬유가 많아?" read 두부's seven
-    #: rows unsorted, saw no 식이섬유, and answered "표에서 확인하세요" twice of two.
+    #: asked for one - measured on QA, a "X 의 Y 가 많아?" question read X's seven
+    #: rows unsorted, saw no Y, and answered "표에서 확인하세요" twice of two.
     summary_measures: tuple[str, ...] = ()
     #: `global` - the rows are the same for every user, so a memo is shared.
     scope: Literal["global", "user"] = "global"
@@ -263,7 +263,7 @@ class Tool:
                 words.append("·".join(f"{option}({LABELS[option]})" for option in options))
             elif len(options) > LABELLED_OPTIONS_MAX:
                 # An enum past what a provider's function schema takes: measured when
-                # the nutrition table held 157 measurement columns (24 now, so the
+                # a measurement table held 157 columns (24 now, so the
                 # bound is kept, not met), gemini-3.1-flash-lite answered
                 # MALFORMED_FUNCTION_CALL and the turn ended empty. The option is
                 # named in words; `parse` still holds it to the same Literal.

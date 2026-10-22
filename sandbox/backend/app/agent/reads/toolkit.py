@@ -63,11 +63,11 @@ INSPECT_DESCRIPTION = (
 #: carried from the subject into a follow-up: "거기서 제일 많이" asks its own ranking.
 UNCARRIED = frozenset({"group_by", "measure", "aggregate", "where", *PAGING_ARGUMENTS})
 
-#: The most groups a partial result's breakdown lists. Measured on "꿀꺽 생맥주
-#: 생산량 알려줘": `product_name~꿀꺽` held 28 products, the model read five, and
-#: twice wrote "맥주 제품은 없다" - the second time with a note in the same
-#: answer telling it the 23 it had not seen might hold one. Counts of the whole
-#: result by its kind (식품유형: 맥주 2, …) put the 맥주 in front of it unread.
+#: The most groups a partial result's breakdown lists. Measured on a name
+#: fragment that held 28 rows: the model read five, and twice wrote "그런 항목은
+#: 없다" - the second time with a note in the same answer telling it the 23 it
+#: had not seen might hold one. Counts of the whole result by its kind
+#: (분류: 소설 2, …) put the missing kind in front of it unread.
 BREAKDOWN_MAX = 10
 
 #: The fields of a row no reader's table shows: its key beside its label, its id.
@@ -166,8 +166,8 @@ class Toolkit:
         # conditions this turn's bound calls set (`moved` once one has), and
         # whether the turn continues the earlier one - which any of its calls
         # saying so decides: a question is one subject, and a lookup that finds
-        # the company the reader picked ("대평") opens nothing new inside it
-        # (measured: such a lookup was sent `continues=false`, and the 식품유형
+        # the record the reader picked by name opens nothing new inside it
+        # (measured: such a lookup was sent `continues=false`, and the category
         # the list was about was gone by the next call).
         self.earlier: dict[str, Any] = {}
         self.asked: dict[str, Any] = {}
@@ -334,9 +334,9 @@ class Toolkit:
     def _drawn(self, tool: Tool) -> bool:
         """Whether a tool's page goes to the screen: a bound read, or a lookup of an entity's rows.
 
-        The 원재료 registry's list is a lookup - its names are the next call's
+        A registry's list is a lookup - its names are the next call's
         exact filter, so the model reads them - and its rows are the registry's
-        own. Measured on "sugar 원재료 코드 알려줘": read only, the codes could
+        own. Measured on a "그 코드 알려줘" question: read only, the codes could
         go in no table (a table's rows are a result's alone, the screen said)
         and could not be bound either (the ref was on no screen), and five
         screens were refused before the turn ran out.
@@ -441,7 +441,7 @@ class Toolkit:
 
         Only an entity's own page, read in part, of an entity that ranks by a
         kind it reads off its rows (the first group whose values are its
-        facets - 식품유형, 업종). One ranking under the page's own conditions;
+        facets - 분류, 도서관). One ranking under the page's own conditions;
         a refused or failed one leaves the answer as it was.
         """
         entity = self.entities.rows_of(tool)
@@ -528,16 +528,16 @@ class Toolkit:
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         """A newest-first page that opens on a day after today, read again up to today.
 
-        A day after today is the source's typo: measured on the 품목제조보고
-        table, seven reports dated 21030618 led every "가장 최근에 보고된 제품"
-        answer over 1.85M rows, and the prompt's rule to bound the day was
-        followed in none of the runs that asked. Such rows sort first, so only
-        a page whose first row is one is read again - bounded to today, the
-        rows it left out counted in the footnote (`notes`). A call that set
-        its own upper day is the reader's and is kept.
+        A day after today is the source's typo: measured on a ledger table
+        of 1.85M rows, seven records dated 21030618 led every "가장 최근"
+        answer, and the prompt's rule to bound the day was followed in none
+        of the runs that asked. Such rows sort first, so only a page whose
+        first row is one is read again - bounded to today, the rows it left
+        out counted in the footnote (`notes`). A call that set its own upper
+        day is the reader's and is kept.
 
-        The derive job now writes those seven reports' day NULL
-        (the derive job's report day), so on the report table this
+        The derive job now writes those seven records' day NULL
+        (the derive job's own day bound), so on that table this
         is a backstop; it stays for every other day column a page is newest
         first by, none of which the derive bounds.
         """
@@ -578,8 +578,8 @@ class Toolkit:
         """One entity's page or ranking; a call that `continues` the subject is run with it.
 
         Measured on conversation fc972aed and three of four local runs of it:
-        asked "거기서 제일 많이 생산하는거" after a list by 업체 and 식품유형, the
-        model re-wrote the 업체 and dropped the 식품유형. The model now says only
+        asked "거기서 제일 많은 거" after a list narrowed by two conditions, the
+        model re-wrote the first and dropped the second. The model now says only
         whether the question continues; the server carries each condition of
         the subject this entity takes and the call did not set, and says so
         (`carried`).
@@ -701,7 +701,7 @@ def _rows(value: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _conditions(carried: dict[str, Any]) -> str:
-    """Conditions in a reader's words: `업종=식품제조가공업, 소재지~경기도`."""
+    """Conditions in a reader's words: `분류=문학, 소재지~경기도`."""
     said = []
     for name, value in carried.items():
         values = value if isinstance(value, list) else [value]

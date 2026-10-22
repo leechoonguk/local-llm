@@ -54,7 +54,7 @@ SUMMARY_MAX_ITEMS = 5
 PROBLEMS_MAX = 5
 
 # How many values of one list field a lookup answer shows. A facets object
-# holds every option of a select - 20,780 원재료 names - and the model needs a
+# holds every option of a select - 20,780 registry names - and the model needs a
 # sense of them, not the list: a name is found by fragment through a lookup.
 ANSWER_LIST_MAX = 40
 
@@ -66,9 +66,9 @@ ANSWER_LIST_MAX = 40
 ANSWER_LIST_CUTS = (ANSWER_LIST_MAX, 20, 10, 5, 2, 1)
 
 # What an answer says when the model saw fewer rows than the result holds.
-# Measured on "꿀꺽 생맥주 생산량 알려줘": `product_name~꿀꺽` answered total 28,
-# the model read the first 5, saw 김가루 and 배숙, and wrote "맥주 제품은 없다"
-# while two 꿀꺽 맥주 sat in the 23 it never saw. Told only that the rest was
+# Measured on a name fragment that answered total 28: the model read the
+# first 5, saw none of the kind asked for, and wrote "그런 항목은 없다" while
+# two sat in the 23 it never saw. Told only that the rest was
 # unseen, it asked again with `limit` 50 - which widens the screen's page, not
 # the model's five - and concluded the same. So the note says both: the rest
 # is unseen, and only another condition brings it into view.
@@ -78,10 +78,10 @@ PARTIAL_NOTE = (
     f"찾는 것을 좁히는 조건을 더해({DOMAIN.partial_hint}) 다시 찾는다"
 )
 
-# A ranking's group whose rows' `key` is a record's own key: a licence names a
-# business, a registry code a material, a 식품유형 name a type (which a chooser
-# narrows when several types share it). Measured on the chat: "잼류 보고 상위
-# 업체 5개" drew a table of licences with no way to any business. The row's
+# A ranking's group whose rows' `key` is a record's own key: a library code names
+# a library, a registry code an entry, a category name a type (which a chooser
+# narrows when several types share it). Measured on the chat: a "상위 5곳"
+# ranking drew a table of codes with no way to any record. The row's
 # `key` is sent under `record_key` beside `record`, so the screen opens the
 # group as that record.
 RANK_RECORDS = DOMAIN.rank_records
@@ -352,12 +352,12 @@ def _query(tool: Tool, normalised: dict[str, Any], record: str | None) -> dict[s
     A bound page is at most fifty rows of a result that may hold hundreds of
     thousands; the page's state carries the request, so the whole can be read
     again by it (`POST /<domain>/chat/exports`) - measured: a report asked for
-    "every business" of a 원재료 had a page and a count, and no way to the rest.
+    "every business" of one registry entry had a page and a count, and no way to the rest.
 
-    `record` names the entity each row is (`item_report`), when the rows are
+    `record` names the entity each row is (`library_title`), when the rows are
     an entity's own: with the row's `id` it is the record's address, and the
     chat's table opens a row on the screen that entity has. Measured before: an
-    answer listing five 품목보고 had no way from a row to its product. A ranking
+    answer listing five titles had no way from a row to its record. A ranking
     grouped by a record's key (`RANK_RECORDS`) names the record its rows' `key`
     opens, with `record_key` saying which key it is. The export takes the tool
     and its arguments; the table sends those alone.

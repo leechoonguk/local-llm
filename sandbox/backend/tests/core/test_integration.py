@@ -1534,20 +1534,20 @@ async def test_section_locator_reads_the_block_its_heading_introduces() -> None:
     """A repeating group is found by the heading above it, not by position.
 
     Measured 2026-09-13 on `CFCCC01F03`: four tables share one class in
-    anonymous divs, and which one holds 원재료 depends on the record's 구분 -
+    anonymous divs, and which one holds 저자 depends on the record's 구분 -
     the `h3` above each is the only stable anchor. The heading is in a div of
     its own and the table in the next one, so the block is found by walking out
     of the heading's own wrapper.
     """
     screen = (
         "<html><body>"
-        "<div><h3>원재료 정보</h3></div>"
-        "<span>※ 어려운 원재료명을 터치하면 네이버 지식백과로 갑니다</span>"
+        "<div><h3>저자 정보</h3></div>"
+        "<span>※ 저자명을 누르면 저자 소개로 갑니다</span>"
         "<div><table><tbody>"
-        "<tr><td>1</td><td class='pc-td'>정제수</td><td class='pc-td'>WATER</td></tr>"
-        "<tr><td>2</td><td class='pc-td'>맥아</td><td class='pc-td'></td></tr>"
+        "<tr><td>1</td><td class='pc-td'>김지은</td><td class='pc-td'>KIM</td></tr>"
+        "<tr><td>2</td><td class='pc-td'>이도윤</td><td class='pc-td'></td></tr>"
         "</tbody></table></div>"
-        "<div><h3>세부품목(유형) 정보</h3></div>"
+        "<div><h3>세부분류 정보</h3></div>"
         "<div><table><tbody><tr><td>1</td><td>C0314170000000000000</td></tr></tbody></table></div>"
         "</body></html>"
     )
@@ -1557,13 +1557,13 @@ async def test_section_locator_reads_the_block_its_heading_introduces() -> None:
         fields=[
             response_field(
                 locator_kind="SECTION",
-                key="raw_material_names",
-                wire_path="원재료 정보|tbody tr td.pc-td:nth-child(2)[]",
+                key="author_names",
+                wire_path="저자 정보|tbody tr td.pc-td:nth-child(2)[]",
             ),
             response_field(
                 locator_kind="SECTION",
-                key="item_code",
-                wire_path="세부품목(유형) 정보|tbody tr td:nth-child(2)",
+                key="class_code",
+                wire_path="세부분류 정보|tbody tr td:nth-child(2)",
                 ordinal=1,
             ),
             response_field(
@@ -1580,8 +1580,8 @@ async def test_section_locator_reads_the_block_its_heading_introduces() -> None:
         await configured.aclose()
 
     assert result.canonical_payload == {
-        "raw_material_names": "정제수\n맥아",
-        "item_code": "C0314170000000000000",
+        "author_names": "김지은\n이도윤",
+        "class_code": "C0314170000000000000",
     }
 
 

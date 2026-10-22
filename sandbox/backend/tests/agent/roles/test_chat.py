@@ -1009,8 +1009,8 @@ async def test_a_turn_files_one_report_however_often_the_model_asks(
 
     The subject is checked as a `query_entity` call is: an ask without one, or
     with a condition no column of its entity takes, is refused with what to
-    change - measured: an ask whose question had lost the 원재료 counted the
-    country. The corrected ask files the run; one more is refused.
+    change - measured: an ask whose question had lost its registry entry counted
+    the whole ledger. The corrected ask files the run; one more is refused.
     """
     store = ToolStore(None)
     runner = AgentRunner(factory, LlmModels(), store, _tracer(), agent_api)

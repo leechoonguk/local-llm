@@ -259,7 +259,7 @@ function Collapsible({ element, children }: ComponentRenderProps<CollapsibleProp
  * A cell is a flex basis, never `flex: 0` with a width: in a wrapping row
  * Yoga shrank such a cell to its content's narrowest, the label broke a
  * syllable per line and the two Metrics of a report printed over each other
- * (measured on the first downloaded 업체 report).
+ * (measured on the first downloaded report).
  */
 function Grid({ element, children }: ComponentRenderProps<GridProps>) {
   const columns = element.props.columns ?? GRID_COLUMNS
