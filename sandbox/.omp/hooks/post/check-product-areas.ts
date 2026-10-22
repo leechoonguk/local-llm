@@ -69,7 +69,7 @@ export function checkProductAreasSync(): string[] {
     const pattern = patternOf(entry);
     if (pattern === null) continue;
     const lists = listFiles(entry.domain);
-    // A nav item with no list screen is its own screen type (the food chat is an
+    // A nav item with no list screen is its own screen type (the library chat is an
     // SSE conversation): the area's pattern has nothing to bind to.
     if (lists.length === 0) continue;
     if (pattern === "record") issues.push(...checkRecordArea(entry, lists));

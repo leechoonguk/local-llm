@@ -450,33 +450,14 @@ kind **resolved at derive time** against the numbered report ledgers, and a
 number no registry carries stays NULL rather than guessing.
 `check-backend-relations` refuses the one-column form.
 
-## One Splitter For Every Joined List
-
-A provider's list arrives as one string, and how it is punctuated is the
-provider's business: `()` on all five lists this repository reads, `{}`, `[]`
-and `<>` on the 건강기능식품 ones, the full-width forms, and a thousands comma
-inside a quantity. **The depth-counting split lives in one function** -
-`core.printed_label.split_list` - and every list goes through it: the 원재료
-columns of C002 and C006, the three 건강기능식품 lists, the registry's own 이명
-column, the printed 원재료 paragraph, the HACCP 알레르기 string (which passes its
-own separators; which characters end an item is a caller's fact, how depth is
-counted is not).
-
-Two splitters in one tree is how fragments are minted: a service that counts
-`()` only cuts a `{}`-wrapped item at its inner commas into bare numbers,
-units and stray braces, while `printed_label` counts six bracket kinds for the
-same paragraphs (fragment counts: `decks/ledger-measurements`).
-`check-backend-ledger` refuses a second splitter: a
-`.split(",")` over a provider's list, or a separator read at depth zero outside
-that function.
+## A Normalisation Rule Earns Its Place With A Count
 
 **A normalisation rule earns its place with a count.** A candidate rule is
 measured against the live names before it is written - what it strips, how
 many rows carry it, and what resolution it buys or costs; a strip that drops
 resolution is the registry's own word, not noise. The measurement sits in the
-service where the rule would live (`services/food/item_report_ingredient`),
-where the next reader will look for it.
-Names the 원재료 dictionary does not carry stay NULL - no code is forced onto a
+service where the rule would live, where the next reader will look for it.
+Names a dictionary does not carry stay NULL - no code is forced onto a
 name (rule://backend-relations).
 
 ## A Table Family Of One Paragraph Is One Derivation

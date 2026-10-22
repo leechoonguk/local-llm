@@ -42,13 +42,14 @@ group's `subheaderKey` maps to exactly one pattern in
 |---|---|---|
 | `group.user` (사용자) | **record** — the row *is* the record | `user` |
 | `group.batch` (배치) | **operations** — the row is configuration; the work is elsewhere | `batch`, `integration` |
-| `group.food` (식품) | **derived** — nothing is written from this side | `food_*` |
+| `group.agent` (에이전트) | **operations** — the row is configuration; the work is elsewhere | `llm`, `component`, `agent` |
+| `group.library` (도서관) | **derived** — nothing is written from this side | `library_*` |
 
 A group whose `subheaderKey` has no declared pattern fails the check: an area
 nobody assigned a pattern to is an area whose screens answer to nothing.
 `dashboard` is its own screen type (`frontend-screens.md`, Dashboard) and sits in
 the ungrouped head of the navigation; a nav item whose section directory has no
-list screen — the food chat — is exempt for the same reason.
+list screen — the library chat — is exempt for the same reason.
 
 ## Pattern: record (사용자)
 
@@ -85,12 +86,12 @@ The row is the door to that log surface, and the area therefore carries **no
 view/history button**: one intent, one control (`frontend-screens.md`, the door
 and its guards).
 
-## Pattern: derived (식품)
+## Pattern: derived (도서관)
 
 Every list in the area is a `*DerivedList.tsx`: the rows are rebuilt nightly
 from the ledgers, so this side reads them and writes nothing. The forbidden
 half — mutations, form dialogs, row actions — is owned by
-`check-frontend-screens`; what this check adds is that a **food list may not be
+`check-frontend-screens`; what this check adds is that a **derived-area list may not be
 a plain `*List.tsx`**, which is how a writable screen would appear in a read-only
 area without any file looking wrong.
 
@@ -109,4 +110,4 @@ area without any file looking wrong.
   read — the configuration then has no evidence it ever ran.
 - Keep a view/history button beside a row that is already the door to the same
   surface.
-- Give a food screen a writable list file.
+- Give a derived-area screen a writable list file.

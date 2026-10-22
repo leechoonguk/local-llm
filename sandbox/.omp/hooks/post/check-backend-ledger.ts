@@ -99,7 +99,6 @@ function checkBackendLedgerSync(): string[] {
   const derivations = listDerivations(backendApp);
   issues.push(...checkEveryDerivedTableIsRebuilt(derivations));
   issues.push(...checkDerivationContract(derivations));
-  issues.push(...checkOneListSplitter());
 
   // 7. And no portal's own fact is a constant in the code that walks it.
   issues.push(...checkPortalFactsAreConfiguration(backendApp));
@@ -570,68 +569,6 @@ function checkEveryDerivedTableIsRebuilt(derivations: Derivation[]): string[] {
  * method is spelled otherwise, or takes another argument, fails at 10:00 in
  * the executor and nowhere else.
  */
-/**
- * One splitter for every joined list.
- *
- * Four registries punctuate their 원재료 lists differently - `()` everywhere,
- * `{}`/`[]`/`<>` on the 건강기능식품 lists, a thousands comma inside a quantity -
- * and a second splitter is a second answer to "what did this registry list".
- * Measured: the ingredient service counted depth over `()` alone and
- * cut 유산균{... 100,000,000,000개/g 이상, 희석제(옥수수전분) 적량} into four
- * fragments, while `core/printed_label` counted six bracket kinds for the same
- * paragraphs - one repository, two readings.
- *
- * So the depth-counting loop lives in `core/printed_label.split_list` and
- * nowhere else: a `.split(",")` or a hand-written bracket counter anywhere under
- * `app/` is the second answer coming back.
- */
-function checkOneListSplitter(): string[] {
-  const issues: string[] = [];
-  const appDir = join(projectRoot, "backend", "app");
-  if (!existsSync(appDir)) return issues;
-  const owner = join("core", "printed_label.py");
-  const walk = (dir: string): string[] => {
-    const found: string[] = [];
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (entry.name === "__pycache__") continue;
-      const path = join(dir, entry.name);
-      if (entry.isDirectory()) found.push(...walk(path));
-      else if (entry.name.endsWith(".py")) found.push(path);
-    }
-    return found;
-  };
-  for (const path of walk(appDir)) {
-    const label = relative(appDir, path);
-    if (label === owner) continue;
-    const content = readFileSync(path, "utf-8");
-    const code = content
-      .split("\n")
-      .map((line: string) => (/^\s*#/.test(line) ? "" : line));
-    // A bracket walk alone is not a splitter - `_balanced` reads how far a name's
-    // brackets close and splits nothing. What this refuses is a *separator* read
-    // at depth zero, and a bare `.split(",")` over a provider's list.
-    const separatorAtDepthZero =
-      /depth\s*(?:\+=|-=|=\s*max\()/.test(code.join("\n")) &&
-      /depth\s*==\s*0/.test(code.join("\n"));
-    for (const [index, line] of code.entries()) {
-      const splitsOnComma = /\.split\(\s*["'](?:,|，)["']\s*\)/.test(line);
-      // The line must read a *separator* at depth zero, not merely mention the
-      // depth: `return name if depth == 0 else ...` closes a bracket walk.
-      const separator =
-        separatorAtDepthZero &&
-        /depth\s*==\s*0/.test(line) &&
-        /(?:\bin\s+\w+|["'](?:,|，)["'])/.test(line);
-      if (!splitsOnComma && !separator) continue;
-      issues.push(
-        `app/${label}:${index + 1}: splits a joined list by hand - every list is split by ` +
-          "core.printed_label.split_list, which counts depth over every bracket pair the " +
-          "registries use and leaves a thousands comma alone",
-      );
-    }
-  }
-  return issues;
-}
-
 /**
  * A portal's own fact is configuration, never a constant in the code that walks it.
  *

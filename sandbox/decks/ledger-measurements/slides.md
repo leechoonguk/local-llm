@@ -68,7 +68,7 @@ style: |
 <!-- sync: backend-identity-tokens.md=e3d64c5cb15a48f5 -->
 <!-- sync: backend-integration-configuration.md=1e174cdfbbf19744 -->
 <!-- sync: backend-integration.md=44f89e3261744814 -->
-<!-- sync: backend-ledger.md=0fbf11d0f400166c -->
+<!-- sync: backend-ledger.md=42d8a4a9e5c8fa31 -->
 <!-- sync: backend-makefile.md=5edd7581cf0f9c73 -->
 <!-- sync: backend-middleware.md=fcadfdcdcc9ae677 -->
 <!-- sync: backend-migrations.md=1720300fdec8c2fe -->
@@ -108,7 +108,7 @@ style: |
 <!-- sync: omp-hooks.md=936e89e942555191 -->
 <!-- sync: omp-naming-consistency.md=0517ece90d59ff30 -->
 <!-- sync: omp-skills.md=565606e45030ad9c -->
-<!-- sync: product-areas.md=e6eb731c0bf54c22 -->
+<!-- sync: product-areas.md=6ac55c17024ba0ee -->
 <!-- sync: root-git-workflow.md=f0426b4545558ce8 -->
 <!-- sync: root-makefile.md=71aadf5558caeae5 -->
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
@@ -137,7 +137,7 @@ style: |
 <!-- sync: check-backend-file-upload.ts=b24433ded49eb052 -->
 <!-- sync: check-backend-integration-configuration.ts=4b408258d26c231e -->
 <!-- sync: check-backend-integration.ts=ced6b4ddedab32af -->
-<!-- sync: check-backend-ledger.ts=5f087d56f6ac99b0 -->
+<!-- sync: check-backend-ledger.ts=54dddc0658edddec -->
 <!-- sync: check-backend-middleware.ts=cf8567c4fcca47f3 -->
 <!-- sync: check-backend-migrations.ts=08d80fb2be254758 -->
 <!-- sync: check-backend-model-files.ts=db139dedd0648874 -->
@@ -173,7 +173,7 @@ style: |
 <!-- sync: check-omp-rules.ts=6779c4993c170bd6 -->
 <!-- sync: check-omp-skills.ts=86069fd4693d7065 -->
 <!-- sync: check-omp-types.ts=38ca205797d33401 -->
-<!-- sync: check-product-areas.ts=3bbfe5c888d82dde -->
+<!-- sync: check-product-areas.ts=b8ec665e06c1a19d -->
 <!-- sync: check-tooling.ts=457b639e2a8b54c7 -->
 <!-- sync: check-verify.ts=b8bc201e3f6eb167 -->
 <!-- sync: lib/ast-rules.ts=7d8313da1927a4d5 -->
@@ -219,7 +219,7 @@ style: |
 <!-- sync: lib/hook-metrics.ts=0e383f687f1c56da -->
 <!-- sync: lib/hook-mutating-tools.ts=55386356bae189c9 -->
 <!-- sync: lib/hook-postgres.ts=ee4a36f6831e2144 -->
-<!-- sync: lib/hook-product-areas.ts=2129812d96bb398c -->
+<!-- sync: lib/hook-product-areas.ts=4f7a894b4b6883fd -->
 <!-- sync: lib/hook-project-root.ts=f1a57dc21fa5af5b -->
 <!-- sync: lib/hook-rule-hint.ts=a9e6b3b9f9262179 -->
 <!-- sync: lib/hook-safety-guard.ts=6d23050389a76a12 -->
