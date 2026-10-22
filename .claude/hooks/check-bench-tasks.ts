@@ -19,6 +19,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { type Check, type Issue, isMain, runCli } from "./lib/harness.ts";
+import { SANDBOX_DIR, sandboxPath } from "./lib/sandbox.ts";
 
 export const notes: string[] = [];
 
@@ -28,7 +29,7 @@ export function run(root: string): Issue[] {
   const SKILL = join(root, ".claude", "skills", "llm-bench");
   const RUNNER = join(SKILL, "runner.ts");
   const REFERENCE = join(SKILL, "reference");
-  const SANDBOX = join(root, "sandbox");
+  const SANDBOX = sandboxPath(root);
 
   // 벤치 셀 실행 중에는 피험자가 정답을 트리에 만들어 가는 중이다 — 그건 과제 수행이지
   // 기준선 오염이 아니다(셀 종료 시 원복·채점). 셀 중에는 판정하지 않는다(2026-09-01).
@@ -74,7 +75,7 @@ export function run(root: string): Issue[] {
     }
     for (const rel of paths) {
       if (existsSync(join(SANDBOX, rel))) {
-        issues.push(`과제 '${name}' 의 정답이 피험자 트리에 있다: sandbox/${rel} — 기준선이 과제를 삼켰다. 트리에서 빼거나 과제를 바꾼다 (bench-tasks.md 5)`);
+        issues.push(`과제 '${name}' 의 정답이 피험자 트리에 있다: ${SANDBOX_DIR}/${rel} — 기준선이 과제를 삼켰다. 트리에서 빼거나 과제를 바꾼다 (bench-tasks.md 5)`);
       }
     }
   }
@@ -93,7 +94,7 @@ export function run(root: string): Issue[] {
       const added = manifest.added ?? [];
       for (const rel of added) {
         if (existsSync(join(SANDBOX, rel))) {
-          issues.push(`reference/${f} 의 기대 산출물이 피험자 트리에 있다: sandbox/${rel} — 정답은 reference/answers/ 에 두고 트리에서는 빼야 과제가 성립한다 (bench-tasks.md 2)`);
+          issues.push(`reference/${f} 의 기대 산출물이 피험자 트리에 있다: ${SANDBOX_DIR}/${rel} — 정답은 reference/answers/ 에 두고 트리에서는 빼야 과제가 성립한다 (bench-tasks.md 2)`);
         }
       }
       // 프롬프트↔매니페스트 사슬(2026-09-01): 러너 프롬프트는 매니페스트가 기대하는 오퍼레이션

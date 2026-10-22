@@ -125,30 +125,35 @@ Run from the project root.
 
 ## Service Stack
 
-From `docker-compose.yml`. The host port is the default of an env variable
-(`${BACKEND_PORT:-28000}`), so a machine that already runs one of these can move
-it in the root `.env`; the container port never moves, because every in-network
-URL names it.
+From `docker-compose.yml`. The host port is an env variable with no default
+(`${BACKEND_PORT:?…}`), read from the root `.env`, so a machine that already runs
+one of these can move it there; the container port never moves, because every
+in-network URL names it.
 
 **The project name is declared, not derived.** `docker-compose.yml` opens with
-`name: local-llm-sandbox`, and that string prefixes every container, volume and
-network (`local-llm-sandbox_pgdata`). Without it compose falls back to the
+`name: ${COMPOSE_PROJECT_NAME:?…}`, read from the root `.env`, and that value
+prefixes every container, volume and network (`<COMPOSE_PROJECT_NAME>_pgdata`).
+The Makefile passes the same value as `-p`, so a shell variable cannot retarget
+it. Without it compose falls back to the
 directory name, so renaming the checkout — or cloning it under another path —
 creates a second, empty set of volumes and the database reads as wiped while
 the old data sits in an orphaned volume. Measured: `make ps` from a directory
-named `renamed-checkout` still reports the `local-llm-sandbox` containers.
+named `renamed-checkout` still reports the `<COMPOSE_PROJECT_NAME>` containers.
 
-This is also what keeps sibling stacks on one machine apart: another checkout
-here declares `local-llm-sandbox`, so both run `postgres`/`redis`/`phoenix`
-services and both declare `pgdata`/`redisdata` volumes without colliding.
+This is also what keeps sibling stacks on one machine apart: each checkout
+declares its own `COMPOSE_PROJECT_NAME` and its own host port block in its root
+`.env`, so both run `postgres`/`redis`/`phoenix` services and both declare
+`pgdata`/`redisdata` volumes without colliding. A copy of this tree that keeps
+the original name lands on the original's volumes — change the name and the
+port block together.
 
 | Service | Purpose | Host port (variable) |
 |---|---|---|
-| `backend` | FastAPI app (uvicorn) | :28000 (`BACKEND_PORT`) |
-| `postgres` | PostgreSQL 17 | :25432 (`POSTGRES_PORT`) |
-| `redis` | Redis 7 | :26379 (`REDIS_PORT`) |
-| `frontend` | Nginx reverse proxy | :25173 (`FRONTEND_PORT`) |
-| `phoenix` | Phoenix APM | :26006 (`PHOENIX_UI_PORT`), :24317 (`PHOENIX_GRPC_PORT`) |
+| `backend` | FastAPI app (uvicorn) | `BACKEND_PORT` |
+| `postgres` | PostgreSQL 17 | `POSTGRES_PORT` |
+| `redis` | Redis 7 | `REDIS_PORT` |
+| `frontend` | Nginx reverse proxy | `FRONTEND_PORT` |
+| `phoenix` | Phoenix APM | `PHOENIX_UI_PORT`, `PHOENIX_GRPC_PORT` |
 
 ## Workflow
 
@@ -169,8 +174,8 @@ serialises — fine for behaviour, wrong for "does this row exist".
 
 ## Development Workflow
 
-1. **Local development**: `cd backend && make dev` (uvicorn :28000)
-2. **Docker development**: `make up` (full stack on :25173)
+1. **Local development**: `cd backend && make dev` (uvicorn on `<BACKEND_PORT>`)
+2. **Docker development**: `make up` (full stack on `<FRONTEND_PORT>`)
 3. **Switch**: `make down` → `make up`
 
 ## Verification Status

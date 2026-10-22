@@ -23,14 +23,16 @@ make ps                      # postgres / redis / phoenix
 ```
 
 The dev servers are `hub` processes, not `bash` jobs. Check before starting one:
-a second Vite silently takes the next port (`25173` → `5174`) and you end up
+a second Vite silently takes the next free port and you end up
 measuring a server the user is not looking at. Reuse the running one; it applies
-your edit through HMR, and `curl -s http://localhost:25173/src/<path>.tsx` proves
-which version it serves.
+your edit through HMR, and `curl -s http://localhost:$FRONTEND_PORT/src/<path>.tsx` proves
+which version it serves. Ports are this checkout's root `.env` block
+(`FRONTEND_PORT`, `BACKEND_PORT`) — read them there, never assume a number:
+`export $(grep -E '^(FRONTEND|BACKEND)_PORT' .env | tr -d ' ')`.
 
 ```
 hub op:"start" name:"be" application:"make" args:["dev"] cwd:"backend"
-  ready:{ log:"Application startup complete", port:28000 }
+  ready:{ log:"Application startup complete", port:<BACKEND_PORT> }
 ```
 
 ### 2. Get a session, then give it back
@@ -40,7 +42,7 @@ when done** — a list screen is the thing under test, and leftover test rows
 change what the next measurement sees.
 
 ```bash
-curl -s -X POST http://localhost:28000/api/v1/user/ -H 'Content-Type: application/json' \
+curl -s -X POST http://localhost:$BACKEND_PORT/api/v1/user/ -H 'Content-Type: application/json' \
   -d '{"username":"probe","email":"probe@example.com","password":"secret-pass"}'
 ```
 

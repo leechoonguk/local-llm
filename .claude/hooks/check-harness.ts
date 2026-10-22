@@ -15,6 +15,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { type Check, type Issue, globToRegExp, isMain, listFiles, parseFrontmatter, read, runCli } from "./lib/harness.ts";
+import { SANDBOX_DIR } from "./lib/sandbox.ts";
 
 const HOOK_WIRING: Array<{ event: string; matcher: string; file: string }> = [
   { event: "PreToolUse", matcher: "Bash", file: "pre-bash.ts" },
@@ -140,7 +141,7 @@ function smoke(root: string): Issue[] {
 
 function walk(root: string): string[] {
   const out: string[] = [];
-  const skip = new Set([".git", "sandbox", "node_modules"]);
+  const skip = new Set([".git", SANDBOX_DIR.split("/")[0], "node_modules"]);
   const rec = (rel: string) => {
     for (const e of readdirSync(join(root, rel))) {
       if (rel === "" && skip.has(e)) continue;

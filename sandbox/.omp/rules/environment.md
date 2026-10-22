@@ -21,7 +21,7 @@ a Pydantic setting — REST Client reads `$dotenv` from the `.env` beside the
 request file, which is why the pair lives in `api/` and not at the root.
 `check-environment` does not look at it; `check-backend-api-http` owns it: the
 key is present in the committed example, its value is an origin
-(`scheme://host:28000`, no path), every `{{$dotenv …}}` a request file uses is
+(`scheme://host:<BACKEND_PORT>`, no path), every `{{$dotenv …}}` a request file uses is
 declared there, and every declared key is used. Values in **this** pair may
 differ — the example points at localhost while a developer's `api/.env` points
 at whatever serves them — because per-target is the whole purpose of the file.
@@ -98,20 +98,34 @@ are `${VAR}` references that root `.env` defines.
 
 ### Host Ports Are Configurable, Container Ports Are Not
 
-Host-side ports come from the root `.env` with a default
-(`"${POSTGRES_PORT:-25432}:25432"`), because a developer who already runs
-PostgreSQL locally cannot start the stack when 25432 is taken. The container side
+Host-side ports come from the root `.env`, with no default
+(`"${POSTGRES_PORT:?…}:5432"`), because a developer who already runs
+PostgreSQL locally cannot start the stack when its port is taken, and two
+checkouts on one machine each need their own block. The container side
 never moves: `DATABASE_URL`, `REDIS_URL` and the Phoenix SQL URL all name the
 in-network port, so changing it would break every one of them.
 
+The root `.env` port block — together with `COMPOSE_PROJECT_NAME` — is the
+**single source** for a checkout's identity on the host. Rules, hooks and code
+name a host port by its variable (`<BACKEND_PORT>`), never by value:
+`frontend/vite.config.ts` and the backend/frontend Makefiles read the block
+directly, and the hooks read it through `rootEnvValue`/`rootHostPorts`
+(`.omp/hooks/lib/hook-project-root.ts`). The places that cannot read it repeat
+the value, and `check-environment` (check 9) fails when one drifts:
+`backend/.env(.example)` `DATABASE_URL`/`REDIS_URL` (`localhost:<POSTGRES_PORT>`,
+`localhost:<REDIS_PORT>`), root `CORS_ORIGINS` (`localhost:<FRONTEND_PORT>`),
+and the Chrome entry in `.vscode/launch.json`. `api/.env(.example)`
+`API_ORIGIN` is held to `<BACKEND_PORT>` by `check-backend-api-http`.
+
 ```bash
 # root .env / .env.example — host ports
-POSTGRES_PORT = 25432
-REDIS_PORT = 26379
-PHOENIX_UI_PORT = 26006
-PHOENIX_GRPC_PORT = 24317
-BACKEND_PORT = 28000
-FRONTEND_PORT = 25173
+COMPOSE_PROJECT_NAME = <this checkout's project>
+POSTGRES_PORT = <host port>
+REDIS_PORT = <host port>
+PHOENIX_UI_PORT = <host port>
+PHOENIX_GRPC_PORT = <host port>
+BACKEND_PORT = <host port>
+FRONTEND_PORT = <host port>
 ```
 
 ### ENV: container vs local (intentional mismatch)
@@ -148,7 +162,7 @@ Every env file (root and backend) uses the root `.env` style:
 
 # --- Database ---
 # Async PostgreSQL connection string (local dev: localhost)
-DATABASE_URL = postgresql+asyncpg://app:app@localhost:25432/app
+DATABASE_URL = postgresql+asyncpg://app:app@localhost:<POSTGRES_PORT>/app
 
 # --- App ---
 APP_NAME = "Awesome API"

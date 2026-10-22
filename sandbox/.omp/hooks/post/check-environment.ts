@@ -275,6 +275,9 @@ function checkBackendEnvironmentSync(): string[] {
   // --- 8. The QA stack's env file is held to the same contract ---
   issues.push(...checkQaEnvFile(rootEnvContent, rootEnvExampleContent));
 
+  // --- 9. Repeated host ports agree with the root port block ---
+  issues.push(...checkHostPortRepeats(rootEnvContent, rootEnvExampleContent, envContent, envExampleContent));
+
   return issues;
 }
 
@@ -488,6 +491,67 @@ function checkEnvPairSync(
         "the pair must carry the same value (credentials excepted); split environments into " +
         "their own env file instead of diverging one pair",
     );
+  }
+  return issues;
+}
+
+/**
+ * The root `.env` port block is the one source of the host ports, but a few
+ * files cannot read it and repeat the value: the backend's local DSNs, the CORS
+ * allowlist and the editor's browser launch entry. A checkout moved to another
+ * port block (a clone run next to the original) that misses one of them talks
+ * to the other stack's database or is refused by its own CORS - and nothing
+ * else notices, because each file is valid on its own.
+ *
+ * Each `.env` is compared with the root `.env`, each `.env.example` with the
+ * root `.env.example`, so a fresh checkout (examples only) is checked too.
+ * `api/.env(.example)` `API_ORIGIN` is `check-backend-api-http`'s.
+ */
+function checkHostPortRepeats(
+  rootEnv: string,
+  rootExample: string,
+  backendEnv: string,
+  backendExample: string,
+): string[] {
+  const issues: string[] = [];
+  const localPort = (value: string | null): string | null =>
+    value === null ? null : (/(?:localhost|127\.0\.0\.1):(\d+)/.exec(value)?.[1] ?? null);
+  for (const [rootLabel, root, label, backend] of [
+    ["root .env", rootEnv, "backend/.env", backendEnv],
+    ["root .env.example", rootExample, "backend/.env.example", backendExample],
+  ] as const) {
+    if (!root) continue;
+    for (const [key, portKey] of [["DATABASE_URL", "POSTGRES_PORT"], ["REDIS_URL", "REDIS_PORT"]] as const) {
+      const want = extractEnvValue(root, portKey);
+      const have = backend ? localPort(extractEnvValue(backend, key)) : null;
+      if (want !== null && have !== null && have !== want) {
+        issues.push(
+          `${label}: ${key} points at localhost:${have}, but ${rootLabel} publishes ${portKey} = ${want} - ` +
+            "local runs would reach another stack's service; use the root port block's value",
+        );
+      }
+    }
+    const frontendPort = extractEnvValue(root, "FRONTEND_PORT");
+    const cors = extractEnvValue(root, "CORS_ORIGINS") ?? "";
+    const corsPorts = [...cors.matchAll(/localhost:(\d+)/g)].map((m) => m[1]);
+    if (frontendPort !== null && corsPorts.length > 0 && !corsPorts.includes(frontendPort)) {
+      issues.push(
+        `${rootLabel}: CORS_ORIGINS allows localhost:${corsPorts.join("/")} but FRONTEND_PORT = ${frontendPort} - ` +
+          "the browser on this stack's frontend would be refused; list localhost:<FRONTEND_PORT>",
+      );
+    }
+  }
+  const launchPath = join(projectRoot, ".vscode", "launch.json");
+  const frontendPort = extractEnvValue(rootEnv || rootExample, "FRONTEND_PORT");
+  if (frontendPort !== null && existsSync(launchPath)) {
+    for (const m of readFileSync(launchPath, "utf-8").matchAll(/localhost:(\d+)/g)) {
+      if (m[1] !== frontendPort) {
+        issues.push(
+          `.vscode/launch.json: opens localhost:${m[1]}, but FRONTEND_PORT = ${frontendPort} - ` +
+            "the debugger would attach to another stack's frontend",
+        );
+      }
+    }
   }
   return issues;
 }

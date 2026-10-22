@@ -554,11 +554,13 @@ ollama/
 bench/
   README.md                        # 결과 기록 표준 + 인덱스 + 종합. 수행 환경(스크립트)은 두지 않는다
   <date>.<s1|s2>.<subject>.md/.json # 캠페인별 기록과 원본
-sandbox/                           # 2단계 피험자 트리 — 독립 최소 FastAPI 트리, 포트 분리 (SANDBOX.md)
+sandbox/                           # 2단계 피험자 트리 — 독립 최소 FastAPI 트리, 포트 분리 (SANDBOX.md). 이름·포트의 단일 진실은 sandbox/.env.example
+scripts/
+  new-sandbox.sh                   # 피험자 트리 복제(다른 위치·compose 이름·포트 블록) — `make new-sandbox DIR=.. NAME=.. PORT_BASE=1..5`, SANDBOX.md "템플릿 복제"
 .claude/
   settings.json                    # 훅 배선 (PreToolUse Bash / Edit|Write, PostToolUse Edit|Write)
   rules/<name>.md                  # 표준 (paths 프런트매터 = 로드 조건 = 훅 트리거)
-  hooks/check-<name>.ts            # 규칙마다 검사 하나. lib/harness.ts(공용), lib/hook-io.ts(훅 프로토콜)
+  hooks/check-<name>.ts            # 규칙마다 검사 하나. lib/harness.ts(공용), lib/hook-io.ts(훅 프로토콜), lib/sandbox.ts(피험자 트리 위치 — env LLM_BENCH_SANDBOX, 기본 sandbox; Makefile 은 SANDBOX ?= sandbox)
   hooks/pre-bash.ts, pre-write.ts, post-edit.ts  # 훅 진입점
   skills/bench-model, llm-bench, add-model  # 1단계 단발 벤치 / 2단계 장기 세션 벤치(runner.ts, tasks/, reference/) / 모델 추가
 CLAUDE.md                          # Claude 작업 규칙과 환경 사실

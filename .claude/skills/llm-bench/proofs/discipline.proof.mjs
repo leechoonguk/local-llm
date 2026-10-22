@@ -15,12 +15,15 @@ import { rmSync } from "node:fs";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
+// 피험자 트리 위치의 단일 진실(env LLM_BENCH_SANDBOX, 기본 sandbox).
+const { SANDBOX_DIR } = await import(pathToFileURL(REPO + "/.claude/hooks/lib/sandbox.ts").href);
+const SB = `${REPO}/${SANDBOX_DIR}`;
 const FIXROOT = join(tmpdir(), "llm-bench-proof-fixtures");
 // 상태 영속화(.omp/state/discipline.json) 가 레포에 새지 않도록 프루프는 임시 트리에서 돈다.
 const STATEROOT = join(tmpdir(), "llm-bench-proof-state");
 (await import("node:fs")).mkdirSync(STATEROOT, { recursive: true });
 process.chdir(STATEROOT);
-const { registerDiscipline } = await import(pathToFileURL(REPO + "/sandbox/.omp/extensions/continuity/discipline.ts").href);
+const { registerDiscipline } = await import(pathToFileURL(SB + "/.omp/extensions/continuity/discipline.ts").href);
 
 let now = 1_000_000_000_000;
 Date.now = () => now;

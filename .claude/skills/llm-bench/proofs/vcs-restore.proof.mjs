@@ -5,7 +5,10 @@
 import { resolve, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
-const mod = await import(pathToFileURL(REPO + "/sandbox/.omp/hooks/pre/strict-no-vcs-publish.ts").href);
+// 피험자 트리 위치의 단일 진실(env LLM_BENCH_SANDBOX, 기본 sandbox).
+const { SANDBOX_DIR } = await import(pathToFileURL(REPO + "/.claude/hooks/lib/sandbox.ts").href);
+const SB = `${REPO}/${SANDBOX_DIR}`;
+const mod = await import(pathToFileURL(SB + "/.omp/hooks/pre/strict-no-vcs-publish.ts").href);
 
 let failures = 0;
 const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`); if (!cond) failures++; };

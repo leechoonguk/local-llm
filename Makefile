@@ -1,6 +1,11 @@
 # local-llm 검증 진입점. 검사는 전부 순수 파일 읽기(서버·네트워크 없음), node 24+ 로 .ts 를 직접 실행한다.
 # 타깃 계약(check-harness 가 강제): .claude/rules/<name>.md ↔ .claude/hooks/check-<name>.ts ↔ check-<name> ↔ verify.
-.PHONY: check-bench-tasks check-sandbox-harness-edit check-sandbox-harness-review help verify preflight smoke bake check-harness-proofs check-bench-results check-ollama-modelfile check-omp-models check-omlx-config check-docs-sync check-skills check-harness check-live-sync check-autostart
+.PHONY: new-sandbox check-bench-tasks check-sandbox-harness-edit check-sandbox-harness-review help verify preflight smoke bake check-harness-proofs check-bench-results check-ollama-modelfile check-omp-models check-omlx-config check-docs-sync check-skills check-harness check-live-sync check-autostart
+
+# 피험자 트리 위치 — 단일 진실은 .claude/hooks/lib/sandbox.ts(env LLM_BENCH_SANDBOX, 기본 sandbox).
+# `make SANDBOX=<dir> …` 로 바꾸면 같은 값을 env 로 내보내 검사·러너가 같은 트리를 본다.
+SANDBOX ?= $(or $(LLM_BENCH_SANDBOX),sandbox)
+export LLM_BENCH_SANDBOX := $(SANDBOX)
 
 help: ## 타깃 목록
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-24s\033[0m %s\n", $$1, $$2}'
@@ -46,11 +51,15 @@ check-live-sync: ## 레포 설정 ↔ 라이브 시스템 (~/.omp/agent, ~/.omlx
 check-autostart: ## Ollama·oMLX 자동 시작/재시작이 둘 다 꺼져 있는지 (템플릿·install.sh·brew services·launchd·로그인 항목·oMLX 설정)
 	node .claude/hooks/check-autostart.ts
 
-preflight: ## 벤치 셀 발진 전 일괄 점검 — 셀 부재(pgrep)·sandbox 타입체크·decks 동기·sandbox 루트 verify(실제 종료코드). 무효 스텁 4회의 재발 방지(2026-08-28)
+preflight: ## 벤치 셀 발진 전 일괄 점검 — 셀 부재(pgrep)·피험자 트리(SANDBOX=, 기본 sandbox) 타입체크·decks 동기·루트 verify(실제 종료코드). 무효 스텁 4회의 재발 방지(2026-08-28)
 	@! pgrep -f "omp -p" >/dev/null || { echo "FAIL: 벤치 셀이 실행 중 — 하네스 편집/발진 금지"; exit 1; }
-	$(MAKE) -C sandbox check-omp-types
-	$(MAKE) -C sandbox/decks build
-	$(MAKE) -C sandbox verify
+	$(MAKE) -C $(SANDBOX) check-omp-types
+	$(MAKE) -C $(SANDBOX)/decks build
+	$(MAKE) -C $(SANDBOX) verify
+
+new-sandbox: ## 피험자 트리를 다른 위치·이름·포트로 복제 (usage: make new-sandbox DIR=<경로> NAME=<compose 프로젝트> PORT_BASE=<1..5> [GIT=1])
+	@test -n "$(DIR)" -a -n "$(NAME)" -a -n "$(PORT_BASE)" || { echo "usage: make new-sandbox DIR=<경로> NAME=<compose 프로젝트> PORT_BASE=<1..5> [GIT=1]"; exit 2; }
+	bash scripts/new-sandbox.sh $(if $(GIT),--git) "$(DIR)" "$(NAME)" "$(PORT_BASE)"
 
 smoke: ## 베이크 검증 — 서빙·기본 코더 응답·reasoning 분리·MTP 발화·서버가 보는 설정값 (usage: make smoke [MODEL=<id>])
 	bash omlx/smoke.sh $(MODEL)

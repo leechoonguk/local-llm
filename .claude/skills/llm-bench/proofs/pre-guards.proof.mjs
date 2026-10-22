@@ -10,6 +10,9 @@ import { join, resolve, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
+// 피험자 트리 위치의 단일 진실(env LLM_BENCH_SANDBOX, 기본 sandbox).
+const { SANDBOX_DIR } = await import(pathToFileURL(REPO + "/.claude/hooks/lib/sandbox.ts").href);
+const SB = `${REPO}/${SANDBOX_DIR}`;
 const FIX = join(tmpdir(), "llm-bench-proof-fixtures", "pre-guards");
 rmSync(FIX, { recursive: true, force: true });
 mkdirSync(FIX, { recursive: true });
@@ -21,7 +24,7 @@ const blocked = (r) => !!r && r.block === true;
 
 async function load(file) {
   let handler;
-  const mod = await import(pathToFileURL(join(REPO, "sandbox/.omp/hooks/pre", file)).href);
+  const mod = await import(pathToFileURL(join(SB, ".omp/hooks/pre", file)).href);
   mod.default({ on: (_event, fn) => { handler = fn; } });
   return (toolName, input) => handler({ toolName, input }, {});
 }

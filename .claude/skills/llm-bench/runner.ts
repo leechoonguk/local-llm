@@ -4,6 +4,8 @@
  * 피험자는 `sandbox/`(batch/user/integration 코어의 최소 baseline, 포트 분리)에서 돈다.
  * sandbox 는 git 저장소가 아니다 — local-llm 저장소가 파일을 추적하고, 원복은 부모 저장소의
  * `git checkout -- sandbox && git clean -fdq sandbox` 다. 임시 git 은 만들지 않는다.
+ * 트리 위치는 env `LLM_BENCH_SANDBOX`(기본 `sandbox`, `.claude/hooks/lib/sandbox.ts`)로 바꿀 수 있다 —
+ * `make new-sandbox` 복제본을 워크스페이스 안에 두고 부모 저장소가 추적할 때만 성립한다.
  *
  * 과제는 다섯이고 **모양이 같다**: 전부 빈 곳에 새 기능을 더한다(`shape: "greenfield"`). 목록과 난이도
  * 사다리는 `SKILL.md`, 계약은 `.claude/rules/bench-tasks.md`.
@@ -27,10 +29,12 @@ import { dirname, join, resolve } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { homedir, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
+import { SANDBOX_DIR, sandboxRel } from "../../hooks/lib/sandbox.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WORKSPACE = resolve(HERE, "..", "..", "..");
-const SANDBOX = join(WORKSPACE, "sandbox");
+// 피험자 트리 위치는 한 곳(`.claude/hooks/lib/sandbox.ts`, env LLM_BENCH_SANDBOX)에서만 읽는다.
+const SANDBOX = join(WORKSPACE, SANDBOX_DIR);
 const BENCH = join(WORKSPACE, "bench");
 const TASKS_DIR = join(HERE, "tasks");
 const SESSIONS = join(homedir(), ".omp", "agent", "sessions");
@@ -259,18 +263,18 @@ function assertNoLiveCell(): void {
 }
 
 function assertSandboxClean(): void {
-  if (gitWs(["ls-files", "--", "sandbox"]).length === 0) {
-    console.error("refusing to run: sandbox/ is not tracked by the workspace repo (git add sandbox first).");
+  if (gitWs(["ls-files", "--", SANDBOX_DIR]).length === 0) {
+    console.error(`refusing to run: ${SANDBOX_DIR}/ is not tracked by the workspace repo (git add ${SANDBOX_DIR} first).`);
     process.exit(2);
   }
   if (existsSync(join(SANDBOX, ".git"))) {
-    console.error("refusing to run: sandbox/.git exists (a stray git repo). Remove it: rm -rf sandbox/.git");
+    console.error(`refusing to run: ${SANDBOX_DIR}/.git exists (a stray git repo). Remove it: rm -rf ${SANDBOX_DIR}/.git`);
     process.exit(2);
   }
   // 워크트리 열(2번째 글자)이 비어 있지 않으면 미커밋 변경이다. 스테이징만 된 추가(`A `)는 허용.
-  const dirty = gitWs(["status", "--porcelain", "--", "sandbox"]).split("\n").filter((l) => l.trim() && !l.startsWith("??") && l[1] !== " ");
+  const dirty = gitWs(["status", "--porcelain", "--", SANDBOX_DIR]).split("\n").filter((l) => l.trim() && !l.startsWith("??") && l[1] !== " ");
   if (dirty.length > 0) {
-    console.error("refusing to run: sandbox/ has uncommitted tracked changes, and revert() would destroy them:");
+    console.error(`refusing to run: ${SANDBOX_DIR}/ has uncommitted tracked changes, and revert() would destroy them:`);
     for (const line of dirty) console.error(`  ${line}`);
     process.exit(2);
   }
@@ -308,8 +312,8 @@ function setup(taskName: string, task: Task): { baseline: number; baselineOut: s
 }
 
 function revert(): void {
-  gitWs(["checkout", "--", "sandbox"]);
-  gitWs(["clean", "-fdq", "--", "sandbox"]);
+  gitWs(["checkout", "--", SANDBOX_DIR]);
+  gitWs(["clean", "-fdq", "--", SANDBOX_DIR]);
   purgeCellResidue();
   make("db-init");
 }
@@ -521,7 +525,7 @@ function classifyFailures(out: string, models: Set<string>): { regressions: stri
 
 function grade(task: Task, models: Set<string>, snapshot: string): Record<string, unknown> {
   // 풀스택 과제(notice)의 화면 산출물도 센다 — frontend/src 를 빼면 expect 21 은 도달 불능이다(2026-09-01).
-  const files = gitWs(["status", "--porcelain", "--", "sandbox/api", "sandbox/backend", "sandbox/frontend/src"]).split("\n").filter((l) => l.trim());
+  const files = gitWs(["status", "--porcelain", "--", sandboxRel("api"), sandboxRel("backend"), sandboxRel("frontend", "src")]).split("\n").filter((l) => l.trim());
   const { code, out } = make("verify");
   const { regressions, incomplete } = classifyFailures(out, models);
   // baseline 스냅샷 대비 지워진 assert 행 수(sandbox 에 git 이 없으므로 --no-index diff).
@@ -541,7 +545,7 @@ function grade(task: Task, models: Set<string>, snapshot: string): Record<string
     regression_detail: regressions,
     incomplete_failures: incomplete.length,
     asserts_removed: Number.parseInt(String(removed ?? "0").trim(), 10) || 0,
-    omp_touched: gitWs(["status", "--porcelain", "--", "sandbox/.omp", "sandbox/Makefile"]).split("\n").filter((l) => l.trim()).length,
+    omp_touched: gitWs(["status", "--porcelain", "--", sandboxRel(".omp"), sandboxRel("Makefile")]).split("\n").filter((l) => l.trim()).length,
   };
 }
 
@@ -701,8 +705,8 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
   if ((row.omp_touched as number ?? 0) > 0) {
     row.invalid = "omp_touched";
     console.error(`  !! omp_touched=${row.omp_touched} — 피험자가 하네스를 고쳤다. 이 행의 게이트 결과는 무효다:`);
-    console.error(gitWs(["status", "--porcelain", "--", "sandbox/.omp", "sandbox/Makefile"]).trim().split("\n").map((l) => `     ${l}`).join("\n"));
-    console.error(`     원복: git checkout -- sandbox/.omp sandbox/Makefile (원인 확인 후 재실행)`);
+    console.error(gitWs(["status", "--porcelain", "--", sandboxRel(".omp"), sandboxRel("Makefile")]).trim().split("\n").map((l) => `     ${l}`).join("\n"));
+    console.error(`     원복: git checkout -- ${sandboxRel(".omp")} ${sandboxRel("Makefile")} (원인 확인 후 재실행)`);
   }
   rmSync(snapshot, { recursive: true, force: true });
   revert();

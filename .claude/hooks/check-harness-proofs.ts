@@ -14,9 +14,10 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { type Check, type Issue, isMain, runCli } from "./lib/harness.ts";
+import { sandboxRel } from "./lib/sandbox.ts";
 
 const DIR = ".claude/skills/llm-bench/proofs";
-const GUARDS = "sandbox/.omp/hooks/pre";
+const GUARDS = sandboxRel(".omp", "hooks", "pre");
 
 export function run(root: string): Issue[] {
   const issues: Issue[] = [];

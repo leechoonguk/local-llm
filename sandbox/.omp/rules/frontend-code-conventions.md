@@ -34,7 +34,7 @@ Extending the layout is editing that one declaration.
 |---|---|
 | Framework | React 19, functional components only |
 | Language | TypeScript 5.9, `strict`, `verbatimModuleSyntax`, `noUnusedLocals` |
-| Build | Vite (dev server 25173, `/api` proxied to `localhost:28000`) |
+| Build | Vite (dev server on `<FRONTEND_PORT>`, `/api` proxied to `localhost:<BACKEND_PORT>` — both read from the root `.env`) |
 | UI | MUI 7 + Emotion, `@mui/x-data-grid` 8 |
 | Server state | TanStack Query 5 |
 | Forms | react-hook-form 7 + yup via `@hookform/resolvers` |

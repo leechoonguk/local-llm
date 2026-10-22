@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { isMounted } from "./backend-domain-layers.ts";
 // @ts-expect-error — Node builtin, not project-compiled
 import { join } from "node:path";
-import { resolveProjectRoot } from "./hook-project-root.ts";
+import { backendHostPort, resolveProjectRoot } from "./hook-project-root.ts";
 import {
   listIntegrationCallerInputs,
   listIntegrationOperations,
@@ -82,13 +82,7 @@ function baseValuePattern(): RegExp {
 
 /** `BACKEND_PORT` from the root env pair, which docker-compose publishes. */
 function backendPort(): string {
-  for (const file of [".env", ".env.example"]) {
-    const path = join(projectRoot, file);
-    if (!existsSync(path)) continue;
-    const declared = /^BACKEND_PORT\s*=\s*(\d+)\s*$/m.exec(readFileSync(path, "utf-8"));
-    if (declared !== null) return declared[1];
-  }
-  return "8000";
+  return backendHostPort(projectRoot);
 }
 
 /**

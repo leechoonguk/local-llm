@@ -22,7 +22,7 @@ enforces it on the root, backend, frontend and decks Makefiles.
 |---|---|---|
 | `make help` | `grep -E 'target:.*?## .*'` | Show this help |
 | `make install` | `uv sync` | Install Python dependencies |
-| `make dev` | `ENV=local BACKEND_PORT=… start.sh` | Migrate + uvicorn on `BACKEND_PORT` from the root `.env` (28000), reload. `ENV=local` is set by the target, so an exported `ENV=production` cannot turn the local target into a container run |
+| `make dev` | `ENV=local BACKEND_PORT=… start.sh` | Migrate + uvicorn on `BACKEND_PORT` from the root `.env`, reload. `ENV=local` is set by the target, so an exported `ENV=production` cannot turn the local target into a container run |
 | `make migrate` | `alembic upgrade head` | Apply pending migrations |
 | `make migrate-down` | `alembic downgrade -1` | Roll back the most recent migration |
 | `make migrate-gen` | `alembic revision --autogenerate` | Auto-generate migration from model changes |

@@ -790,7 +790,7 @@ adoption.
 ### Warning Shape
 
 An issue line names **where**, **what**, and **how**: `main.py: CORS missing —
-add CORSMiddleware (dev origin http://localhost:25173)`. The line number belongs
+add CORSMiddleware (dev origin http://localhost:<FRONTEND_PORT>)`. The line number belongs
 there whenever the check has it (`${label}:${index + 1}: trailing whitespace`).
 A warning that names no file sends the reader to grep the tree, so
 `check-omp-hooks` rejects any literal `issues.push("...")` string that mentions

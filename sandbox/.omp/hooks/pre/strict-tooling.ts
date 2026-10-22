@@ -31,14 +31,21 @@ const ADHOC_SCRIPT_DIRS = /^(?:scripts|tools|bin|utils)\//;
 
 const projectRoot = `${process.cwd()}/`;
 
+// 중복 경로 오타 판정에 쓰는 디렉터리 이름 — 하위 트리 둘과 **이 체크아웃의 루트 이름**.
+// 루트 이름을 리터럴로 두면 다른 이름으로 복제한 체크아웃(`<name>/<name>/…`)을 놓친다.
+const rootName = process.cwd().split("/").filter(Boolean).pop() ?? "";
+const DOUBLED_DIR = new RegExp(
+  `(^|/)(${["backend", "frontend", rootName].filter(Boolean).map((d) => d.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})/\\2/`,
+);
+
 export default function strictTooling(pi: ExtensionAPI): void {
   pi.on("tool_call", (event: { toolName: string; input: Record<string, unknown> }, _ctx: unknown) => {
     // 중복 경로 오타를 먼저 짚는다. 전수 점검: `.py` 차단 9건 중 6건이
-    // `backend/backend/app/...`·`sandbox/sandbox/...` 였는데, 안내는 "파이썬 스크립트 금지 — TypeScript 로
+    // `backend/backend/app/...`·`<루트>/<루트>/...` 였는데, 안내는 "파이썬 스크립트 금지 — TypeScript 로
     // 옮기라"였다. 모델은 FastAPI 서비스를 TypeScript 로 다시 쓰라는 말로 읽고 같은 경로를 재시도했다.
     {
       const p0 = String((event.input as { path?: unknown })?.path ?? "").replace(/#[0-9A-Fa-f]{4}$/, "");
-      const dup = /(^|\/)(backend|sandbox|frontend)\/\2\//.exec(p0);
+      const dup = DOUBLED_DIR.exec(p0);
       if (dup) {
         return {
           block: true,

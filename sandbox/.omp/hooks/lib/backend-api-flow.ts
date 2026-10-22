@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 // @ts-expect-error — Node builtin, not project-compiled
 import { join } from "node:path";
 import { listIntegrationOperations } from "./backend-migration-policy.ts";
-import { resolveProjectRoot } from "./hook-project-root.ts";
+import { backendHostPort, resolveProjectRoot } from "./hook-project-root.ts";
 import { queryDatabase } from "./hook-postgres.ts";
 
 /**
@@ -92,9 +92,10 @@ SELECT table_name || '=' || (xpath(
  * The base every request resolves through `{{base}}` — read from the same
  * `api/.env` the editor's REST Client reads (`{{$dotenv API_BASE_URL}}`), with
  * the committed example as the fallback. A second literal here is how the
- * runner and the request files start testing two different servers.
+ * runner and the request files start testing two different servers. With
+ * neither file, the port is still the root env's BACKEND_PORT, never a literal.
  */
-const API_BASE = `${readDotenv("API_ORIGIN") ?? "http://localhost:8000"}/api/v1`;
+const API_BASE = `${readDotenv("API_ORIGIN") ?? `http://localhost:${backendHostPort(projectRoot)}`}/api/v1`;
 
 /** `/health` sits above the version prefix, so the probe needs the bare origin. */
 const API_ORIGIN = API_BASE.replace(/\/api\/v1$/, "");

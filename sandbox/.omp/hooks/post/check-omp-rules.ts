@@ -12,6 +12,7 @@ import { buildSafeWarning, wrapWarning, resetSuppression } from "../lib/hook-saf
 import { guarded } from "../lib/hook-visibility.ts";
 import { printRuleHint } from "../lib/hook-rule-hint.ts";
 import { MUTATING_TOOLS } from "../lib/hook-mutating-tools.ts";
+import { rootHostPorts } from "../lib/hook-project-root.ts";
 
 /**
  * Check-Omp-Rules Post Hook
@@ -185,29 +186,58 @@ function checkOmpRulesSync(): string[] {
     );
   }
 
-  // Check 5: stale port literals. sandbox 포트는 전부 1-프리픽스(18000/15173/15432/16379…)다.
-  // 내부 포트(8000 등)가 호스트 포트로 룰 본문에 남으면 훅과 문서가 어긋난다 —
-  // 실측: backend-api-http.md 가 "port other than 8000" 을 남겨 훅(:18000 강제)과 모순됐다.
-  // Stale-port set is derived from docker-compose port mappings ("1XXXX:XXXX"):
-  // every internal port whose host side is its 1-prefixed twin is a legacy port
-  // that must not appear host-side in rule text. Falls back to the known set.
-  let stalePortList = ["8000", "5173", "5432", "6379", "6006", "4317"];
+  // Check 5: 포트 리터럴. 호스트 포트의 출처는 루트 env 의 `*_PORT` 하나다(`.env`, 없으면
+  // `.env.example`) — 룰 본문은 값이 아니라 변수 이름(`<BACKEND_PORT>`)으로 말한다. 포트 블록을
+  // 바꾼 체크아웃에서는 룰에 박힌 값이 그 순간 거짓이 된다. 판정 셋:
+  //   - 내부(컨테이너) 포트가 `svc:PORT`(도커 내부 주소) 밖에 나오면 호스트 포트 자리에 내부 포트를 쓴 것이다.
+  //     실측: backend-api-http.md 가 "port other than 8000" 을 남겨 훅(BACKEND_PORT 강제)과 모순됐다.
+  //   - 현재 호스트 포트 값을 그대로 적은 것 — 지금은 맞아도 다른 포트 블록에선 틀린다.
+  //   - 다른 포트 블록의 호스트 포트(한 자리 + 내부 포트, 예: 다른 스택에서 옮겨 온 값).
+  // 내부 포트 목록은 docker-compose 매핑 `"${X_PORT…}:NNNN"` 에서 읽는다(1024 미만 — nginx 80 — 은
+  // 문장 속 숫자와 구분이 안 돼 뺀다). Vite 개발 서버 기본 포트 5173 은 compose 에 없지만 FRONTEND_PORT 의
+  // 로컬 짝이라 함께 본다. compose 가 없으면 알려진 매핑으로 대신한다.
+  const internalVar = new Map<string, string>();
   try {
     const compose = readFileSync(join(cwd, "docker-compose.yml"), "utf-8");
-    const derived = [...compose.matchAll(/"1(\d{3,4}):(\d{3,4})"/g)]
-      .filter((mm) => mm[1] === mm[2]).map((mm) => mm[2]);
-    if (derived.length) stalePortList = [...new Set([...stalePortList, ...derived])];
-  } catch { /* compose 없음 — 정적 목록 유지 */ }
-  const STALE_PORTS = new RegExp(`(?<!\\d)(${stalePortList.join("|")})(?!\\d)`);
+    for (const mm of compose.matchAll(/"\$\{([A-Z][A-Z0-9_]*_PORT)[^}]*\}:(\d{2,5})"/g)) {
+      if (Number(mm[2]) >= 1024) internalVar.set(mm[2], mm[1]);
+    }
+  } catch { /* compose 없음 — 아래 기본 매핑 */ }
+  if (internalVar.size === 0) {
+    for (const [port, key] of [["8000", "BACKEND_PORT"], ["5432", "POSTGRES_PORT"], ["6379", "REDIS_PORT"], ["6006", "PHOENIX_UI_PORT"], ["4317", "PHOENIX_GRPC_PORT"]]) {
+      internalVar.set(port, key);
+    }
+  }
+  if (!internalVar.has("5173")) internalVar.set("5173", "FRONTEND_PORT");
+  const hostVar = new Map([...rootHostPorts(cwd)].map(([key, value]) => [value, key] as [string, string]));
+  const internalList = [...internalVar.keys()].join("|");
+  const internalRe = new RegExp(`(?<![\\d.])(${internalList})(?![\\d.])`);
+  const hostRe = hostVar.size > 0 ? new RegExp(`(?<![\\d.])(${[...hostVar.keys()].join("|")})(?![\\d.])`) : null;
+  const foreignRe = new RegExp(`(?<![\\d.])([1-9](${internalList}))(?![\\d.])`, "g");
   for (const file of ruleFiles) {
-    // 컨테이너 간 DSN(`@postgres:5432` 등)은 도커 내부 포트라 정당 — 호스트쪽 포트만 감사한다.
+    // 컨테이너 간 DSN(`@postgres:5432` 등)과 compose 매핑의 컨테이너 쪽(`${X_PORT…}:5432`)은
+    // 도커 내부 포트라 정당 — 호스트쪽 포트만 감사한다.
     const content = readFileSync(join(rulesDir, file), "utf-8")
-      .replace(new RegExp(`(?:@|//)[a-z][a-z0-9_-]*:(?:${stalePortList.join("|")})\\b`, "g"), "@svc:INTERNAL");
-    const m = STALE_PORTS.exec(content);
-    if (m) {
+      .replace(new RegExp(`(?:(?:@|//)[a-z][a-z0-9_-]*|\\}):(?:${internalList})\\b`, "g"), "@svc:INTERNAL");
+    const internal = internalRe.exec(content);
+    if (internal) {
       issues.push(
-        `${file}: stale port ${m[1]} — sandbox ports are 1-prefixed (1${m[1]}); ` +
-          "update the rule text to match the harness",
+        `${file}: container port ${internal[1]} where a host port belongs — name the host side ` +
+          `<${internalVar.get(internal[1])}> (root .env); the container side only appears as svc:${internal[1]} or in a compose mapping`,
+      );
+    }
+    const host = hostRe?.exec(content);
+    if (host) {
+      issues.push(
+        `${file}: host port literal ${host[1]} — write <${hostVar.get(host[1])}> instead; ` +
+          "the value comes from the root .env and changes with the checkout's port block",
+      );
+    }
+    const foreign = [...content.matchAll(foreignRe)].find((mm) => !hostVar.has(mm[1]));
+    if (foreign) {
+      issues.push(
+        `${file}: port ${foreign[1]} is no port of this stack (root .env declares ${[...hostVar.keys()].join("/") || "none"}) — ` +
+          `write <${internalVar.get(foreign[2])}> instead`,
       );
     }
   }
