@@ -11,26 +11,39 @@ description: 로컬 모델에게 sandbox/(최소 FastAPI baseline)의 실제 CRU
 
 | 경로 | 역할 |
 |---|---|
-| `sandbox/` | 피험자 트리. **batch·user·integration 도메인 + auth·health + core + 하네스**의 독립 최소 baseline. 포트 분리(18000/15173/15432/16379). git 저장소 아님 — local-llm 이 추적. `sandbox/SANDBOX.md` |
+| `sandbox/` | 피험자 트리. **batch·user·integration 코어 + 가공 library 도메인 + 에이전트 서브시스템 + auth·health + 하네스**의 독립 baseline. 포트 분리(18000/15173/15432/16379). git 저장소 아님 — local-llm 이 추적. `sandbox/SANDBOX.md` |
 | `runner.ts` | 셀 하나 = 세팅 → `omp -p` 독립 프로세스 → 하드 타임아웃 → `make verify` 채점 → 무결성 → 원복 → JSON 1행 |
 | `tasks/<name>_spec.md` | 피험자에게 넘기는 요구사항·계측 브리핑(과제마다 하나) |
+| `reference/`, `capture-reference.ts` | 과제를 한 번 직접 푼 레퍼런스 정답과 그 매니페스트(`expect` 의 출처), 그것을 기록하는 도구(`make capture-reference`) |
 | `bench/` | 결과. 표준은 `bench/README.md` — 러너가 `<date>.s2.<campaign>.json` 을 쓰고, `.md` 는 사람이 쓴다 |
 
-## 과제 다섯 — 난이도 사다리
+## 과제 일곱 — 난이도 사다리
 
 과제의 모양·이름·매니페스트·부재 계약은 `.claude/rules/bench-tasks.md` 에 있고 `make check-bench-tasks` 가
 집행한다 — 새 과제를 만들 때는 그 규칙의 "새 과제를 추가할 때" 절을 따른다(전부 `shape: "greenfield"`,
 정답은 트리 밖, 글자가 아니라 이름으로 부른다, `absent` 로 부재를 선언한다).
 
+**2026-10-23 재정의.** sandbox 일반화(식품 도메인 삭제, 가공 `library` 도메인, 에이전트 서브시스템 이식,
+마이그레이션 1–14 스쿼시)로 다섯 과제의 형제 경로·정답 이름이 전부 무효가 됐다. 축은 유지하고 형제를
+library 로 옮겼으며, 에이전트 과제 둘을 더했다. **레퍼런스 정답은 아직 없다** — 옛 정답(식품 기준선)은 지웠고,
+새 기준선에서 풀어 `make capture-reference TASK=<name>` 으로 캡처하기 전까지 `expect` 는 계획값이고
+`check-bench-tasks` 는 과제마다 "reference not captured yet" 으로 빨갛다. 러너는 그동안 실셀을 거부한다.
+
 | 과제 | 축 | 기대 산출물 | 캡 | 실측 |
 |---|---|---|---|---|
-| `derived` | 원장들의 함수인 파생 테이블 | 7 | 60분 | 미측정(2026-09-24 등록) |
-| `probe` | 기존 층에 조회·삭제 능력을 더해 잡에 물린다 | 7 | 40분 | 미측정(2026-09-24 등록) |
-| `syncboard` | **프론트 단독** 화면(백엔드 0줄) | 10 | 45분 | 미측정(2026-09-24 등록) |
-| `ledger` | 가공 포털의 프로바이더·오퍼레이션 시드 + 원장 + 잡 + 새 도메인(원장 옆 CRUD 계약 표) | 35 | 150분 | 미측정(2026-09-24 등록, 레퍼런스 실측 35) |
-| `vehicle` | 풀스택 CRUD + 화면(record 영역 — 행이 곧 폼) | 32 | 100분 | 구 `notice` n=16, 초록 1(스펙 v1.3 — 하네스와 충돌하던 판) |
+| `derived` | 원장들의 함수인 파생 테이블(`library_title_shortage`) | 8(계획) | 60분 | 미측정 |
+| `probe` | 기존 층에 조회·삭제 능력을 더해 잡에 물린다 | 7(계획) | 40분 | 미측정 |
+| `syncboard` | **프론트 단독** 화면(백엔드 0줄) — `sync_` 잡 셋 | 10(계획) | 45분 | 미측정 |
+| `ledger` | 가공 포털의 프로바이더·오퍼레이션 시드 + 원장 + 잡 + 새 도메인(원장 옆 CRUD 계약 표) | 33(계획) | 150분 | 미측정 |
+| `vehicle` | 풀스택 CRUD + 화면(record 영역 — 행이 곧 폼) | 31(계획) | 100분 | 미측정 |
+| `agent-entity` | 에이전트 조회 엔티티 + 툴(`loan_stat` — 파생 `library_loan_stat` 위에) | 20(계획) | 90분 | 미측정 |
+| `agent-role` | 보고서 서브에이전트 역할(`SUMMARY`) — 닫힌 어휘 4곳 + 역할 배선 | 14(계획) | 75분 | 미측정 |
 
-**다섯 과제 전부 발명이다** — 정답이 이 레포 역사에 존재한 적이 없어 누출이 구조적으로 0이고, 재도려내기 유지보수도 없다. 그 대가로 부재를 기계가 확인해야 한다(`absent`).
+구 판(식품 기준선, 2026-09-24 등록) 기록은 섞지 않는다: `derived`(구 `food_barcode_conflict`, 레퍼런스 7)·`probe`(7)·
+`syncboard`(10)·`ledger`(35)·`vehicle`(32, 구 `notice` n=16 초록 1 — 스펙 v1.3)는 그 기준선에서 잰 것이다.
+같은 이름이어도 새 판과 직접 비교하지 않는다.
+
+**일곱 과제 전부 발명이다** — 정답이 이 레포 역사에 존재한 적이 없어 누출이 구조적으로 0이고, 재도려내기 유지보수도 없다. 그 대가로 부재를 기계가 확인해야 한다(`absent`).
 
 연동 축은 실제 포털을 쓰지 않는다. 가공 포털 `city-mobility-portal`(공영주차장 피드)이 그 자리를
 맡는다 — 사용자 결정(2026-09-24): **구현과 벤치는 격리한다**. 식품 도메인이나 실제로 연동할 대상을
@@ -66,10 +79,10 @@ description: 로컬 모델에게 sandbox/(최소 FastAPI baseline)의 실제 CRU
 
 ### 1. 실행
 ```bash
-node .claude/skills/llm-bench/runner.ts --dry-run                             # 세팅/채점/원복 점검(모델 없음, 두 과제)
+node .claude/skills/llm-bench/runner.ts --dry-run                             # 세팅/채점/원복 점검(모델 없음, 등록된 과제 전부)
 node .claude/skills/llm-bench/runner.ts --model omlx/Qwen3.6-35B-A3B-5bit --campaign omlx-3.6
 node .claude/skills/llm-bench/runner.ts --models a,b --campaign <name> --timeout 2700
-node .claude/skills/llm-bench/runner.ts --matrix                              # DEFAULT_MODELS × 두 과제
+node .claude/skills/llm-bench/runner.ts --matrix                              # DEFAULT_MODELS × 등록된 과제 전부
 node .claude/skills/llm-bench/runner.ts --revert-only                         # 중단된 셀 뒤처리
 ```
 - `--task` 를 안 주면 **등록된 과제를 전부** 돈다. 한 과제만 재려면 `--task ledger` 처럼 이름을 준다. 모델당 셀들이 같은 캠페인 `.json` 에 누적된다.

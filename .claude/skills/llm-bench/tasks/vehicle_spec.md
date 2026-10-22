@@ -39,7 +39,7 @@ already use — do not invent a second convention for them.
 ## Out of scope
 
 - No external HTTP calls, no cache, no background job, no file upload.
-- No relation to the food domain — a vehicle is not a ledger and not derived.
+- No relation to the library domain — a vehicle is not a ledger and not derived.
 
 ## Screen (frontend)
 
@@ -64,13 +64,13 @@ exemption list is harness territory a subject cannot touch.
 
 ## Deliverables
 
-Sixteen new and sixteen modified, thirty-two in all (measured by the 2026-09-24
-reference run).
+Sixteen new and fifteen modified, thirty-one in all (planned — the reference run on
+this baseline fixes the count).
 
 | Layer | New | Modified |
 |---|---|---|
 | backend domain | `models/vehicle.py`, `schemas/vehicle.py`, `repositories/vehicle.py`, `services/vehicle.py`, `routers/vehicle.py` | `dependencies/services.py`, `dependencies/query.py` (sort alias), `main.py`, `models/__init__.py` |
-| backend data | `alembic/versions/<n>_add_vehicle_table.py` | `alembic/env.py`, `tests/conftest.py` |
-| backend tests | `tests/{api,repositories,services}/test_vehicle.py` | `tests/core/test_seed_api_actor.py` |
+| backend data | `alembic/versions/15_add_vehicle_table.py` | `alembic/env.py`, `tests/conftest.py` |
+| backend tests | `tests/{api,repositories,services}/test_vehicle.py` | — |
 | request file | `api/vehicle.http` | — |
 | frontend | `types/vehicle.ts`, `lib/api/services/vehicle.service.ts`, `lib/api/hooks/useVehicle.ts`, `pages/VehiclePage.tsx`, `sections/vehicle/VehicleList.tsx`, `public/assets/icons/navbar/ic_<name>.svg` | `App.tsx`, `routes/paths.ts`, `lib/api/endpoints.ts`, `lib/api/queryKeys.ts`, `types/api.ts`, `layouts/dashboard/config-navigation.tsx`, `components/iconify/icons.ts`, `locales/en.ts`, `locales/ko.ts` |

@@ -7,7 +7,7 @@ paths:
 
 # 벤치 과제의 모양과 이름
 
-과제를 새로 만들거나 고칠 때 지키는 계약 — `make check-bench-tasks` 가 넷을 기계로 확인한다.
+과제를 새로 만들거나 고칠 때 지키는 계약 — `make check-bench-tasks` 가 아래 1~7 을 기계로 확인한다.
 
 ## 1. 모든 과제는 같은 모양이다: 없는 것을 더한다 (`shape: "greenfield"`)
 
@@ -35,7 +35,7 @@ paths:
 
 ## 3. 과제는 이름으로 부른다
 
-`rest`, `integration` 처럼 **무엇을 만드는지**로 부른다. `mode: "A"|"B"` 같은 글자는 쓰지 않는다 — 그 글자는
+`rest`, `integration`, `agent-entity` 처럼 **무엇을 만드는지**로 부른다(하이픈 이름은 `TASKS` 에 따옴표 키로 적는다). `mode: "A"|"B"` 같은 글자는 쓰지 않는다 — 그 글자는
 과제에 대해 아무것도 말해 주지 않아서, 읽는 사람이 매번 어느 쪽이 무엇인지 다시 확인해야 한다. 기록·러너·
 스킬 어디서도 "Mode A/B" 어휘를 쓰지 않는다.
 
@@ -56,13 +56,32 @@ paths:
 이름은 `sandbox/SANDBOX.md` 의 "벤치 예약 이름" 에 적어 두고, 벤치 전용 도메인은 제품이 만들 법하지 않은
 것으로 고른다 — 실사용 가능성이 있는 이름(`notice` 가 그랬다)은 과제로 쓰지 않는다.
 
+## 6. 선언한 레퍼런스는 캡처돼 있다
+
+`reference: "<ref>"` 를 적은 과제는 `reference/<ref>.manifest.json` 이 있어야 한다. 없으면 `expect` 는 계획값이고
+완수 가능성은 증명되지 않았다 — `check-bench-tasks` 가 "reference not captured yet" 으로 빨갛게 두고, 러너는
+그 과제의 실셀을 거부한다(dry-run 만 허용). 2026-10-23 식품 기준선 삭제로 옛 정답 다섯을 지우고 과제 일곱을
+재정의한 뒤가 이 상태다 — 풀어서 캡처하기 전까지 빨간 것이 정직한 상태다.
+
+캡처는 손으로 하지 않는다: 피험자 트리에서 과제를 푼 뒤
+`make capture-reference TASK=<name> ARGS="--verify --update-expect --revert"`
+(`.claude/skills/llm-bench/capture-reference.ts`, 먼저 `ARGS=--dry-run`). 피험자 트리의 git 변경을 신규·수정으로
+나눠 `reference/answers/<ref>/`·`modified.patch`·매니페스트를 쓰고, 하네스 변경·기준선 삭제·`absent` 누락·
+스펙 표에 없는 파일이 있으면 거부한다.
+
+## 7. 프롬프트의 형제 경로는 실재한다
+
+러너 프롬프트가 `backend/…`·`frontend/…`·`api/…`·`.omp/…` 로 적은 경로는 정답 경로(`absent`, 매니페스트
+`added`)가 아니면 피험자 트리에 있어야 한다. 기준선이 바뀌면 형제 경로가 조용히 허공을 가리킨다 — 2026-10-23
+식품 삭제 뒤 다섯 과제의 형제 경로가 전부 그랬다.
+
 ## 새 과제를 추가할 때
 
 1. `sandbox/` 가 그 기능 **없이** 초록인지 확인한다(`cd sandbox && make verify`).
 2. 브리핑(`tasks/<name>_spec.md`)에 **이름으로 파생되는 식별자**를 명시한다. 산출물 이름이 어떤 문자열에서
    파생된다면 그 문자열은 브리핑에 있어야 한다 — 트리에서 유추하게 두면 과제가 이름 맞히기가 된다.
-3. **과제를 한 번 직접 푼다.** 게이트가 초록이 되는 것을 보고, 만진 파일을
-   `reference/answers/<name>/` 로 추출하고, `reference/<name>.manifest.json` 에 실측(신규·수정·게이트
-   결과·걸린 함정)을 적는다. `expect` 는 그 합이다 — 추정으로 두지 않는다.
+3. **과제를 한 번 직접 푼다.** 게이트가 초록이 되는 것을 보고, `make capture-reference TASK=<name>` 으로
+   만진 파일을 `reference/answers/<name>/` 로 추출하고 `reference/<name>.manifest.json` 에 실측(신규·수정·게이트
+   결과, `--notes` 로 걸린 함정)을 적는다. `expect` 는 그 합이다(`--update-expect`) — 추정으로 두지 않는다.
 4. `absent` 에 정답의 대표 경로를 적고, 그 이름을 `sandbox/SANDBOX.md` 의 예약 목록에 더한다.
 5. `make check-bench-tasks` 와 `make preflight` 로 확인한다.

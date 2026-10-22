@@ -10,7 +10,7 @@
 
 | 호출 | 쓰임 |
 |---|---|
-| `GET /batch/` | 스케줄 목록(페이지네이션). 각 행이 `code`·`name`·`cron`·`enabled` 를 갖는다 |
+| `GET /batch/` | 스케줄 목록(페이지네이션). 각 행이 `code`·`cron`·`enabled`·`running` 을 갖는다 |
 | `GET /batch/{batch_id}/runs` | 그 잡의 실행 이력(페이지네이션). 시작·종료 시각과 결말을 갖는다 |
 | `GET /batch/{batch_id}/runs/{run_id}/steps` | 한 실행의 창(step) 목록 |
 
@@ -24,6 +24,10 @@
   갖거나 `auth`/`dashboard` 여야 한다(`check-frontend-domain` 의 고아 섹션 검사) — 이 화면은
   자기 서비스를 갖지 않으므로 배치 도메인의 화면이다.
 - 목록: **원장 동기화 잡만** 보여준다. 판정은 이름이 아니라 코드다 — `sync_` 로 시작하는 `code`.
+  시드된 스케줄 중 그런 잡은 셋이다(`sync_library_ledger_title`·`sync_library_ledger_holding`·
+  `sync_library_ledger_loan_stat`, `backend/alembic/versions/3_seed_batch_schedules.py`) — 파생·정리 잡
+  (`derive_library_tables`, `purge_*`)은 이 화면에 나오지 않는다. 화면은 잡 이름을 하드코딩하지 않는다:
+  내일 네 번째 원장이 생기면 코드만 보고 저절로 나와야 한다.
   그 판정식을 화면 코드 안에 상수로 두고, 왜 코드로 거르는지 한 줄 주석을 남긴다.
 - 각 행: 잡 코드, cron, 사용 여부, 그리고 **가장 최근 실행의 결말과 종료 시각**.
   최근 실행은 그 잡의 runs 첫 페이지에서 고른다. (읽기 모델 `Batch` 에는 이름이 없다 —
@@ -51,10 +55,12 @@
   네임스페이스의 키까지 "선언되지 않았다"고 보고된다(실측).
 - 네비 항목은 **고유한 아이콘**을 가져야 한다. 기존 아이콘 아홉은 모두 쓰이고 있으므로 SVG 자산 하나와
   `NAV_ICONS` 항목을 더한다.
+- 네비 항목이 어느 그룹에 서는지는 `.omp/rules/product-areas.md` 가 정한다 — 그룹마다 화면 패턴이 있고
+  그 그룹의 도메인은 그 패턴의 다리를 갖춰야 한다. 이 화면은 읽기 전용이라는 점을 놓치지 말 것.
 
 ## Deliverables
 
-신규 셋과 수정 일곱, 합쳐 열이다(2026-09-24 레퍼런스 실행으로 실측).
+신규 셋과 수정 일곱, 합쳐 열이다(계획 — 레퍼런스 풀이로 확정한다).
 
 | 파일 | 신규/수정 |
 |---|---|

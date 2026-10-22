@@ -36,7 +36,7 @@ style: |
   }
 ---
 <!-- sync: backend-agent-contract.md=b3f36a5cc5ff9985 -->
-<!-- sync: backend-agent.md=39322f60a0f5a242 -->
+<!-- sync: backend-agent.md=bf089a17f5bd6f24 -->
 <!-- sync: backend-api-http.md=a61b8615a3650606 -->
 <!-- sync: backend-api-keys.md=240f10d0c15e7197 -->
 <!-- sync: backend-app-forbidden-tokens.md=8b80f9d9fabee937 -->

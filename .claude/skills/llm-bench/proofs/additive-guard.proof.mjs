@@ -140,14 +140,14 @@ check("35 기존 내용을 유지한 write 는 통과",
 // 고칠 수밖에 없으므로, 글자 동일성을 요구하면 정당한 배선이 통째로 막힌다 — 실측(2026-08-30)에서
 // 세션이 라우터 등록 단계에서 갇혔고, 안내문("나란히 추가하라")은 실행 불가능한 지시였다.
 writeFileSync(FIX + "/backend/app/main.py",
-  "from app.routers import auth, batch, health, integration, user\napi_router.include_router(user.router)\napi_router.include_router(batch.router)\n");
+  "from app.routers import agent, agent_library, auth, batch, component, health, integration, library, llm, user\napi_router.include_router(user.router)\napi_router.include_router(batch.router)\n");
 const wire = (input) => handlers.tool_call({ toolName: "edit", input: { input } }, {});
 const M = "backend/app/main.py";
 
 check("37 import 목록에 이름 추가는 통과(범위형)",
-  wire(`[${M}#A]\nPUT 1.=1:\nfrom app.routers import auth, batch, health, integration, notice, user`) === undefined);
+  wire(`[${M}#A]\nPUT 1.=1:\nfrom app.routers import agent, agent_library, auth, batch, component, health, integration, library, llm, notice, user`) === undefined);
 check("38 import 목록에 이름 추가는 통과(단일행형)",
-  wire(`[${M}#A]\nPUT 1:\nfrom app.routers import auth, batch, health, integration, notice, user`) === undefined);
+  wire(`[${M}#A]\nPUT 1:\nfrom app.routers import agent, agent_library, auth, batch, component, health, integration, library, llm, notice, user`) === undefined);
 check("39 등록 줄 삽입은 통과",
   wire(`[${M}#A]\nPUT 2+1@:\napi_router.include_router(notice.router)`) === undefined);
 check("40 등록 대상 바꿔치기는 BLOCK(user.router 가 사라진다)",
@@ -163,7 +163,7 @@ check("43 의도 선언이면 교체도 통과",
 // 44-50: 판정은 "이 줄이 등록인가"가 아니라 "이 항목이 편집 뒤에도 남는가"다(2026-08-30 재정립).
 // 실측된 세 충돌을 그대로 케이스로 박는다 — 셋 다 잃는 것이 없는데 막혀서 세션이 갇혔다.
 writeFileSync(FIX + "/backend/app/main.py",
-  "from app.routers import auth, batch, health, integration, user\n"
+  "from app.routers import agent, agent_library, auth, batch, component, health, integration, library, llm, user\n"
   + "api_router.include_router(health.router)\n"       // 2행: 실수로 위쪽에 낀 중복 등록
   + "x = 1\n"
   + "api_router.include_router(user.router)\n"

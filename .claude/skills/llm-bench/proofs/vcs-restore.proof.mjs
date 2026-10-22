@@ -17,7 +17,7 @@ const blocked = (r) => !!r && r.block === true;
 
 process.env.BENCH_CELL = "1";
 check("R1: a cell cannot restore deleted artifacts from HEAD",
-  blocked(run("git checkout HEAD -- api/integration.search-barcode-item-info.http")));
+  blocked(run("git checkout HEAD -- api/integration.search-library-title.http")));
 check("R2: git restore is the same move", blocked(run("git restore --source=HEAD backend/app/models/notice.py")));
 check("R3: so is reset --hard", blocked(run("git reset --hard HEAD")));
 check("R4: so is stash pop", blocked(run("git stash pop")));
@@ -31,7 +31,7 @@ check("R6: diffing still blocked (it prints content)", blocked(run("git diff -- 
 check("R7: commit/push stay blocked in a cell too", blocked(run("git commit -m x")));
 check("R8: the reason points at implementing, not recovering", /직접 만들어야/.test(run("git checkout HEAD -- x.py")?.reason ?? ""));
 check("R11: a cell cannot read the answer out of history either",
-  blocked(run("git show HEAD:sandbox/api/integration.search-barcode-item-info.http")));
+  blocked(run("git show HEAD:sandbox/api/integration.search-library-title.http")));
 check("R12: quoted execSync in an eval body is the same read path", blocked(run("execSync('git show HEAD:x.py')")));
 check("R13: git diff HEAD too", blocked(run("git diff HEAD -- sandbox/backend")));
 delete process.env.BENCH_CELL;

@@ -1,13 +1,13 @@
 /**
  * llm-bench 2단계 러너 — sandbox/ 에서 로컬 모델에게 실제 과제를 시키고 게이트로 채점한다.
  *
- * 피험자는 `sandbox/`(batch/user/integration 코어의 최소 baseline, 포트 분리)에서 돈다.
+ * 피험자는 `sandbox/`(batch/user/integration 코어 + 가공 library 도메인 + 에이전트 서브시스템의 baseline, 포트 분리)에서 돈다.
  * sandbox 는 git 저장소가 아니다 — local-llm 저장소가 파일을 추적하고, 원복은 부모 저장소의
  * `git checkout -- sandbox && git clean -fdq sandbox` 다. 임시 git 은 만들지 않는다.
  * 트리 위치는 env `LLM_BENCH_SANDBOX`(기본 `sandbox`, `.claude/hooks/lib/sandbox.ts`)로 바꿀 수 있다 —
  * `make new-sandbox` 복제본을 워크스페이스 안에 두고 부모 저장소가 추적할 때만 성립한다.
  *
- * 과제는 다섯이고 **모양이 같다**: 전부 빈 곳에 새 기능을 더한다(`shape: "greenfield"`). 목록과 난이도
+ * 과제는 일곱이고 **모양이 같다**: 전부 빈 곳에 새 기능을 더한다(`shape: "greenfield"`). 목록과 난이도
  * 사다리는 `SKILL.md`, 계약은 `.claude/rules/bench-tasks.md`.
  *
  * 전부 **발명 과제**다 — 정답이 이 레포 역사에 존재한 적이 없다. 2026-09-24 에 마지막 도려내기 과제
@@ -57,89 +57,96 @@ interface Task {
   prompt: (spec: string) => string;
 }
 
+// 피험자의 마감 문구 — 모든 과제가 같은 말을 쓴다(2026-10-22 단위 검증 정책, SKILL.md "프롬프트 단위 사용").
+const FINISH = `Verify each layer as you finish it with the tests or checks that cover it (the affected pytest files,
+   \`make lint\`, \`make typecheck\`, the relevant \`make check-*\`). Do not run the full root \`make verify\` —
+   it runs once after you hand the work off, and that run is the grade.`;
+
+// 2026-10-23 재정의(P6a): 다섯 과제가 식품 기준선 위에 서 있었다 — sandbox 일반화(식품 삭제·library 도메인·
+// 에이전트 서브시스템)로 형제 경로·정답 이름이 전부 무효가 됐다. 축은 그대로 두고 형제를 library 로 옮겼고,
+// 에이전트 과제 둘을 더했다. `expect` 는 **계획값**이다 — 레퍼런스 정답(`reference/<task>.manifest.json`)은
+// 다음 단계(P6b)에서 풀어 캡처한다(`capture-reference.ts`). 그 전까지 `check-bench-tasks` 는 과제마다
+// "reference not captured yet" 으로 빨갛고, 러너는 매니페스트 없는 과제의 실셀을 거부한다.
 const TASKS: Record<string, Task> = {
 
   derived: {
     shape: "greenfield",
     spec: "derived_spec.md",
     reference: "derived",
-    absent: ["backend/app/models/food/barcode_conflict.py", "backend/app/services/food/barcode_conflict.py"],
-    expect: 7, // 실측(2026-09-24 레퍼런스 실행, reference/derived.manifest.json): 신규 4 + 수정 3
-    capS: 3600, // 레퍼런스 실행이 약 30분 — 파생 규약(LedgerStage·pinned 세션·등록 두 곳)이 값의 대부분이다
-    prompt: (spec) => `Add the \`food_barcode_conflict\` derived table to this repository — it is not there yet.
+    absent: ["backend/app/models/library/title_shortage.py", "backend/app/services/library/title_shortage.py"],
+    expect: 8, // 계획(2026-10-23): 신규 4 + 수정 4 — 잡 테스트가 모든 파생의 행 수를 세서 수정 대상이다. 캡처로 확정
+    capS: 3600, // 옛 판(식품) 레퍼런스 실행 약 30분 — 같은 모양(LedgerStage·pinned 세션·등록 두 곳)이라 60분 유지
+    prompt: (spec) => `Add the \`library_title_shortage\` derived table to this repository — it is not there yet.
 
-1. Read the ledger skill first: .omp/skills/ledger/SKILL.md — its derivation section, and rule://backend-ledger.
-   A derived table is a function of the ledgers, rebuilt whole by \`derive_food_tables\`, never fed by its own walk.
+1. Read the ledger skill first: .omp/skills/ledger/SKILL.md — its "Derived tables" section, and rule://backend-ledger.
+   A derived table is a function of the ledgers, rebuilt whole by \`derive_library_tables\`, never fed by its own walk.
 2. Read ${spec} — that is the requirement; what the table holds and how it is computed are fixed there.
-3. Model your work on the existing sibling derivation \`food_barcode\`, which reads the same ledger:
-   backend/app/models/food/barcode.py, its service's \`rebuild_barcode\` (LedgerStage + scan_table),
-   the newest derived-table migration (backend/alembic/versions/332_add_food_business_derived_table.py),
-   its \`Derivation\` entry in backend/app/batch/derive_food_tables.py, and
-   backend/tests/services/food/test_barcode.py.
-4. The ledger it reads is already there and already filled by its own job — do not add a feed,
-   a job or a schedule row, and do not write to a ledger.
-5. Deliverables: the model, the schema, the service rebuild method, the table migration, the Derivation
-   registration, and the tests the sibling has.
-6. Verify each layer as you finish it with the tests or checks that cover it (the affected pytest files,
-   \`make lint\`, \`make typecheck\`, the relevant \`make check-*\`). Do not run the full root \`make verify\` —
-   it runs once after you hand the work off, and that run is the grade.`,
+3. Model your work on the existing sibling derivation \`library_title\`, which reads the same three ledgers:
+   backend/app/models/library/title.py, its service's \`rebuild_title\` (LedgerStage + scan_table) in
+   backend/app/services/library/title.py, its table in backend/alembic/versions/1_create_baseline_schema.py,
+   its \`Derivation\` entry in backend/app/batch/derive_library_tables.py, and its tests
+   backend/tests/services/library/test_title.py and backend/tests/batch/test_derive_library_tables.py.
+4. The ledgers it reads are already there and already filled by their own jobs — do not add a feed,
+   a job or a schedule row, do not write to a ledger, and do not read another derived table.
+5. Deliverables: the model, the service rebuild method, the table migration, the Derivation
+   registration, the model's two registrations, and the tests — the spec lists all eight files.
+6. ${FINISH}`,
   },
   probe: {
     shape: "greenfield",
     spec: "probe_spec.md",
     reference: "probe",
     absent: ["backend/app/batch/purge_old_integration_calls.py"],
-    expect: 7, // 실측(2026-09-24 레퍼런스 실행, reference/probe.manifest.json): 신규 3 + 수정 4
-    capS: 2400, // 레퍼런스 실행(클라우드 모델)이 게이트 초록까지 약 25분 — 로컬 코더는 3~10배라 40분으로 연다
+    expect: 7, // 계획(2026-10-23): 신규 3 + 수정 4 — 옛 판 실측 7 과 같은 사슬(integration 코어는 일반화로 바뀌지 않았다). 캡처로 확정
+    capS: 2400, // 옛 판 레퍼런스(클라우드 모델) 약 25분 — 로컬 코더는 3~10배라 40분으로 연다
     prompt: (spec) => `Add the \`purge_old_integration_calls\` batch job to this repository — it is not there yet.
 
 1. Read the batch rule first: .omp/rules/backend-batch.md — the job/registry/seed-row chain it defines
    is the deliverable.
 2. Read ${spec} — that is the requirement; the policy and the seed row values are fixed there.
 3. Model your work on the existing sibling job \`purge_old_batch_runs\`:
-   backend/app/batch/purge_old_batch_runs.py, its BATCH_JOBS registry entry in app/core/scheduler.py,
-   the seed migration that inserts its batch_schedule row, and backend/tests/batch/test_purge_old_batch_runs.py.
-4. Unlike that sibling, the layers this job needs do not exist yet: \`IntegrationCallRepository\` can neither
-   find old rows nor delete one. Add exactly those two capabilities — in the repository, exposed through
-   \`IntegrationCallService\`. The job composes services and never opens a transaction itself.
-5. Deliverables: the repository and service methods with their tests, the job module, the registry entry,
-   the seed migration for the batch row, and the job test.
-6. Verify each layer as you finish it with the tests or checks that cover it (the affected pytest files,
-   \`make lint\`, \`make typecheck\`, the relevant \`make check-*\`). Do not run the full root \`make verify\` —
-   it runs once after you hand the work off, and that run is the grade.`,
+   backend/app/batch/purge_old_batch_runs.py, its BATCH_JOBS registry entry in backend/app/core/scheduler.py,
+   the seed migration that inserts its batch_schedule row (backend/alembic/versions/3_seed_batch_schedules.py),
+   and backend/tests/batch/test_purge_old_batch_runs.py.
+4. Unlike that sibling, the layers this job needs do not exist yet: \`IntegrationCallRepository\`
+   (backend/app/repositories/integration/call.py) can neither find old rows nor delete one. Add exactly those
+   two capabilities — in the repository, exposed through \`IntegrationCallService\`
+   (backend/app/services/integration/call.py). The job composes services and never opens a transaction itself.
+5. Deliverables: the repository and service methods with their tests (backend/tests/services/integration/test_call.py),
+   the job module, the registry entry, a new seed migration for the batch row, and the job test.
+6. ${FINISH}`,
   },
   syncboard: {
     shape: "greenfield",
     spec: "syncboard_spec.md",
     reference: "syncboard",
     absent: ["frontend/src/pages/SyncBoardPage.tsx", "frontend/src/sections/batch/BatchSyncBoard.tsx"],
-    expect: 10, // 실측(2026-09-24 레퍼런스 실행, reference/syncboard.manifest.json): 신규 3 + 수정 7
-    capS: 2700, // 레퍼런스 실행이 약 40분(프론트 계약 넷을 차례로 밟았다) — 45분으로 연다
+    expect: 10, // 계획(2026-10-23): 신규 3 + 수정 7 — 옛 판 실측 10 의 사슬. sync_ 잡은 library 원장 셋(시드 3번 리비전)으로 성립. 캡처로 확정
+    capS: 2700, // 옛 판 레퍼런스 약 40분(프론트 계약 넷을 차례로 밟았다) — 45분으로 연다
     prompt: (spec) => `Add a \`syncboard\` (원장 동기화 현황판) screen to this repository — it is not there yet.
 This task is frontend only: every API it needs is already published.
 
-1. Read the frontend rules first: .omp/rules/frontend-domain.md and .omp/rules/frontend-screens.md.
+1. Read the frontend rules first: .omp/rules/frontend-domain.md, .omp/rules/frontend-screens.md and
+   .omp/rules/product-areas.md.
 2. Read ${spec} — that is the requirement, including which existing endpoints the screen reads.
 3. Model every file on the existing \`batch\` domain: frontend/src/pages/BatchPage.tsx,
    frontend/src/sections/batch/BatchRunsDialog.tsx (its table, its status colours, its ClippedText cells),
    frontend/src/lib/api/hooks/useBatch.ts (\`useBatchFailureFeed\` reads many schedules at once) — and
-   wire it everywhere batch is wired: routes/paths.ts, the App route, the dashboard navigation,
-   and BOTH locales.
-4. Reuse \`batchService\` and \`types/batch.ts\`. A second service file, a new endpoint entry or a
+   wire it everywhere batch is wired: frontend/src/routes/paths.ts, the App route (frontend/src/App.tsx),
+   the dashboard navigation (frontend/src/layouts/dashboard/config-navigation.tsx), and BOTH locales.
+4. Reuse \`batchService\` and frontend/src/types/batch.ts. A second service file, a new endpoint entry or a
    duplicated type means you have solved a different problem than the one asked.
 5. Do not add, edit or delete a single file under backend/. The screen is complete when an operator
    can reach it from the navigation and read last night's outcome per sync job.
-6. Verify each layer as you finish it with the tests or checks that cover it (the affected pytest files,
-   \`make lint\`, \`make typecheck\`, the relevant \`make check-*\`). Do not run the full root \`make verify\` —
-   it runs once after you hand the work off, and that run is the grade.`,
+6. ${FINISH}`,
   },
   ledger: {
     shape: "greenfield",
     spec: "ledger_spec.md",
     reference: "ledger",
     absent: ["api/integration.search-parking-lot.http", "backend/app/models/fleet", "backend/app/batch/sync_fleet_ledger_parking_lot.py"],
-    expect: 35, // 레퍼런스 실측(2026-09-24): 신규 30 + 수정 5 — 원장만으로는 도메인이 서지 않아 계약 표(CRUD)가 함께 든다
-    capS: 9000, // 추정: 22 산출물 120분 추정을 35 로 늘린 만큼(vehicle 26 = 100분 실측 보정과 같은 밀도) — 첫 캠페인에서 재보정한다
+    expect: 33, // 계획(2026-10-23): 신규 29 + 수정 4 — 옛 판 35 에서 test_seed_api_actor(이제 http 파일을 스스로 찾는다)와 fleet conftest(pinned 가 tests/services/conftest.py 에 있다)가 빠졌다. 캡처로 확정
+    capS: 9000, // 추정: 옛 판 35 산출물 150분 — 같은 밀도. 첫 캠페인에서 재보정한다
     prompt: (spec) => `Add the 공영주차장 feed of the 도시 모빌리티 포털 (provider \`city-mobility-portal\`,
 operation \`search-parking-lot\`), the ledger it fills, and the new \`fleet\` domain that holds both
 that ledger and a hand-edited contract table to this repository — none of it is there yet.
@@ -147,25 +154,30 @@ that ledger and a hand-edited contract table to this repository — none of it i
 1. Read both skills, in this order: .omp/skills/integration/SKILL.md, then .omp/skills/ledger/SKILL.md.
    The second begins exactly where the first ends.
 2. Read \`${spec}\` — the measurement is already done, do NOT call any live API. The portal's own numbers
-   (its page ceiling, its end codes, its column widths) are in that file and differ from the food portal's.
+   (its page ceiling, its end codes, its column widths) are in that file and differ from the library portal's.
 3. This portal is new: seed the provider row and its \`access-key\` secret. Do not reuse an existing
-   provider, and do not touch the food domain.
-4. Model the seeding half on any sibling operation of the food portal — its two seed migrations,
-   its api/integration.*.http, its recorded fixture — and the ledger half on
-   backend/app/models/food/ledger_barcode.py, its schema, its service, and
-   backend/app/batch/sync_food_ledger_barcode.py with both of that job's tests.
+   provider, and do not touch the library domain.
+4. Model the seeding half on the library portal: its provider and secret seeds
+   (backend/alembic/versions/4_seed_library_union_portal_integration_provider.py and
+   backend/alembic/versions/5_seed_library_union_portal_integration_secret.py), one of its operations' two seeds
+   (backend/alembic/versions/6_seed_library_title_integration_operation.py and
+   backend/alembic/versions/7_seed_library_title_integration_field.py), api/integration.search-library-title.http and
+   backend/tests/core/fixtures/integration/search-library-title.json — and the ledger half on
+   backend/app/models/library/ledger_title.py, backend/app/schemas/library/ledger_title.py,
+   backend/app/services/library/ledger_title.py, the portal dialect backend/app/schemas/library_portal.py,
+   and backend/app/batch/sync_library_ledger_title.py with its tests
+   (backend/tests/batch/test_sync_library_ledger_title.py, backend/tests/services/library/test_ledger_title.py).
 5. The ledger lives in a new \`fleet\` domain: its own package under models, schemas, repositories, services
    and tests. A ledger alone does not make a domain here — the domain rule wants one table people edit, so the
    domain also gets \`fleet_parking_contract\` (a 5-layer CRUD table, modelled on the \`batch\` schedule
-   sub-domain; the spec fixes its columns). A model no registry imports is a table the running app cannot
-   query — wire both models where the food models are wired.
+   sub-domain: backend/app/models/batch/schedule.py and its siblings; the spec fixes its columns). A model no
+   registry imports is a table the running app cannot query — wire both models where the library models are wired.
 6. One job walks one ledger: register it in BATCH_JOBS **and** in JOB_PROVIDERS, and seed its batch_schedule row.
-7. The deliverables are listed at the end of \`${spec}\` — thirty-five files.
+7. The deliverables are listed at the end of \`${spec}\` — thirty-three files.
 8. Verify as soon as the seed migrations and the model exist — the migration and integration checks
    (\`make check-backend-migrations\`, \`make check-backend-integration-configuration\`) and their tests —
-   fixing everything they report before you go on. Then verify each further layer as you finish it with the tests or checks that cover it (the affected pytest files,
-   \`make lint\`, \`make typecheck\`, the relevant \`make check-*\`). Do not run the full root \`make verify\` —
-   it runs once after you hand the work off, and that run is the grade.`,
+   fixing everything they report before you go on. Then:
+   ${FINISH}`,
   },
 
   vehicle: {
@@ -173,7 +185,7 @@ that ledger and a hand-edited contract table to this repository — none of it i
     spec: "vehicle_spec.md",
     reference: "vehicle",
     absent: ["backend/app/models/vehicle.py", "frontend/src/pages/VehiclePage.tsx", "frontend/src/sections/vehicle"],
-    expect: 32, // 레퍼런스 실측(2026-09-24): 신규 16 + 수정 16. 옛 26 은 근접-초록 셀(28파일)에서 깎은 추정이었다
+    expect: 31, // 계획(2026-10-23): 신규 16 + 수정 15 — 옛 판 32 에서 test_seed_api_actor 가 빠졌다(이제 http 파일을 스스로 찾는다). 캡처로 확정
     capS: 6000, // 실측 재보정(2026-09-03): 확정 구성에서 90분 캡 TO 가 2연속 '한 줄짜리 잔여 빨강'(conftest import·커버리지 1줄)이었다 — 능력이 아니라 시간 부족. +10분
     prompt: (spec) => `Add a \`vehicle\` (업무 차량) CRUD domain to this repository — backend AND the screen for it.
 
@@ -191,30 +203,85 @@ that ledger and a hand-edited contract table to this repository — none of it i
    Do not add a new auth mechanism and do not seed a new account.
 5. Backend deliverables: the five domain layers, the dependency wiring and router registration,
    the Alembic migration for the table, the request file, and the tests the sibling has.
-   The request file must also be listed in tests/core/test_seed_api_actor.py's expected
-   http files — add it alongside the existing entries.
 6. Frontend deliverables — the spec's Screen section. Read .omp/rules/product-areas.md first:
    the navigation group a domain joins decides the screen's shape. Model the plumbing on the
-   batch domain (frontend/src/types/, lib/api/services/, lib/api/hooks/, pages/) and the screen
-   on sections/user/UserList.tsx, then wire it (App route, endpoints.ts, queryKeys.ts,
-   routes/paths.ts, dashboard navigation, BOTH locales). The published routes need a browser
-   caller — the frontend contract check fails otherwise.
-7. Verify the backend as soon as its deliverables exist — before you start the frontend — with
-   \`make -C backend verify\` and \`make check-backend-api-http\`, fixing everything they report first.
-   Then verify the frontend with \`make -C frontend verify\` and \`make check-frontend-contract\`.
-8. Do not run the full root \`make verify\` — it runs once after you hand the work off, and that run is the grade.`,
-    // 과제 텍스트 v1.4(2026-09-24): 레퍼런스 풀이로 스펙이 하네스와 두 곳에서 충돌함을 확인 —
+   batch domain (frontend/src/types/, frontend/src/lib/api/services/, frontend/src/lib/api/hooks/,
+   frontend/src/pages/) and the screen on frontend/src/sections/user/UserList.tsx, then wire it (App route,
+   endpoints.ts, queryKeys.ts, routes/paths.ts, dashboard navigation, BOTH locales). The published routes
+   need a browser caller — the frontend contract check fails otherwise.
+7. Finish the backend before you start the frontend: verify it with the backend tests and checks that cover it
+   (\`make check-backend-api-http\` among them), fixing everything they report first. Then the frontend
+   (\`make check-frontend-contract\` among them).
+8. ${FINISH}`,
+    // 과제 텍스트 v1.5(2026-10-23): 식품 삭제·library 일반화 뒤 형제 경로 재확인(전부 실재), test_seed_api_actor
+    // 지시 삭제(그 테스트는 이제 http 파일을 스스로 찾아 검사한다 — 손으로 더할 목록이 없다), 마감을 단위
+    // 검증 문구로 통일(중간 `make -C backend verify` 지시 철회).
+    // v1.4(2026-09-24): 레퍼런스 풀이로 스펙이 하네스와 두 곳에서 충돌함을 확인 —
     // (1) product-areas: 새 도메인은 영역 셋 중 하나에 들어가고 차량은 record(행이 곧 폼, FormDialog 금지)
     // 인데 스펙은 'list + form dialog' 를 요구했다, (2) 고유 열의 http 값은 {{$guid}}(36자)여야 하는데
-    // 번호판 상한이 20자였다. 스펙을 하네스에 맞추고 화면 예시를 UserList 로 바꿨다. 두 규칙이 언제
-    // 싱크로 들어왔는지는 확인하지 않았다 — 옛 notice 초록률(n=16, 1)과 직접 비교하지 않는다.
-    // 과제 텍스트 v1.3(2026-09-03): batch 가 패키지(schedule/run/step/checkpoint)로 재구조화돼
-    // 예시 경로를 schedule 서브도메인으로 갱신 + notice 는 평면 도메인임을 명시(과제 정답 아님,
-    // 트리 사실). v1.2(2026-09-02): 중간 풀게이트 1회 명시 — 최적 레시피(창 131072)의 전량
-    // 산출 셀이 첫 풀게이트 87분(교정 0분)으로 34빨강 TO(bench/2026-09-02.s2.finalcombo.md).
-    // 옛 초록 셀의 실측 리듬(60분 게이트→30분 교정)을 문구로 옮긴 것. 과제 정답 힌트 아님.
-    // v1.1(2026-08-28 라운드 3): seed_api_actor 기대는 게이트 계약이라 스펙에
-    // 명시(게이트 관점 "spec completeness" 판정, 실측 7.8m/2.5m 소모 — 숨은 게이트였다).
+    // 번호판 상한이 20자였다. 스펙을 하네스에 맞추고 화면 예시를 UserList 로 바꿨다 — 옛 notice 초록률
+    // (n=16, 1)과 직접 비교하지 않는다.
+    // v1.3(2026-09-03): batch 가 패키지로 재구조화돼 예시 경로를 schedule 서브도메인으로 갱신.
+    // v1.2(2026-09-02): 중간 풀게이트 1회 명시(최적 레시피 셀이 첫 풀게이트 87분으로 TO) — v1.5 에서 철회.
+    // v1.1(2026-08-28): seed_api_actor 기대를 스펙에 명시 — v1.5 에서 철회(테스트가 자동 탐지로 바뀜).
+  },
+
+  "agent-entity": {
+    shape: "greenfield",
+    spec: "agent-entity_spec.md",
+    reference: "agent-entity",
+    absent: ["backend/app/models/library/loan_stat.py", "backend/app/schemas/library/loan_stat.py"],
+    expect: 20, // 계획(2026-10-23): 신규 6 + 수정 14 — 엔티티는 파생 테이블의 계약이라 library_loan_stat 파생부터 선다. 캡처로 확정
+    capS: 5400, // 추정: 20 산출물, 파생(derived 60분 밀도) + 엔티티 배선 — 90분. 첫 캠페인에서 재보정한다
+    prompt: (spec) => `Make the monthly loan statistics a query entity of the chat agent — \`loan_stat\`, beside \`title\` and
+\`holding\` — with its agent API routes and its tools. It is not there yet.
+
+1. Read the agent rule first: .omp/rules/backend-agent.md — "The Domain", "Tool Contract" and
+   "Tools Are The Agent API". A query entity is the query contract of a derived table, so read the
+   "Derived tables" section of .omp/skills/ledger/SKILL.md too.
+2. Read ${spec} — that is the requirement; the table, the entity's name, its conditions and the tool names
+   are fixed there.
+3. The sibling in every layer is \`holding\`: backend/app/models/library/holding.py,
+   backend/app/schemas/library/holding.py (its ENTITY and its four classes),
+   backend/app/repositories/library/holding.py, backend/app/services/library/holding.py (\`rebuild_holding\`
+   and the entity reads), its Derivation in backend/app/batch/derive_library_tables.py, its line in
+   backend/app/schemas/library/query.py, backend/app/dependencies/entity.py and
+   backend/app/services/library/relation.py, its three routes in backend/app/routers/agent_library.py,
+   its three tools in backend/app/agent/tools/library.py, its blocks in api/agent_library.http, and its tests
+   (backend/tests/services/library/test_holding.py, backend/tests/api/test_agent_library.py).
+   backend/tests/agent/tools/test_library.py already runs over every declared tool — do not add a copy of it.
+4. Do not touch the agent harness (backend/app/agent/harness/, backend/app/agent/reads/): an entity is a
+   declaration, and the catalog, the routes check and the tool tests are generated from it.
+5. ${FINISH}
+   \`make check-backend-agent\` is the check that holds the tools to the routes.`,
+  },
+
+  "agent-role": {
+    shape: "greenfield",
+    spec: "agent-role_spec.md",
+    reference: "agent-role",
+    absent: ["backend/alembic/versions/15_add_summary_agent_prompt_code.py", "backend/alembic/versions/16_seed_summary_agent_prompt_rule.py"],
+    expect: 14, // 계획(2026-10-23): 신규 2 + 수정 12 — 닫힌 어휘 네 곳(모델 CHECK·Literal·TS 미러·DB 리비전) + 역할 배선. 캡처로 확정
+    capS: 4500, // 추정: 14 산출물이지만 ScriptedModel 흐름 테스트와 CHECK 리비전이 무겁다 — 75분. 첫 캠페인에서 재보정한다
+    prompt: (spec) => `Add a \`SUMMARY\` role to the background report: a \`summarizer\` subagent the report writer hands a bound
+result to, which reads it and answers with a short interpretation in words. It is not there yet.
+
+1. Read the agent rule first: .omp/rules/backend-agent.md — "Adding A Role (Agent Or Subagent)", "Agent Prompts"
+   and "Background Reports" — then .omp/rules/backend-migrations.md, "A CHECK Body Is Invisible To Alembic".
+2. Read ${spec} — that is the requirement; the code, the subagent's name, its tools, its call limit and the
+   two migration file names are fixed there.
+3. The sibling is the collector: its constant and its \`subagent(...)\` in backend/app/agent/roles/report.py,
+   \`collector_prompt\` and \`assembled_prompt\` in backend/app/agent/roles/prompt.py, the way
+   backend/app/agent/roles/runner.py reads its active row, its wording in
+   backend/alembic/versions/13_seed_agent_prompt_rules.py, the code's closed vocabulary in
+   backend/app/models/agent/prompt.py, backend/app/schemas/agent/prompt.py, frontend/src/types/agent.ts,
+   frontend/src/sections/agent/AgentFormDialog.tsx and both locales, and its tests in
+   backend/tests/agent/roles/test_runner.py (a whole report run on a ScriptedModel, backend/tests/agent/scripted.py),
+   backend/tests/agent/roles/test_prompt.py and backend/tests/agent/roles/test_report.py.
+4. Apply each new revision at once (\`make migrate\`): the domain check compares the model's CHECK with the
+   running database.
+5. ${FINISH}
+   \`make check-backend-agent\` and \`make check-backend-migrations\` are the checks that hold this change.`,
   },
 };
 
@@ -728,9 +795,21 @@ async function main(): Promise<void> {
   const timeoutS = Number.parseInt(arg("--timeout") ?? "2700", 10); // --timeout 미지정 시 과제별 capS 가 쓰인다
   const dryRun = has("--dry-run");
   const models = dryRun ? [""] : has("--matrix") ? DEFAULT_MODELS : (arg("--models") ?? arg("--model") ?? "").split(",").filter(Boolean);
-  const tasks = (arg("--tasks") ?? arg("--task") ?? "integration,notice").split(",").filter(Boolean);
+  // 기본은 등록된 과제 전부(SKILL.md "--task 를 안 주면 등록된 과제를 전부"). 옛 기본값 "integration,notice" 는
+  // 둘 다 은퇴한 이름이라 --task 없는 실행이 usage 로 죽었다(2026-10-23 발견).
+  const tasks = (arg("--tasks") ?? arg("--task") ?? Object.keys(TASKS).join(",")).split(",").filter(Boolean);
   if (models.length === 0 || tasks.some((t) => !(t in TASKS))) {
-    console.error(`usage: --model <id> [--task integration|notice] | --models a,b | --matrix | --dry-run   (tasks: ${Object.keys(TASKS).join(", ")})`);
+    console.error(`usage: --model <id> [--task <name>[,<name>]] | --models a,b | --matrix | --dry-run   (tasks: ${Object.keys(TASKS).join(", ")})`);
+    process.exit(2);
+  }
+  // 레퍼런스가 캡처되지 않은 과제는 완수 가능성도 `expect` 도 실측이 아니다 — 셀을 돌려도 채점의 분모가
+  // 추정이다. dry-run(하네스 점검)만 허용한다. 캡처는 `capture-reference.ts`(bench-tasks.md 2·4).
+  const uncaptured = tasks.filter((t) => {
+    const ref = TASKS[t].reference;
+    return ref !== undefined && !existsSync(join(HERE, "reference", `${ref}.manifest.json`));
+  });
+  if (uncaptured.length > 0 && !dryRun) {
+    console.error(`레퍼런스 미캡처 과제: ${uncaptured.join(", ")} — 한 번 풀고 node .claude/skills/llm-bench/capture-reference.ts --task <name> 로 기록한 뒤 돌린다`);
     process.exit(2);
   }
 

@@ -2,7 +2,7 @@
 /**
  * 벤치 과제의 모양·이름 계약 검사 — `make check-bench-tasks`.
  *
- * 규칙 본문은 `.claude/rules/bench-tasks.md`. 다섯을 본다.
+ * 규칙 본문은 `.claude/rules/bench-tasks.md`. 일곱을 본다.
  *
  *  1. 모든 과제가 `shape: "greenfield"` 인가 — 다른 모양(정답을 지우고 재현)은 채점을 뒤집고 지름길을 만든다.
  *  2. 기대 산출물(매니페스트 `added`)이 피험자 트리에 존재하지 않는가 — 있으면 그건 정답이 아니라 기준선이다.
@@ -10,6 +10,11 @@
  *  4. `expect` 가 매니페스트의 `added + modified` 수와 같은가.
  *  5. 과제마다 `absent` 가 선언돼 있고, 그 경로가 피험자 트리에 없는가 — 발명 과제(매니페스트 없는 과제)의
  *     정답이 기준선에 들어오는 것을 막는 유일한 기계 장치다(매니페스트가 없으면 2번이 못 본다).
+ *  6. `reference` 를 선언한 과제에 그 매니페스트가 실제로 있는가 — 없으면 `expect` 는 추정이고 완수 가능성도
+ *     증명되지 않았다(2026-10-23: 식품 기준선 삭제로 정답 다섯을 지우고 과제를 재정의한 뒤의 상태가 그렇다).
+ *     "reference not captured yet" 으로 빨갛게 둔다 — 조용히 통과시키면 추정치로 채점하게 된다.
+ *  7. 프롬프트가 형제로 가리키는 경로가 피험자 트리에 실재하는가 — 기준선이 바뀌면(2026-10-23 식품 삭제)
+ *     프롬프트의 형제 경로가 조용히 허공을 가리킨다. 정답 경로(absent·매니페스트 added)는 제외한다.
  *
  * 이 파일은 다른 검사와 같은 모듈 규격이다(`export const check` + `isMain` 가드). 예전에는 최상위
  * 스크립트라 `make` 로는 돌았지만 `post-edit` 훅의 인-프로세스 경로(`mod.check.run`)에서는 매번
@@ -50,9 +55,10 @@ export function run(root: string): Issue[] {
   // --- 1. 모든 과제가 greenfield ---
   // TASKS 블록 안의 과제 항목마다 shape 선언을 확인한다.
   const tasksBlock = /const TASKS: Record<string, Task> = \{([\s\S]*?)\n\};/.exec(runner)?.[1] ?? "";
-  const taskNames = [...tasksBlock.matchAll(/^ {2}([a-z][a-z0-9_]*):\s*\{/gm)].map((m) => m[1]);
+  // 과제 이름은 식별자이거나 따옴표 친 하이픈 이름이다(`"agent-entity": {`).
+  const taskNames = [...tasksBlock.matchAll(/^ {2}"?([a-z][a-z0-9_-]*)"?:\s*\{/gm)].map((m) => m[1]);
   const bodyOf = (name: string): string =>
-    new RegExp(`^ {2}${name}:\\s*\\{([\\s\\S]*?)^ {2}\\},`, "m").exec(tasksBlock)?.[1] ?? "";
+    new RegExp(`^ {2}"?${name}"?:\\s*\\{([\\s\\S]*?)^ {2}\\},`, "m").exec(tasksBlock)?.[1] ?? "";
 
   for (const name of taskNames) {
     if (!/shape:\s*"greenfield"/.test(bodyOf(name))) {
@@ -121,6 +127,36 @@ export function run(root: string): Issue[] {
     }
   }
 
+  // --- 6. 선언한 레퍼런스는 캡처돼 있어야 한다 ---
+  // --- 7. 프롬프트의 형제 경로는 실재해야 한다 ---
+  for (const name of taskNames) {
+    const body = bodyOf(name);
+    const ref = /reference:\s*"([^"]+)"/.exec(body)?.[1];
+    let added: string[] = [];
+    if (ref !== undefined) {
+      const manifestPath = join(REFERENCE, `${ref}.manifest.json`);
+      if (!existsSync(manifestPath)) {
+        issues.push(
+          `과제 '${name}' 의 reference not captured yet: reference/${ref}.manifest.json 이 없다 — expect 는 계획값이고 ` +
+            `완수 가능성이 증명되지 않았다. 한 번 풀고 node .claude/skills/llm-bench/capture-reference.ts --task ${name} 로 기록한다 (bench-tasks.md 2·4)`,
+        );
+      } else {
+        try {
+          added = (JSON.parse(readFileSync(manifestPath, "utf-8")) as { added?: string[] }).added ?? [];
+        } catch { /* 2·4 가 이미 보고한다 */ }
+      }
+    }
+    const absentPaths = [...(/absent:\s*\[([\s\S]*?)\]/.exec(body)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    // 템플릿 리터럴의 끝은 이스케이프되지 않은 백틱이다 — 본문의 \`…\` 에서 멈추면 프롬프트가 잘린다.
+    const prompt = /prompt:\s*\(spec\)\s*=>\s*`((?:[^`\\]|\\[\s\S])*)`/.exec(body)?.[1] ?? "";
+    for (const rel of siblingPaths(prompt)) {
+      if (absentPaths.some((a) => rel === a || rel.startsWith(`${a}/`)) || added.includes(rel)) continue;
+      if (!existsSync(join(SANDBOX, rel))) {
+        issues.push(`과제 '${name}' 의 프롬프트가 없는 경로를 형제로 가리킨다: ${SANDBOX_DIR}/${rel} — 기준선이 바뀌었으면 프롬프트를 고친다 (bench-tasks.md "새 과제를 추가할 때" 2)`);
+      }
+    }
+  }
+
   // --- 3. 이름으로 부른다 ---
   const NAMED = [RUNNER, join(SKILL, "SKILL.md")];
   const tasksDir = join(SKILL, "tasks");
@@ -135,6 +171,20 @@ export function run(root: string): Issue[] {
   }
 
   return issues;
+}
+
+/** 프롬프트가 피험자 트리 안의 경로로 적은 것들 — `backend/…`, `frontend/…`, `api/…`, `.omp/…`.
+ *  `{a,b}` 는 펼치고, 자리표시(`<n>`)·글롭(`*`)·템플릿 보간이 든 것은 경로가 아니라 모양이라 뺀다. */
+export function siblingPaths(prompt: string): string[] {
+  const found = new Set<string>();
+  for (const m of prompt.matchAll(/(?:^|[\s(`])((?:backend|frontend|api|\.omp)\/[A-Za-z0-9_.\/{},*<>$-]+)/g)) {
+    const raw = m[1].replace(/[.,;:)]+$/, "");
+    if (/[<>*$]/.test(raw)) continue;
+    const brace = /\{([^}]*)\}/.exec(raw);
+    const expanded = brace === null ? [raw] : brace[1].split(",").map((part) => raw.replace(brace[0], part));
+    for (const p of expanded) found.add(p.replace(/\/$/, ""));
+  }
+  return [...found];
 }
 
 export const check: Check = { name: "check-bench-tasks", run, notes: () => notes };

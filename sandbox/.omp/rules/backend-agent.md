@@ -119,7 +119,7 @@ would block the next reader's turn.
 | Place | Holds |
 |---|---|
 | `app/agent/domain.py` | `Domain` — what one data domain hands the generic layer (its entities, edges, tools, source calendar, the words its sentences claim by, the examples a small model copies), and `Fact` (a property only a read carrying it backs) |
-| `app/agent/domains/library.py` | `LIBRARY` — the library's declaration: the title and holding entities, their one edge, the seven `library_*` tools, `claimed` off the language vocabulary, the loan measures, the branch-holding fact |
+| `app/agent/domains/library.py` | `LIBRARY` — the library's declaration: its query entities and their edges, its `library_*` tools, `claimed` off the language vocabulary, the loan measures, the branch-holding fact |
 | `app/agent/registry.py` | `DOMAIN` — which domain the agent serves; the one line a second domain changes |
 
 ### Engine
@@ -157,8 +157,8 @@ serves is one `Domain` (`app/agent/domain.py`), declared by the domain in
   group key that opens a record;
 - **the source calendar** — an export's "today" and its times.
 
-The library is the domain today: `title` and `holding`, the edge
-`title.holdings`, seven `library_*` tools. A second domain is a second
+The library is the domain today (`app/agent/domains/library.py` lists its
+entities, edges and `library_*` tools). A second domain is a second
 declaration and one line in the registry - never an edit of the harness, the
 reads or the screen. A generic module that imports a domain's schemas or tools
 directly is the coupling this removes.

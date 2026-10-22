@@ -1,6 +1,6 @@
 # local-llm 검증 진입점. 검사는 전부 순수 파일 읽기(서버·네트워크 없음), node 24+ 로 .ts 를 직접 실행한다.
 # 타깃 계약(check-harness 가 강제): .claude/rules/<name>.md ↔ .claude/hooks/check-<name>.ts ↔ check-<name> ↔ verify.
-.PHONY: new-sandbox check-bench-tasks check-sandbox-harness-edit check-sandbox-harness-review help verify preflight smoke bake check-harness-proofs check-bench-results check-ollama-modelfile check-omp-models check-omlx-config check-docs-sync check-skills check-harness check-live-sync check-autostart
+.PHONY: new-sandbox capture-reference check-bench-tasks check-sandbox-harness-edit check-sandbox-harness-review help verify preflight smoke bake check-harness-proofs check-bench-results check-ollama-modelfile check-omp-models check-omlx-config check-docs-sync check-skills check-harness check-live-sync check-autostart
 
 # 피험자 트리 위치 — 단일 진실은 .claude/hooks/lib/sandbox.ts(env LLM_BENCH_SANDBOX, 기본 sandbox).
 # `make SANDBOX=<dir> …` 로 바꾸면 같은 값을 env 로 내보내 검사·러너가 같은 트리를 본다.
@@ -14,6 +14,10 @@ verify: check-harness check-harness-proofs check-sandbox-harness-review check-sa
 
 check-bench-tasks: ## 벤치 과제의 모양(greenfield)·이름·매니페스트 일치 검사
 	node .claude/hooks/check-bench-tasks.ts
+
+capture-reference: ## 푼 과제를 레퍼런스 정답으로 기록 (TASK=<name> ARGS="--verify --update-expect --revert", --dry-run 으로 먼저 본다)
+	@test -n "$(TASK)" || { echo "usage: make capture-reference TASK=<name> [ARGS=...]"; exit 2; }
+	node .claude/skills/llm-bench/capture-reference.ts --task $(TASK) $(ARGS)
 
 check-bench-results: ## bench/ 결과 기록 표준 (파일명·5절·표·인덱스)
 	node .claude/hooks/check-bench-results.ts
