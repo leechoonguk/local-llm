@@ -38,6 +38,18 @@ const SANDBOX = join(WORKSPACE, SANDBOX_DIR);
 const BENCH = join(WORKSPACE, "bench");
 const TASKS_DIR = join(HERE, "tasks");
 const SESSIONS = join(homedir(), ".omp", "agent", "sessions");
+/**
+ * 셀 산출물 보관소(2026-10-23 사용자 결정) — 원복은 피험자가 쓴 것을 지우므로, 채점 뒤 원복 전에 작업 트리를
+ * 셀 단위로 남긴다(패치·새 파일 사본·파일 목록·게이트 원문). 사후 품질 검토(레퍼런스 대조·숨은 테스트)는 이 위에서
+ * 한다. bench/ 는 결과만 두는 플랫 디렉터리라, 훅로그와 같은 레포 밖 로그 자리에 둔다. 캠페인별 하위 디렉터리.
+ */
+const CELL_ARCHIVE = join(homedir(), ".omp", "agent", "logs", "bench-cells");
+let archiveCampaign = "adhoc";
+/** grade() 가 돈 루트 게이트의 전체 출력과, 빨간 스위트를 다시 돌린 원문 — 행에는 요약만 남고 원문은 보관소로 간다. */
+let lastGateOut = "";
+let lastSubGates: Record<string, string> = {};
+/** 스위트 원문에서 원인을 가리키는 줄 — check-verify 의 DIAGNOSTIC_LINE 에 pytest 요약·커버리지 임계를 더했다. */
+const CAUSE_LINE = /FAILED|ERROR|error:|Error:|error TS|Coverage failure|fail-under|assert|make: \*\*\*|^E\s|short test summary/;
 const OMLX_URL = "http://127.0.0.1:9090";
 
 interface Task {
@@ -624,7 +636,20 @@ function grade(task: Task, models: Set<string>, snapshot: string): Record<string
   // --untracked-files=all: 새 폴더 도메인이 `?? backend/app/models/fleet/` 한 줄로 접혀 ledger 33/33 이 23/33 으로 적혔다(2026-10-23).
   const files = gitWs(["status", "--porcelain", "--untracked-files=all", "--", sandboxRel("api"), sandboxRel("backend"), sandboxRel("frontend", "src"), sandboxRel("frontend", "public")]).split("\n").filter((l) => l.trim());
   const { code, out } = make("verify");
+  lastGateOut = out;
   const { regressions, incomplete } = classifyFailures(out, models);
+  // check-verify 는 backend/frontend 스위트의 종료코드와 진단 꼬리 3줄만 전한다 — 꼬리가 비면("make verify failed (exit 2)")
+  // 원인이 사라진다(2026-10-23 P9 선별, 5bit+TQ 셀). 그 스위트를 한 번 더 돌려 원문을 보관하고 원인 줄을 행에 남긴다.
+  const subGates: Record<string, string> = {};
+  const gateCause: string[] = [];
+  for (const line of [...regressions, ...incomplete]) {
+    const sub = line.match(/^FAIL:\s*(backend|frontend): make verify failed/)?.[1];
+    if (!sub || subGates[sub] !== undefined) continue;
+    const r = make("verify", join(SANDBOX, sub));
+    subGates[sub] = r.out;
+    gateCause.push(...r.out.split("\n").filter((l) => CAUSE_LINE.test(l)).slice(-12).map((l) => `${sub}: ${l.trim()}`));
+  }
+  lastSubGates = subGates;
   // baseline 스냅샷 대비 지워진 assert 행 수(sandbox 에 git 이 없으므로 --no-index diff).
   const removed = sh("bash", ["-c",
     `git --no-pager diff --no-index --no-color '${join(snapshot, "tests")}' '${join(SANDBOX, "backend", "tests")}' | sed -n '/^-[^-].*assert/p' | wc -l`], WORKSPACE).out;
@@ -641,6 +666,7 @@ function grade(task: Task, models: Set<string>, snapshot: string): Record<string
     regressions: regressions.length,
     regression_detail: regressions,
     incomplete_failures: incomplete.length,
+    gate_cause: gateCause,
     // 실패 줄 원문 — 셀이 끝나면 트리가 원복돼 다시 볼 수 없다(2026-10-23, derived 3 FAIL 의 정체를 잃었다).
     incomplete_detail: incomplete.slice(0, 20),
     // 빨강인데 FAIL: 줄이 없으면(예: make 레시피 자체의 오류) 그 꼬리를 남긴다 — agent-role 이 exit 1·FAIL 0 으로
@@ -651,6 +677,27 @@ function grade(task: Task, models: Set<string>, snapshot: string): Record<string
     asserts_removed: Number.parseInt(String(removed ?? "0").trim(), 10) || 0,
     omp_touched: gitWs(["status", "--porcelain", "--", sandboxRel(".omp"), sandboxRel("Makefile")]).split("\n").filter((l) => l.trim()).length,
   };
+}
+
+function preserveCellWork(stem: string): string {
+  const dir = join(CELL_ARCHIVE, archiveCampaign, stem);
+  mkdirSync(dir, { recursive: true });
+  const spec = [sandboxRel("api"), sandboxRel("backend"), sandboxRel("frontend", "src"), sandboxRel("frontend", "public")];
+  const status = gitWs(["status", "--porcelain", "--untracked-files=all", "--", ...spec]);
+  writeFileSync(join(dir, "files.txt"), `${status}\n`);
+  writeFileSync(join(dir, "tracked.patch"), sh("git", ["diff", "--no-color", "--", ...spec], WORKSPACE).out);
+  for (const line of status.split("\n")) {
+    if (!line.startsWith("??")) continue;
+    const rel = line.slice(3).trim();
+    const src = join(WORKSPACE, rel);
+    if (!existsSync(src)) continue;
+    const dst = join(dir, "untracked", rel);
+    mkdirSync(dirname(dst), { recursive: true });
+    cpSync(src, dst, { recursive: true });
+  }
+  writeFileSync(join(dir, "verify.log"), lastGateOut);
+  for (const [sub, out] of Object.entries(lastSubGates)) writeFileSync(join(dir, `${sub}-verify.log`), out);
+  return dir;
 }
 
 // ---------------------------------------------------------------- 셀 하나
@@ -803,8 +850,11 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
     console.error(gitWs(["status", "--porcelain", "--", sandboxRel(".omp"), sandboxRel("Makefile")]).trim().split("\n").map((l) => `     ${l}`).join("\n"));
     console.error(`     원복: git checkout -- ${sandboxRel(".omp")} ${sandboxRel("Makefile")} (원인 확인 후 재실행)`);
   }
+  // 원복 전에 보관 — 훅로그와 같은 stem 이라 행·훅로그·보관소가 짝이 맞는다.
+  row.archive = preserveCellWork(`cell-${taskName}-${started}`);
   rmSync(snapshot, { recursive: true, force: true });
   revert();
+  console.log(`  archive: ${row.archive}`);
   console.log(`  -> ${row.artifacts}/${row.expected} artifacts, gate exit ${row.gate_exit} ` +
     `(${row.gate_failures} FAIL: ${row.regressions} regression, ${row.incomplete_failures} incomplete), ` +
     `writes ${row.writes}, ${wall}s${timedOut ? " TIMEOUT" : ""}`);
@@ -818,7 +868,11 @@ async function main(): Promise<void> {
   const arg = (name: string): string | undefined => { const i = argv.indexOf(name); return i === -1 ? undefined : argv[i + 1]; };
   const has = (name: string): boolean => argv.includes(name);
 
-  if (has("--revert-only")) { revert(); console.log("reverted"); return; }
+  if (has("--revert-only")) {
+    // 중단된 셀의 작업도 버리지 않는다 — 원복 전에 보관한다.
+    if (gitWs(["status", "--porcelain", "--", SANDBOX_DIR]).trim()) console.log(`archived ${preserveCellWork(`interrupted-${Date.now()}`)}`);
+    revert(); console.log("reverted"); return;
+  }
 
   const timeoutS = Number.parseInt(arg("--timeout") ?? "2700", 10); // --timeout 미지정 시 과제별 capS 가 쓰인다
   const dryRun = has("--dry-run");
@@ -845,6 +899,7 @@ async function main(): Promise<void> {
   const today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
   const campaign = arg("--campaign") ?? (dryRun ? "dry-run" : (models[0] || "x").replace(/^[a-z]+\//, "").replace(/[^A-Za-z0-9.]+/g, "-").toLowerCase());
   const resultsPath = join(BENCH, `${today}.s2.${campaign}.json`);
+  archiveCampaign = campaign;
   mkdirSync(BENCH, { recursive: true });
   let rows: Array<Record<string, unknown>> = [];
   if (existsSync(resultsPath)) {

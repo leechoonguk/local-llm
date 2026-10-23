@@ -92,6 +92,8 @@ node .claude/skills/llm-bench/runner.ts --revert-only                         # 
 - **n ≥ 2**. 같은 모델이 {6/6, 0/6, 4/6} 을 낸 전례가 있다. 모든 실행을 보고하고 최선만 고르지 않는다.
 
 ### 2. 채점 읽기 (러너 행)
+
+**셀 보관소(2026-10-23)** — 원복 전에 피험자의 작업을 `~/.omp/agent/logs/bench-cells/<campaign>/cell-<task>-<started>/` 에 남긴다(행 `archive`): `files.txt`(porcelain)·`tracked.patch`·`untracked/`(새 파일 사본)·`verify.log`(루트 게이트 원문)·`backend-verify.log`/`frontend-verify.log`(빨간 스위트를 다시 돌린 원문). 행의 `gate_cause` 는 그 원문에서 뽑은 원인 줄이다 — check-verify 가 전하는 진단 꼬리가 비어도 원인이 남는다. 산출물 수·게이트는 **규약 준수**를 재는 것이고, 내용 정합성(레퍼런스 대조·숨은 테스트)은 이 보관소 위에서 사후에 본다. `--revert-only` 도 남은 작업을 `interrupted-<ts>/` 로 보관한 뒤 원복한다.
 | 열 | 뜻 |
 |---|---|
 | `artifacts/expected`, `files` | 산출물 수와 목록. **수는 완성도가 아니다** — 15/13 을 만들며 `User` 등록을 지운 실행이 있었다 |
