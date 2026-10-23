@@ -39,6 +39,15 @@ unit checks covering it (tests, `make lint`, `make typecheck`) **and** `make che
 Tests passing is not finishing — contracts, naming, wiring and orphaned code are only
 seen by the check-* rules, and only `make check-changed` knows which of them cover your files.
 
+Read with intent: open the sibling files a step needs in one turn, not one per turn, and read a
+large file by the range you need (a class, a route block) rather than whole. Every read stays in
+the context for the rest of the session; a context that fills in the first ten minutes gets
+compacted, and what was compacted is what you will later get wrong.
+
+Before the first edit of a step, write the plan in one paragraph: which files, in which order,
+and what each test will assert. When a check or test goes red, name the cause in one sentence
+before changing anything — a red fixed without a cause comes back.
+
 ## Working pattern
 
 - 작업 중 검증은 바뀐 단위만 돌린다(해당 pytest 파일·`make lint`·`make typecheck`·해당 `make check-*`). 어느 check 가
@@ -46,6 +55,10 @@ seen by the check-* rules, and only `make check-changed` knows which of them cov
   **마감은 둘 다 초록일 때다**: 마지막 변경을 덮는 단위 검증 **그리고** `make check-changed`. 테스트 초록은 마감이 아니다 —
   계약·명명·배선·고아 코드는 check-* 만 본다.
   루트 전수 검증 `make verify` 는 작업을 넘긴 뒤 한 번 돈다.
+- 읽기는 한 턴에 묶는다: 한 단계에 필요한 형제 파일들을 한 턴에 열고, 큰 파일은 필요한 범위(클래스·라우트 블록)만 읽는다.
+  읽은 것은 세션 끝까지 컨텍스트에 남는다 — 10분 만에 창이 차면 압축이 돌고, 압축된 것이 나중에 틀리는 것이다.
+- 한 단계의 첫 편집 전에 계획을 한 단락으로 적는다(어느 파일을 어떤 순서로, 각 테스트가 무엇을 단언할지).
+  빨강이 나면 고치기 전에 원인을 한 문장으로 적는다 — 원인 없이 고친 빨강은 돌아온다.
 - 한 계층이 서면 그 계층의 테스트를 곧바로 쓴다. 끝에 몰아서 쓰지 않는다.
 - 마이그레이션은 프로젝트의 생성 명령으로만, 실제 메시지를 붙여 만든다.
 - 배선 파일(import·라우터 등록·DI 별칭)에 이미 다른 항목이 있으면 **나란히 추가**한다. 기존 줄을 교체하지 않는다.
