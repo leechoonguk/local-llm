@@ -1,0 +1,38 @@
+id: exceptions-service-decides-not-found
+valid:
+  - |
+    class IntegrationCallService:
+        async def delete_call(self, call_id: UUID) -> None:
+            async with self.session.begin():
+                if not await self.call_repository.delete(call_id):
+                    raise NotFoundError(call_id)
+  - |
+    class BatchRunService:
+        async def get_run(self, run_id: UUID) -> BatchRunReadResponse:
+            run = await self.repository.get(run_id)
+            if run is None:
+                raise NotFoundError(run_id)
+            return run.to_read()
+  - |
+    class IntegrationCallService:
+        async def find_old(self, older_than: datetime) -> list[IntegrationCall]:
+            return await self.call_repository.find_old(older_than)
+  - |
+    class IntegrationCallRepository:
+        async def delete(self, call_id: UUID) -> bool:
+            call = await self.session.get(IntegrationCall, call_id)
+            if call is None:
+                return False
+            await self.session.delete(call)
+            return True
+invalid:
+  - |
+    class IntegrationCallService:
+        async def delete(self, call_id: UUID) -> None:
+            """Remove one call row.  Called by the retention job."""
+            async with self.session.begin():
+                await self.call_repository.delete(call_id)
+  - |
+    class IntegrationCallService:
+        async def get_call(self, call_id: UUID) -> IntegrationCall | None:
+            return await self.call_repository.get(call_id)

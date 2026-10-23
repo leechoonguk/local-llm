@@ -49,7 +49,7 @@ style: |
 <!-- sync: backend-contract.md=9972041ca942f822 -->
 <!-- sync: backend-core-config.md=2df96e9e761e6fea -->
 <!-- sync: backend-domain.md=0ce519ecc822724d -->
-<!-- sync: backend-exceptions.md=0d8f1e9ed32d8c01 -->
+<!-- sync: backend-exceptions.md=7af23ee91247b2e3 -->
 <!-- sync: backend-file-upload.md=417dc0174bf98a36 -->
 <!-- sync: backend-identity-tokens.md=e3d64c5cb15a48f5 -->
 <!-- sync: backend-integration-configuration.md=dfc7fc81a4778a35 -->
@@ -91,17 +91,17 @@ style: |
 <!-- sync: omp-ast-rules.md=0c012436afb7797a -->
 <!-- sync: omp-conventions.md=8bf4196396e430db -->
 <!-- sync: omp-hook-crash-guard.md=a738e96b64572770 -->
-<!-- sync: omp-hooks.md=a68a1d7934e96be9 -->
+<!-- sync: omp-hooks.md=3b0b9c3094a62824 -->
 <!-- sync: omp-naming-consistency.md=0517ece90d59ff30 -->
 <!-- sync: omp-skills.md=565606e45030ad9c -->
 <!-- sync: product-areas.md=daf6251211cf9e2a -->
 <!-- sync: root-git-workflow.md=f0426b4545558ce8 -->
-<!-- sync: root-makefile.md=457438749fe00732 -->
+<!-- sync: root-makefile.md=d57510ba8b5d3e9c -->
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
 <!-- sync: strict-additive-writes.ts=0e318ce25f5fb130 -->
 <!-- sync: strict-backend-app-structure.ts=78a545055f47d91c -->
 <!-- sync: strict-backend-migrations.ts=7500a9a131c153ac -->
-<!-- sync: strict-command-routing.ts=57662e7973207b0a -->
+<!-- sync: strict-command-routing.ts=4088584b6fe400f7 -->
 <!-- sync: strict-frontend-app-structure.ts=ff3bfbaaae973a76 -->
 <!-- sync: strict-no-subagents.ts=442ea25cec44fa09 -->
 <!-- sync: strict-no-vcs-publish.ts=7de84b0e1ac4d6fa -->
@@ -199,7 +199,7 @@ style: |
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
-<!-- sync: lib/hook-changed-checks.ts=7392455b4656defb -->
+<!-- sync: lib/hook-changed-checks.ts=79adaae12dac1a25 -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
 <!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->
@@ -223,7 +223,7 @@ style: |
 <!-- sync: ast-grep/rules/domain/=ccec8670ed0fef6e -->
 <!-- sync: ast-grep/rules/env-security/=b3302595d17d11db -->
 <!-- sync: ast-grep/rules/environment/=fb6e9a8e5845def9 -->
-<!-- sync: ast-grep/rules/exceptions/=133d8d0aa3dee2b6 -->
+<!-- sync: ast-grep/rules/exceptions/=f3a3ff7c73af9902 -->
 <!-- sync: ast-grep/rules/factory/=f12bdc8bde61c55a -->
 <!-- sync: ast-grep/rules/frontend-api/=c7b82385c1a92ade -->
 <!-- sync: ast-grep/rules/frontend-screen/=1c0b4de411947650 -->
@@ -241,7 +241,7 @@ style: |
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=d55da74f5b7d3829 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/continuity/=c3363dec1215fa74 -->
+<!-- sync: extensions/continuity/=5934d96286aae777 -->
 
 # 하네스 실측 & 판단 이력
 
@@ -301,6 +301,9 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-08-30 | eval 본문 우회 85건/25세션 (`subprocess.run(["pytest"…])`) | eval 본문도 라우팅 검사 |
 | 2026-08-30 | `.py` 차단 9건 중 6건이 `backend/backend/...` 중복 경로 오타 | 오타를 먼저 짚는 안내 |
 | 2026-09-01 | notice 셀: stale 전체 재작성 + 부분 편집 → 섹션 두 벌; 순번 캐스케이드가 "번호를 고쳐라"로 오도, 15분+ 재번호 루프 | `check-duplicate-blocks` 즉시 알림 (WINDOW=24, 정상 최대 반복은 마이그레이션 대칭 17줄 — 전수 스캔) |
+| 2026-10-23 | agent-tool 셀: bash 62회 중 59회를 `make check-changed \| tail`·`make lint \| tail` 로 절단 — 마감 게이트가 초록 실행을 못 본 채 8번 막고 모델은 같은 `\| tail` 을 되풀이(~21턴), 캡에서 풀림. 전수 게이트(`make verify\|test`)만 막던 절단 가드의 틈 | `strict-command-routing` 이 검증 명령 전부(lint·typecheck·check-*·test-fast·pytest·vitest)의 절단을 거부, 마감 차단 메시지가 "잘린 실행은 세지 않는다"를 말한다 |
+| 2026-10-23 | probe 셀(개정 하네스): 저장소 raise 금지가 들어가자 모델이 예외를 서비스로 올리지 않고 없앴다 — `delete` 가 아무것도 안 돌려주고 서비스도 안 보니 잡의 `except NotFoundError` 분기가 닿지 않는 코드가 됐다(테스트는 몽키패치로만) | 규칙 10 의 후반부 `service-decides-not-found.yml` — id 를 받는 서비스 `get`/`delete` 는 `NotFoundError` 를 던진다 |
+| 2026-10-23 | agent-tool 셀(개정 하네스): 바뀐 pytest 초록 + `check-changed` 초록으로 마감했는데 루트 게이트가 lint 12건으로 빨강 — 세션에서 `make lint` 0회 | `check-changed` 가 바뀐 서브트리의 lint·typecheck 까지 돈다 |
 
 ---
 

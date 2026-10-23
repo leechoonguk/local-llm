@@ -7,13 +7,18 @@ import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
  * Direct tool invocations (ruff, pytest, pyright, npx, docker-compose)
  * and port killing are blocked.
  *
- * A full gate (`make verify`, `make test`) additionally may not have its output
- * truncated by a pipe. Two separate failures come from the same shape:
+ * A verification command (`make verify|test|test-fast|lint|typecheck|check-*`,
+ * `pytest`, `vitest`, `npm test|lint|typecheck|build`) additionally may not have
+ * its output truncated by a pipe. Two separate failures come from the same shape:
  * `make verify | tail` returns **tail's** exit code, so a red gate reads green;
  * and the session's own finish gate refuses to count a truncated run as a
  * verification, so the model is asked to verify again after every answer. That
  * is a measured loop — six `make verify | tail` runs in one session, each one
- * green, each one followed by the same "run make verify" notice.
+ * green, each one followed by the same "run make verify" notice. The guard
+ * first covered only the full gate; a later cell truncated 59 of 62 shell
+ * calls (`make check-changed | tail`, `make lint | tail`, `make test-fast … |
+ * tail`), the finish gate blocked eight times on green runs it could not see,
+ * and released only at the cap — so every verification shape is covered now.
  *
  * Denylist patterns are anchored to a command boundary (line start, or after
  * `&&` / `||` / `;` / `|` / `(`, with optional `sudo`). A binary path used as
@@ -24,10 +29,12 @@ import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
  */
 
 /**
- * A project-root full gate. `-fast` variants are excluded for the same reason
- * `continuity/discipline.ts` excludes them: they are a subset, not the gate.
+ * Every verification shape the session may count — the same family
+ * `continuity/discipline.ts` recognises (plus `test-fast`, whose exit code is
+ * hidden by a pipe just the same).
  */
-const FULL_GATE = /\bmake\b[^|;&]*\b(?:verify|test)\b(?!-fast)/;
+const VERIFICATION =
+  /\bmake\b[^|;&]*\b(?:verify|test(?:-fast)?|lint|typecheck|check-[a-z-]+)\b|\bpytest\b|\bvitest\b|\bnpm\s+(?:run\s+)?(?:test|lint|typecheck|build)\b|\bnode\s+\.omp\/hooks\/post\/check-[a-z-]+\.ts\b/;
 
 /** The filters that drop a gate's lines and its exit code with them. */
 const GATE_TRUNCATION = /\|\s*(?:tail|head|grep|sed|awk|wc)\b/;
@@ -57,19 +64,21 @@ export default function strictCommandRouting(pi: ExtensionAPI): void {
       }
     }
 
-    // --- Full gate: never truncated ---
+    // --- Verification: never truncated ---
     // 허용목록보다 먼저다. `make verify | tail` 은 `make ` 로 시작하므로 아래 allowlist 가
     // 그대로 통과시켰고, 그래서 이 두 실패가 같은 세션에서 동시에 일어났다: 파이프의
     // 종료코드가 게이트의 것을 덮어 빨간 게이트가 초록으로 읽히고, 마감 게이트는 잘린
     // 실행을 검증으로 세지 않아 답변마다 "make verify 를 돌려라" 를 되풀이한다.
-    if (FULL_GATE.test(cmd) && GATE_TRUNCATION.test(cmd)) {
+    // 처음엔 전수 게이트만 막았다 — 한 셀에서 bash 62회 중 59회가 `make check-changed | tail`·`make lint | tail`
+    // 꼴이었고 마감 게이트가 초록 실행을 못 본 채 8번 막다가 캡에서 풀렸다(decks/harness-history). 검증 명령 전부로 넓혔다.
+    if (VERIFICATION.test(cmd) && GATE_TRUNCATION.test(cmd)) {
       return {
         block: true,
         reason:
-          "게이트 출력을 파이프로 자르지 않는다 — `make verify | tail` 은 tail 의 종료코드를 " +
-          "돌려주므로 빨간 게이트가 초록으로 보이고, 세션의 마감 게이트도 잘린 실행을 " +
-          "검증으로 세지 않아 같은 요구가 반복된다.\n\n  → `make verify` 를 그대로 실행하세요" +
-          "(출력이 길면 결과가 artifact 로 남는다).",
+          "검증 출력을 파이프로 자르지 않는다 — `make lint | tail`·`make check-changed | tail` 은 tail 의 " +
+          "종료코드를 돌려주므로 빨간 검사가 초록으로 보이고, 세션의 마감 게이트도 잘린 실행을 " +
+          "검증으로 세지 않아 같은 요구가 반복된다.\n\n  → 검증 명령(make verify·test·lint·typecheck·check-*, " +
+          "pytest, vitest)은 그대로 실행하세요(출력이 길면 결과가 artifact 로 남는다).",
       };
     }
 

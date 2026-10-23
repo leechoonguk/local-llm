@@ -31,7 +31,8 @@ Run the verification after wiring each layer or file group, not only at the
 end — failures discovered early are cheaper than one pile at the finish.
 Verify by unit while working: the tests, `make lint`, `make typecheck` or the
 `make check-*` that cover what changed — `make check-changed` runs exactly the
-checks whose scope covers your changed files, so you do not have to guess which.
+checks whose scope covers your changed files, so you do not have to guess which,
+and runs the lint and typecheck of the changed subtree with them.
 Do not run the full root `make verify` during work — it runs once, after the
 work is handed off.
 Before declaring work done, two things must be green after your last change: the
@@ -51,7 +52,8 @@ before changing anything — a red fixed without a cause comes back.
 ## Working pattern
 
 - 작업 중 검증은 바뀐 단위만 돌린다(해당 pytest 파일·`make lint`·`make typecheck`·해당 `make check-*`). 어느 check 가
-  해당하는지는 `make check-changed` 가 고른다 — 바뀐 파일을 범위로 선언한 훅의 검사만 돈다(전체 스위트 `check-verify` 제외).
+  해당하는지는 `make check-changed` 가 고른다 — 바뀐 파일을 범위로 선언한 훅의 검사만 돈다(전체 스위트 `check-verify` 제외)
+  — 바뀐 서브트리의 lint·typecheck 도 같이 돈다.
   **마감은 둘 다 초록일 때다**: 마지막 변경을 덮는 단위 검증 **그리고** `make check-changed`. 테스트 초록은 마감이 아니다 —
   계약·명명·배선·고아 코드는 check-* 만 본다.
   루트 전수 검증 `make verify` 는 작업을 넘긴 뒤 한 번 돈다.
@@ -63,7 +65,8 @@ before changing anything — a red fixed without a cause comes back.
 - 마이그레이션은 프로젝트의 생성 명령으로만, 실제 메시지를 붙여 만든다.
 - 배선 파일(import·라우터 등록·DI 별칭)에 이미 다른 항목이 있으면 **나란히 추가**한다. 기존 줄을 교체하지 않는다.
 - 게이트 출력을 `head`/`tail`/`grep` 으로 자르지 않는다. 파이프는 파이프의 종료코드를 돌려주므로 빨간 게이트가
-  초록으로 보인다.
+  초록으로 보인다. 검증 명령(verify·test·lint·typecheck·check-*·pytest·vitest)의 절단은 `strict-command-routing` 이
+  그 호출을 거부한다 — 잘린 실행은 마감 게이트가 검증으로 세지도 않는다.
 - 검증을 언제 처음 돌리느냐보다 **어떤 순서로 쌓느냐**가 결과를 가른다. 시계를 보지 말고 계층 단위로 확인한다.
 
 ## Subagents

@@ -324,7 +324,7 @@ in `.omp/ast-grep/rules/<scope>/` and executed by post hooks via the shared runn
 | `.omp/ast-grep/rules/router/` | `write-auth.yml`, `inline-depends.yml`, `response-model.yml`, `auth-all.yml` | `check-backend-auth.ts` (scans routers/) |
 | `.omp/ast-grep/rules/model/` | `id-standard.yml`, `field-mapped-pattern.yml` | `check-backend-domain.ts` (scans models/) |
 | `.omp/ast-grep/rules/integration/` | `timeout-configured.yml` | `check-backend-integration.ts` (scans core/integration.py) |
-| `.omp/ast-grep/rules/exceptions/` | `builtin-forbidden.yml`, `http-exception-forbidden.yml`, `instance-raise.yml`, `repository-raise-forbidden.yml` | `check-backend-exceptions.ts` (scans app/) |
+| `.omp/ast-grep/rules/exceptions/` | `builtin-forbidden.yml`, `http-exception-forbidden.yml`, `instance-raise.yml`, `repository-raise-forbidden.yml`, `service-decides-not-found.yml` | `check-backend-exceptions.ts` (scans app/) |
 | `.omp/ast-grep/rules/service/` | `repository-param.yml` | `check-backend-auth.ts` (scans services/) |
 | `.omp/ast-grep/rules/naming/` | `var-name.yml`, `repository-access.yml`, `inner-function-underscore.yml` | `check-backend-naming.ts` (scans app service/repository/router/batch code) |
 | `.omp/ast-grep/rules/transaction/` | `service-only.yml` | `check-backend-transaction.ts` (scans non-service dirs) |

@@ -224,6 +224,9 @@ export function registerDiscipline(pi: any): void {
           let bmsg = unitMissing || noticeStanding
             ? `You are finishing, but ${why}. Run the tests, lint or typecheck that cover what you changed (e.g. \`make lint\`, \`make typecheck\`, the affected pytest files, and \`make check-changed\` for the harness checks that cover your changed files), address what they or a standing system-notice report, and only then finish. The full root \`make verify\` runs once after you hand the work off — do not run it here.`
             : `You are finishing, but ${why}. Run \`make check-changed\` — it runs exactly the check-* rules whose scope covers the files you changed (contracts, naming, wiring, orphaned code); tests, lint and typecheck alone do not finish. Address what it reports, and only then finish. Do not run the full root \`make verify\` here — it runs once after you hand the work off.`;
+          // 잘린 검증은 세지 않는다 — 한 셀에서 bash 62회 중 59회가 `| tail` 이었고, 초록 실행을 못 본 게이트가 8번 막는 동안
+          // 모델은 같은 `| tail` 명령을 되풀이해 ~21턴을 썼다. 왜 안 세는지를 메시지가 말해야 다음 실행이 달라진다.
+          if (unitMissing) bmsg += " If you ran the verification but piped it into tail/head/grep, it was not counted — the pipe hides the exit status; run it again untruncated.";
           if (gateBlocks >= 3) bmsg += unitMissing ? ` The single next action is exactly: run the tests covering the files you changed` : ` The single next action is exactly: run \`make check-changed\``;
           pi.sendUserMessage(bmsg);
           log(`FINISH-BLOCK #${gateBlocks}`);

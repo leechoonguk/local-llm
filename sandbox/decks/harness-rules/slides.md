@@ -66,7 +66,7 @@ style: |
 <!-- sync: backend-contract.md=9972041ca942f822 -->
 <!-- sync: backend-core-config.md=2df96e9e761e6fea -->
 <!-- sync: backend-domain.md=0ce519ecc822724d -->
-<!-- sync: backend-exceptions.md=0d8f1e9ed32d8c01 -->
+<!-- sync: backend-exceptions.md=7af23ee91247b2e3 -->
 <!-- sync: backend-file-upload.md=417dc0174bf98a36 -->
 <!-- sync: backend-identity-tokens.md=e3d64c5cb15a48f5 -->
 <!-- sync: backend-integration-configuration.md=dfc7fc81a4778a35 -->
@@ -108,17 +108,17 @@ style: |
 <!-- sync: omp-ast-rules.md=0c012436afb7797a -->
 <!-- sync: omp-conventions.md=8bf4196396e430db -->
 <!-- sync: omp-hook-crash-guard.md=a738e96b64572770 -->
-<!-- sync: omp-hooks.md=a68a1d7934e96be9 -->
+<!-- sync: omp-hooks.md=3b0b9c3094a62824 -->
 <!-- sync: omp-naming-consistency.md=0517ece90d59ff30 -->
 <!-- sync: omp-skills.md=565606e45030ad9c -->
 <!-- sync: product-areas.md=daf6251211cf9e2a -->
 <!-- sync: root-git-workflow.md=f0426b4545558ce8 -->
-<!-- sync: root-makefile.md=457438749fe00732 -->
+<!-- sync: root-makefile.md=d57510ba8b5d3e9c -->
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
 <!-- sync: strict-additive-writes.ts=0e318ce25f5fb130 -->
 <!-- sync: strict-backend-app-structure.ts=78a545055f47d91c -->
 <!-- sync: strict-backend-migrations.ts=7500a9a131c153ac -->
-<!-- sync: strict-command-routing.ts=57662e7973207b0a -->
+<!-- sync: strict-command-routing.ts=4088584b6fe400f7 -->
 <!-- sync: strict-frontend-app-structure.ts=ff3bfbaaae973a76 -->
 <!-- sync: strict-no-subagents.ts=442ea25cec44fa09 -->
 <!-- sync: strict-no-vcs-publish.ts=7de84b0e1ac4d6fa -->
@@ -216,7 +216,7 @@ style: |
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
-<!-- sync: lib/hook-changed-checks.ts=7392455b4656defb -->
+<!-- sync: lib/hook-changed-checks.ts=79adaae12dac1a25 -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
 <!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->
@@ -240,7 +240,7 @@ style: |
 <!-- sync: ast-grep/rules/domain/=ccec8670ed0fef6e -->
 <!-- sync: ast-grep/rules/env-security/=b3302595d17d11db -->
 <!-- sync: ast-grep/rules/environment/=fb6e9a8e5845def9 -->
-<!-- sync: ast-grep/rules/exceptions/=133d8d0aa3dee2b6 -->
+<!-- sync: ast-grep/rules/exceptions/=f3a3ff7c73af9902 -->
 <!-- sync: ast-grep/rules/factory/=f12bdc8bde61c55a -->
 <!-- sync: ast-grep/rules/frontend-api/=c7b82385c1a92ade -->
 <!-- sync: ast-grep/rules/frontend-screen/=1c0b4de411947650 -->
@@ -258,7 +258,7 @@ style: |
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=d55da74f5b7d3829 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/continuity/=c3363dec1215fa74 -->
+<!-- sync: extensions/continuity/=5934d96286aae777 -->
 
 # 하네스 룰 & 훅 아키텍처
 

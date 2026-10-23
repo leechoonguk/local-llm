@@ -1,0 +1,23 @@
+id: exceptions-service-decides-not-found
+language: python
+# The other half of rule 10. Once repositories stop raising, "no row" has to be
+# decided somewhere. Measured on a bench subject right after the repository rule
+# landed: the model dropped the raise instead of moving it up — `delete`
+# returned nothing, the service never looked, and the job's `except
+# NotFoundError` became unreachable code that its test covered only with a
+# monkeypatch. A service `get`/`delete` that takes an id is the single-row path;
+# it raises `NotFoundError` when the repository hands back nothing. The sibling
+# services (`BatchRunService.delete_run`) and the reference answer are the shape.
+rule:
+  kind: function_definition
+  regex: "^(?:async\\s+)?def (?:get|delete)(?:_\\w+)?\\(\\s*self\\s*,[^)]*\\w+_id\\b"
+  inside:
+    kind: class_definition
+    stopBy: end
+    regex: "^class \\w+Service\\b"
+  not:
+    has:
+      kind: raise_statement
+      stopBy: end
+      regex: "^raise NotFoundError\\b"
+message: "service get/delete takes an id but never raises NotFoundError — the repository returns the row or a bool; the service decides the failure (backend-exceptions.md rule 10)"

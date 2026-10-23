@@ -100,6 +100,13 @@ check("R6 안내문이 권하는 절대경로 파이썬은 스스로 막지 않�
   !blocked(routing("bash", { command: 'backend/.venv/bin/python -c "print(1)"' })));
 check("R7 docker compose 직접 실행 BLOCK",
   blocked(routing("bash", { command: "docker compose up -d" })));
+// 검증 명령의 절단 — 파이프가 종료코드를 덮고 마감 게이트가 잘린 실행을 세지 않는다(2026-10-23: 62회 중 59회 절단, 마감 8회 차단)
+check("R8 make verify | tail BLOCK", blocked(routing("bash", { command: "make verify 2>&1 | tail -20" })));
+check("R9 make check-changed | tail BLOCK", blocked(routing("bash", { command: "cd /x/sandbox && make check-changed 2>&1 | tail -30" })));
+check("R10 하위 디렉터리 make lint | tail BLOCK", blocked(routing("bash", { command: "cd backend && make lint | tail -5" })));
+check("R11 make test-fast | grep BLOCK", blocked(routing("bash", { command: 'make test-fast t="tests/x.py" 2>&1 | grep -E "passed|failed"' })));
+check("R12 잘리지 않은 검증은 통과", !blocked(routing("bash", { command: "make check-changed" })) && !blocked(routing("bash", { command: "cd backend && make lint && make typecheck" })));
+check("R13 검증이 아닌 명령의 파이프는 이 가드의 대상이 아니다", !blocked(routing("bash", { command: "git status --porcelain | head -20" })));
 
 // --- strict-no-subagents.ts — 도구 이름만 보고 무조건 막는다 ---
 const subagents = await load("strict-no-subagents.ts");

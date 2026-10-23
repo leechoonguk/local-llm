@@ -97,6 +97,15 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
   }
 }
 
+{ // H3i: 잘린 검증은 세지 않고, 차단 메시지가 그 이유를 말한다(한 셀: bash 62회 중 59회 절단, 같은 `| tail` 재실행으로 8회 차단)
+  const { handlers, sent } = makePi();
+  now += 30_000; editOk(handlers);
+  now += 5_000; bash(handlers, "make lint | tail -5", "ok");
+  handlers.turn_end({}, ctx);
+  check("H3i: a truncated verification does not release the finish and the block names the pipe",
+    sent.length === 1 && /nothing has verified your last change/.test(sent[0] ?? "") && /untruncated/.test(sent[0] ?? ""));
+}
+
 { // H3e~h: 하네스 검사만으로도 열리지 않고, 좁은 check-<name> 은 어느 조건도 채우지 않으며, 루트 verify 는 둘 다 채운다
   { const { handlers, sent } = makePi(); now += 30_000; editOk(handlers); now += 5_000; bash(handlers, "make check-changed", "PASS"); handlers.turn_end({}, ctx);
     check("H3e: check-changed alone -> block (nothing has verified)", sent.length === 1 && /nothing has verified your last change/.test(sent[0] ?? "")); }

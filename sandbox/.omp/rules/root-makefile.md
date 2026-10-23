@@ -33,7 +33,8 @@ enforced by `check-makefiles`:
 - `check-changed` (`.omp/hooks/lib/hook-changed-checks.ts`) is not a check of its
   own: it runs the post-hook `check-*` targets whose declared scope
   (`touchesPath`/`touchesStrict`, or `hook-scope: global`) covers the changed
-  files, minus the `check-verify` suite. It stays out of `verify`, which
+  files, minus the `check-verify` suite, then the `lint` and `typecheck` of each
+  changed subtree (`backend/`, `frontend/`). It stays out of `verify`, which
   already runs every one of them.
 - Targets backed by `.omp/hooks/lib/` (`check-api-flow`,
   `check-api-flow-verbose`, `agent-trace`) need a running stack -
@@ -128,7 +129,7 @@ Run from the project root.
 | `make check-makefiles` | `node .omp/hooks/post/check-makefiles.ts` | Check Makefile targets consistency |
 | `make check-decks-sync` | `node .omp/hooks/post/check-decks-sync.ts` | Check decks mention all rules/hooks/AST dirs |
 | `make agent-trace` | `node .omp/hooks/lib/backend-agent-trace.ts` | Print one chat conversation's Phoenix traces as the agent's flow — `c=<conversation id or chat URL>` (`skill://agent-trace`) |
-| `make check-changed` | `node .omp/hooks/lib/hook-changed-checks.ts` | Run the `check-*` targets whose hook scope covers the changed files (no `check-verify`) |
+| `make check-changed` | `node .omp/hooks/lib/hook-changed-checks.ts` | Run the `check-*` targets whose hook scope covers the changed files (no `check-verify`), then lint and typecheck of the changed subtree |
 | `make check-api-flow` | `node .omp/hooks/lib/backend-api-flow.ts` | Run every `api/*.http` against the running stack (proves state neutrality) |
 | `make hook-report` | `node .omp/hooks/lib/hook-metrics.ts` | Report what the post hooks cost per run and which ones never warned |
 | `make check-api-flow-verbose` | `node .omp/hooks/lib/backend-api-flow.ts --verbose` | Same, printing every block's declared vs actual status |

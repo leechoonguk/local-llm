@@ -11,6 +11,10 @@
  * (`check-omp-hooks` 가 선언을 강제한다)가 바뀐 파일 하나라도 덮으면 그 검사를 돈다.
  * `// hook-scope: global` 훅도 돈다 — 단 `check-verify` 는 뺀다: 백엔드·프런트 전체 스위트이고,
  * 테스트는 피험자가 바뀐 단위로 이미 돌린다. 범위를 읽지 못한 훅은 보수적으로 넣는다.
+ *
+ * 바뀐 서브트리(backend/·frontend/)의 `lint`·`typecheck` 도 뒤이어 돈다. 실측: 마감 두 조건(바뀐 pytest 초록 +
+ * check-changed 초록)을 채우고 스스로 끝낸 셀이 루트 게이트에서 lint 12건으로 빨갰다 — 세션에서 `make lint` 는
+ * 0회였다. 마감 조건 2 가 lint·typecheck 까지 덮어야 "둘 다 초록" 이 게이트의 초록과 같은 뜻이 된다.
  */
 
 // @ts-expect-error — Node builtin, not project-compiled
@@ -79,5 +83,13 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
   // 피험자가 셀마다 10~15회 부르니 셀당 1~2분이다. 검사가 각자 `==> 이름` 머리글을 찍어 섞여도 읽힌다.
   const jobs = Math.max(2, Math.min(8, availableParallelism()));
   const r = spawnSync("make", [`-j${jobs}`, "-k", "--no-print-directory", ...checks], { cwd: projectRoot, stdio: "inherit" });
-  process.exit(r.status ?? 1);
+  let status = r.status ?? 1;
+  // 바뀐 서브트리의 lint·typecheck — 검사와 달리 서브트리 Makefile 의 타깃이라 따로 부른다(-k: lint 가 빨개도 typecheck 까지).
+  const subtrees = ["backend", "frontend"].filter((d) => files === null || files.some((p) => p.startsWith(`${d}/`)));
+  for (const d of subtrees) {
+    console.log(`check-changed: ${d} lint + typecheck`);
+    const s = spawnSync("make", ["-k", "--no-print-directory", "-C", d, "lint", "typecheck"], { cwd: projectRoot, stdio: "inherit" });
+    if ((s.status ?? 1) !== 0) status = s.status ?? 1;
+  }
+  process.exit(status);
 }
