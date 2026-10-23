@@ -257,7 +257,7 @@ style: |
 <!-- sync: ast-grep/rules/sse/=4783690ba4800aa2 -->
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/continuity/=0a284f0e3440435f -->
+<!-- sync: extensions/continuity/=c3363dec1215fa74 -->
 
 # 하네스 룰 & 훅 아키텍처
 

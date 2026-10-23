@@ -34,12 +34,17 @@ Verify by unit while working: the tests, `make lint`, `make typecheck` or the
 checks whose scope covers your changed files, so you do not have to guess which.
 Do not run the full root `make verify` during work — it runs once, after the
 work is handed off.
-Before declaring work done, the unit checks covering the last change must be green.
+Before declaring work done, two things must be green after your last change: the
+unit checks covering it (tests, `make lint`, `make typecheck`) **and** `make check-changed`.
+Tests passing is not finishing — contracts, naming, wiring and orphaned code are only
+seen by the check-* rules, and only `make check-changed` knows which of them cover your files.
 
 ## Working pattern
 
 - 작업 중 검증은 바뀐 단위만 돌린다(해당 pytest 파일·`make lint`·`make typecheck`·해당 `make check-*`). 어느 check 가
   해당하는지는 `make check-changed` 가 고른다 — 바뀐 파일을 범위로 선언한 훅의 검사만 돈다(전체 스위트 `check-verify` 제외).
+  **마감은 둘 다 초록일 때다**: 마지막 변경을 덮는 단위 검증 **그리고** `make check-changed`. 테스트 초록은 마감이 아니다 —
+  계약·명명·배선·고아 코드는 check-* 만 본다.
   루트 전수 검증 `make verify` 는 작업을 넘긴 뒤 한 번 돈다.
 - 한 계층이 서면 그 계층의 테스트를 곧바로 쓴다. 끝에 몰아서 쓰지 않는다.
 - 마이그레이션은 프로젝트의 생성 명령으로만, 실제 메시지를 붙여 만든다.

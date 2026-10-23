@@ -36,6 +36,17 @@ import { resolve } from "node:path";
 // 마감을 푸는 검증: 바뀐 단위를 덮는 명령이면 된다. 루트 전수 게이트는 작업을 넘긴 뒤 한 번 돈다.
 // 매 작업 끝에 전수 게이트를 요구하면 한 번이 수 분에서 십수 분이었고 작업 하나에 서너 번 돌았다 —
 // 단위 검증으로 마감하고 전수는 한 번만 돈다.
+/** 단위 검증 — 변경을 덮는 테스트·lint·typecheck. 마감의 필요조건 1. */
+const UNIT_RE = /\bmake\b[^|;&]*\b(?:(?:verify|test)\b(?!-fast)|lint\b|typecheck\b)|\bpytest\b|\bvitest\b|\bnpm\s+(?:run\s+)?(?:test|lint|typecheck|build)\b/;
+/**
+ * 하네스 검증 — 바뀐 파일을 범위로 선언한 check-* 집합. `make check-changed` 가 고르고, 루트 `make verify` 는 전부 돈다.
+ * 마감의 필요조건 2. 실측(P9 선별, 셀 3개): 피험자가 pytest 를 11~21회 돌리고 check-* 는 0회 — 고아 메서드·계약 위반은
+ * 테스트 초록 위에서 채점에 가서야 드러났다. 좁은 `make check-<name>` 은 어느 조건도 채우지 않는다("해당"을 모델이 고르면 빠진다).
+ */
+function isHarnessVerification(cmd: string): boolean {
+  if (/\bmake\b[^|;&]*\bcheck-changed\b/.test(cmd)) return true;
+  return /\bmake\b(?:\s+-[a-zA-Z]+)*\s+verify\b(?![-\w])/.test(cmd) && !/\bcd\s|-C\s/.test(cmd);
+}
 const VERIFY_RE = /\bmake\b[^|;&]*\b(?:(?:verify|test)\b(?!-fast)|lint\b|typecheck\b|check-[a-z-]+)|\bpytest\b|\bvitest\b|\bnpm\s+(?:run\s+)?(?:test|lint|typecheck|build)\b|\bnode\s+\.omp\/hooks\/post\/check-[a-z-]+\.ts\b/;
 // 절대 상한: 성장 기반 예산만으로는 **정체된 세션**을 못 잡는다 — 축소판 첫 셀에서
 // ctx 96,074·턴 183초까지 갔는데 컷이 한 번도 안 걸렸다(증가폭이 예산에 못 미쳐서다).
@@ -62,7 +73,7 @@ export function registerDiscipline(pi: any): void {
   let endGateSends = 0, lastTurnAt = Date.now();
   let mutatedEver = false;
   const persisted = loadPersisted();
-  let lastGateAt = persisted.lastGateAt ?? 0, lastNoticeAt = persisted.lastNoticeAt ?? 0, gateBlocks = 0, turnCount = 0;
+  let lastGateAt = persisted.lastGateAt ?? 0, lastHarnessAt = persisted.lastHarnessAt ?? 0, lastNoticeAt = persisted.lastNoticeAt ?? 0, gateBlocks = 0, turnCount = 0;
   let lastMutationAt = 0;
   const unverified = new Set<string>();
   const srcWritten = new Set<string>();
@@ -114,6 +125,8 @@ export function registerDiscipline(pi: any): void {
         const cmdTk = tokens(cmdStr);
         const truncated = /\|\s*(?:tail|head|grep|sed|awk|wc)\b/.test(cmdStr);
         const verified = !truncated && VERIFY_RE.test(cmdStr);
+        const unit = !truncated && UNIT_RE.test(cmdStr);
+        const harness = !truncated && isHarnessVerification(cmdStr);
         if (!event.isError) {
           for (const wp of shellWritePaths(cmdStr)) {
             (/(^|\/)tests?\//.test(wp) ? testWritten : srcWritten).add(wp);
@@ -123,7 +136,9 @@ export function registerDiscipline(pi: any): void {
         // 성공한 검증만 센다. 실패한 검증까지 밀면 마감 판정이 참이 되어 차단이 침묵한다
         // (실측: 마지막 게이트가 빨간 채 종료, 최종 루트 게이트 exit 2).
         if (verified && !event.isError && !f) {
-          lastGateAt = Date.now(); unverified.clear(); savePersisted({ lastGateAt });
+          // 두 필요조건을 따로 센다 — 단위(테스트·lint·typecheck)와 하네스(check-changed / 루트 verify).
+          if (unit) { lastGateAt = Date.now(); unverified.clear(); savePersisted({ lastGateAt }); }
+          if (harness) { lastHarnessAt = Date.now(); savePersisted({ lastHarnessAt }); }
         }
         if (f) {
           // 시그니처 교체 = 다른 실패로 전진 중 — same-signature 시계를 절반만 남기고
@@ -193,7 +208,7 @@ export function registerDiscipline(pi: any): void {
           log(`END-GATE re-drive #${endGateSends}`);
         } else if (gateBlocks >= FINISH_BLOCK_MAX) {
           log(`FINISH-RELEASE (block cap ${FINISH_BLOCK_MAX} reached — ending red is the measurement)`);
-        } else if (mutatedEver && (lastGateAt < lastMutationAt || (lastNoticeAt > 0 && lastNoticeAt > lastGateAt))) {
+        } else if (mutatedEver && (lastGateAt < lastMutationAt || lastHarnessAt < lastMutationAt || (lastNoticeAt > 0 && lastNoticeAt > lastGateAt))) {
           // 하드 finish-block(무제한·멱등): 널 블록에서 검증 무실행 종료가 finish-check ×2 를
           // 통과했다(부검 실측). 완료 정의 "변경 뒤 성공한 검증"을 기계로 집행한다.
           // 무엇을 검증할지는 변경 단위가 정한다 — 단위 테스트·lint·typecheck·해당 check-* 면 된다.
@@ -201,11 +216,15 @@ export function registerDiscipline(pi: any): void {
           // 변이 도구 호출 1건당 3.8초, 세션당 ~570초), 52개 검사 전수는 작업을 넘긴 뒤 루트 `make verify` 가 돈다.
           const noticeStanding = lastNoticeAt > 0 && lastNoticeAt > lastGateAt;
           gateBlocks++;
+          const unitMissing = lastGateAt < lastMutationAt;
           const why = noticeStanding
             ? "a harness check notice was raised after your last successful verification"
-            : "nothing has verified your last change";
-          let bmsg = `You are finishing, but ${why}. Run the tests, lint or typecheck that cover what you changed (e.g. \`make lint\`, \`make typecheck\`, the affected pytest files, and \`make check-changed\` for the harness checks that cover your changed files), address what they or a standing system-notice report, and only then finish. The full root \`make verify\` runs once after you hand the work off — do not run it here.`;
-          if (gateBlocks >= 3) bmsg += ` The single next action is exactly: run the tests covering the files you changed`;
+            : unitMissing ? "nothing has verified your last change"
+            : "your tests passed, but no harness check has covered your last change";
+          let bmsg = unitMissing || noticeStanding
+            ? `You are finishing, but ${why}. Run the tests, lint or typecheck that cover what you changed (e.g. \`make lint\`, \`make typecheck\`, the affected pytest files, and \`make check-changed\` for the harness checks that cover your changed files), address what they or a standing system-notice report, and only then finish. The full root \`make verify\` runs once after you hand the work off — do not run it here.`
+            : `You are finishing, but ${why}. Run \`make check-changed\` — it runs exactly the check-* rules whose scope covers the files you changed (contracts, naming, wiring, orphaned code); tests, lint and typecheck alone do not finish. Address what it reports, and only then finish. Do not run the full root \`make verify\` here — it runs once after you hand the work off.`;
+          if (gateBlocks >= 3) bmsg += unitMissing ? ` The single next action is exactly: run the tests covering the files you changed` : ` The single next action is exactly: run \`make check-changed\``;
           pi.sendUserMessage(bmsg);
           log(`FINISH-BLOCK #${gateBlocks}`);
         }
@@ -235,7 +254,7 @@ function importLines(content: string): Set<string> {
 // .omp/state 를 지우므로 셀은 영향을 받지 않는다.
 const STATE_DIR = ".omp/state";
 const STATE_FILE = `${STATE_DIR}/discipline.json`;
-type Persisted = { briefedAt?: number; lastGateAt?: number; lastNoticeAt?: number };
+type Persisted = { briefedAt?: number; lastGateAt?: number; lastHarnessAt?: number; lastNoticeAt?: number };
 function loadPersisted(): Persisted {
   try { return JSON.parse(readFileSync(STATE_FILE, "utf-8")) as Persisted; } catch { return {}; }
 }
@@ -245,6 +264,7 @@ function savePersisted(patch: Persisted): void {
     const next: Persisted = {
       briefedAt: Math.max(cur.briefedAt ?? 0, patch.briefedAt ?? 0) || undefined,
       lastGateAt: Math.max(cur.lastGateAt ?? 0, patch.lastGateAt ?? 0) || undefined,
+      lastHarnessAt: Math.max(cur.lastHarnessAt ?? 0, patch.lastHarnessAt ?? 0) || undefined,
       lastNoticeAt: Math.max(cur.lastNoticeAt ?? 0, patch.lastNoticeAt ?? 0) || undefined,
     };
     mkdirSync(STATE_DIR, { recursive: true });
