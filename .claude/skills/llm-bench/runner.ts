@@ -395,6 +395,7 @@ function assertTaskAbsent(taskName: string, task: Task): void {
 }
 
 function setup(taskName: string, task: Task): { baseline: number; baselineOut: string; models: Set<string>; snapshot: string } {
+  reapSandboxPytest();
   assertNoLiveCell();
   assertSandboxClean();
   assertTaskAbsent(taskName, task);
@@ -424,11 +425,18 @@ function revert(): void {
  *    역컴파일하면 이전 해답 자체). 소스가 없으면 import 되지는 않지만 읽을 수는 있다.
  * 캐시(.pytest_cache/.ruff_cache/.coverage)도 같이 지워 셀을 무상태로 만든다.
  */
-function purgeCellResidue(): void {
-  // 매달린 pytest 는 셀과 함께 죽지 않는다(2026-10-23 실측: 게이트가 check-verify 에서 900s 를 넘겨 124 로 끝났는데
-  // xdist 워커 12개가 남았고, 아침의 P8 셀 것도 9시간째 살아 있었다). 이 트리의 venv pytest 와 그 워커만 거둔다.
+/**
+ * 매달린 pytest 는 셀과 함께 죽지 않는다(2026-10-23 실측: 게이트가 check-verify 에서 900s 를 넘겨 124 로 끝났는데 xdist 워커
+ * 12개가 남았고, 아침의 P8 셀 것도 9시간째 살아 있었다 — 격리 재채점은 29초 초록이라 멈춤은 그 잔여와의 경합이었다).
+ * 이 트리의 venv pytest 와 그 워커만 거둔다. 원복 때와 셀 발진 전(setup) 양쪽에서 부른다.
+ */
+function reapSandboxPytest(): void {
   sh("bash", ["-c",
     `for p in $(pgrep -f "${join(SANDBOX, "backend", ".venv", "bin", "pytest")}"); do pkill -TERM -P $p 2>/dev/null; kill -TERM $p 2>/dev/null; done; true`], WORKSPACE);
+}
+
+function purgeCellResidue(): void {
+  reapSandboxPytest();
   sh("bash", ["-c",
     "rm -rf .omp/state && " +
     "find backend -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null; " +
