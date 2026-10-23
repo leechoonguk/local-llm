@@ -67,8 +67,11 @@ read-only*). 서지 행의 최근 달(`latest_period`, `latest_loan_count`)은 �
 - `backend/tests/api/test_agent_library.py`: 상세 200(한 객체, 지점 순서, 두 수), 없는 id 404, 토큰 없음 401.
 - `backend/tests/agent/roles/test_chat.py`: `ScriptedModel` 턴 하나 — 모델이 `library_get_title` 을 **이름으로
   제안받고**(`model.offers`), 있는 id 로 부르면 답의 `result.items` 에 지점과 두 수가 그대로 오며(바인딩 없음),
-  없는 id 는 `error.code == "tool_id_unknown"` 으로 거부된다. `backend/tests/agent/tools/test_library.py` 는 이미
-  모든 툴을 돈다 — 사본을 만들지 않는다.
+  없는 id 는 `error.code == "tool_id_unknown"` 으로 거부된다. 두 id 는 **실제 UUID** 여야 한다 — 있는 id 는 시드한
+  서지의 `title.id`, 없는 id 는 `uuid4()`. `SAID_TITLE`·`"0"*36` 같은 비-UUID 는 호출기가 인자 단계에서
+  `tool_arguments_invalid` 로 먼저 거절해 라우트에 닿지 않는다. 상세 결과는 state 에 묶이지 않으므로 화면은
+  `said("…")` 로 말하고 Table 을 `/state/…` 에 바인딩하지 않는다(그러면 턴이 답 없이 끝난다).
+  `backend/tests/agent/tools/test_library.py` 는 이미 모든 툴을 돈다 — 사본을 만들지 않는다.
 - 요청 파일 `api/agent_library.http` 에 상세 블록 둘(200, 404)을 더한다. `.omp/rules/backend-api-http.md` 가
   블록 제목의 `(...)` 근거를 요구한다.
 - backend 커버리지는 100% 여야 한다.
