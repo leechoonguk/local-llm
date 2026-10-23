@@ -95,6 +95,8 @@ node .claude/skills/llm-bench/runner.ts --revert-only                         # 
 
 **게이트 채점은 `make -k verify`(2026-10-23)** — 루트 verify 는 fail-fast 라 첫 빨간 검사에서 멈춘다. 채점은 `-k` 로 전부 모아 분류한다: `remove_*` 리비전, 기준선 도메인 이름, **기준선 앱 소스(`app/`·`src/`, 테스트 제외)를 가리키는 FAIL** 은 회귀, 나머지는 미완성. 검토 실측: 고아 메서드 FAIL 1건이 라우터 전면 재작성(기존 메서드 5개를 없는 이름으로 교체)을 가렸고 행은 "회귀 0" 이었다.
 
+**마감은 두 조건(2026-10-23)** — 마지막 변경 뒤 단위 검증(테스트·lint·typecheck) **과** `make check-changed` 가 둘 다 초록이어야 마감이 열린다(`discipline.ts` UNIT_RE / isHarnessVerification, 프루프 H3·H3d~h·R3). 행 `rewrites` 는 보관된 패치에서 기준선 20줄 이상 파일의 80% 이상을 지운 "전면 재작성"을 센다 — 탐지만 하고 무효로 치지 않는다(가드는 두지 않는다, 2026-10-23 사용자 결정).
+
 **셀 보관소(2026-10-23)** — 원복 전에 피험자의 작업을 `~/.omp/agent/logs/bench-cells/<campaign>/cell-<task>-<started>/` 에 남긴다(행 `archive`): `files.txt`(porcelain)·`tracked.patch`·`untracked/`(새 파일 사본)·`verify.log`(루트 게이트 원문)·`backend-verify.log`/`frontend-verify.log`(빨간 스위트를 다시 돌린 원문). 행의 `gate_cause` 는 그 원문에서 뽑은 원인 줄이다 — check-verify 가 전하는 진단 꼬리가 비어도 원인이 남는다. 산출물 수·게이트는 **규약 준수**를 재는 것이고, 내용 정합성(레퍼런스 대조·숨은 테스트)은 이 보관소 위에서 사후에 본다. `--revert-only` 도 남은 작업을 `interrupted-<ts>/` 로 보관한 뒤 원복한다.
 | 열 | 뜻 |
 |---|---|

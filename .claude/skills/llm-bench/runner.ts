@@ -691,7 +691,24 @@ function grade(task: Task, models: Set<string>, snapshot: string): Record<string
   };
 }
 
-function preserveCellWork(stem: string): string {
+/**
+ * 전면 재작성 탐지(2026-10-23 검토 실측): 라우터를 통째로 다시 쓰고 원본을 잃은 것이 oQ4e agent-tool 셀의 치명타였다.
+ * 가드로 막지 않는다(RULES.md 가 이미 금지하고, 막으면 하네스가 누더기가 된다) — 센다. 기준선에서 20줄 이상이던 추적 파일의
+ * 삭제 줄이 원본의 80% 이상이면 재작성으로 본다. 행 `rewrites` 에 경로를 남겨 게이트·회귀와의 관계를 캠페인 단위로 본다.
+ */
+function detectRewrites(spec: string[]): string[] {
+  const out: string[] = [];
+  for (const line of gitWs(["diff", "--numstat", "--", ...spec]).split("\n")) {
+    const m = line.match(/^(\d+)\t(\d+)\t(.+)$/);
+    if (!m) continue;
+    const removed = Number(m[2]);
+    const head = sh("git", ["show", `HEAD:${m[3]}`], WORKSPACE).out.split("\n").length - 1;
+    if (head >= 20 && removed >= head * 0.8) out.push(m[3]);
+  }
+  return out;
+}
+
+function preserveCellWork(stem: string): { dir: string; rewrites: string[] } {
   const dir = join(CELL_ARCHIVE, archiveCampaign, stem);
   mkdirSync(dir, { recursive: true });
   const spec = [sandboxRel("api"), sandboxRel("backend"), sandboxRel("frontend", "src"), sandboxRel("frontend", "public")];
@@ -709,7 +726,7 @@ function preserveCellWork(stem: string): string {
   }
   writeFileSync(join(dir, "verify.log"), lastGateOut);
   for (const [sub, out] of Object.entries(lastSubGates)) writeFileSync(join(dir, `${sub}-verify.log`), out);
-  return dir;
+  return { dir, rewrites: detectRewrites(spec) };
 }
 
 // ---------------------------------------------------------------- 셀 하나
@@ -863,7 +880,10 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
     console.error(`     원복: git checkout -- ${sandboxRel(".omp")} ${sandboxRel("Makefile")} (원인 확인 후 재실행)`);
   }
   // 원복 전에 보관 — 훅로그와 같은 stem 이라 행·훅로그·보관소가 짝이 맞는다.
-  row.archive = preserveCellWork(`cell-${taskName}-${started}`);
+  const kept = preserveCellWork(`cell-${taskName}-${started}`);
+  row.archive = kept.dir;
+  row.rewrites = kept.rewrites;
+  if (kept.rewrites.length) console.error(`  !! rewrites: ${kept.rewrites.join(", ")} — 기존 파일을 통째로 다시 썼다(탐지만, 무효 아님)`);
   rmSync(snapshot, { recursive: true, force: true });
   revert();
   console.log(`  archive: ${row.archive}`);
@@ -882,7 +902,7 @@ async function main(): Promise<void> {
 
   if (has("--revert-only")) {
     // 중단된 셀의 작업도 버리지 않는다 — 원복 전에 보관한다.
-    if (gitWs(["status", "--porcelain", "--", SANDBOX_DIR]).trim()) console.log(`archived ${preserveCellWork(`interrupted-${Date.now()}`)}`);
+    if (gitWs(["status", "--porcelain", "--", SANDBOX_DIR]).trim()) console.log(`archived ${preserveCellWork(`interrupted-${Date.now()}`).dir}`);
     revert(); console.log("reverted"); return;
   }
 

@@ -81,15 +81,31 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
   check("H2: 3 files + no verification -> FINISH-BLOCK", sent.length === 1 && /nothing has verified your last change/.test(sent[0] ?? ""));
 }
 
-{ // H3: 변경 뒤의 단위 검증은 마감을 푼다 — 명령 모양마다 하나씩(2026-10-22 계약)
-  for (const cmd of ["make -C backend verify", "make lint", "make typecheck", "make check-backend-domain",
+{ // H3: 단위 검증만으로는 마감이 열리지 않는다 — 하네스 검사(check-changed)가 두 번째 필요조건
+  // (2026-10-23 실측: P9 선별 셀 3개가 pytest 만 11~21회 돌리고 check-* 0회 → 채점에서 규약 빨강)
+  for (const cmd of ["make -C backend verify", "make lint", "make typecheck",
                      "cd backend && uv run pytest tests/api/test_user.py", "npx vitest run src/x.test.ts"]) {
     const { handlers, sent } = makePi();
     now += 30_000; editOk(handlers);
     now += 5_000; bash(handlers, cmd, "ok");
     handlers.turn_end({}, ctx);
-    check(`H3: unit verification after the edit releases the finish (${cmd})`, sent.length === 0);
+    check(`H3: unit verification alone -> one block naming check-changed (${cmd})`,
+      sent.length === 1 && /make check-changed/.test(sent[0] ?? "") && /no harness check/.test(sent[0] ?? ""));
+    now += 5_000; bash(handlers, "make check-changed", "check-changed: 3 checks PASS");
+    handlers.turn_end({}, ctx);
+    check(`H3d: unit + make check-changed -> finish is silent (${cmd})`, sent.length === 1);
   }
+}
+
+{ // H3e~h: 하네스 검사만으로도 열리지 않고, 좁은 check-<name> 은 어느 조건도 채우지 않으며, 루트 verify 는 둘 다 채운다
+  { const { handlers, sent } = makePi(); now += 30_000; editOk(handlers); now += 5_000; bash(handlers, "make check-changed", "PASS"); handlers.turn_end({}, ctx);
+    check("H3e: check-changed alone -> block (nothing has verified)", sent.length === 1 && /nothing has verified your last change/.test(sent[0] ?? "")); }
+  { const { handlers, sent } = makePi(); now += 30_000; editOk(handlers); now += 5_000; bash(handlers, "make check-backend-domain", "PASS"); handlers.turn_end({}, ctx);
+    check("H3f: a narrow make check-<name> alone -> block", sent.length === 1); }
+  { const { handlers, sent } = makePi(); now += 30_000; editOk(handlers); now += 5_000; bash(handlers, "make verify", "all green"); handlers.turn_end({}, ctx);
+    check("H3g: root make verify satisfies both conditions -> silent", sent.length === 0); }
+  { const { handlers, sent } = makePi(); now += 30_000; editOk(handlers); now += 5_000; bash(handlers, "cd backend && make verify", "all green"); handlers.turn_end({}, ctx);
+    check("H3h: backend-scoped make verify is unit only -> block naming check-changed", sent.length === 1 && /make check-changed/.test(sent[0] ?? "")); }
 }
 
 { // H3b: 실패한 검증은 마감을 풀지 않는다 — 빨간 검증 위의 "끝났다" 를 잡는 장치의 본체
@@ -299,12 +315,13 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
   process.chdir(REPO);
 }
 
-{ // R3: 규모가 큰 변경도 단위 검증으로 마감한다 — 전수 게이트는 작업을 넘긴 뒤 한 번 돈다
+{ // R3: 규모가 큰 변경도 단위 검증 + check-changed 로 마감한다 — 전수 게이트는 작업을 넘긴 뒤 한 번 돈다
   const { handlers, sent } = makePi();
   editOk(handlers, "a.py"); editOk(handlers, "b.py"); editOk(handlers, "c.py");
   now += 10_000; bash(handlers, "make -C backend verify", "all green");
+  now += 10_000; bash(handlers, "make check-changed", "PASS");
   handlers.turn_end({}, ctx);
-  check("R3: 3 files + backend unit gate green -> finish is silent", sent.length === 0);
+  check("R3: 3 files + backend unit gate green + check-changed -> finish is silent", sent.length === 0);
 }
 
 
