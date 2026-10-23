@@ -56,7 +56,7 @@ check-autostart: ## Ollama·oMLX 자동 시작/재시작이 둘 다 꺼져 있�
 	node .claude/hooks/check-autostart.ts
 
 preflight: ## 벤치 셀 발진 전 일괄 점검 — 셀 부재(pgrep)·피험자 트리(SANDBOX=, 기본 sandbox) 타입체크·decks 동기·루트 verify(실제 종료코드). 무효 스텁 4회의 재발 방지(2026-08-28)
-	@! pgrep -f "omp -p" >/dev/null || { echo "FAIL: 벤치 셀이 실행 중 — 하네스 편집/발진 금지"; exit 1; }
+	@! pgrep -f "^omp -p" >/dev/null || { echo "FAIL: 벤치 셀이 실행 중 — 하네스 편집/발진 금지"; exit 1; }
 	$(MAKE) -C $(SANDBOX) check-omp-types
 	$(MAKE) -C $(SANDBOX)/decks build
 	$(MAKE) -C $(SANDBOX) verify
@@ -69,7 +69,7 @@ smoke: ## 베이크 검증 — 서빙·기본 코더 응답·reasoning 분리·M
 	bash omlx/smoke.sh $(MODEL)
 
 bake: ## 확정 설정을 라이브에 굽는다 — 레포 → ~/.omlx·~/.omp/agent 복사 후 검증된 재시작 + smoke + verify (셀 실행 중이면 거부)
-	@! pgrep -f "omp -p" >/dev/null || { echo "FAIL: 벤치 셀이 실행 중 — 베이크 금지"; exit 1; }
+	@! pgrep -f "^omp -p" >/dev/null || { echo "FAIL: 벤치 셀이 실행 중 — 베이크 금지"; exit 1; }
 	cp omlx/model_settings.json $(HOME)/.omlx/model_settings.json
 	cp omlx/model_profiles.json $(HOME)/.omlx/model_profiles.json
 	cp omp/models.yml "$$(omp config path | tail -1)/models.yml"

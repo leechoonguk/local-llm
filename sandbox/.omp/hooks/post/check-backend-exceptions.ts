@@ -19,7 +19,7 @@ import { resolveProjectRoot } from "../lib/hook-project-root.ts";
  *
  *   - `ast-grep/rules/exceptions/` — the single-file shape of a raise: no builtin
  *     exception (outside a Pydantic validator), no `HTTPException`, no stored
- *     instance raised by variable name
+ *     instance raised by variable name, no raise inside a repository class
  *   - `lib/backend-exceptions.ts` — the cross-file half: every raised class is
  *     defined in `app/core/exceptions.py`, every class has exactly one handler,
  *     every handler returns `detail`/`code`/`request_id` with an explicit status

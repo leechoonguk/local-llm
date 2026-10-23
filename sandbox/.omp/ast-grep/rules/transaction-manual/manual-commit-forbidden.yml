@@ -1,0 +1,15 @@
+id: transaction-manual-commit-forbidden
+language: python
+# A write that ends with `await session.commit()` has no rollback on the
+# exception path and no boundary a reader can see: the service that owns the
+# operation must hold it in `async with self.session.begin():`. Measured on a
+# bench subject's `delete_call` — repository delete, then a bare commit — which
+# every other transaction rule let through because none of them looked for the
+# manual form. `rollback()` is not matched: two detach-after-lookup paths
+# (`dependencies/auth.py`, `services/user.py`) call it on purpose, with a comment.
+# Matches the call whoever holds the session: `session.commit()`,
+# `self.session.commit()`, `svc.session.commit()`.
+rule:
+  kind: call
+  regex: "^([A-Za-z_][A-Za-z0-9_.]*\\.)?session\\.commit\\(\\)$"
+message: "manual session.commit() is forbidden — a write owns its transaction with `async with self.session.begin():` (backend-transaction.md rule 3)"

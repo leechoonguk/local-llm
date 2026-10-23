@@ -66,7 +66,7 @@ style: |
 <!-- sync: backend-contract.md=9972041ca942f822 -->
 <!-- sync: backend-core-config.md=2df96e9e761e6fea -->
 <!-- sync: backend-domain.md=0ce519ecc822724d -->
-<!-- sync: backend-exceptions.md=f553445ca7629751 -->
+<!-- sync: backend-exceptions.md=0d8f1e9ed32d8c01 -->
 <!-- sync: backend-file-upload.md=417dc0174bf98a36 -->
 <!-- sync: backend-identity-tokens.md=e3d64c5cb15a48f5 -->
 <!-- sync: backend-integration-configuration.md=dfc7fc81a4778a35 -->
@@ -89,7 +89,7 @@ style: |
 <!-- sync: backend-sse.md=69de863a0eaf5e50 -->
 <!-- sync: backend-table-design.md=2d7264f59164c7b6 -->
 <!-- sync: backend-testing.md=a01ec058418b2655 -->
-<!-- sync: backend-transaction.md=47800e8e0fc28137 -->
+<!-- sync: backend-transaction.md=ecfed3a3678228f9 -->
 <!-- sync: code-layout.md=8c1eaf01a499e622 -->
 <!-- sync: decks-sync.md=e003ffe7cce93087 -->
 <!-- sync: duplicate-blocks.md=8a290f55aa993b55 -->
@@ -108,7 +108,7 @@ style: |
 <!-- sync: omp-ast-rules.md=0c012436afb7797a -->
 <!-- sync: omp-conventions.md=8bf4196396e430db -->
 <!-- sync: omp-hook-crash-guard.md=a738e96b64572770 -->
-<!-- sync: omp-hooks.md=8744107d7ce1fdef -->
+<!-- sync: omp-hooks.md=a68a1d7934e96be9 -->
 <!-- sync: omp-naming-consistency.md=0517ece90d59ff30 -->
 <!-- sync: omp-skills.md=565606e45030ad9c -->
 <!-- sync: product-areas.md=daf6251211cf9e2a -->
@@ -136,7 +136,7 @@ style: |
 <!-- sync: check-backend-contract.ts=a0462a878c8e5007 -->
 <!-- sync: check-backend-core-config.ts=80bf2b91f94b74c4 -->
 <!-- sync: check-backend-domain.ts=00b63a93091fd651 -->
-<!-- sync: check-backend-exceptions.ts=3c31efcca50c31b1 -->
+<!-- sync: check-backend-exceptions.ts=9b37d19d23d22b32 -->
 <!-- sync: check-backend-file-upload.ts=b24433ded49eb052 -->
 <!-- sync: check-backend-integration-configuration.ts=4b408258d26c231e -->
 <!-- sync: check-backend-integration.ts=ced6b4ddedab32af -->
@@ -155,7 +155,7 @@ style: |
 <!-- sync: check-backend-sse.ts=f3cc51a43e2638dd -->
 <!-- sync: check-backend-table-design.ts=33d1c4503283acbf -->
 <!-- sync: check-backend-tests.ts=a2aa0952f97d6fc3 -->
-<!-- sync: check-backend-transaction.ts=6ddacba3d9722829 -->
+<!-- sync: check-backend-transaction.ts=57525f4c9b807d16 -->
 <!-- sync: check-code-layout.ts=9de763bb10f5a558 -->
 <!-- sync: check-decks-sync.ts=3aa02d4778e4b828 -->
 <!-- sync: check-duplicate-blocks.ts=4c03b54946771f2b -->
@@ -216,7 +216,7 @@ style: |
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
-<!-- sync: lib/hook-changed-checks.ts=ba8cd4024cd8d09d -->
+<!-- sync: lib/hook-changed-checks.ts=7392455b4656defb -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
 <!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->
@@ -240,7 +240,7 @@ style: |
 <!-- sync: ast-grep/rules/domain/=ccec8670ed0fef6e -->
 <!-- sync: ast-grep/rules/env-security/=b3302595d17d11db -->
 <!-- sync: ast-grep/rules/environment/=fb6e9a8e5845def9 -->
-<!-- sync: ast-grep/rules/exceptions/=16910346cf860f6d -->
+<!-- sync: ast-grep/rules/exceptions/=133d8d0aa3dee2b6 -->
 <!-- sync: ast-grep/rules/factory/=f12bdc8bde61c55a -->
 <!-- sync: ast-grep/rules/frontend-api/=c7b82385c1a92ade -->
 <!-- sync: ast-grep/rules/frontend-screen/=1c0b4de411947650 -->
@@ -256,6 +256,7 @@ style: |
 <!-- sync: ast-grep/rules/service/=45cc71c05ceb3001 -->
 <!-- sync: ast-grep/rules/sse/=4783690ba4800aa2 -->
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
+<!-- sync: ast-grep/rules/transaction-manual/=d55da74f5b7d3829 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
 <!-- sync: extensions/continuity/=c3363dec1215fa74 -->
 
@@ -495,12 +496,13 @@ flowchart LR
 | `ownership/` | 1 | `check-backend-ownership` | check-missing |
 | `audit/` | 1 | `check-backend-audit-log` | exposes-secret |
 | `integration/` | 1 | `check-backend-integration` | timeout-configured |
-| `exceptions/` | 3 | `check-backend-exceptions` | builtin-forbidden, http-exception-forbidden, instance-raise |
+| `exceptions/` | 4 | `check-backend-exceptions` | builtin-forbidden, http-exception-forbidden, instance-raise, repository-raise-forbidden (저장소는 raise 하지 않는다) |
 | `cache/` | 1 | `check-backend-redis-cache` | no-ttl |
 | `layering/` | 1 | `check-backend-domain` | repository-import (라우터가 레포지토리를 import) |
 | `factory/` | 1 | `check-backend-domain` | from-session (DI 밖에서 서비스 조립) |
 | `auth/` | 1 | `check-backend-auth` | system-actor (인증된 호출자인데 `created_by="system"`) |
 | `ownership-router/` | 1 | `check-backend-ownership` | router-check (소유권 비교가 라우터에) |
+| `transaction-manual/` | 1 | `check-backend-transaction` | manual-commit-forbidden (맨 `session.commit()` — 쓰기는 `session.begin()` 블록이 소유) |
 | `audit-readonly/` | 1 | `check-backend-audit-log` | write-endpoint (감사 API에 쓰기 엔드포인트) |
 | `logging/` | 1 | `check-backend-middleware` | secret-in-log (자격증명 로깅) |
 | `env-security/` | 1 | `check-environment` | env-branch (보안·마이그레이션이 `settings.env`로 분기) |

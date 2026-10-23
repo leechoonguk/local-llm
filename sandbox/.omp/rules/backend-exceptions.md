@@ -36,6 +36,7 @@ owns what needs two files at once (definition, handler, response body).
 | 6 | Every handler maps a class that exists here, or a declared third-party one | a handler for a deleted class is dead code | `lib/backend-exceptions.ts` |
 | 7 | Every handler returns `detail`, `code`, `request_id` and an explicit `status_code` | clients branch on `code`; support needs `request_id` | `lib/backend-exceptions.ts` |
 | 8 | Class names end in `Error` | the suffix is what marks a class raisable | `lib/backend-exceptions.ts` |
+| 10 | Repositories never `raise` — they return the row, `None` or a bool; the service decides the failure | a repository that raises fixes the meaning of "no row" for every caller and sits one layer away from the handler that documents it | `exceptions/repository-raise-forbidden.yml` |
 | 9 | The `code` is the contract; `detail` is diagnostic. A failure a client must tell apart carries its **own** `code`, never a different `detail` under a shared one | the UI shows a translated sentence keyed by `code` — it never renders `detail` | `lib/backend-exceptions.ts` + `check-frontend-i18n.ts` |
 
 ## Codes Are the Contract

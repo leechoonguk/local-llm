@@ -22,7 +22,12 @@ alwaysApply: false
    read methods (`get`/`list`/`find_*`) (checked by
    `domain/service-transaction-write-only.yml`)
 3. **`async with self.session.begin():`** — auto commit/rollback, never manual
-   `session.commit()`/`session.rollback()` in services
+   `session.commit()` (checked by `transaction-manual/manual-commit-forbidden.yml`,
+   scans all of `app/` whoever holds the session). A bench subject wrote a
+   repository delete followed by `await self.session.commit()` and the two rules
+   above let it through — the manual form is now its own violation. `rollback()`
+   is matched by nothing: the two detach-after-lookup paths
+   (`dependencies/auth.py`, `services/user.py`) call it deliberately, with a comment.
 
 ## Why
 

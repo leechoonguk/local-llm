@@ -1,0 +1,16 @@
+id: exceptions-repository-raise-forbidden
+language: python
+# A repository that raises decides the failure for every caller: the service
+# cannot treat "no row" as a skip in one path and a 404 in another, and the
+# raise is one layer away from the handler that documents it. Repositories
+# return the row, `None` or a bool; the service turns that into the core
+# exception. Measured on a bench subject whose repository raised
+# `NotFoundError` from `delete_call` — no check named it, the reference answer
+# returns `bool` and lets the service raise.
+rule:
+  kind: raise_statement
+  inside:
+    kind: class_definition
+    stopBy: end
+    regex: "^class \\w+Repository\\b"
+message: "repositories never raise — return the row, None or a bool and let the service decide the failure (backend-exceptions.md rule 10)"

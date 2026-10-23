@@ -1,0 +1,22 @@
+id: transaction-manual-commit-forbidden
+valid:
+  - |
+    async def delete_call(self, call_id: UUID) -> None:
+        async with self.session.begin():
+            if not await self.call_repository.delete(call_id):
+                raise NotFoundError(call_id)
+  # A detach-after-lookup rollback is deliberate (and commented) in the code
+  # that uses it; the rule owns commit only.
+  - |
+    async def authenticate(self, email: str) -> User:
+        self.session.expunge(user)
+        await self.session.rollback()
+        return user
+invalid:
+  - |
+    async def delete_call(self, call_id: UUID) -> None:
+        await self.call_repository.delete_call(call_id)
+        await self.session.commit()
+  - |
+    async def purge(session: AsyncSession) -> None:
+        await session.commit()

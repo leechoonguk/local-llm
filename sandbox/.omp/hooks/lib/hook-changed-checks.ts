@@ -18,6 +18,8 @@ import { spawnSync } from "node:child_process";
 // @ts-expect-error — Node builtin, not project-compiled
 import { readdirSync, readFileSync } from "node:fs";
 // @ts-expect-error — Node builtin, not project-compiled
+import { availableParallelism } from "node:os";
+// @ts-expect-error — Node builtin, not project-compiled
 import { join } from "node:path";
 import { resolveProjectRoot } from "./hook-project-root.ts";
 
@@ -73,6 +75,9 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
       ` (${checks.join(" ")})`,
   );
   // -k: 하나가 빨개도 나머지를 돌려 한 번에 전부 보여 준다. 출력은 그대로 흘린다.
-  const r = spawnSync("make", ["-k", "--no-print-directory", ...checks], { cwd: projectRoot, stdio: "inherit" });
+  // -j: 검사들은 서로 독립이라 나란히 돈다 — 실측(백엔드 변경, 검사 38개): 직렬 10.5s → -j8 5.0s.
+  // 피험자가 셀마다 10~15회 부르니 셀당 1~2분이다. 검사가 각자 `==> 이름` 머리글을 찍어 섞여도 읽힌다.
+  const jobs = Math.max(2, Math.min(8, availableParallelism()));
+  const r = spawnSync("make", [`-j${jobs}`, "-k", "--no-print-directory", ...checks], { cwd: projectRoot, stdio: "inherit" });
   process.exit(r.status ?? 1);
 }

@@ -1,0 +1,24 @@
+id: exceptions-repository-raise-forbidden
+valid:
+  - |
+    class IntegrationCallRepository:
+        async def delete(self, call_id: UUID) -> bool:
+            call = await self.session.get(IntegrationCall, call_id)
+            if call is None:
+                return False
+            await self.session.delete(call)
+            return True
+  - |
+    class IntegrationCallService:
+        async def delete_call(self, call_id: UUID) -> None:
+            async with self.session.begin():
+                if not await self.call_repository.delete(call_id):
+                    raise NotFoundError(call_id)
+invalid:
+  - |
+    class IntegrationCallRepository:
+        async def delete_call(self, call_id: UUID) -> None:
+            call = await self.session.get(IntegrationCall, call_id)
+            if call is None:
+                raise NotFoundError(call_id)
+            await self.session.delete(call)
