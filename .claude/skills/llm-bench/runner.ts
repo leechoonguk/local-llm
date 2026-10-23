@@ -425,6 +425,10 @@ function revert(): void {
  * 캐시(.pytest_cache/.ruff_cache/.coverage)도 같이 지워 셀을 무상태로 만든다.
  */
 function purgeCellResidue(): void {
+  // 매달린 pytest 는 셀과 함께 죽지 않는다(2026-10-23 실측: 게이트가 check-verify 에서 900s 를 넘겨 124 로 끝났는데
+  // xdist 워커 12개가 남았고, 아침의 P8 셀 것도 9시간째 살아 있었다). 이 트리의 venv pytest 와 그 워커만 거둔다.
+  sh("bash", ["-c",
+    `for p in $(pgrep -f "${join(SANDBOX, "backend", ".venv", "bin", "pytest")}"); do pkill -TERM -P $p 2>/dev/null; kill -TERM $p 2>/dev/null; done; true`], WORKSPACE);
   sh("bash", ["-c",
     "rm -rf .omp/state && " +
     "find backend -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null; " +
@@ -718,6 +722,7 @@ function preserveCellWork(stem: string): { dir: string; rewrites: string[] } {
   for (const line of status.split("\n")) {
     if (!line.startsWith("??")) continue;
     const rel = line.slice(3).trim();
+    if (/\/\.coverage(\.|$)/.test(rel)) continue; // 게이트의 pytest 가 남긴 커버리지 샤드 — 피험자 산출물이 아니다
     const src = join(WORKSPACE, rel);
     if (!existsSync(src)) continue;
     const dst = join(dir, "untracked", rel);
