@@ -618,13 +618,23 @@ function sessionMetrics(path: string | null): Record<string, unknown> {
  * FAIL 행이 baseline 에 이미 있던 도메인(모델 파일이 있던 이름)이나 `remove_*` 를 가리키면 회귀,
  * 새로 만드는 도메인이면 미완성. 관측된 두 FAIL 모양에 대한 휴리스틱이다.
  */
-function classifyFailures(out: string, models: Set<string>): { regressions: string[]; incomplete: string[] } {
+/** 기준선(HEAD)에 있던 앱 소스 — 이 파일을 가리키는 FAIL 은 피험자가 기존 것을 망가뜨린 것이다. 테스트·요청 파일은 제외(새 기능의 "테스트 없음"은 미완성). */
+function baselineAppSources(): Set<string> {
+  const re = /^(backend\/app\/|frontend\/src\/)/;
+  return new Set(gitWs(["ls-files", "--", SANDBOX_DIR]).split("\n").map((f) => f.slice(SANDBOX_DIR.length + 1)).filter((f) => re.test(f) && !/(^|\/)tests?\//.test(f)));
+}
+
+function classifyFailures(out: string, models: Set<string>, sources: Set<string> = new Set()): { regressions: string[]; incomplete: string[] } {
   const lines = (out.match(/^\s*FAIL:.*$/gm) ?? []).map((l) => l.trim());
   const regressions: string[] = [];
   const incomplete: string[] = [];
   for (const line of lines) {
     const domain = line.match(/^FAIL:\s*([a-z][a-z0-9_]*):/)?.[1];
-    if (/remove_(table|index|column)/.test(line) || (domain && models.has(domain))) regressions.push(line);
+    // 검토 실측(2026-10-23 P9 oQ4e agent-tool): 라우터를 통째로 다시 쓰고 기존 서비스 메서드를 고아로 남긴 FAIL 이
+    // "incomplete" 로 셌다 — 도메인 접두사만 보던 판정. 기준선 앱 파일(app/·src/, 테스트 제외)을 이름으로 가리키면 회귀다.
+    const paths = line.match(/[\w./-]+\.(?:py|ts|tsx)/g) ?? [];
+    const touchesBaseline = paths.some((p) => sources.has(p) || sources.has(`backend/${p}`) || sources.has(`frontend/${p}`));
+    if (/remove_(table|index|column)/.test(line) || (domain && models.has(domain)) || touchesBaseline) regressions.push(line);
     else incomplete.push(line);
   }
   return { regressions, incomplete };
@@ -635,9 +645,11 @@ function grade(task: Task, models: Set<string>, snapshot: string): Record<string
   // frontend/public 도 센다 — 내비 아이콘(svg)은 거기 산다. 빼면 syncboard 가 10/10 을 9/10 으로 적었다(2026-10-23).
   // --untracked-files=all: 새 폴더 도메인이 `?? backend/app/models/fleet/` 한 줄로 접혀 ledger 33/33 이 23/33 으로 적혔다(2026-10-23).
   const files = gitWs(["status", "--porcelain", "--untracked-files=all", "--", sandboxRel("api"), sandboxRel("backend"), sandboxRel("frontend", "src"), sandboxRel("frontend", "public")]).split("\n").filter((l) => l.trim());
-  const { code, out } = make("verify");
+  // -k: 루트 verify 는 fail-fast 라 첫 빨간 검사에서 멈춘다 — 미완성 FAIL 하나가 뒤의 회귀와 스위트 결과를 전부 가린다
+  // (2026-10-23 검토 실측: 고아 메서드 FAIL 1건 뒤에 숨은 라우터 파괴를 행이 "회귀 0" 으로 적었다). 전부 모아 분류한다.
+  const { code, out } = sh("make", ["-k", "verify"], SANDBOX);
   lastGateOut = out;
-  const { regressions, incomplete } = classifyFailures(out, models);
+  const { regressions, incomplete } = classifyFailures(out, models, baselineAppSources());
   // check-verify 는 backend/frontend 스위트의 종료코드와 진단 꼬리 3줄만 전한다 — 꼬리가 비면("make verify failed (exit 2)")
   // 원인이 사라진다(2026-10-23 P9 선별, 5bit+TQ 셀). 그 스위트를 한 번 더 돌려 원문을 보관하고 원인 줄을 행에 남긴다.
   const subGates: Record<string, string> = {};
