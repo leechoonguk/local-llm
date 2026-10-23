@@ -57,6 +57,7 @@ dev = [
     "pytest-xdist>=3.6.0",
     "pytest-env>=1.1",
     "openpyxl>=3.1",
+    "pytest-timeout>=2.3",
 ]
 
 [tool.ruff]
@@ -128,6 +129,10 @@ venv = ".venv"
 testpaths = ["tests"]
 asyncio_mode = "auto"
 addopts = "--cov=app --cov-report=term-missing --cov-fail-under=100"
+# 매달린 테스트는 스위트를 영원히 세운다 — 실측(2026-10-23): 벤치 셀의 채점 게이트가 백엔드 스위트에서 15분을 넘겨
+# 잘렸고, xdist 워커 12개가 9시간째 남아 있었다. 2분이면 가장 느린 테스트(스케줄러 정지 경합 1분)의 두 배다.
+# 초과한 테스트는 이름과 스택을 남기고 실패한다 — 어디서 멈췄는지가 곧 진단이다.
+timeout = 120
 # What `Settings()` needs at import time - `app.main` constructs it when the
 # conftest imports the app, before any fixture runs. Declared here so the suite
 # is a function of the checkout alone: without it a fresh clone (and the CI
