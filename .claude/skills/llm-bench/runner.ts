@@ -800,9 +800,10 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
     // 스트림 유휴 타임아웃 해제(2026-10-24 실측): 100k 컨텍스트에서 프리픽스 캐시가 한 번 깨지면(TTSR 주입 등)
     // 다음 요청이 ~95k 를 처음부터 프리필한다 — 270~300 tok/s 로 5분이 넘는데 그동안 스트림에 이벤트가 없어
     // omp 기본 유휴 타임아웃(5분)이 요청을 끊고 세션을 정리했다(vehicle r1·derived r2, 12셀 중 2셀 무효).
-    // 첫 이벤트 타임아웃은 라이브 설정이 이미 -1 이다. 셀 상한(--timeout)이 바깥 안전망이다.
+    // 값은 0 이다 — omp 설정 정의상 -1 은 "자동(제공자 기본값)" 이고 0 이 끔이다. 처음 -1 로 넣었다가 derived 셀이
+    // 다시 정확히 300.4s 에 끊겼다(2026-10-25). 셀 상한(--timeout)이 바깥 안전망이다. 환경변수 PI_STREAM_IDLE_TIMEOUT_MS=0 도 함께 준다.
     const providerOverrides = ov.length ? `  omlx:\n    modelOverrides:\n      "${model.replace(/^omlx\//, "")}":\n${ov.join("\n")}\n` : "";
-    const budget = `providers:\n  streamIdleTimeoutSeconds: -1\n  streamFirstEventTimeoutSeconds: -1\n${providerOverrides}`;
+    const budget = `providers:\n  streamIdleTimeoutSeconds: 0\n  streamFirstEventTimeoutSeconds: 0\n${providerOverrides}`;
     writeFileSync(join(overlayDir, "overlay.yml"), `modelRoles:\n  tiny: ${AUX_MODEL}\n${budget}`);
     extra.push("--config", join(overlayDir, "overlay.yml"), "--smol", AUX_MODEL);
   }
@@ -854,7 +855,7 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
       cwd: SANDBOX, stdio: "ignore", detached: true,
       // STUCK_RESET_LOG: 셀에도 discipline 훅로그를 남긴다. 이게 없어서 지금까지 셀의 신호를
       // 사후에 볼 수 없었다(2026-08-29). 행과 같은 stem 의 .hooklog 로 남긴다.
-      env: { ...process.env, BENCH_CELL: "1", STUCK_RESET_LOG: hookLogPath },
+      env: { ...process.env, BENCH_CELL: "1", STUCK_RESET_LOG: hookLogPath, PI_STREAM_IDLE_TIMEOUT_MS: "0", PI_STREAM_FIRST_EVENT_TIMEOUT_MS: "0" },
     });
     const killGroup = (signal: string): void => { spawnSync("kill", [`-${signal}`, `-${child.pid}`], { encoding: "utf-8" }); };
     await new Promise<void>((resolveP) => {
