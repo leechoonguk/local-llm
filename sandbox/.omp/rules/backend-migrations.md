@@ -2,7 +2,7 @@
 description: Backend Alembic migration workflow — generate, apply, verify, and model registration rules
 condition: "alembic|migrat|downgrade|revision"
 scope: "tool:bash"
-interruptMode: always
+interruptMode: never
 alwaysApply: false
 ---
 
@@ -22,8 +22,12 @@ tool argument. Measured before narrowing: all 17 injections across 87 sessions
 fired on descriptive text (`alembic/ # DB migrations`, `check-backend-migrations`)
 or on editing a generated revision file, and none on migration work — the
 workflow is only actionable at the command, so the command is the only stream
-watched. `interruptMode: always` is stated for the same reason: the
-machine-global default must not decide whether a migration rule interrupts.
+watched. `interruptMode: never` is stated for the same reason (the machine-global
+default must not decide), and it is `never` rather than `always` because an
+interrupt ends a headless session: an aborted `make migrate-gen` in `omp -p`
+closed the session outright in 3 of 15 cells that hit this rule, and a broken
+prefix cache stalled the rest past the stream timeout. The rule is guidance for
+a command that already ran, so it is injected after the command completes.
 
 **No `globs` here on purpose**: on a TTSR rule, `globs` is a runtime path gate
 that requires file paths in the match context. `bash` tool calls never carry
