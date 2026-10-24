@@ -797,7 +797,12 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
     // per-model api 오버라이드가 사라져 이 노브가 조용히 죽어 있었다(2026-09-01 발견) — 같이 싣는다.
     if (tb) ov.push(`        api: openai-completions\n        compat:\n          extraBody:\n            thinking_budget: ${tb}`);
     if (mt) ov.push(`        maxTokens: ${mt}`);
-    const budget = ov.length ? `providers:\n  omlx:\n    modelOverrides:\n      "${model.replace(/^omlx\//, "")}":\n${ov.join("\n")}\n` : "";
+    // 스트림 유휴 타임아웃 해제(2026-10-24 실측): 100k 컨텍스트에서 프리픽스 캐시가 한 번 깨지면(TTSR 주입 등)
+    // 다음 요청이 ~95k 를 처음부터 프리필한다 — 270~300 tok/s 로 5분이 넘는데 그동안 스트림에 이벤트가 없어
+    // omp 기본 유휴 타임아웃(5분)이 요청을 끊고 세션을 정리했다(vehicle r1·derived r2, 12셀 중 2셀 무효).
+    // 첫 이벤트 타임아웃은 라이브 설정이 이미 -1 이다. 셀 상한(--timeout)이 바깥 안전망이다.
+    const providerOverrides = ov.length ? `  omlx:\n    modelOverrides:\n      "${model.replace(/^omlx\//, "")}":\n${ov.join("\n")}\n` : "";
+    const budget = `providers:\n  streamIdleTimeoutSeconds: -1\n  streamFirstEventTimeoutSeconds: -1\n${providerOverrides}`;
     writeFileSync(join(overlayDir, "overlay.yml"), `modelRoles:\n  tiny: ${AUX_MODEL}\n${budget}`);
     extra.push("--config", join(overlayDir, "overlay.yml"), "--smol", AUX_MODEL);
   }
