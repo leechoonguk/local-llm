@@ -114,7 +114,7 @@ traces as the agent's flow.
 | `code-layout.md` | — | `check-code-layout.ts` |
 | `duplicate-blocks.md` | — | `check-duplicate-blocks.ts` |
 | `tooling.md` | `strict-tooling.ts` | `check-tooling.ts` + `check-omp-types.ts` (its TypeScript type-checks) |
-| `omp-conventions.md` | — | `check-omp-rules.ts` |
+| `omp-conventions.md` | `strict-rule-sections.ts` | `check-omp-rules.ts` |
 | `omp-naming-consistency.md` | — | `check-omp-rules.ts` (rule prefix↔globs) + `check-omp-hooks.ts` (hook name↔paths) |
 | `omp-ast-rules.md` | — | `check-ast-rules.ts` (per-rule proof) + `check-omp-hooks.ts` (rule↔hook contract, declared ownership) |
 | `omp-hooks.md` | — | `check-omp-hooks.ts` |
@@ -369,6 +369,7 @@ in `.omp/ast-grep/rules/<scope>/` and executed by post hooks via the shared runn
 | +-- strict-no-subagents.ts        # Cross-cutting: blocks task (subagent) creation
 | +-- strict-additive-writes.ts # Cross-cutting: blocks an edit only when a registration/import entry would survive nowhere in the file (dedupe and same-patch moves pass; tests/ is exempt — a lost import there fails loudly at collection)
 | +-- strict-no-vcs-publish.ts      # Cross-cutting: denies git commit/push — VCS belongs to the user (RULES.md)
+| +-- strict-rule-sections.ts       # Cross-cutting: blocks an unranged read of a rulebook over 300 lines and hands back its section index with line ranges (omp-conventions.md)
 | +-- strict-backend-app-structure.ts # Backend: blocks writes outside the documented backend/ structure (new dirs under app/, stray app-root files, non-standard backend/ dirs)
 | +-- strict-frontend-app-structure.ts # Frontend: blocks writes outside the declared frontend/src/ layout (SRC_LAYOUT — new top-level dirs, stray src-root files)
 | +-- strict-tooling.ts            # Cross-cutting: blocks writes of Python/shell tooling and root script dirs outside .omp/hooks/ (write only — an existing file is fixed forward)

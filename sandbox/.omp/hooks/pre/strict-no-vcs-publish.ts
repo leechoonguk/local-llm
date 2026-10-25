@@ -22,16 +22,39 @@ const GIT_PUBLISH = /(?:^|[&|;()]\s*)(?:sudo\s+)?git(?:\s+-\S+(?:\s+\S+)?)*\s+(?
 const GIT_READ = /(?:^|[&|;()\n'"]\s*)(?:sudo\s+)?git(?:\s+-\S+(?:\s+\S+)?)*\s+(?:show|diff|cat-file|blame|grep)\b|git\s+log\b[^\n]*\s-p\b/;
 const GIT_RESTORE = /(?:^|[&|;()]\s*)(?:sudo\s+)?git(?:\s+-\S+(?:\s+\S+)?)*\s+(?:checkout|restore|stash|revert|reset)\b/;
 
+// 셀에서 열어 둔 읽기 두 모양. 과제는 전부 greenfield 라 sandbox 의 HEAD 가 곧 기준선이고,
+// 자기 변경을 보는 `git diff` 와 기준선 원본을 보는 `git show HEAD:<경로>` 는 정답에 닿지 않는다. 막아 두니 피험자가
+// 같은 `git show HEAD:…` 를 3초 간격으로 12회 넘게 되풀이하다 오류 턴으로 세션이 끝났다(decks/harness-history).
+// 닫아 두는 것: 다른 리비전(`HEAD~`, 해시, 브랜치 — 부모 레포 히스토리), sandbox 밖 경로(`.claude/` 의 레퍼런스 정답, `..`),
+// `git log -p`·`cat-file`·`blame`·`grep`.
+const OUTSIDE = /(?:^|[\s:'"])(?:\.\.\/|\.claude\b|\/)|\breference\b/;
+function cellReadAllowed(command: string): boolean {
+  const segments = command.split(/[;&|\n]+/).filter((seg) => GIT_READ.test(seg));
+  return segments.length > 0 && segments.every((seg) => {
+    const m = /\bgit(?:\s+-\S+(?:\s+\S+)?)*\s+(show|diff)\b(.*)$/.exec(seg);
+    if (!m) return false;
+    const args = m[2].trim().split(/\s+/).filter(Boolean);
+    if (m[1] === "show") {
+      const refs = args.filter((a) => !a.startsWith("-"));
+      return refs.length > 0 && refs.every((a) => /^HEAD:\S+$/.test(a) && !OUTSIDE.test(a.slice(5)));
+    }
+    const dash = args.indexOf("--");
+    const before = (dash < 0 ? args : args.slice(0, dash)).filter((a) => !a.startsWith("-"));
+    const paths = dash < 0 ? [] : args.slice(dash + 1);
+    return before.every((a) => a === "HEAD") && paths.every((a) => !OUTSIDE.test(a));
+  });
+}
+
 export default function strictNoVcsPublish(pi: any) {
   pi.on("tool_call", (event: { toolName?: string; input?: Record<string, unknown> }, _ctx: unknown) => {
     if (event.toolName !== "bash" && event.toolName !== "eval") return;
     const command = String(event.input?.command ?? event.input?.code ?? "");
-    if (process.env.BENCH_CELL === "1" && GIT_READ.test(command)) {
+    if (process.env.BENCH_CELL === "1" && GIT_READ.test(command) && !cellReadAllowed(command)) {
       return {
         block: true,
         reason:
-          "이 세션은 벤치 셀이다 — VCS 히스토리에는 지워진 참조 구현이 그대로 있다. " +
-          "명세와 남아 있는 형제 코드의 규약만으로 만들어야 한다.",
+          "이 세션은 벤치 셀이다 — 다른 리비전과 sandbox 밖 경로의 히스토리는 닫혀 있다. 열려 있는 것은 둘이다: " +
+          "자기 변경은 `git diff -- <경로>`, 기준선 원본은 `git show HEAD:sandbox/<경로>`. 같은 명령을 다시 보내도 결과는 같다.",
       };
     }
     if (process.env.BENCH_CELL === "1" && GIT_RESTORE.test(command)) {

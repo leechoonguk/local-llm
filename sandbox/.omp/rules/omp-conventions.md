@@ -86,6 +86,10 @@ skills, extensions, ast-grep); a line that must show a dated *format* or a
 wire-data date marks itself `history-ok`. A rule that carries every past
 number stops reading as a contract.
 
+A rulebook over 300 lines is read by section: `strict-rule-sections` refuses an unranged
+`read`/`rule://`/`cat` of it and hands back its `## ` index with line ranges, so the next read
+names the range (`.omp/rules/<name>.md:N-M`).
+
 **Body size is a per-read tax, not a per-session one.** A rulebook body costs
 nothing until something reads it, and then it costs all of it: measured over 87
 sessions, guidance reads are **whole-file** (121 whole vs 12 paged), while the

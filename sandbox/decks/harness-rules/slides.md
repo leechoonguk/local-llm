@@ -106,9 +106,9 @@ style: |
 <!-- sync: frontend-routing.md=7a4605df9f4fb4c0 -->
 <!-- sync: frontend-screens.md=fa1107ff72dc13c2 -->
 <!-- sync: omp-ast-rules.md=0c012436afb7797a -->
-<!-- sync: omp-conventions.md=8bf4196396e430db -->
+<!-- sync: omp-conventions.md=f8bded017ca6a46b -->
 <!-- sync: omp-hook-crash-guard.md=a738e96b64572770 -->
-<!-- sync: omp-hooks.md=3b0b9c3094a62824 -->
+<!-- sync: omp-hooks.md=a95b40f117d3fafb -->
 <!-- sync: omp-naming-consistency.md=0517ece90d59ff30 -->
 <!-- sync: omp-skills.md=565606e45030ad9c -->
 <!-- sync: product-areas.md=daf6251211cf9e2a -->
@@ -121,7 +121,8 @@ style: |
 <!-- sync: strict-command-routing.ts=4088584b6fe400f7 -->
 <!-- sync: strict-frontend-app-structure.ts=ff3bfbaaae973a76 -->
 <!-- sync: strict-no-subagents.ts=442ea25cec44fa09 -->
-<!-- sync: strict-no-vcs-publish.ts=7de84b0e1ac4d6fa -->
+<!-- sync: strict-no-vcs-publish.ts=aaa6892f0571306f -->
+<!-- sync: strict-rule-sections.ts=041a27349ec185e8 -->
 <!-- sync: strict-tooling.ts=f7d4539448fee996 -->
 <!-- sync: check-ast-rules.ts=02939fa97e028c08 -->
 <!-- sync: check-backend-agent-contract.ts=359ae4216bed3fc2 -->
@@ -407,6 +408,7 @@ flowchart LR
 | `decks-sync.md` | — | `check-decks-sync` |
 | `RULES.md` (sticky) | `strict-no-subagents` | — |
 | `RULES.md` (sticky) | `strict-no-vcs-publish` | — |
+| `RULES.md` (sticky) | `strict-rule-sections` | — |
 
 <div class="muted small">**계약** — 모든 룰은 ≥1 훅, 모든 훅은 ≥1 룰. 고아는 위반 (check-omp-hooks가 기계 검증)</div>
 
@@ -419,8 +421,9 @@ flowchart LR
 | `strict-backend-app-structure.ts` | backend | 문서화된 backend/ 구조 밖 write 차단 (app/ 신규 디렉토리, app 루트 스트레이 파일, 비표준 backend/ 위치) |
 | `strict-backend-migrations.ts` | backend | upstream에 존재하는 마이그레이션 파일 수정 차단 + 리비전 파일 손수 생성 차단 (`make migrate-gen`으로 번호 자동 증가) — `backend-migrations` TTSR은 `tool:bash`만 보므로 직접 write는 여기서 잡는다 |
 | `strict-no-subagents.ts` | **cross-cutting** | `task` 도구로 서브에이전트 생성 차단 (agent 타입 6종) |
-| `strict-no-vcs-publish.ts` | **cross-cutting** | `git commit`/`git push` 자체를 차단 — VCS 는 사용자 소관(RULES.md Session Safety). 이 피험자 트리는 바깥 레포가 추적하므로 피험자의 커밋/푸시는 바깥 레포를 건드린다 | 벤치 셀(`BENCH_CELL=1`)에서는 `git checkout/restore/stash/revert/reset` 도 차단한다 — 지워진 참조 구현을 VCS 에서 되살리는 것은 구현이 아니다(2026-08-29 실측: 그렇게 1248초·writes 2·산출물 0/6 으로 '초록' 이 나왔다). 인터랙티브에서는 허용 |
+| `strict-no-vcs-publish.ts` | **cross-cutting** | `git commit`/`git push` 자체를 차단 — VCS 는 사용자 소관(RULES.md Session Safety). 이 피험자 트리는 바깥 레포가 추적하므로 피험자의 커밋/푸시는 바깥 레포를 건드린다 | 벤치 셀(`BENCH_CELL=1`)에서는 `git checkout/restore/stash/revert/reset` 와 히스토리 읽기도 막는다. 셀에서 열린 읽기는 둘 — 자기 변경 `git diff [HEAD] [-- 경로]`, 기준선 원본 `git show HEAD:<경로>`(sandbox HEAD = 기준선). 다른 리비전·`.claude/` 의 레퍼런스 정답·`..` 경로·`git log -p` 는 닫혀 있고, 차단 사유가 열린 두 모양을 가리킨다. 인터랙티브에서는 허용 |
 | `lib/hook-scope.ts` | **cross-cutting** | 훅의 경로 게이트 — `touchesPath`(경로 있는 이벤트만) / `touchesStrict`(셸 명령까지). 실측 2026-08-29: 변이 도구 결과 1회에 post 훅 36개가 write 6.8초·bash 4.9초를 썼고 그중 3.3초가 무관한 메타 검사였다. 게이트 후 bash 1.56초 |
+| `strict-rule-sections.ts` | **cross-cutting** | 300줄 넘는 규칙 문서를 범위 없이 읽으면(`read`·`rule://`·`cat`) 차단하고, 사유로 `## ` 절 목차와 줄 범위를 돌려준다 — 다음 호출이 필요한 절만 `:N-M` 으로 읽는다 |
 | `strict-tooling.ts` | **cross-cutting** | 파이썬/셸 스크립트 및 루트 `scripts|tools|bin|utils/` 생성 차단 — 스크립트성 코드는 `.omp/hooks/` TypeScript |
 
 <div class="muted small">denylist 패턴 — 명령 경계에 앵커 (줄 시작, `&&`/`||`/`;`/`|`/`(` 뒤, sudo 옵션), 상대경로 프리픽스 허용, 인자 단어는 매칭 안 됨</div>

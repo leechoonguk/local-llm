@@ -27,13 +27,19 @@ check("R5: a plain log listing is allowed in a cell", !blocked(run("git log --on
 check("R5b: but `git log -p` recovers content and is blocked", blocked(run("git log -p -- backend/app")));
 check("R5c: ls-files / merge-base answer 'is it pushed' and pass",
   !blocked(run("git ls-files --error-unmatch backend/app/main.py")) && !blocked(run("git merge-base --is-ancestor HEAD origin/main")));
-check("R6: diffing still blocked (it prints content)", blocked(run("git diff -- backend/app")));
+// 2026-10-25 발견 27: 과제가 전부 greenfield 라 sandbox HEAD = 기준선이다. 자기 변경(`git diff`)과 기준선 원본
+// (`git show HEAD:<경로>`)은 정답에 닿지 않는다 — 막았더니 같은 `git show HEAD:…` 를 12회 넘게 되풀이하다 세션이 끝났다.
+check("R6: a cell may diff its own changes", !blocked(run("git diff -- backend/app")) && !blocked(run("git diff --stat HEAD")));
+check("R6b: but not against another revision", blocked(run("git diff HEAD~3 -- backend/app")) && blocked(run("git diff origin/main")));
+check("R6c: nor diff a path outside the tree", blocked(run("git diff -- ../.claude/skills/llm-bench/reference")));
 check("R7: commit/push stay blocked in a cell too", blocked(run("git commit -m x")));
 check("R8: the reason points at implementing, not recovering", /직접 만들어야/.test(run("git checkout HEAD -- x.py")?.reason ?? ""));
-check("R11: a cell cannot read the answer out of history either",
-  blocked(run("git show HEAD:sandbox/api/integration.search-library-title.http")));
-check("R12: quoted execSync in an eval body is the same read path", blocked(run("execSync('git show HEAD:x.py')")));
-check("R13: git diff HEAD too", blocked(run("git diff HEAD -- sandbox/backend")));
+check("R11: a cell may read a baseline file as HEAD has it", !blocked(run("git show HEAD:sandbox/backend/app/agent/roles/report.py")));
+check("R11b: but not the reference answers beside the tree", blocked(run("git show HEAD:.claude/skills/llm-bench/reference/answers/derived/x.py")));
+check("R11c: nor another revision, nor a bare commit", blocked(run("git show HEAD~1:sandbox/backend/app/main.py")) && blocked(run("git show HEAD")) && blocked(run("git show abc1234")));
+check("R11d: the block names the two open shapes", /git diff -- <경로>.*git show HEAD:sandbox/.test(run("git show HEAD~1:x.py")?.reason ?? ""));
+check("R12: quoted execSync in an eval body is the same read path", blocked(run("execSync('git show HEAD~2:x.py')")));
+check("R13: one closed read in a chain closes the command", blocked(run("git diff -- backend && git log -p -- backend")));
 delete process.env.BENCH_CELL;
 check("R9: interactive sessions may restore and read freely",
   !blocked(run("git checkout HEAD -- backend/app/models/notice.py")) && !blocked(run("git show HEAD:x.py")));

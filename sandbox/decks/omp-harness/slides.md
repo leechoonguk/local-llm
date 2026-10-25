@@ -92,9 +92,9 @@ style: |
 <!-- sync: frontend-routing.md=7a4605df9f4fb4c0 -->
 <!-- sync: frontend-screens.md=fa1107ff72dc13c2 -->
 <!-- sync: omp-ast-rules.md=0c012436afb7797a -->
-<!-- sync: omp-conventions.md=8bf4196396e430db -->
+<!-- sync: omp-conventions.md=f8bded017ca6a46b -->
 <!-- sync: omp-hook-crash-guard.md=a738e96b64572770 -->
-<!-- sync: omp-hooks.md=3b0b9c3094a62824 -->
+<!-- sync: omp-hooks.md=a95b40f117d3fafb -->
 <!-- sync: omp-naming-consistency.md=0517ece90d59ff30 -->
 <!-- sync: omp-skills.md=565606e45030ad9c -->
 <!-- sync: product-areas.md=daf6251211cf9e2a -->
@@ -107,7 +107,8 @@ style: |
 <!-- sync: strict-command-routing.ts=4088584b6fe400f7 -->
 <!-- sync: strict-frontend-app-structure.ts=ff3bfbaaae973a76 -->
 <!-- sync: strict-no-subagents.ts=442ea25cec44fa09 -->
-<!-- sync: strict-no-vcs-publish.ts=7de84b0e1ac4d6fa -->
+<!-- sync: strict-no-vcs-publish.ts=aaa6892f0571306f -->
+<!-- sync: strict-rule-sections.ts=041a27349ec185e8 -->
 <!-- sync: strict-tooling.ts=f7d4539448fee996 -->
 <!-- sync: check-ast-rules.ts=02939fa97e028c08 -->
 <!-- sync: check-backend-agent-contract.ts=359ae4216bed3fc2 -->

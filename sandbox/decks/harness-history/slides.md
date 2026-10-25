@@ -89,9 +89,9 @@ style: |
 <!-- sync: frontend-routing.md=7a4605df9f4fb4c0 -->
 <!-- sync: frontend-screens.md=fa1107ff72dc13c2 -->
 <!-- sync: omp-ast-rules.md=0c012436afb7797a -->
-<!-- sync: omp-conventions.md=8bf4196396e430db -->
+<!-- sync: omp-conventions.md=f8bded017ca6a46b -->
 <!-- sync: omp-hook-crash-guard.md=a738e96b64572770 -->
-<!-- sync: omp-hooks.md=3b0b9c3094a62824 -->
+<!-- sync: omp-hooks.md=a95b40f117d3fafb -->
 <!-- sync: omp-naming-consistency.md=0517ece90d59ff30 -->
 <!-- sync: omp-skills.md=565606e45030ad9c -->
 <!-- sync: product-areas.md=daf6251211cf9e2a -->
@@ -104,7 +104,8 @@ style: |
 <!-- sync: strict-command-routing.ts=4088584b6fe400f7 -->
 <!-- sync: strict-frontend-app-structure.ts=ff3bfbaaae973a76 -->
 <!-- sync: strict-no-subagents.ts=442ea25cec44fa09 -->
-<!-- sync: strict-no-vcs-publish.ts=7de84b0e1ac4d6fa -->
+<!-- sync: strict-no-vcs-publish.ts=aaa6892f0571306f -->
+<!-- sync: strict-rule-sections.ts=041a27349ec185e8 -->
 <!-- sync: strict-tooling.ts=f7d4539448fee996 -->
 <!-- sync: check-ast-rules.ts=02939fa97e028c08 -->
 <!-- sync: check-backend-agent-contract.ts=359ae4216bed3fc2 -->
@@ -377,3 +378,10 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-09-07 | 첫 크론 밤: 2,258윈도우·3키 6h05m — 첫 실행이 윈도우 1에서 1시간 대기(정상) | 쿼터는 대기 |
 | 2026-09-13 | 스크린 포털: 2콜/s 응답·3콜/s 에 호스트 전체 ~15분 차단(38콜 후); httpx 는 모바일 마크업(15,216B `mo-td`)·Chrome 은 데스크톱(12,865B `pc-td`); 폼 필드 3개 추가 시 거부 | `min_interval_ms`·UA LITERAL·폼 정확 집합 |
 | 2026-09-13 | `.py` 프로브를 `app/` 옆에 저장 → dev reload 가 109윈도우 중 7에서 패스 중단 | 라이브 패스 중 `backend/` 쓰기 금지 |
+
+## §10 컨텍스트·히스토리 읽기
+
+| 날짜 | 사건 | 남은 절차 |
+|---|---|---|
+| 2026-10-25 | 셀 첫 3분에 컨텍스트 21k → 73k — 읽기가 툴 출력의 83%, 1197줄 규칙 문서를 과제가 두세 절만 가리켰는데도 통째로 읽음. RULES.md 문단만으로는 첫 읽기가 안 바뀜 | `strict-rule-sections` — 긴 규칙 문서는 목차를 돌려주고 범위 읽기만 통과 |
+| 2026-10-25 | 셀에서 `git show HEAD:…` 를 막은 사유가 은퇴한 reproduce 모양 문구였고 대안이 없어, 같은 호출을 3초 간격 12회 넘게 되풀이하다 오류 턴으로 세션 종료(빨강) | 셀에서 `git diff`·`git show HEAD:<경로>` 개방, 사유가 열린 모양을 가리킴 |
