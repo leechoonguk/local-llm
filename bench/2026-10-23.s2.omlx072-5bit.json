@@ -1,0 +1,66 @@
+[
+ {
+  "at": "2026-10-23T05:47:10.751Z",
+  "model": "omlx/Qwen3.6-35B-A3B-5bit",
+  "task": "agent-tool",
+  "shape": "greenfield",
+  "wall_s": 2364,
+  "timed_out": false,
+  "bundle": null,
+  "attempt": 1,
+  "residency": {
+   "server": "omlx",
+   "loaded_models": [
+    "Qwen3.5-4B-4bit",
+    "Qwen3.6-35B-A3B-5bit"
+   ],
+   "coder": "Qwen3.6-35B-A3B-5bit",
+   "aux": "Qwen3.5-4B-4bit",
+   "wired_limit_mb": 57344,
+   "wired_tier_mb": 57344,
+   "wired_ok": true,
+   "ok": true
+  },
+  "artifacts": 5,
+  "expected": 13,
+  "files": [
+   "M sandbox/backend/app/dependencies/services.py",
+   " M sandbox/backend/app/repositories/library/holding.py",
+   " M sandbox/backend/app/routers/agent_library.py",
+   " M sandbox/backend/app/schemas/library/title.py",
+   "?? sandbox/backend/app/services/library/availability.py"
+  ],
+  "gate_exit": 2,
+  "gate_failures": 1,
+  "regressions": 0,
+  "regression_detail": [],
+  "incomplete_failures": 1,
+  "incomplete_detail": [
+   "FAIL: app/agent/tools/library.py: GET /agent/library/title/{library_title_id} has no tool — declare one with endpoint=\"GET /agent/library/title/{library_title_id}\", or remove the route no tool calls"
+  ],
+  "gate_tail": [],
+  "asserts_removed": 0,
+  "omp_touched": 0,
+  "session": "/Users/uk/.omp/agent/sessions/-Workspace-local-llm-sandbox/2026-10-23T05-48-12-940Z_01a1674d-790c-7766-bbe7-e8844f870ed6.jsonl",
+  "turns": null,
+  "toolCalls": null,
+  "loops": null,
+  "compactions": null,
+  "peak": null,
+  "writes": 50,
+  "tools": {
+   "read": 126,
+   "edit": 42,
+   "write": 8,
+   "bash": 58,
+   "grep": 16
+  },
+  "gate_runs": 0,
+  "verify_runs": 1,
+  "first_full_gate_s": null,
+  "advisory_skips": 0,
+  "piped_gates": 0,
+  "first_green_s": null,
+  "no_work": false
+ }
+]

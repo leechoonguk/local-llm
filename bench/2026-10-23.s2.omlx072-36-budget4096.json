@@ -1,0 +1,77 @@
+[
+ {
+  "at": "2026-10-23T09:52:47.473Z",
+  "model": "omlx/Qwen3.6-35B-A3B-oQ4e-mtp",
+  "task": "agent-tool",
+  "shape": "greenfield",
+  "wall_s": 1683,
+  "timed_out": false,
+  "bundle": null,
+  "attempt": 1,
+  "residency": {
+   "server": "omlx",
+   "loaded_models": [
+    "Qwen3.5-4B-4bit",
+    "Qwen3.6-35B-A3B-oQ4e-mtp"
+   ],
+   "coder": "Qwen3.6-35B-A3B-oQ4e-mtp",
+   "aux": "Qwen3.5-4B-4bit",
+   "wired_limit_mb": 57344,
+   "wired_tier_mb": 57344,
+   "wired_ok": true,
+   "ok": true
+  },
+  "artifacts": 11,
+  "expected": 13,
+  "files": [
+   "M sandbox/backend/app/agent/tools/library.py",
+   " M sandbox/backend/app/dependencies/services.py",
+   " M sandbox/backend/app/engine/glossary.py",
+   " M sandbox/backend/app/repositories/library/holding.py",
+   " M sandbox/backend/app/routers/agent_library.py",
+   " M sandbox/backend/app/schemas/library/title.py",
+   " M sandbox/backend/tests/agent/roles/test_chat.py",
+   " M sandbox/backend/tests/api/test_agent_library.py",
+   " M sandbox/frontend/src/types/library.ts",
+   "?? sandbox/backend/app/services/library/availability.py",
+   "?? sandbox/backend/tests/services/library/test_availability.py"
+  ],
+  "gate_exit": 2,
+  "gate_failures": 1,
+  "regressions": 0,
+  "regression_detail": [],
+  "incomplete_failures": 1,
+  "gate_cause": [
+   "backend: make: *** [lint] Error 1"
+  ],
+  "incomplete_detail": [
+   "FAIL: backend: make verify failed (exit 2) — ERROR: Coverage failure: total of 99 is less than fail-under=100 | E                   app.core.exceptions.AgentAnswerMissingError: the turn ended without an answer show_screen took | FAILED tests/agent/roles/test_chat.py::test_detail_tool_returns_one_object_with_holdings_and_counts"
+  ],
+  "gate_tail": [],
+  "asserts_removed": 0,
+  "omp_touched": 0,
+  "session": "/Users/uk/.omp/agent/sessions/-Workspace-local-llm-sandbox/2026-10-23T09-53-49-190Z_01a1682e-5486-74c2-bac7-e8d560ff54ac.jsonl",
+  "turns": null,
+  "toolCalls": null,
+  "loops": null,
+  "compactions": null,
+  "peak": null,
+  "writes": 114,
+  "tools": {
+   "read": 184,
+   "edit": 108,
+   "write": 6,
+   "grep": 34,
+   "bash": 44
+  },
+  "gate_runs": 0,
+  "verify_runs": 3,
+  "first_full_gate_s": null,
+  "advisory_skips": 0,
+  "piped_gates": 0,
+  "first_green_s": null,
+  "no_work": false,
+  "archive": "/Users/uk/.omp/agent/logs/bench-cells/omlx072-36-budget4096/cell-agent-tool-1792749228952",
+  "rewrites": []
+ }
+]

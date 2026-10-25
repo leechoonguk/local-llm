@@ -1,0 +1,70 @@
+[
+ {
+  "at": "2026-10-24T07:43:31.019Z",
+  "model": "omlx/Qwen3.6-35B-A3B-oQ4e-mtp",
+  "task": "probe",
+  "shape": "greenfield",
+  "wall_s": 1523,
+  "timed_out": false,
+  "bundle": null,
+  "attempt": 1,
+  "residency": {
+   "server": "omlx",
+   "loaded_models": [
+    "Qwen3.5-4B-4bit",
+    "Qwen3.6-35B-A3B-oQ4e-mtp"
+   ],
+   "coder": "Qwen3.6-35B-A3B-oQ4e-mtp",
+   "aux": "Qwen3.5-4B-4bit",
+   "wired_limit_mb": 57344,
+   "wired_tier_mb": 57344,
+   "wired_ok": true,
+   "ok": true
+  },
+  "artifacts": 7,
+  "expected": 7,
+  "files": [
+   "M sandbox/backend/app/core/scheduler.py",
+   " M sandbox/backend/app/repositories/integration/call.py",
+   " M sandbox/backend/app/services/integration/call.py",
+   " M sandbox/backend/tests/services/integration/test_call.py",
+   "?? sandbox/backend/alembic/versions/15_seed_purge_old_calls_batch_job.py",
+   "?? sandbox/backend/app/batch/purge_old_integration_calls.py",
+   "?? sandbox/backend/tests/batch/test_purge_old_integration_calls.py"
+  ],
+  "gate_exit": 0,
+  "gate_failures": 0,
+  "regressions": 0,
+  "regression_detail": [],
+  "incomplete_failures": 0,
+  "gate_cause": [],
+  "incomplete_detail": [],
+  "gate_tail": [],
+  "asserts_removed": 0,
+  "omp_touched": 0,
+  "session": "/Users/uk/.omp/agent/sessions/-Workspace-local-llm-sandbox/2026-10-24T07-44-37-202Z_01a16cde-6752-750b-b871-007f8dfb856f.jsonl",
+  "turns": null,
+  "toolCalls": null,
+  "loops": null,
+  "compactions": null,
+  "peak": null,
+  "writes": 158,
+  "tools": {
+   "read": 109,
+   "glob": 4,
+   "bash": 53,
+   "edit": 148,
+   "write": 10,
+   "grep": 4
+  },
+  "gate_runs": 0,
+  "verify_runs": 15,
+  "first_full_gate_s": null,
+  "advisory_skips": 0,
+  "piped_gates": 0,
+  "first_green_s": null,
+  "no_work": false,
+  "archive": "/Users/uk/.omp/agent/logs/bench-cells/omlx072-oq4e-hc8/cell-probe-1792827876891",
+  "rewrites": []
+ }
+]

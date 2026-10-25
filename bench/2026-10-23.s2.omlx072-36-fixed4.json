@@ -1,0 +1,90 @@
+[
+ {
+  "at": "2026-10-23T09:33:13.904Z",
+  "model": "omlx/Qwen3.6-35B-A3B-oQ4e-mtp",
+  "task": "agent-tool",
+  "shape": "greenfield",
+  "wall_s": 1014,
+  "timed_out": false,
+  "bundle": null,
+  "attempt": 1,
+  "residency": {
+   "server": "omlx",
+   "loaded_models": [
+    "Qwen3.5-4B-4bit",
+    "Qwen3.6-35B-A3B-oQ4e-mtp"
+   ],
+   "coder": "Qwen3.6-35B-A3B-oQ4e-mtp",
+   "aux": "Qwen3.5-4B-4bit",
+   "wired_limit_mb": 57344,
+   "wired_tier_mb": 57344,
+   "wired_ok": true,
+   "ok": true
+  },
+  "artifacts": 13,
+  "expected": 13,
+  "files": [
+   "M sandbox/api/agent_library.http",
+   " M sandbox/backend/app/agent/domains/library.py",
+   " M sandbox/backend/app/agent/tools/library.py",
+   " M sandbox/backend/app/dependencies/services.py",
+   " M sandbox/backend/app/engine/glossary.py",
+   " M sandbox/backend/app/repositories/library/holding.py",
+   " M sandbox/backend/app/routers/agent_library.py",
+   " M sandbox/backend/app/schemas/library/title.py",
+   " M sandbox/backend/tests/agent/roles/test_chat.py",
+   " M sandbox/backend/tests/api/test_agent_library.py",
+   " M sandbox/frontend/src/types/library.ts",
+   "?? sandbox/backend/app/services/library/availability.py",
+   "?? sandbox/backend/tests/services/library/test_availability.py"
+  ],
+  "gate_exit": 2,
+  "gate_failures": 1,
+  "regressions": 0,
+  "regression_detail": [],
+  "incomplete_failures": 1,
+  "gate_cause": [
+   "backend: E                   app.core.exceptions.AgentAnswerMissingError: the turn ended without an answer show_screen took",
+   "backend: assert answer[\"status\"] == \"error\"",
+   "backend: >       assert answer[\"error\"][\"code\"] == \"tool_id_unknown\"",
+   "backend: E       AssertionError: assert 'tool_arguments_invalid' == 'tool_id_unknown'",
+   "backend: E",
+   "backend: E         - tool_id_unknown",
+   "backend: E         + tool_arguments_invalid",
+   "backend: =========================== short test summary info ============================",
+   "backend: FAILED tests/agent/roles/test_chat.py::test_library_get_title_detail_is_offered_and_answers",
+   "backend: FAILED tests/agent/roles/test_chat.py::test_library_get_title_unknown_id_is_refused",
+   "backend: make: *** [test] Error 1"
+  ],
+  "incomplete_detail": [
+   "FAIL: backend: make verify failed (exit 2) — E       AssertionError: assert 'tool_arguments_invalid' == 'tool_id_unknown' | FAILED tests/agent/roles/test_chat.py::test_library_get_title_detail_is_offered_and_answers | FAILED tests/agent/roles/test_chat.py::test_library_get_title_unknown_id_is_refused"
+  ],
+  "gate_tail": [],
+  "asserts_removed": 0,
+  "omp_touched": 0,
+  "session": "/Users/uk/.omp/agent/sessions/-Workspace-local-llm-sandbox/2026-10-23T09-34-24-364Z_01a1681c-8e6c-71cb-9c93-d005cce83f94.jsonl",
+  "turns": null,
+  "toolCalls": null,
+  "loops": null,
+  "compactions": null,
+  "peak": null,
+  "writes": 128,
+  "tools": {
+   "read": 138,
+   "edit": 124,
+   "glob": 4,
+   "write": 4,
+   "bash": 28,
+   "grep": 4
+  },
+  "gate_runs": 0,
+  "verify_runs": 10,
+  "first_full_gate_s": null,
+  "advisory_skips": 0,
+  "piped_gates": 0,
+  "first_green_s": null,
+  "no_work": false,
+  "archive": "/Users/uk/.omp/agent/logs/bench-cells/omlx072-36-fixed4/cell-agent-tool-1792748064079",
+  "rewrites": []
+ }
+]

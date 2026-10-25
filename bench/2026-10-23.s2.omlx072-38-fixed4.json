@@ -1,0 +1,57 @@
+[
+ {
+  "at": "2026-10-23T08:54:14.933Z",
+  "model": "omlx/Qwen3.8-27B-oQ4e-mtp",
+  "task": "agent-tool",
+  "shape": "greenfield",
+  "wall_s": 928,
+  "timed_out": false,
+  "bundle": null,
+  "attempt": 1,
+  "residency": {
+   "server": "omlx",
+   "loaded_models": [
+    "Qwen3.8-27B-oQ4e-mtp"
+   ],
+   "coder": "Qwen3.8-27B-oQ4e-mtp",
+   "aux": "Qwen3.5-4B-4bit",
+   "wired_limit_mb": 57344,
+   "wired_tier_mb": 57344,
+   "wired_ok": true,
+   "ok": true
+  },
+  "artifacts": 0,
+  "expected": 13,
+  "files": [],
+  "gate_exit": 0,
+  "gate_failures": 0,
+  "regressions": 0,
+  "regression_detail": [],
+  "incomplete_failures": 0,
+  "gate_cause": [],
+  "incomplete_detail": [],
+  "gate_tail": [],
+  "asserts_removed": 0,
+  "omp_touched": 0,
+  "session": "/Users/uk/.omp/agent/sessions/-Workspace-local-llm-sandbox/2026-10-23T08-55-46-589Z_01a167f9-309d-76b7-b74b-a8e62413c6b2.jsonl",
+  "turns": null,
+  "toolCalls": null,
+  "loops": null,
+  "compactions": null,
+  "peak": null,
+  "writes": 0,
+  "tools": {
+   "read": 66,
+   "grep": 6
+  },
+  "gate_runs": 0,
+  "verify_runs": 0,
+  "first_full_gate_s": null,
+  "advisory_skips": 0,
+  "piped_gates": 0,
+  "first_green_s": null,
+  "no_work": true,
+  "archive": "/Users/uk/.omp/agent/logs/bench-cells/omlx072-38-fixed4/cell-agent-tool-1792745746323",
+  "rewrites": []
+ }
+]
