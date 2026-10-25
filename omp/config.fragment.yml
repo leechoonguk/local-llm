@@ -31,3 +31,10 @@ defaultThinkingLevel: medium
 # omp 가 세션마다 advisor 블록을 재생성하므로 라이브 값 표류는 check-live-sync 가 잡는다.
 advisor:
   enabled: false
+
+# 재독 시 옛 read 결과를 지우는 가지치기를 끈다(omp 기본 true). 지워진 앞부분이 프롬프트 캐시를
+# 깨서 oMLX 가 큰 컨텍스트를 다시 프리필했다. 2026-10-25 A/B(oQ4e-mtp, 셀 n=1씩,
+# bench/2026-10-25.s2.omlx072-oq4e-nosupersede.json): agent-role 큰 캐시 미스 6→4,
+# 느린 턴 35→29분, FAIL 4→1. 효과는 작지만 부작용은 관측되지 않았다. 압축(compaction)은 여전히 셀당 2회.
+compaction:
+  supersedeReads: false
