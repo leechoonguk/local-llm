@@ -191,6 +191,7 @@ node .claude/skills/llm-bench/runner.ts --revert-only                         # 
 | `BENCH_ADVISOR=<모델id>` | 어드바이저 암(`=1` 은 4B aux). 켜고 끄는 길은 **설정 주입 하나** — `sandbox/.omp/config.yml` 에 `advisor` 블록 + WATCHDOG.yml 로스터, 채점 전 원복. 미설정 셀은 `advisor.enabled: false` 를 주입한다. `--advisor` CLI·오버레이 블록은 쓰지 않는다(무반응 실측, 2026-10-23 제거) |
 | `BENCH_SUPERSEDE_READS=0` | omp `compaction.supersedeReads: false` 를 셀 오버레이에 넣는다 — 재읽기가 초반 읽기 결과를 지워 프리픽스 캐시를 깨는지 보는 A/B(2026-10-25) |
 | `BENCH_CHAIN=1` | 프롬프트 체인 — `steps` 가 있는 과제(derived 3단계, agent-role 2단계)를 단계마다 **새 omp 세션**으로 같은 트리에서 이어 돈다. 다음 단계는 피험자 자신의 앞 단계 산출물 위에서 시작하고, 채점·기대 산출물·셀 상한(단계 합)은 한 덩어리 셀과 같다. 행에 `chain`(세션 수)·`steps`(단계별 소요·압축·peak·writes)·`phase_walls` 가 붙고 횟수 지표는 합이다. 목적: 한 세션에 쌓인 컨텍스트의 압축·재프리필 비용을 걷어낸다(2026-10-25). 08-28 기각된 2단계 분해(한 세션 안 계획/실행)와 다른 축 |
+| `BENCH_COMPACTION_STRATEGY=<값>` / `BENCH_COMPACTION_THRESHOLD=<%>` | omp `compaction.strategy`(예: `handoff`)·`thresholdPercent` 를 셀 오버레이에 넣는다. handoff 는 인계 문서를 디스크에 남긴다(`handoffSaveToDisk`). 셀에 세션이 둘 이상이면 지표를 합산한다(`chain`·`steps`). 근거: 압축 요약 요청이 프리픽스 12k 에서 갈라져 80~93k 를 재프리필(350~500초)하는 것을 서버 로그로 확인(2026-10-25) |
 | `BENCH_HOOK=<확장 .ts>` | 실험 훅 옵트인 로드 |
 | `BENCH_BUNDLE` / `BENCH_ATTEMPT` | 재시도 SLA 묶음 표기(행 메타) |
 | `BENCH_P1_TIMEOUT`/`P2`, `BENCH_PHASE2`, `BENCH_HYGIENE_CEILING` | **폐지** — 2단계 분해 기각(08-28)·하이진 컷 제거(08-30)와 함께 |

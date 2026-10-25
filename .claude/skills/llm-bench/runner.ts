@@ -669,7 +669,12 @@ function sessionsAfter(afterMs: number): string[] {
 
 /** 체인 셀의 지표: 단계별 세션 지표(`steps`) + 횟수 지표의 합. peak·loops 는 단계별로만 의미가 있다. */
 function chainMetrics(started: number, walls: number[]): Record<string, unknown> {
-  const per = sessionsAfter(started).map((p) => sessionMetrics(p));
+  // continuity 스냅샷이 없는 세션이 있어(2026-10-25 체인 1셀: 단계 둘 다 null) 압축은 세션의 compaction 항목을 직접 센다.
+  const per = sessionsAfter(started).map((p) => {
+    const m = sessionMetrics(p);
+    m.compactions ??= (readFileSync(p, "utf-8").match(/^\{"type":"compaction"/gm) ?? []).length;
+    return m;
+  });
   const sum = (k: string): number => per.reduce((acc, m) => acc + ((m[k] as number | null) ?? 0), 0);
   const tools: Record<string, number> = {};
   for (const m of per) for (const [k, v] of Object.entries(m.tools as Record<string, number>)) tools[k] = (tools[k] ?? 0) + v;
@@ -927,7 +932,18 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
     // 읽기 결과를 지우는 기능인데, 세션 초반의 결과를 지우면 프리픽스가 그 자리(12~20k)에서 갈라져 뒤를 통째로 다시
     // 프리필한다 — 2026-10-25 agent-role 셀의 큰 캐시 미스 6건 중 3건이 초반 파일 재읽기 직후였다(나머지 2건은 압축).
     const sr = process.env.BENCH_SUPERSEDE_READS;
-    const compaction = sr === "0" ? `compaction:\n  supersedeReads: false\n` : "";
+    // 실험 옵트인: BENCH_COMPACTION_STRATEGY=<context-full|handoff|…> 로 omp compaction.strategy 를 덮는다(2026-10-25).
+    // 서버 로그 실측: 압축 요약 요청은 요약 전용 시스템 프롬프트로 가서 프리픽스가 12k 에서 갈라지고 80~93k 를 다시
+    // 프리필한다(350~500초, 그동안 본 턴이 ~280초 멈춤 — 하루 7쌍). handoff 는 라이브 턴과 같은 시스템 프롬프트·툴·이력으로
+    // 인계 문서를 만들고(`generateHandoffFromContext`) 새 세션에서 이어 간다. BENCH_COMPACTION_THRESHOLD=<%> 는 임계.
+    const cs = process.env.BENCH_COMPACTION_STRATEGY;
+    const ct = process.env.BENCH_COMPACTION_THRESHOLD;
+    const compactionKeys = [
+      ...(sr === "0" ? ["  supersedeReads: false"] : []),
+      ...(cs ? [`  strategy: ${cs}`, "  handoffSaveToDisk: true"] : []),
+      ...(ct ? [`  thresholdPercent: ${ct}`] : []),
+    ];
+    const compaction = compactionKeys.length ? `compaction:\n${compactionKeys.join("\n")}\n` : "";
     const budget = `providers:\n  streamIdleTimeoutSeconds: 0\n  streamFirstEventTimeoutSeconds: 0\n${providerOverrides}${compaction}`;
     writeFileSync(join(overlayDir, "overlay.yml"), `modelRoles:\n  tiny: ${AUX_MODEL}\n${budget}`);
     extra.push("--config", join(overlayDir, "overlay.yml"), "--smol", AUX_MODEL);
@@ -1011,7 +1027,8 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
     ...(phaseWalls.length > 1 ? { phase_walls: phaseWalls } : {}),
     residency: res,
     ...grade(task, models, snapshot),
-    ...(chain ? chainMetrics(started, phaseWalls) : sessionMetrics(newestSessionAfter(started))),
+    // 셀에 세션이 둘 이상이면(체인 단계, 또는 handoff 압축이 새 세션으로 이어 간 경우) 합산한다.
+    ...(chain || sessionsAfter(started).length > 1 ? chainMetrics(started, phaseWalls) : sessionMetrics(newestSessionAfter(started))),
   };
   // writes 0 = 피험자가 아무것도 안 썼다. 예전 모양에서는 지워 둔 자리 때문에 artifacts>0·gate 0
   // 으로 "성공처럼" 보일 수 있으니, 게이트와 무관하게 실패로 표시한다(no_work).
