@@ -45,6 +45,11 @@ large file by the range you need (a class, a route block) rather than whole. Eve
 the context for the rest of the session; a context that fills in the first ten minutes gets
 compacted, and what was compacted is what you will later get wrong.
 
+Rulebooks are long — `backend-agent.md` alone is twelve hundred lines, a quarter of the context
+window. Never page through a whole rulebook: list its sections first (`grep -n '^## ' .omp/rules/<name>.md`),
+then read only the sections the step needs, by line range (`.omp/rules/<name>.md:1049-1073`). A section you
+need again later is cheaper to re-read by its range than the whole file was to keep.
+
 Before the first edit of a step, write the plan in one paragraph: which files, in which order,
 and what each test will assert. When a check or test goes red, name the cause in one sentence
 before changing anything — a red fixed without a cause comes back.
