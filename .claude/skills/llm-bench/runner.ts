@@ -803,7 +803,12 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
     // 값은 0 이다 — omp 설정 정의상 -1 은 "자동(제공자 기본값)" 이고 0 이 끔이다. 처음 -1 로 넣었다가 derived 셀이
     // 다시 정확히 300.4s 에 끊겼다(2026-10-25). 셀 상한(--timeout)이 바깥 안전망이다. 환경변수 PI_STREAM_IDLE_TIMEOUT_MS=0 도 함께 준다.
     const providerOverrides = ov.length ? `  omlx:\n    modelOverrides:\n      "${model.replace(/^omlx\//, "")}":\n${ov.join("\n")}\n` : "";
-    const budget = `providers:\n  streamIdleTimeoutSeconds: 0\n  streamFirstEventTimeoutSeconds: 0\n${providerOverrides}`;
+    // 실험 옵트인: BENCH_SUPERSEDE_READS=0 이면 omp 의 compaction.supersedeReads 를 끈다. 같은 파일을 다시 읽으면 예전
+    // 읽기 결과를 지우는 기능인데, 세션 초반의 결과를 지우면 프리픽스가 그 자리(12~20k)에서 갈라져 뒤를 통째로 다시
+    // 프리필한다 — 2026-10-25 agent-role 셀의 큰 캐시 미스 6건 중 3건이 초반 파일 재읽기 직후였다(나머지 2건은 압축).
+    const sr = process.env.BENCH_SUPERSEDE_READS;
+    const compaction = sr === "0" ? `compaction:\n  supersedeReads: false\n` : "";
+    const budget = `providers:\n  streamIdleTimeoutSeconds: 0\n  streamFirstEventTimeoutSeconds: 0\n${providerOverrides}${compaction}`;
     writeFileSync(join(overlayDir, "overlay.yml"), `modelRoles:\n  tiny: ${AUX_MODEL}\n${budget}`);
     extra.push("--config", join(overlayDir, "overlay.yml"), "--smol", AUX_MODEL);
   }

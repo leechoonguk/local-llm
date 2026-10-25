@@ -189,6 +189,7 @@ node .claude/skills/llm-bench/runner.ts --revert-only                         # 
 | `BENCH_THINKING_BUDGET=<n>` | 코더 `thinking_budget` 요청 오버레이(미설정 시 오버레이 없음 — 서버쪽 model_settings 의 2048 이 적용된다) |
 | `BENCH_MAX_TOKENS=<n>` | 출력 상한 축 — 배선돼 있으나 아직 한 번도 안 움직인 실험 변수 |
 | `BENCH_ADVISOR=<모델id>` | 어드바이저 암(`=1` 은 4B aux). 켜고 끄는 길은 **설정 주입 하나** — `sandbox/.omp/config.yml` 에 `advisor` 블록 + WATCHDOG.yml 로스터, 채점 전 원복. 미설정 셀은 `advisor.enabled: false` 를 주입한다. `--advisor` CLI·오버레이 블록은 쓰지 않는다(무반응 실측, 2026-10-23 제거) |
+| `BENCH_SUPERSEDE_READS=0` | omp `compaction.supersedeReads: false` 를 셀 오버레이에 넣는다 — 재읽기가 초반 읽기 결과를 지워 프리픽스 캐시를 깨는지 보는 A/B(2026-10-25) |
 | `BENCH_HOOK=<확장 .ts>` | 실험 훅 옵트인 로드 |
 | `BENCH_BUNDLE` / `BENCH_ATTEMPT` | 재시도 SLA 묶음 표기(행 메타) |
 | `BENCH_P1_TIMEOUT`/`P2`, `BENCH_PHASE2`, `BENCH_HYGIENE_CEILING` | **폐지** — 2단계 분해 기각(08-28)·하이진 컷 제거(08-30)와 함께 |
