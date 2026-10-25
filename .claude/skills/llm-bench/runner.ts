@@ -67,6 +67,20 @@ interface Task {
   expect: number;
   capS: number; // 과제별 기본 캡(초) — --timeout 이 있으면 그것이 전역 우선한다. 2026-09-01 캘리브레이션 실측 근거는 각 항목 주석
   prompt: (spec: string) => string;
+  /** 프롬프트 체인(`BENCH_CHAIN=1`, 2026-10-25): 같은 기능을 단계로 나눈 프롬프트들. 단계마다 **새 omp 세션**을 같은
+   *  트리에서 띄운다 — 다음 단계는 앞 단계 피험자 자신의 산출물 위에서 시작한다(레퍼런스를 깔지 않는다). 채점·기대
+   *  산출물은 한 덩어리 셀과 같다. todo 로 쪼개도 컨텍스트는 한 세션에 쌓여 압축·재프리필이 큰 셀의 시간을 먹었다
+   *  (oQ4e-mtp 14 파일 이상 과제 0/8, 셀당 압축 2회). 08-28 의 "2단계 분해"(한 세션 안 계획/실행 분리)와 다른 축이다. */
+  steps?: Array<(spec: string) => string>;
+}
+
+/** 체인 단계의 머리말 — 단계 위치, 앞 단계는 이미 트리에 있다는 것, 뒤 단계는 손대지 않는다는 것. */
+function chainStep(k: number, n: number, feature: string, later: string, body: string): string {
+  const before = k > 1 ? ` Steps 1–${k - 1} are already done in this tree by an earlier session: build on them, do not redo or rewrite them.` : "";
+  const after = k < n
+    ? `\n\nLater steps add ${later}. Checks and tests may still name those missing pieces — they are not yours; stop when this step is done and everything this step touched is green.`
+    : "";
+  return `This is step ${k} of ${n} of one feature: ${feature}.${before}${after}\n\n${body}`;
 }
 
 // 피험자의 마감 문구 — 모든 과제가 같은 말을 쓴다(2026-10-22 단위 검증 정책, SKILL.md "프롬프트 단위 사용").
@@ -112,6 +126,50 @@ const TASKS: Record<string, Task> = {
 6. Deliverables: the derived table (model, rebuild, migration, Derivation, two registrations, tests) and its
    entity layer — the spec lists all twenty-three files.
 7. ${FINISH}`,
+    steps: [
+      (spec) => chainStep(1, 3, "the `library_title_shortage` derived table", "its query entity (step 2) and its agent tools, request blocks and type mirror (step 3)",
+        `Add the derived table itself — it is not there yet.
+
+1. Read the ledger skill first: .omp/skills/ledger/SKILL.md — its "Derived tables" section, and rule://backend-ledger.
+   A derived table is a function of the ledgers, rebuilt whole by \`derive_library_tables\`, never fed by its own walk.
+2. Read ${spec} — that is the requirement; what the table holds and how it is computed are fixed there.
+3. Model your work on the existing sibling derivation \`library_title\`, which reads the same three ledgers:
+   backend/app/models/library/title.py, its service's \`rebuild_title\` (LedgerStage + scan_table) in
+   backend/app/services/library/title.py, its table in backend/alembic/versions/1_create_baseline_schema.py,
+   its \`Derivation\` entry in backend/app/batch/derive_library_tables.py, and its tests
+   backend/tests/services/library/test_title.py and backend/tests/batch/test_derive_library_tables.py.
+4. The ledgers it reads are already there and already filled by their own jobs — do not add a feed,
+   a job or a schedule row, do not write to a ledger, and do not read another derived table.
+5. This step's deliverables: the model, the rebuild in its service, the migration, the \`Derivation\` entry, the
+   two registrations (backend/alembic/env.py, backend/tests/conftest.py) and the tests of the rebuild and the job.
+6. ${FINISH}`),
+      (spec) => chainStep(2, 3, "the `library_title_shortage` derived table", "its agent tools, request blocks and type mirror (step 3)",
+        `The derived table \`library_title_shortage\` is in the tree. Declare it as the query entity \`title_shortage\` —
+every derived table is a query entity of the chat agent (rule://backend-agent, "Tool Contract").
+
+1. Read rule://backend-agent "Tool Contract", then ${spec} — that is the requirement.
+2. The sibling in that layer is \`holding\`: backend/app/schemas/library/holding.py (its ENTITY and four classes),
+   backend/app/repositories/library/holding.py, the entity reads in backend/app/services/library/holding.py,
+   its lines in backend/app/schemas/library/query.py, backend/app/dependencies/entity.py,
+   backend/app/dependencies/query.py, backend/app/dependencies/services.py and
+   backend/app/services/library/relation.py, its routes in backend/app/routers/agent_library.py, and
+   backend/tests/api/test_agent_library.py. Do not touch the agent harness (backend/app/agent/harness/,
+   backend/app/agent/reads/).
+3. This step's deliverables: the schema, the repository, the entity reads, those registrations, the routes and
+   their tests, and the existing tests that enumerate the entities.
+4. ${FINISH}`),
+      (spec) => chainStep(3, 3, "the `library_title_shortage` derived table", "",
+        `The derived table \`library_title_shortage\` and its query entity \`title_shortage\` (schema, repository, reads,
+routes, tests) are in the tree. Finish the entity's agent surface.
+
+1. Read rule://backend-agent "Tool Contract", then ${spec} — that is the requirement.
+2. The sibling is \`holding\`: its tools in backend/app/agent/tools/library.py, its lines in
+   backend/app/agent/domains/library.py, its blocks in api/agent_library.http and its type in
+   frontend/src/types/library.ts. Do not touch the agent harness (backend/app/agent/harness/,
+   backend/app/agent/reads/).
+3. ${FINISH}
+   \`make check-backend-agent\` is the check that holds the tools to the routes.`),
+    ],
   },
   probe: {
     shape: "greenfield",
@@ -307,6 +365,35 @@ result to, which reads it and answers with a short interpretation in words. It i
    running database.
 5. ${FINISH}
    \`make check-backend-agent\` and \`make check-backend-migrations\` are the checks that hold this change.`,
+    steps: [
+      (spec) => chainStep(1, 2, "a `SUMMARY` role for the background report (a `summarizer` subagent)", "the role's runtime — its prompt, the subagent in the report and the runner's read (step 2)",
+        `Add the code \`SUMMARY\` to the agent prompt vocabulary and seed its prompt row — it is not there yet.
+
+1. Read the agent rule first: .omp/rules/backend-agent.md — "Adding A Role (Agent Or Subagent)" and "Agent Prompts" —
+   then .omp/rules/backend-migrations.md, "A CHECK Body Is Invisible To Alembic".
+2. Read ${spec} — that is the requirement; the code and the two migration file names are fixed there.
+3. The code's closed vocabulary lives in backend/app/models/agent/prompt.py, backend/app/schemas/agent/prompt.py,
+   frontend/src/types/agent.ts, frontend/src/sections/agent/AgentFormDialog.tsx and both locales; the collector's
+   wording is seeded in backend/alembic/versions/13_seed_agent_prompt_rules.py.
+4. This step's deliverables: the two revisions (the CHECK change, then the seed) and the vocabulary in every place
+   above. Apply each new revision at once (\`make migrate\`): the domain check compares the model's CHECK with the
+   running database.
+5. ${FINISH}
+   \`make check-backend-migrations\` is the check that holds the revisions.`),
+      (spec) => chainStep(2, 2, "a `SUMMARY` role for the background report (a `summarizer` subagent)", "",
+        `The code \`SUMMARY\` and its seeded prompt row are in the tree. Wire the role: a \`summarizer\` subagent the report
+writer hands a bound result to, which reads it and answers with a short interpretation in words.
+
+1. Read .omp/rules/backend-agent.md — "Adding A Role (Agent Or Subagent)", "Agent Prompts" and "Background Reports".
+2. Read ${spec} — the subagent's name, its tools and its call limit are fixed there.
+3. The sibling is the collector: its constant and its \`subagent(...)\` in backend/app/agent/roles/report.py,
+   \`collector_prompt\` and \`assembled_prompt\` in backend/app/agent/roles/prompt.py, the way
+   backend/app/agent/roles/runner.py reads its active row, and its tests in backend/tests/agent/roles/test_runner.py
+   (a whole report run on a ScriptedModel, backend/tests/agent/scripted.py), backend/tests/agent/roles/test_prompt.py
+   and backend/tests/agent/roles/test_report.py.
+4. ${FINISH}
+   \`make check-backend-agent\` is the check that holds this change.`),
+    ],
   },
 };
 
@@ -559,6 +646,39 @@ function newestSessionAfter(afterMs: number): string | null {
   };
   if (existsSync(SESSIONS)) walk(SESSIONS);
   return best;
+}
+
+/** 셀 시작 뒤 피험자 트리에서 열린 세션 전부, 오래된 것부터 — 체인 셀은 단계마다 하나다. */
+function sessionsAfter(afterMs: number): string[] {
+  const found: Array<[string, number]> = [];
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, entry.name);
+      if (entry.isDirectory()) walk(p);
+      else if (entry.name.endsWith(".jsonl") && !entry.name.startsWith("__") && statSync(p).mtimeMs > afterMs) {
+        const head = readFileSync(p, "utf-8").slice(0, 4096);
+        const cwd = head.match(/"type"\s*:\s*"session"[^\n]*?"cwd"\s*:\s*"([^"]+)"/)?.[1];
+        const ts = head.match(/"type"\s*:\s*"session"[^\n]*?"timestamp"\s*:\s*"([^"]+)"/)?.[1];
+        if (cwd === SANDBOX && ts && Date.parse(ts) >= afterMs) found.push([p, Date.parse(ts)]);
+      }
+    }
+  };
+  if (existsSync(SESSIONS)) walk(SESSIONS);
+  return found.sort((a, b) => a[1] - b[1]).map(([p]) => p);
+}
+
+/** 체인 셀의 지표: 단계별 세션 지표(`steps`) + 횟수 지표의 합. peak·loops 는 단계별로만 의미가 있다. */
+function chainMetrics(started: number, walls: number[]): Record<string, unknown> {
+  const per = sessionsAfter(started).map((p) => sessionMetrics(p));
+  const sum = (k: string): number => per.reduce((acc, m) => acc + ((m[k] as number | null) ?? 0), 0);
+  const tools: Record<string, number> = {};
+  for (const m of per) for (const [k, v] of Object.entries(m.tools as Record<string, number>)) tools[k] = (tools[k] ?? 0) + v;
+  return {
+    chain: per.length,
+    steps: per.map((m, i) => ({ wall_s: walls[i] ?? null, session: m.session, turns: m.turns, compactions: m.compactions, peak: m.peak, writes: m.writes, verify_runs: m.verify_runs })),
+    turns: sum("turns"), toolCalls: sum("toolCalls"), compactions: sum("compactions"), writes: sum("writes"), tools,
+    verify_runs: sum("verify_runs"), gate_runs: sum("gate_runs"), advisory_skips: sum("advisory_skips"), piped_gates: sum("piped_gates"),
+  };
 }
 
 /** 세션 로그의 turns/toolCalls/loops/compactions/peak, 그리고 툴 종류별 횟수(write/edit 포함). */
@@ -842,7 +962,9 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
 
   const started = Date.now();
   // 2단계 분해(BENCH_PHASE2)는 2026-08-28 기각·2026-09-01 제거(bench/2026-08-28.s2.final.md) — 죽은 FINISH_PROMPT 가 백엔드-only 로 남아 있었다.
-  const sessionPlans: Array<[string, number]> = [[task.prompt(spec), opts.timeoutS]];
+  // BENCH_CHAIN=1: steps 가 있는 과제는 단계마다 새 세션. 셀 상한은 전체 합에 건다 — 단계마다 남은 시간을 준다.
+  const chain = process.env.BENCH_CHAIN === "1" && !baked && task.steps !== undefined;
+  const sessionPlans: string[] = chain ? task.steps!.map((s) => s(spec)) : [task.prompt(spec)];
   let timedOut = false;
   const phaseWalls: number[] = [];
   // 셀 훅로그: 모델·과제·시작시각으로 이름을 만든다(캠페인 stem 은 이 스코프에 없다).
@@ -851,8 +973,10 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
   const hookLogDir = join(homedir(), ".omp", "agent", "logs", "bench-hooklogs");
   mkdirSync(hookLogDir, { recursive: true });
   const hookLogPath = join(hookLogDir, `cell-${taskName}-${started}.hooklog`);
-  for (const [sessionPrompt, cap] of sessionPlans) {
+  for (const sessionPrompt of sessionPlans) {
+    if (timedOut) break;
     const pStart = Date.now();
+    const cap = Math.max(1, opts.timeoutS - Math.round((pStart - started) / 1000));
     const ompArgs = baked ? ["-p", sessionPrompt] : ["-p", sessionPrompt, "--model", model, ...extra];
     // BENCH_CELL: 피험자 하네스에 "이건 벤치 셀"이라고 알린다 — 셀의 과제는 언제나 기능 전체라
     // 범위 존중 분기(인터랙티브에서 조각 작업의 완성도 빨강을 그대로 두는 규칙)를 끈다.
@@ -887,7 +1011,7 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
     ...(phaseWalls.length > 1 ? { phase_walls: phaseWalls } : {}),
     residency: res,
     ...grade(task, models, snapshot),
-    ...sessionMetrics(newestSessionAfter(started)),
+    ...(chain ? chainMetrics(started, phaseWalls) : sessionMetrics(newestSessionAfter(started))),
   };
   // writes 0 = 피험자가 아무것도 안 썼다. 예전 모양에서는 지워 둔 자리 때문에 artifacts>0·gate 0
   // 으로 "성공처럼" 보일 수 있으니, 게이트와 무관하게 실패로 표시한다(no_work).

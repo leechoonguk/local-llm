@@ -149,7 +149,10 @@ export function run(root: string): Issue[] {
     const absentPaths = [...(/absent:\s*\[([\s\S]*?)\]/.exec(body)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1]);
     // 템플릿 리터럴의 끝은 이스케이프되지 않은 백틱이다 — 본문의 \`…\` 에서 멈추면 프롬프트가 잘린다.
     const prompt = /prompt:\s*\(spec\)\s*=>\s*`((?:[^`\\]|\\[\s\S])*)`/.exec(body)?.[1] ?? "";
-    for (const rel of siblingPaths(prompt)) {
+    // 체인 단계(`steps:`)의 프롬프트도 같은 계약이다. 단계 인자에 인라인 백틱이 섞여 있어 템플릿 경계를 다시 짚지 않고
+    // `steps:` 뒤 원문을 통째로 훑는다 — 경로 모양은 원문에서도 같다.
+    const stepsText = /\bsteps:\s*\[([\s\S]*)$/.exec(body)?.[1] ?? "";
+    for (const rel of new Set([...siblingPaths(prompt), ...siblingPaths(stepsText)])) {
       if (absentPaths.some((a) => rel === a || rel.startsWith(`${a}/`)) || added.includes(rel)) continue;
       if (!existsSync(join(SANDBOX, rel))) {
         issues.push(`과제 '${name}' 의 프롬프트가 없는 경로를 형제로 가리킨다: ${SANDBOX_DIR}/${rel} — 기준선이 바뀌었으면 프롬프트를 고친다 (bench-tasks.md "새 과제를 추가할 때" 2)`);
