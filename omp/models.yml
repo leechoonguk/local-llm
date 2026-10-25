@@ -69,5 +69,10 @@ providers:
         # 131072 풀프리필을 검증(283.5 tok/s)한 뒤 라이브 셀 3회 무OOM. KV 양자화·nothink·
         # MTP·OptiQ 는 실측 기각. 압축 문턱 = 114688.
         contextWindow: 131072
+        # 요약·인계 요청의 `tool_choice: none` 을 보내지 않는다(2026-10-25 요청 본문 실측, PI_REQ_DEBUG):
+        # 그 요청은 본 턴 + 인계 프롬프트로 JSON 이 프리픽스 그대로인데, oMLX 가 none 이면 툴 정의를 템플릿에서
+        # 빼 시스템 프롬프트 끝(~12k)부터 캐시가 깨졌다 — 97k 에서 압축 1회가 ~85k 재프리필(4~5분, 본 턴 정지).
+        compat:
+          supportsToolChoice: false
       Qwen3.5-4B-4bit:           # aux(tiny)
         maxTokens: 1024
