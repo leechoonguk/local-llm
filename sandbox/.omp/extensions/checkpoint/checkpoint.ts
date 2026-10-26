@@ -18,6 +18,7 @@ import { relative, resolve } from "node:path";
 const NUDGE_AT = 0.35;      // todo 항목을 끝낸 자리에서 이 비율을 넘었으면 checkpoint 를 권한다
 const HOLD_CEILING = 0.8;   // 메모 없이 압축을 미루는 상한 — 넘으면 omp 기본 압축
 const NUDGE_MAX = 6;        // 세션당 권유 상한(권유는 턴 하나를 쓴다)
+const HOLD_STEP = 0.1;      // 압축을 미루는 중 권유를 다시 보내는 사용률 간격 — todo 를 안 쓰는 세션의 길
 const STATE_DIR = ".omp/state";
 const NOTE_FILE = `${STATE_DIR}/checkpoint.md`;
 
@@ -43,6 +44,7 @@ export function registerCheckpoint(pi: any): void {
   const notes: Note[] = [];
   let fresh = false;                         // 마지막 압축 이후에 쓴 메모가 있는가
   let todoDoneAt = 0, nudgedAt = 0, nudges = 0;
+  let holdWants = 0, holdNudgedAt = 0;      // 미루는 중의 권유: 요청된 사용률, 마지막으로 권한 사용률
 
   pi.registerTool({
     name: "checkpoint",
@@ -95,16 +97,20 @@ export function registerCheckpoint(pi: any): void {
 
   pi.on("turn_end", (_e: any, ctx: any) => {
     try {
-      if (todoDoneAt <= nudgedAt || fresh || nudges >= NUDGE_MAX) return;
+      if (fresh || nudges >= NUDGE_MAX) return;
       const u = usage(ctx);
-      if (u < NUDGE_AT) return;
+      // 두 길: todo 항목을 끝낸 자리(이음매), 또는 압축이 메모를 기다리며 미뤄지는 중(todo 를 안 쓰는 세션).
+      const atSeam = todoDoneAt > nudgedAt && u >= NUDGE_AT;
+      const holding = holdWants > 0 && holdWants >= holdNudgedAt + HOLD_STEP;
+      if (!atSeam && !holding) return;
       nudgedAt = Date.now(); nudges++;
+      if (holding) holdNudgedAt = holdWants;
       pi.sendUserMessage(
-        `You finished a todo item and the context is ${Math.round(u * 100)}% full. Call \`checkpoint\` now with ` +
+        `${atSeam ? "You finished a todo item and the" : "The"} context is ${Math.round(u * 100)}% full. Call \`checkpoint\` now with ` +
         "everything you would need to continue cold — the context is cleared at the next reset and only the task, " +
-        "your note and the changed-file list remain. Then go on with the next item.",
+        "your note and the changed-file list remain. Then go on with the next step.",
       );
-      log(`NUDGE #${nudges} at ${Math.round(u * 100)}%`);
+      log(`NUDGE #${nudges} at ${Math.round(u * 100)}% (${atSeam ? "todo seam" : "compaction held"})`);
     } catch (e) { log(`turn_end ERR ${String(e)}`); }
   });
 
@@ -113,12 +119,12 @@ export function registerCheckpoint(pi: any): void {
       const prep = event.preparation;
       if (!fresh) {
         const u = usage(ctx);
-        if (u > 0 && u < HOLD_CEILING) { log(`HOLD compaction at ${Math.round(u * 100)}% (no fresh note)`); return { cancel: true }; }
+        if (u > 0 && u < HOLD_CEILING) { holdWants = u; log(`HOLD compaction at ${Math.round(u * 100)}% (no fresh note)`); return { cancel: true }; }
         log(`no note — omp default compaction at ${Math.round(u * 100)}%`);
         return undefined;
       }
       const summary = renderSummary(taskText(event.branchEntries), notes, [...written], [...writtenSinceNote]);
-      fresh = false;
+      fresh = false; holdWants = 0; holdNudgedAt = 0;
       log(`COMPACT from note #${notes.length} (${prep.tokensBefore} tokens before)`);
       return { compaction: { summary, firstKeptEntryId: prep.firstKeptEntryId, tokensBefore: prep.tokensBefore } };
     } catch (e) { log(`before_compact ERR ${String(e)}`); return undefined; }

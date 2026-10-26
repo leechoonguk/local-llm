@@ -64,5 +64,15 @@ function harness() {
   check("C12: no second nudge without another finished item", t.sent.length === 1);
 }
 
+{
+  // 2026-10-26 실셀(probe): 피험자가 todo 를 한 번도 안 써서 권유가 0회, 압축은 85번 미뤄지기만 했다.
+  const t = harness();
+  check("C13: a held compaction asks for a note on the next turn even without todo", t.compact(41)?.cancel === true && (t.turnEnd(41), t.sent.length === 1));
+  t.compact(43); t.turnEnd(43);
+  check("C14: holding a few points higher does not ask again", t.sent.length === 1);
+  t.compact(52); t.turnEnd(52);
+  check("C15: ten points further it asks once more", t.sent.length === 2);
+}
+
 console.log(failures ? `\n${failures} FAILED` : "\nall green");
 process.exit(failures ? 1 : 0);
