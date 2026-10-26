@@ -99,11 +99,23 @@ function harness() {
   const r = t.call("todo", { op: "init", list: [{ phase: "model", items: ["CHECK", "schema"] }, { phase: "tests", items: ["runner test", "Write a progress_note for this phase"] }] });
   const phases = r?.input?.list ?? [];
   check("C19: todo init plants a progress_note item at the end of each phase, once",
-    phases[0]?.items?.at(-1)?.includes("progress_note") && phases[1]?.items?.filter((i) => i.includes("progress_note")).length === 1);
+    phases.every((p) => p.items.at(-1).includes("progress_note") && p.items.filter((i) => i.includes("progress_note")).length === 1));
+  // 2026-10-26 실셀: 모든 단계에 같은 문구를 심자 todo 가 "Duplicate task" 로 init 을 세 번 거부했고, 빈 목록에서 세션이 탈선했다.
+  const all = phases.flatMap((p) => p.items);
+  check("C19b: every item in the whole list is unique (todo refuses duplicates across phases)", new Set(all).size === all.length);
+  const own = t.call("todo", { op: "init", list: [{ phase: "a", items: ["x", "Write a progress_note for this phase"] }, { phase: "b", items: ["y", "Write a progress_note for this phase"] }] })?.input?.list ?? [];
+  const ownAll = own.flatMap((p) => p.items);
+  check("C19c: the model's own generic note items are renamed per phase, not duplicated", new Set(ownAll).size === ownAll.length && ownAll.filter((i) => i.includes("progress_note")).length === 2);
   check("C20: append is planted too; other ops pass untouched",
     t.call("todo", { op: "append", list: [{ phase: "fix", items: ["a"] }] })?.input?.list?.[0]?.items?.length === 2 && t.call("todo", { op: "done", task: "a" }) === undefined);
+  // 2026-10-26 실셀: 모델은 `{op, phase, items}` 모양으로도 init/append 한다 — list 모양만 보던 첫 판은 아무것도 심지 못했다.
+  const top = t.call("todo", { op: "init", phase: "Read", items: ["a1", "a2"] })?.input;
+  const more = t.call("todo", { op: "append", phase: "Build", items: ["b1"] })?.input;
+  const again = t.call("todo", { op: "append", phase: "Build", items: ["b2"] })?.input;
+  check("C19d: the top-level phase/items shape is planted too", top?.items?.at(-1)?.includes('"Read"') && more?.items?.at(-1)?.includes('"Build"'));
+  check("C19e: appending to a phase already planted does not plant a duplicate", again?.items?.length === 1 && again.items[0] === "b2");
   t.result("edit", { path: "backend/app/z.py" });
-  t.result("todo", { op: "done", task: "Write a progress_note for this phase" }); t.turnEnd(12);
+  t.result("todo", { op: "done", task: 'Write a progress_note after phase "model"' }); t.turnEnd(12);
   check("C21: marking the planted item done without a note is caught at once, whatever the usage", t.sent.length === 1 && /without writing the note/.test(t.sent[0]));
 }
 
