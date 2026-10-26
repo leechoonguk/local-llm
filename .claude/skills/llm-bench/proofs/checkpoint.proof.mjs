@@ -114,6 +114,10 @@ function harness() {
   const again = t.call("todo", { op: "append", phase: "Build", items: ["b2"] })?.input;
   check("C19d: the top-level phase/items shape is planted too", top?.items?.at(-1)?.includes('"Read"') && more?.items?.at(-1)?.includes('"Build"'));
   check("C19e: appending to a phase already planted does not plant a duplicate", again?.items?.length === 1 && again.items[0] === "b2");
+  // 2026-10-26 실셀(C2.1): 모델이 단계 없이 `{op: "init", items}` 로 만들어 아무것도 심기지 않았다.
+  const flat = t.call("todo", { op: "init", items: ["i1", "i2"] })?.input?.items ?? [];
+  check("C19f: a phaseless init gets one note item at the end", flat.length === 3 && flat[2].includes("progress_note"));
+  check("C19g: a phaseless append is left alone", t.call("todo", { op: "append", items: ["i3"] }) === undefined);
   t.result("edit", { path: "backend/app/z.py" });
   t.result("todo", { op: "done", task: 'Write a progress_note after phase "model"' }); t.turnEnd(12);
   check("C21: marking the planted item done without a note is caught at once, whatever the usage", t.sent.length === 1 && /without writing the note/.test(t.sent[0]));

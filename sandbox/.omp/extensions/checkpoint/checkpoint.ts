@@ -19,7 +19,10 @@ const NUDGE_AT = 0.35;      // todo 항목을 끝낸 자리에서 이 비율을 
 const HOLD_CEILING = 0.8;   // 메모 없이 압축을 미루는 상한 — 넘으면 omp 기본 압축
 const NUDGE_MAX = 3;        // 연속으로 무시된 권유의 상한 — 메모를 쓰면 다시 센다(권유는 턴 하나를 쓴다)
 const HOLD_STEP = 0.1;      // 압축을 미루는 중 권유를 다시 보내는 사용률 간격 — todo 를 안 쓰는 세션의 길
-const NOTE_ITEM = "Write a progress_note for this phase"; // 계획에 심는 이음매 — 모델이 자기 todo 를 따라가다 메모를 쓴다
+// 계획에 심는 이음매 — 모델이 자기 todo 를 따라가다 메모를 쓴다. todo 는 목록 전체에서 항목 이름이 유일해야 해서
+// (같은 이름이 둘이면 init 전체가 거부된다) 단계 이름을 넣는다.
+const LIST_NOTE_ITEM = "Write a progress_note when the items above are done";
+const noteItem = (phase: string, index: number): string => `Write a progress_note after phase "${phase || index + 1}"`;
 const STATE_DIR = ".omp/state";
 const NOTE_FILE = `${STATE_DIR}/checkpoint.md`;
 
@@ -44,6 +47,9 @@ export function registerCheckpoint(pi: any): void {
   const writtenSinceNote = new Set<string>();
   const notes: Note[] = [];
   let fresh = false;                         // 마지막 압축 이후에 쓴 메모가 있는가
+  // 순서 비교는 벽시계가 아니라 사건 번호로 한다 — 같은 밀리초 안의 사건이 같은 값을 받으면 `>` 비교가 침묵한다.
+  let clock = 0;
+  const tick = (): number => ++clock;
   let todoDoneAt = 0, nudgedAt = 0, nudges = 0;
   let holdWants = 0, holdNudgedAt = 0;      // 미루는 중의 권유: 요청된 사용률, 마지막으로 권한 사용률
   let noteItemDoneAt = 0, noteAt = 0;       // 심어 둔 메모 항목을 끝냈다고 표시한 시각, 마지막 메모 시각
@@ -77,7 +83,7 @@ export function registerCheckpoint(pi: any): void {
         return reply(`changed_files is missing files you changed this session: ${missing.join(", ")}. Write the note again with every changed file.`, true);
       }
       const note: Note = { at: Date.now(), ...params };
-      noteAt = note.at;
+      noteAt = tick();
       notes.push(note);
       fresh = true;
       nudges = 0;
@@ -89,20 +95,39 @@ export function registerCheckpoint(pi: any): void {
   });
 
   // todo 를 만들거나 늘릴 때 각 단계의 마지막 항목으로 메모를 심는다 — 외부 권유(턴 하나) 대신 모델 자신의 계획이 이음매가 된다.
+  // 입력은 세 모양으로 온다: `list: [{phase, items}]`, 맨 위 `phase` + `items`, 단계 없는 `items`. 이미 심은 단계에 다시
+  // append 하면 심지 않는다(같은 이름이 둘이면 todo 가 거부한다).
+  const planted = new Set<string>();
+  const plant = (phase: string, items: unknown[], index: number): unknown[] => {
+    const kept = items.filter((it) => !String(it).includes("progress_note"));
+    if (planted.has(phase)) return kept;
+    planted.add(phase);
+    return [...kept, noteItem(phase, index)];
+  };
   pi.on("tool_call", (event: { toolName?: string; input?: Record<string, unknown> }) => {
     try {
       if (event.toolName !== "todo") return;
       const input = event.input ?? {};
       const op = String(input.op ?? "");
       if (op !== "init" && op !== "append") return;
-      const list = Array.isArray(input.list) ? input.list : null;
-      if (!list) return;
-      const withNotes = list.map((phase: any) =>
-        phase && Array.isArray(phase.items) && !phase.items.some((i: unknown) => String(i).includes("progress_note"))
-          ? { ...phase, items: [...phase.items, NOTE_ITEM] }
-          : phase);
-      log(`todo ${op}: planted a note item in ${withNotes.length} phase(s)`);
-      return { input: { ...input, list: withNotes } };
+      if (op === "init") planted.clear();
+      if (Array.isArray(input.list)) {
+        const list = input.list.map((phase: any, i: number) =>
+          phase && Array.isArray(phase.items) ? { ...phase, items: plant(String(phase.phase ?? i + 1), phase.items, i) } : phase);
+        log(`todo ${op}: planted note items (list, ${list.length} phase(s))`);
+        return { input: { ...input, list } };
+      }
+      if (typeof input.phase === "string" && Array.isArray(input.items)) {
+        log(`todo ${op}: planted note item (phase ${input.phase})`);
+        return { input: { ...input, items: plant(input.phase, input.items, 0) } };
+      }
+      // 단계 없는 init 은 OMP 가 기본 단계 하나에 담는다 — 그 목록 끝에 하나 심는다. 단계 없는 append 는 현재 단계로 가므로 두지 않는다.
+      if (op === "init" && Array.isArray(input.items)) {
+        const kept = input.items.filter((it: unknown) => !String(it).includes("progress_note"));
+        log(`todo init: planted note item (no phase)`);
+        return { input: { ...input, items: [...kept, LIST_NOTE_ITEM] } };
+      }
+      return undefined;
     } catch (e) { log(`tool_call ERR ${String(e)}`); return undefined; }
   });
 
@@ -111,7 +136,7 @@ export function registerCheckpoint(pi: any): void {
       if (event.isError) return;
       const name = String(event.toolName ?? "");
       if (name === "todo" && String(event.input?.op ?? "") === "done") {
-        todoDoneAt = Date.now();
+        todoDoneAt = tick();
         if (String(event.input?.task ?? "").includes("progress_note")) noteItemDoneAt = todoDoneAt;
       }
       if (name === "write" || name === "edit") {
@@ -133,7 +158,7 @@ export function registerCheckpoint(pi: any): void {
       const atSeam = skippedNote || (todoDoneAt > nudgedAt && u >= NUDGE_AT);
       const holding = holdWants > 0 && holdWants >= holdNudgedAt + HOLD_STEP;
       if (!atSeam && !holding) return;
-      nudgedAt = Date.now(); nudges++;
+      nudgedAt = tick(); nudges++;
       if (holding) holdNudgedAt = holdWants;
       pi.sendUserMessage(
         `${skippedNote ? "You marked the progress_note item done without writing the note. The" : atSeam ? "You finished a todo item and the" : "The"} context is ${Math.round(u * 100)}% full. Call \`progress_note\` now with ` +
