@@ -938,10 +938,13 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
     // 인계 문서를 만들고(`generateHandoffFromContext`) 새 세션에서 이어 간다. BENCH_COMPACTION_THRESHOLD=<%> 는 임계.
     const cs = process.env.BENCH_COMPACTION_STRATEGY;
     const ct = process.env.BENCH_COMPACTION_THRESHOLD;
+    // BENCH_COMPACTION_KEEP_RECENT=<tokens>: 압축 뒤 남기는 최근 메시지 양(omp 기본 20000). checkpoint 팔은 리셋 뒤 컨텍스트를 작게 두려고 낮춘다.
+    const kr = process.env.BENCH_COMPACTION_KEEP_RECENT;
     const compactionKeys = [
       ...(sr === "0" ? ["  supersedeReads: false"] : []),
       ...(cs ? [`  strategy: ${cs}`, "  handoffSaveToDisk: true"] : []),
       ...(ct ? [`  thresholdPercent: ${ct}`] : []),
+      ...(kr ? [`  keepRecentTokens: ${kr}`] : []),
     ];
     const compaction = compactionKeys.length ? `compaction:\n${compactionKeys.join("\n")}\n` : "";
     const budget = `providers:\n  streamIdleTimeoutSeconds: 0\n  streamFirstEventTimeoutSeconds: 0\n${providerOverrides}${compaction}`;

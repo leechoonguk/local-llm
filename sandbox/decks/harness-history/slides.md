@@ -242,6 +242,7 @@ style: |
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=d55da74f5b7d3829 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
+<!-- sync: extensions/checkpoint/=83bfa67ae4a97739 -->
 <!-- sync: extensions/continuity/=5934d96286aae777 -->
 
 # 하네스 실측 & 판단 이력
@@ -385,3 +386,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 |---|---|---|
 | 2026-10-25 | 셀 첫 3분에 컨텍스트 21k → 73k — 읽기가 툴 출력의 83%, 1197줄 규칙 문서를 과제가 두세 절만 가리켰는데도 통째로 읽음. RULES.md 문단만으로는 첫 읽기가 안 바뀜 | `strict-rule-sections` — 긴 규칙 문서는 목차를 돌려주고 범위 읽기만 통과 |
 | 2026-10-25 | 셀에서 `git show HEAD:…` 를 막은 사유가 은퇴한 reproduce 모양 문구였고 대안이 없어, 같은 호출을 3초 간격 12회 넘게 되풀이하다 오류 턴으로 세션 종료(빨강) | 셀에서 `git diff`·`git show HEAD:<경로>` 개방, 사유가 열린 모양을 가리킴 |
+| 2026-10-26 | 셀 시간 분해(7셀·1,944턴 회귀): 툴 실행 2~5%, 턴당 고정비 21%, 새 입력 재프리필 36%, 평균 75~81k 컨텍스트로 느려진 디코드 39%. shake 는 평균 컨텍스트를 못 낮춤 | `checkpoint` 확장 — todo 경계의 인계 메모를 다음 압축의 요약으로 |

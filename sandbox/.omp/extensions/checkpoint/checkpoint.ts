@@ -1,0 +1,177 @@
+/**
+ * Checkpoint — the model writes its own handoff note, and the next compaction is that note.
+ *
+ * 측정(decks/harness-history §10): 세션 시간의 39% 는 평균 75~81k 컨텍스트가 디코드를 늦춘 몫, 36% 는 툴 출력을
+ * 다시 프리필한 몫이었다. omp 의 압축은 작업 도중 ~112k 에서 요약 모델이 정리했고, 요약은 이어 갈 작업을 모르는
+ * 자리에서 잘렸다. 여기서는 todo 항목 하나를 끝낸 자리에서 피험자가 `checkpoint` 로 인계 메모를 쓰고, 다음 압축이
+ * LLM 요약 대신 그 메모(+ 원래 과제 원문 + 실제로 바뀐 파일 목록)를 요약으로 쓴다. 요약 호출이 없고, 리셋은 작업의
+ * 이음매에서만 일어난다.
+ *
+ * 압축 시점은 omp 의 임계(`compaction.thresholdPercent`)가 정한다. 그 임계에서 메모가 없으면 압축을 미루고,
+ * HOLD_CEILING 을 넘으면 omp 의 기본 경로에 맡긴다 — 이 확장은 컨텍스트를 직접 자르지 않는다.
+ */
+// @ts-expect-error — Node builtin, not project-compiled
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+// @ts-expect-error — Node builtin, not project-compiled
+import { relative, resolve } from "node:path";
+
+const NUDGE_AT = 0.35;      // todo 항목을 끝낸 자리에서 이 비율을 넘었으면 checkpoint 를 권한다
+const HOLD_CEILING = 0.8;   // 메모 없이 압축을 미루는 상한 — 넘으면 omp 기본 압축
+const NUDGE_MAX = 6;        // 세션당 권유 상한(권유는 턴 하나를 쓴다)
+const STATE_DIR = ".omp/state";
+const NOTE_FILE = `${STATE_DIR}/checkpoint.md`;
+
+export interface Note {
+  at: number;
+  done: string[];
+  changed_files: string[];
+  decisions: string[];
+  contracts: string[];
+  remaining: string[];
+  next: string;
+  red: string[];
+}
+
+export function registerCheckpoint(pi: any): void {
+  const logPath = process.env.STUCK_RESET_LOG || "";
+  const log = (s: string) => { if (logPath) { try { appendFileSync(logPath, `[checkpoint] ${s}\n`); } catch {} } };
+  const T = pi.typebox.Type;
+  const cwd = process.cwd();
+
+  const written = new Set<string>();        // 세션에서 실제로 바뀐 파일(도구 결과 기준)
+  const writtenSinceNote = new Set<string>();
+  const notes: Note[] = [];
+  let fresh = false;                         // 마지막 압축 이후에 쓴 메모가 있는가
+  let todoDoneAt = 0, nudgedAt = 0, nudges = 0;
+
+  pi.registerTool({
+    name: "checkpoint",
+    label: "Checkpoint",
+    loadMode: "essential",
+    description:
+      "Save a handoff note after finishing a todo item. The next context reset replaces your history with the task, " +
+      "this note and the list of files changed — so write what you would need to continue cold: what is done, which " +
+      "files changed, the decisions and contracts you learned (from rules, checks, sibling code), what remains, the single " +
+      "next step, and which verifications are still red. A later note replaces this one; carry forward anything still relevant.",
+    parameters: T.Object({
+      done: T.Array(T.String(), { description: "Todo items finished so far" }),
+      changed_files: T.Array(T.String(), { description: "Every file you created or edited (repo-relative paths)" }),
+      decisions: T.Array(T.String(), { description: "Design decisions you made that later steps must keep" }),
+      contracts: T.Array(T.String(), { description: "Rules/check requirements you learned that still apply (e.g. 'every agent route needs CurrentUserDep')" }),
+      remaining: T.Array(T.String(), { description: "Todo items still open" }),
+      next: T.String({ description: "The single next action" }),
+      red: T.Array(T.String(), { description: "Verifications still failing, with the failing test or check name" }),
+    }),
+    async execute(_id: string, params: Omit<Note, "at">) {
+      const missing = [...written].filter((f) => !params.changed_files.some((c) => norm(cwd, c) === f));
+      if (!params.next.trim() || params.done.length === 0) {
+        return reply("A checkpoint needs at least one finished item in `done` and a concrete `next`.", true);
+      }
+      if (missing.length) {
+        return reply(`changed_files is missing files you changed this session: ${missing.join(", ")}. Write the note again with every changed file.`, true);
+      }
+      const note: Note = { at: Date.now(), ...params };
+      notes.push(note);
+      fresh = true;
+      writtenSinceNote.clear();
+      try { mkdirSync(STATE_DIR, { recursive: true }); writeFileSync(NOTE_FILE, renderNote(note)); } catch {}
+      log(`saved note #${notes.length} done=${note.done.length} files=${note.changed_files.length}`);
+      return reply(`Checkpoint saved. Continue with: ${note.next}`, false);
+    },
+  });
+
+  pi.on("tool_result", (event: any) => {
+    try {
+      if (event.isError) return;
+      const name = String(event.toolName ?? "");
+      if (name === "todo" && String(event.input?.op ?? "") === "done") todoDoneAt = Date.now();
+      if (name === "write" || name === "edit") {
+        const path = String(event.input?.path ?? "").replace(/#[0-9A-Fa-f]{4}$/, "");
+        const raw = path || (/^\[([^\]#]+)#/.exec(String(event.input?.input ?? ""))?.[1] ?? "");
+        if (raw) { const f = norm(cwd, raw); written.add(f); writtenSinceNote.add(f); }
+      }
+    } catch (e) { log(`tool_result ERR ${String(e)}`); }
+  });
+
+  pi.on("turn_end", (_e: any, ctx: any) => {
+    try {
+      if (todoDoneAt <= nudgedAt || fresh || nudges >= NUDGE_MAX) return;
+      const u = usage(ctx);
+      if (u < NUDGE_AT) return;
+      nudgedAt = Date.now(); nudges++;
+      pi.sendUserMessage(
+        `You finished a todo item and the context is ${Math.round(u * 100)}% full. Call \`checkpoint\` now with ` +
+        "everything you would need to continue cold — the context is cleared at the next reset and only the task, " +
+        "your note and the changed-file list remain. Then go on with the next item.",
+      );
+      log(`NUDGE #${nudges} at ${Math.round(u * 100)}%`);
+    } catch (e) { log(`turn_end ERR ${String(e)}`); }
+  });
+
+  pi.on("session_before_compact", (event: any, ctx: any) => {
+    try {
+      const prep = event.preparation;
+      if (!fresh) {
+        const u = usage(ctx);
+        if (u > 0 && u < HOLD_CEILING) { log(`HOLD compaction at ${Math.round(u * 100)}% (no fresh note)`); return { cancel: true }; }
+        log(`no note — omp default compaction at ${Math.round(u * 100)}%`);
+        return undefined;
+      }
+      const summary = renderSummary(taskText(event.branchEntries), notes, [...written], [...writtenSinceNote]);
+      fresh = false;
+      log(`COMPACT from note #${notes.length} (${prep.tokensBefore} tokens before)`);
+      return { compaction: { summary, firstKeptEntryId: prep.firstKeptEntryId, tokensBefore: prep.tokensBefore } };
+    } catch (e) { log(`before_compact ERR ${String(e)}`); return undefined; }
+  });
+
+  log(`loaded checkpoint. nudgeAt=${NUDGE_AT} holdCeiling=${HOLD_CEILING}`);
+}
+
+// ---- helpers (details after the entry point — check-code-layout) ----
+function reply(text: string, isError: boolean) {
+  return { content: [{ type: "text", text }], isError, details: {} };
+}
+
+function usage(ctx: any): number {
+  try {
+    const u = ctx?.getContextUsage?.();
+    return u && u.contextWindow ? u.tokens / u.contextWindow : 0;
+  } catch { return 0; }
+}
+
+function norm(cwd: string, p: string): string {
+  return relative(cwd, resolve(cwd, p.replace(/#[0-9A-Fa-f]{4}$/, "")));
+}
+
+/** 세션 첫 사용자 메시지 = 과제 원문. 압축 뒤에도 원문이 남아야 이어 갈 수 있다. */
+function taskText(entries: any[]): string {
+  for (const e of entries ?? []) {
+    const m = e?.message;
+    if (e?.type === "message" && m?.role === "user") {
+      const c = m.content;
+      const text = Array.isArray(c) ? c.map((x: any) => (typeof x?.text === "string" ? x.text : "")).join("\n") : String(c ?? "");
+      if (text.trim()) return text.trim();
+    }
+  }
+  return "(task text not found — re-read the briefing named in your todo list)";
+}
+
+function renderNote(n: Note): string {
+  const list = (title: string, xs: string[]) => (xs.length ? `### ${title}\n${xs.map((x) => `- ${x}`).join("\n")}\n` : "");
+  return [list("Done", n.done), list("Changed files", n.changed_files), list("Decisions", n.decisions),
+    list("Contracts", n.contracts), list("Remaining", n.remaining), `### Next\n${n.next}\n`, list("Still red", n.red)]
+    .filter(Boolean).join("\n");
+}
+
+function renderSummary(task: string, notes: Note[], written: string[], since: string[]): string {
+  const last = notes[notes.length - 1];
+  const doneAll = [...new Set(notes.flatMap((n) => n.done))];
+  return [
+    "The context was reset at a checkpoint you wrote. What follows is everything that survived.",
+    `## Task (verbatim)\n${task}`,
+    `## Your checkpoint\n${renderNote({ ...last, done: doneAll })}`,
+    `## Files changed this session (tool log)\n${written.map((f) => `- ${f}`).join("\n") || "- (none)"}`,
+    since.length ? `## Changed after the checkpoint was written\n${since.map((f) => `- ${f}`).join("\n")}` : "",
+    "Earlier reads are gone. Re-read a file only by the range you need; a rulebook only by section.",
+  ].filter(Boolean).join("\n\n");
+}

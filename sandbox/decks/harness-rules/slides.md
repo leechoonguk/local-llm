@@ -259,6 +259,7 @@ style: |
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=d55da74f5b7d3829 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
+<!-- sync: extensions/checkpoint/=83bfa67ae4a97739 -->
 <!-- sync: extensions/continuity/=5934d96286aae777 -->
 
 # 하네스 룰 & 훅 아키텍처
@@ -622,6 +623,18 @@ flowchart TB
 <div class="muted small">**측정된 실행 순서** — OMP는 자동 압축 실패를 **재시도 10회(지수 백오프) × 모델 후보 여러 개**로 처리한 뒤 포기합니다. 우리 복구는 그 뒤(`auto_compaction_end`)에 걸리므로 최후 수단입니다 — 그래서 작은 모델 프로필의 **선제 압축**이 같은 벽에 덜 부딪히게 하는 1차 방어입니다.</div>
 
 <div class="muted small">**API 제약** — `newSession`/`switchSession`은 커맨드 컨텍스트 전용이라 이벤트 핸들러가 세션을 열 수 없습니다. 그래서 사다리는 압축까지만 가고, 새 세션 전환은 OMP의 `compaction.strategy: "handoff"`나 사람의 결정에 맡깁니다.</div>
+
+---
+
+# 인계 메모 확장 — `.omp/extensions/checkpoint/`
+
+| 부분 | 동작 |
+|---|---|
+| `checkpoint` 툴 | todo 항목을 끝낸 자리에서 인계 메모(done·changed_files·decisions·contracts·remaining·next·red)를 남긴다. `next` 가 비었거나 세션에서 바뀐 파일을 빠뜨린 메모는 거부한다 |
+| 권유 | todo `done` 뒤 컨텍스트가 35% 를 넘었고 새 메모가 없으면 `sendUserMessage` 로 한 번 권한다(세션당 상한) |
+| 압축 | `session_before_compact` 에서 새 메모가 있으면 요약 호출 대신 **과제 원문 + 메모 + 바뀐 파일 목록**을 요약으로 돌려준다. 메모가 없으면 80% 까지 미루고, 넘으면 OMP 기본 압축 |
+
+<div class="muted small">컨텍스트를 직접 자르지 않는다 — 시점은 OMP 의 압축 임계, 내용은 피험자의 메모가 정한다. 근거는 harness-history §10.</div>
 
 ---
 
