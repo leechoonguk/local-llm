@@ -32,7 +32,8 @@ function harness() {
 
 {
   const t = harness();
-  check("C0: the tool is registered top-level", t.tool?.name === "checkpoint" && t.tool.loadMode === "essential");
+  // 2026-10-26 실셀: 툴 이름이 `checkpoint` 였을 때 OMP 가 내장 탐색 checkpoint 로 읽고 "MUST `rewind`" 를 주입해 세션이 캡까지 돌았다.
+  check("C0: the tool is registered top-level under a name OMP does not own", t.tool?.name === "progress_note" && !["checkpoint", "rewind"].includes(t.tool.name) && t.tool.loadMode === "essential");
   t.result("edit", { path: "backend/app/models/agent/prompt.py#0D77" });
   check("C1: a note with no `next` is refused", (await t.note({ next: " " })).isError === true);
   t.result("write", { path: "backend/app/schemas/agent/prompt.py" });
@@ -59,7 +60,7 @@ function harness() {
   t.result("todo", { op: "done", task: "x" }); t.turnEnd(20);
   check("C10: a finished todo item at 20% is not nudged", t.sent.length === 0);
   t.result("todo", { op: "done", task: "y" }); t.turnEnd(45);
-  check("C11: a finished todo item at 45% is nudged once", t.sent.length === 1 && /checkpoint/.test(t.sent[0]));
+  check("C11: a finished todo item at 45% is nudged once", t.sent.length === 1 && /progress_note/.test(t.sent[0]));
   t.turnEnd(46);
   check("C12: no second nudge without another finished item", t.sent.length === 1);
 }

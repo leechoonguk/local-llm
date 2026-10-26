@@ -20,7 +20,7 @@ before retrying.
 Keep the todo list stateful while debugging: after each verification run, record
 which check is failing and the next single step — it is the task's memory across
 context resets and compactions.
-When you finish a todo item, call `checkpoint` with what you would need to continue
+When you finish a todo item, call `progress_note` with what you would need to continue
 cold — done items, changed files, decisions, the contracts you learned, what remains,
 the next step, what is still red. The next context reset keeps that note and drops the rest.
 

@@ -3,7 +3,7 @@
  *
  * 측정(decks/harness-history §10): 세션 시간의 39% 는 평균 75~81k 컨텍스트가 디코드를 늦춘 몫, 36% 는 툴 출력을
  * 다시 프리필한 몫이었다. omp 의 압축은 작업 도중 ~112k 에서 요약 모델이 정리했고, 요약은 이어 갈 작업을 모르는
- * 자리에서 잘렸다. 여기서는 todo 항목 하나를 끝낸 자리에서 피험자가 `checkpoint` 로 인계 메모를 쓰고, 다음 압축이
+ * 자리에서 잘렸다. 여기서는 todo 항목 하나를 끝낸 자리에서 피험자가 `progress_note` 로 인계 메모를 쓰고, 다음 압축이
  * LLM 요약 대신 그 메모(+ 원래 과제 원문 + 실제로 바뀐 파일 목록)를 요약으로 쓴다. 요약 호출이 없고, 리셋은 작업의
  * 이음매에서만 일어난다.
  *
@@ -47,8 +47,10 @@ export function registerCheckpoint(pi: any): void {
   let holdWants = 0, holdNudgedAt = 0;      // 미루는 중의 권유: 요청된 사용률, 마지막으로 권한 사용률
 
   pi.registerTool({
-    name: "checkpoint",
-    label: "Checkpoint",
+    // 이름은 OMP 내장 탐색 checkpoint/rewind 와 겹치면 안 된다 — 겹치면 OMP 가 이 툴 호출을 탐색 checkpoint 로 읽고
+    // "MUST `rewind`" 알림을 주입해, 없는 rewind 를 찾다 세션이 끝까지 돈다.
+    name: "progress_note",
+    label: "Progress note",
     loadMode: "essential",
     description:
       "Save a handoff note after finishing a todo item. The next context reset replaces your history with the task, " +
@@ -106,7 +108,7 @@ export function registerCheckpoint(pi: any): void {
       nudgedAt = Date.now(); nudges++;
       if (holding) holdNudgedAt = holdWants;
       pi.sendUserMessage(
-        `${atSeam ? "You finished a todo item and the" : "The"} context is ${Math.round(u * 100)}% full. Call \`checkpoint\` now with ` +
+        `${atSeam ? "You finished a todo item and the" : "The"} context is ${Math.round(u * 100)}% full. Call \`progress_note\` now with ` +
         "everything you would need to continue cold — the context is cleared at the next reset and only the task, " +
         "your note and the changed-file list remain. Then go on with the next step.",
       );

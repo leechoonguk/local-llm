@@ -259,7 +259,7 @@ style: |
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=d55da74f5b7d3829 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/checkpoint/=fead48732d17c157 -->
+<!-- sync: extensions/checkpoint/=04c753b26a28241b -->
 <!-- sync: extensions/continuity/=5934d96286aae777 -->
 
 # 하네스 룰 & 훅 아키텍처
@@ -630,7 +630,7 @@ flowchart TB
 
 | 부분 | 동작 |
 |---|---|
-| `checkpoint` 툴 | todo 항목을 끝낸 자리에서 인계 메모(done·changed_files·decisions·contracts·remaining·next·red)를 남긴다. `next` 가 비었거나 세션에서 바뀐 파일을 빠뜨린 메모는 거부한다 |
+| `progress_note` 툴 | todo 항목을 끝낸 자리에서 인계 메모(done·changed_files·decisions·contracts·remaining·next·red)를 남긴다. `next` 가 비었거나 세션에서 바뀐 파일을 빠뜨린 메모는 거부한다 |
 | 권유 | todo `done` 뒤 컨텍스트가 35% 를 넘었고 새 메모가 없으면 `sendUserMessage` 로 한 번 권한다(세션당 상한) |
 | 압축 | `session_before_compact` 에서 새 메모가 있으면 요약 호출 대신 **과제 원문 + 메모 + 바뀐 파일 목록**을 요약으로 돌려준다. 메모가 없으면 80% 까지 미루고, 넘으면 OMP 기본 압축 |
 
