@@ -259,7 +259,7 @@ style: |
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=d55da74f5b7d3829 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/checkpoint/=04c753b26a28241b -->
+<!-- sync: extensions/checkpoint/=1627bbcb5af7c270 -->
 <!-- sync: extensions/continuity/=5934d96286aae777 -->
 
 # 하네스 룰 & 훅 아키텍처
@@ -631,7 +631,8 @@ flowchart TB
 | 부분 | 동작 |
 |---|---|
 | `progress_note` 툴 | todo 항목을 끝낸 자리에서 인계 메모(done·changed_files·decisions·contracts·remaining·next·red)를 남긴다. `next` 가 비었거나 세션에서 바뀐 파일을 빠뜨린 메모는 거부한다 |
-| 권유 | todo `done` 뒤 컨텍스트가 35% 를 넘었고 새 메모가 없으면 `sendUserMessage` 로 한 번 권한다(세션당 상한) |
+| 계획에 심기 | `todo` `init`/`append` 의 입력을 바꿔 각 단계 끝에 "Write a progress_note for this phase" 를 넣는다 — 외부 권유 대신 모델 자신의 계획이 이음매가 된다. 그 항목을 메모 없이 끝내면 바로 짚는다 |
+| 권유 | 첫 쓰기 뒤에만. todo `done` 뒤 35% 를 넘었거나 압축이 메모를 기다리며 미뤄질 때(10%p 간격) 한 번씩 권한다. 연속 무시 3회에서 멈추고 메모를 쓰면 다시 센다 |
 | 압축 | `session_before_compact` 에서 새 메모가 있으면 요약 호출 대신 **과제 원문 + 메모 + 바뀐 파일 목록**을 요약으로 돌려준다. 메모가 없으면 80% 까지 미루고, 넘으면 OMP 기본 압축 |
 
 <div class="muted small">컨텍스트를 직접 자르지 않는다 — 시점은 OMP 의 압축 임계, 내용은 피험자의 메모가 정한다. 근거는 harness-history §10.</div>

@@ -21,6 +21,7 @@ function harness() {
   return {
     tool, sent,
     result: (toolName, input) => h.tool_result({ toolName, input, isError: false }),
+    call: (toolName, input) => h.tool_call({ toolName, input }),
     turnEnd: (pct) => h.turn_end({}, { getContextUsage: () => ({ tokens: pct * 1310.72, contextWindow: 131072 }) }),
     compact: (pct) => h.session_before_compact({
       preparation: { firstKeptEntryId: "k1", tokensBefore: Math.round(pct * 1310.72) },
@@ -57,6 +58,7 @@ function harness() {
 }
 {
   const t = harness();
+  t.result("edit", { path: "backend/app/x.py" });
   t.result("todo", { op: "done", task: "x" }); t.turnEnd(20);
   check("C10: a finished todo item at 20% is not nudged", t.sent.length === 0);
   t.result("todo", { op: "done", task: "y" }); t.turnEnd(45);
@@ -68,11 +70,41 @@ function harness() {
 {
   // 2026-10-26 실셀(probe): 피험자가 todo 를 한 번도 안 써서 권유가 0회, 압축은 85번 미뤄지기만 했다.
   const t = harness();
+  t.result("edit", { path: "backend/app/x.py" });
   check("C13: a held compaction asks for a note on the next turn even without todo", t.compact(41)?.cancel === true && (t.turnEnd(41), t.sent.length === 1));
   t.compact(43); t.turnEnd(43);
   check("C14: holding a few points higher does not ask again", t.sent.length === 1);
   t.compact(52); t.turnEnd(52);
   check("C15: ten points further it asks once more", t.sent.length === 2);
+}
+
+{
+  // v2 (2026-10-26 C 셀): 첫 쓰기 전 리셋이 같은 읽기를 되풀이하게 했고(files=0 메모 2장), 세션 권유 6회가 바닥나자 컨텍스트가 100k 로 돌아갔다.
+  const t = harness();
+  t.compact(45); t.result("todo", { op: "done", task: "read siblings" }); t.turnEnd(45);
+  check("C16: in the reading phase (no write yet) nothing is nudged, compaction is only held", t.sent.length === 0 && t.compact(46)?.cancel === true);
+  t.result("write", { path: "backend/app/y.py" });
+  for (const pct of [50, 61, 72, 79]) { t.compact(pct); t.turnEnd(pct); }
+  check("C17: ignored nudges stop at three in a row", t.sent.length === 3);
+  await t.note({ changed_files: ["backend/app/y.py"] });
+  t.result("todo", { op: "done", task: "z" }); t.turnEnd(41);
+  const whileFresh = t.sent.length;
+  t.compact(52);                                     // 메모가 압축으로 쓰였다 — 이제 새 메모가 필요하다
+  t.result("todo", { op: "done", task: "w" }); t.turnEnd(41);
+  check("C18: no nudge while the note is fresh; once it is spent the reset count lets the next seam nudge again",
+    whileFresh === 3 && t.sent.length === 4);
+}
+{
+  const t = harness();
+  const r = t.call("todo", { op: "init", list: [{ phase: "model", items: ["CHECK", "schema"] }, { phase: "tests", items: ["runner test", "Write a progress_note for this phase"] }] });
+  const phases = r?.input?.list ?? [];
+  check("C19: todo init plants a progress_note item at the end of each phase, once",
+    phases[0]?.items?.at(-1)?.includes("progress_note") && phases[1]?.items?.filter((i) => i.includes("progress_note")).length === 1);
+  check("C20: append is planted too; other ops pass untouched",
+    t.call("todo", { op: "append", list: [{ phase: "fix", items: ["a"] }] })?.input?.list?.[0]?.items?.length === 2 && t.call("todo", { op: "done", task: "a" }) === undefined);
+  t.result("edit", { path: "backend/app/z.py" });
+  t.result("todo", { op: "done", task: "Write a progress_note for this phase" }); t.turnEnd(12);
+  check("C21: marking the planted item done without a note is caught at once, whatever the usage", t.sent.length === 1 && /without writing the note/.test(t.sent[0]));
 }
 
 console.log(failures ? `\n${failures} FAILED` : "\nall green");

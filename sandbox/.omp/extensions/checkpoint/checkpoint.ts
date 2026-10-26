@@ -17,8 +17,9 @@ import { relative, resolve } from "node:path";
 
 const NUDGE_AT = 0.35;      // todo 항목을 끝낸 자리에서 이 비율을 넘었으면 checkpoint 를 권한다
 const HOLD_CEILING = 0.8;   // 메모 없이 압축을 미루는 상한 — 넘으면 omp 기본 압축
-const NUDGE_MAX = 6;        // 세션당 권유 상한(권유는 턴 하나를 쓴다)
+const NUDGE_MAX = 3;        // 연속으로 무시된 권유의 상한 — 메모를 쓰면 다시 센다(권유는 턴 하나를 쓴다)
 const HOLD_STEP = 0.1;      // 압축을 미루는 중 권유를 다시 보내는 사용률 간격 — todo 를 안 쓰는 세션의 길
+const NOTE_ITEM = "Write a progress_note for this phase"; // 계획에 심는 이음매 — 모델이 자기 todo 를 따라가다 메모를 쓴다
 const STATE_DIR = ".omp/state";
 const NOTE_FILE = `${STATE_DIR}/checkpoint.md`;
 
@@ -45,6 +46,7 @@ export function registerCheckpoint(pi: any): void {
   let fresh = false;                         // 마지막 압축 이후에 쓴 메모가 있는가
   let todoDoneAt = 0, nudgedAt = 0, nudges = 0;
   let holdWants = 0, holdNudgedAt = 0;      // 미루는 중의 권유: 요청된 사용률, 마지막으로 권한 사용률
+  let noteItemDoneAt = 0, noteAt = 0;       // 심어 둔 메모 항목을 끝냈다고 표시한 시각, 마지막 메모 시각
 
   pi.registerTool({
     // 이름은 OMP 내장 탐색 checkpoint/rewind 와 겹치면 안 된다 — 겹치면 OMP 가 이 툴 호출을 탐색 checkpoint 로 읽고
@@ -75,8 +77,10 @@ export function registerCheckpoint(pi: any): void {
         return reply(`changed_files is missing files you changed this session: ${missing.join(", ")}. Write the note again with every changed file.`, true);
       }
       const note: Note = { at: Date.now(), ...params };
+      noteAt = note.at;
       notes.push(note);
       fresh = true;
+      nudges = 0;
       writtenSinceNote.clear();
       try { mkdirSync(STATE_DIR, { recursive: true }); writeFileSync(NOTE_FILE, renderNote(note)); } catch {}
       log(`saved note #${notes.length} done=${note.done.length} files=${note.changed_files.length}`);
@@ -84,11 +88,32 @@ export function registerCheckpoint(pi: any): void {
     },
   });
 
+  // todo 를 만들거나 늘릴 때 각 단계의 마지막 항목으로 메모를 심는다 — 외부 권유(턴 하나) 대신 모델 자신의 계획이 이음매가 된다.
+  pi.on("tool_call", (event: { toolName?: string; input?: Record<string, unknown> }) => {
+    try {
+      if (event.toolName !== "todo") return;
+      const input = event.input ?? {};
+      const op = String(input.op ?? "");
+      if (op !== "init" && op !== "append") return;
+      const list = Array.isArray(input.list) ? input.list : null;
+      if (!list) return;
+      const withNotes = list.map((phase: any) =>
+        phase && Array.isArray(phase.items) && !phase.items.some((i: unknown) => String(i).includes("progress_note"))
+          ? { ...phase, items: [...phase.items, NOTE_ITEM] }
+          : phase);
+      log(`todo ${op}: planted a note item in ${withNotes.length} phase(s)`);
+      return { input: { ...input, list: withNotes } };
+    } catch (e) { log(`tool_call ERR ${String(e)}`); return undefined; }
+  });
+
   pi.on("tool_result", (event: any) => {
     try {
       if (event.isError) return;
       const name = String(event.toolName ?? "");
-      if (name === "todo" && String(event.input?.op ?? "") === "done") todoDoneAt = Date.now();
+      if (name === "todo" && String(event.input?.op ?? "") === "done") {
+        todoDoneAt = Date.now();
+        if (String(event.input?.task ?? "").includes("progress_note")) noteItemDoneAt = todoDoneAt;
+      }
       if (name === "write" || name === "edit") {
         const path = String(event.input?.path ?? "").replace(/#[0-9A-Fa-f]{4}$/, "");
         const raw = path || (/^\[([^\]#]+)#/.exec(String(event.input?.input ?? ""))?.[1] ?? "");
@@ -99,16 +124,19 @@ export function registerCheckpoint(pi: any): void {
 
   pi.on("turn_end", (_e: any, ctx: any) => {
     try {
-      if (fresh || nudges >= NUDGE_MAX) return;
+      // 첫 쓰기 전(읽기 단계)에는 권유하지 않는다 — 메모에 남길 진척이 없고, 그 자리의 리셋은 같은 읽기를 되풀이하게 했다.
+      if (fresh || nudges >= NUDGE_MAX || written.size === 0) return;
       const u = usage(ctx);
       // 두 길: todo 항목을 끝낸 자리(이음매), 또는 압축이 메모를 기다리며 미뤄지는 중(todo 를 안 쓰는 세션).
-      const atSeam = todoDoneAt > nudgedAt && u >= NUDGE_AT;
+      // 심어 둔 메모 항목을 끝냈다고 표시했는데 메모가 없으면 사용률과 무관하게 바로 짚는다.
+      const skippedNote = noteItemDoneAt > noteAt && noteItemDoneAt > nudgedAt;
+      const atSeam = skippedNote || (todoDoneAt > nudgedAt && u >= NUDGE_AT);
       const holding = holdWants > 0 && holdWants >= holdNudgedAt + HOLD_STEP;
       if (!atSeam && !holding) return;
       nudgedAt = Date.now(); nudges++;
       if (holding) holdNudgedAt = holdWants;
       pi.sendUserMessage(
-        `${atSeam ? "You finished a todo item and the" : "The"} context is ${Math.round(u * 100)}% full. Call \`progress_note\` now with ` +
+        `${skippedNote ? "You marked the progress_note item done without writing the note. The" : atSeam ? "You finished a todo item and the" : "The"} context is ${Math.round(u * 100)}% full. Call \`progress_note\` now with ` +
         "everything you would need to continue cold — the context is cleared at the next reset and only the task, " +
         "your note and the changed-file list remain. Then go on with the next step.",
       );
