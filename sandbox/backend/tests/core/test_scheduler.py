@@ -192,10 +192,14 @@ async def test_run_now_executes_outside_the_schedule() -> None:
     """The manual run is the whole point of the button: no cron, one execution."""
     calls: list[int] = []
     scheduler = _scheduler(calls)
+    batch_id = uuid4()
     scheduler.start()
 
-    scheduler.run_now(uuid4(), JOB_CODE)
+    scheduler.run_now(batch_id, JOB_CODE)
     await _until(lambda: calls == [1])
+    # The run outlives the job's own call — it still records its end. Shutting down
+    # under it closes the connection mid-write.
+    await _until(lambda: not scheduler.is_running(batch_id))
 
     scheduler.shutdown()
 
