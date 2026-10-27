@@ -28,10 +28,26 @@ const { registerDiscipline } = await import(pathToFileURL(SB + "/.omp/extensions
 let now = 1_000_000_000_000;
 Date.now = () => now;
 
+// omp 정착(settle) 모사: 런을 끝내는 턴(도구 결과 없음 — 산문 마감·오류)의 turn_end 뒤에 session_stop 을 부르고,
+// 이어가기(continue)는 모델이 받는 메시지로 sent 에 넣는다. 마감 게이트는 이 경로로만 말한다 — turn_end 의
+// sendUserMessage 는 실셀에서 닫히는 루프에 버려졌다. 원래 turn_end 는 handlers.turn_end_raw 로 남긴다.
+function settleOn(handlers, sent) {
+  return (e, h) => {
+    if (e !== "turn_end") { handlers[e] = h; return; }
+    handlers.turn_end_raw = h;
+    handlers.turn_end = (ev, ctx) => {
+      h(ev, ctx);
+      if (ev?.toolResults && ev.toolResults.length) return;
+      const r = handlers.session_stop?.({});
+      if (r?.continue) sent.push(r.additionalContext);
+    };
+  };
+}
+
 function makePiKeepState() {
   const handlers = {};
   const sent = [];
-  registerDiscipline({ on: (e, h) => { handlers[e] = h; }, sendUserMessage: (m) => sent.push(m) });
+  registerDiscipline({ on: settleOn(handlers, sent), sendUserMessage: (m) => sent.push(m) });
   handlers.turn_end({ toolResults: [{}] }, { getContextUsage: () => ({ tokens: 0 }) }); // 첫 턴
   return { handlers, sent };
 }
@@ -41,7 +57,7 @@ function makePi() {
   try { rmSync(".omp/state/discipline.json"); } catch { /* 없으면 그만 */ }
   const handlers = {};
   const sent = [];
-  const pi = { on: (e, h) => { handlers[e] = h; }, sendUserMessage: (m) => sent.push(m) };
+  const pi = { on: settleOn(handlers, sent), sendUserMessage: (m) => sent.push(m) };
   registerDiscipline(pi);
   // 축소판에는 소비할 브리핑이 없다(RULES.md 로 이동). 첫 턴만 흘려 시계를 맞춘다.
   handlers.turn_end({ toolResults: [{}] }, { getContextUsage: () => ({ tokens: 0 }) });
@@ -281,40 +297,43 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
   handlers.turn_end({ message: { role: "assistant", stopReason: "error" } }, ctx);
   // 오류 중단은 사용자가 멈춘 것이 아니다 — 미완인 채 조용히 끝나는 것을 막으려고 재개를 요청한다
   // (2026-09-01 실측: 벤치 셀이 18/26·게이트 빨강 상태로 32분 만에 종료, 마감 개입 0).
-  // 요청은 turn_end 가 아니라 session_stop 의 이어가기로 나간다 — 재시도 없이 끝나는 오류 턴에서 turn_end 의
-  // sendUserMessage 는 닫히는 루프의 steer 큐에 들어가 버려졌다(서버 500 으로 끝난 세션 다섯 개).
-  const r1 = handlers.session_stop({});
-  check("S1b: errored turn -> session_stop 이 이어가기로 재개 요청(사용자 중단과 구분)",
-    sent.length === 0 && r1?.continue === true && /runtime error/.test(r1?.additionalContext ?? ""));
+  check("S1b: errored turn -> session_stop 이어가기로 재개 요청(사용자 중단과 구분)",
+    sent.length === 1 && /runtime error/.test(sent[0] ?? ""));
   check("S1b2: 재개 요청은 한 번만 — 다음 정착에서 다시 나가지 않는다", handlers.session_stop({}) === undefined);
   handlers.turn_end({ message: { role: "assistant", stopReason: "end_turn" } }, ctx);
   check("S1c: 정상 마감은 그대로 막힌다(가드가 게이트를 죽이지 않는다)",
-    sent.length === 1 && /nothing has verified your last change/.test(sent[0] ?? ""));
+    sent.length === 2 && /nothing has verified your last change/.test(sent[1] ?? ""));
 }
 
 { // S2: 오류 중단의 재개 요청도 END_GATE_MAX 예산을 공유한다(무한 재구동 금지)
-  const { handlers } = makePi();
+  const { handlers, sent } = makePi();
   editOk(handlers, "a.py"); editOk(handlers, "b.py"); editOk(handlers, "c.py");
-  let resumes = 0;
-  for (let i = 0; i < 3; i++) {
-    handlers.turn_end({ message: { role: "assistant", stopReason: "error" } }, ctx);
-    if (handlers.session_stop({})?.continue) resumes++;
-  }
-  check("S2a: 오류 재개는 END_GATE_MAX(2) 까지만", resumes === 2);
+  const err = () => handlers.turn_end({ message: { role: "assistant", stopReason: "error" } }, ctx);
+  err(); err(); err();
+  check("S2a: 오류 재개는 END_GATE_MAX(2) 까지만", sent.length === 2);
 }
 
-{ // S2b: omp 가 스스로 재시도해 다음 턴이 정상으로 끝나면 재개 빚은 지워진다(정상 마감에 오류 문구를 붙이지 않는다)
-  const { handlers } = makePi();
+{ // S2b: omp 가 스스로 재시도하면 session_stop 이 오지 않는다 — 이어진 턴이 직전 판정을 지우고 예산도 쓰지 않는다
+  const { handlers, sent } = makePi();
   editOk(handlers, "a.py");
-  handlers.turn_end({ message: { role: "assistant", stopReason: "error" } }, ctx);
+  handlers.turn_end_raw({ message: { role: "assistant", stopReason: "error" } }, ctx);
   handlers.turn_end({ message: { role: "assistant", stopReason: "toolUse" }, toolResults: [{}] }, ctx);
-  check("S2b: 재시도로 이어진 오류 -> session_stop 은 재개를 내지 않는다", handlers.session_stop({}) === undefined);
+  check("S2b: 재시도로 이어진 오류 -> 재개를 내지 않는다", handlers.session_stop({}) === undefined && sent.length === 0);
+}
+
+{ // S2c: 판정은 turn_end 에서 하되 말은 session_stop 에서만 한다(sendUserMessage 를 쓰지 않는다)
+  const { handlers, sent } = makePi();
+  editOk(handlers, "a.py");
+  handlers.turn_end_raw({ message: { role: "assistant", stopReason: "end_turn" } }, ctx);
+  const before = sent.length;
+  const r = handlers.session_stop({});
+  check("S2c: 마감 차단은 session_stop 의 이어가기로만 나간다", before === 0 && r?.continue === true && /nothing has verified/.test(r.additionalContext ?? ""));
 }
 
 { // S3: 아무것도 안 바꾼 세션의 오류 중단은 조용하다(할 말이 없다)
   const { handlers, sent } = makePi();
   handlers.turn_end({ message: { role: "assistant", stopReason: "error" } }, ctx);
-  check("S3: 변경 없는 오류 중단 -> 침묵", sent.length === 0 && handlers.session_stop({}) === undefined);
+  check("S3: 변경 없는 오류 중단 -> 침묵", sent.length === 0);
 }
 
 { // P6: a Dep-alias replacement in services.py is announced (non-import wiring line)
@@ -386,7 +405,7 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
   { const handlers = {}; const sent = []; const steers = [];
     try { rmSync(".omp/state/discipline.json"); } catch { /* 없으면 그만 */ }
     registerDiscipline({
-      on: (e, h) => { handlers[e] = h; },
+      on: settleOn(handlers, sent),
       sendUserMessage: (m) => sent.push(m),
       // steer 채널을 쓰면 실패한다 — 이 채널이 도구 호출 2,266건을 취소했다(코퍼스 부검).
       sendMessage: (...a) => { steers.push(a); },

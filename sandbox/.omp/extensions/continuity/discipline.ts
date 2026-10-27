@@ -54,6 +54,11 @@ const VERIFY_RE = /\bmake\b[^|;&]*\b(?:(?:verify|test)\b(?!-fast)|lint\b|typeche
 // 창의 이 비율을 넘으면 성장과 무관하게 컷. 셀마다 켜고 끌 수 있게 환경변수로 뺀다(0 이면 끔) —
 // 하네스를 고치지 않고 같은 조건에서 두 팔을 번갈아 돌리기 위해서다(rest 분산 판정용).
 const END_GATE_MAX = 2;              // red-finish re-drives
+const ERROR_RESUME =
+  "The previous turn ended with a runtime error, not with your work finished. " +
+  "Nothing you changed has been verified since. Re-run the verification that covers " +
+  "what you touched and continue from what it reports — do not restart from scratch. " +
+  "If you were writing a large file or edit in one call, split it into smaller calls.";
 // 하드 finish-block 의 상한(실측): 퇴행 루프(툴 0, 같은 사설 반복)에 무제한
 // 게이트가 물리면 차단 104회 × ~25s 로 캡을 태우고, 차단 프롬프트 자체가 ctx 를 91k 까지
 // 밀어 올려 모델 창 초과 오류로 끝났다. 상한 뒤에는 빨간 채로 끝나게 둔다 — 그 행이 측정이다.
@@ -72,7 +77,9 @@ export function registerDiscipline(pi: any): void {
 
   let endGateSends = 0, lastTurnAt = Date.now();
   let mutatedEver = false;
-  let owedErrorResume = false;   // 오류로 끊긴 턴의 재개 요청 — session_stop 에서 낸다
+  // 마감 게이트가 낼 이어가기 — turn_end 에서 정하고 session_stop 에서 낸다. kind 가 "error" 면 낼 때 예산을 쓴다
+  // (omp 가 스스로 재시도해 session_stop 이 오지 않으면 예산을 쓰지 않는다).
+  let owed: { kind: "error" | "gate"; text: string } | null = null;
   const persisted = loadPersisted();
   let lastGateAt = persisted.lastGateAt ?? 0, lastHarnessAt = persisted.lastHarnessAt ?? 0, lastNoticeAt = persisted.lastNoticeAt ?? 0, gateBlocks = 0, turnCount = 0;
   let lastMutationAt = 0;
@@ -172,6 +179,7 @@ export function registerDiscipline(pi: any): void {
   pi.on("turn_end", (e: any, ctx: any) => {
     try {
       turnCount++;
+      owed = null;   // 이어진 턴이 있으면 직전 판정은 무효다
       const now = Date.now();
       const used = (() => { try { return ctx.getContextUsage?.()?.tokens ?? 0; } catch { return 0; } })();
       log(`turn dt=${((now - lastTurnAt) / 1000).toFixed(1)}s ctx=${used}`);   // 계측만 남긴다 — 컷은 omp 소관
@@ -191,17 +199,20 @@ export function registerDiscipline(pi: any): void {
       const stopReason = String(e.message?.stopReason ?? e.stopReason ?? "");
       if (stopReason === "aborted") { log("turn interrupted (aborted, 사용자) — 신호 없음"); return; }
       if (stopReason === "error") {
-        owedErrorResume = mutatedEver && endGateSends < END_GATE_MAX;
-        log(owedErrorResume ? "turn interrupted (error) — 재개 요청 대기(session_stop)" : "turn interrupted (error) — 예산 소진 또는 변경 없음, 신호 없음");
+        if (mutatedEver && endGateSends < END_GATE_MAX) {
+          owed = { kind: "error", text: ERROR_RESUME };
+          log("turn interrupted (error) — 재개 요청 대기(session_stop)");
+        } else {
+          log("turn interrupted (error) — 예산 소진 또는 변경 없음, 신호 없음");
+        }
         return;
       }
-      owedErrorResume = false;
 
       const prose = !(e.toolResults && e.toolResults.length);
       if (prose && endGateSends < END_GATE_MAX) {
         if (redSig) {
           endGateSends++;
-          pi.sendUserMessage(`You just finished your answer, but the last observed verification result was failing:\n${redSig.slice(0, 300)}\nRe-run the verification to confirm it actually passes, and finish the remaining failures if any are left.`);
+          owed = { kind: "gate", text: `You just finished your answer, but the last observed verification result was failing:\n${redSig.slice(0, 300)}\nRe-run the verification to confirm it actually passes, and finish the remaining failures if any are left.` };
           log(`END-GATE re-drive #${endGateSends}`);
         } else if (gateBlocks >= FINISH_BLOCK_MAX) {
           log(`FINISH-RELEASE (block cap ${FINISH_BLOCK_MAX} reached — ending red is the measurement)`);
@@ -225,7 +236,7 @@ export function registerDiscipline(pi: any): void {
           // 모델은 같은 `| tail` 명령을 되풀이해 ~21턴을 썼다. 왜 안 세는지를 메시지가 말해야 다음 실행이 달라진다.
           if (unitMissing) bmsg += " If you ran the verification but piped it into tail/head/grep, it was not counted — the pipe hides the exit status; run it again untruncated.";
           if (gateBlocks >= 3) bmsg += unitMissing ? ` The single next action is exactly: run the tests covering the files you changed` : ` The single next action is exactly: run \`make check-changed\``;
-          pi.sendUserMessage(bmsg);
+          owed = { kind: "gate", text: bmsg };
           log(`FINISH-BLOCK #${gateBlocks}`);
         }
       }
@@ -233,20 +244,17 @@ export function registerDiscipline(pi: any): void {
   });
 
 
-  // 오류로 끊긴 턴의 재개 — omp 가 정착(settle)하며 부르는 공식 이어가기 경로라 프린트 모드에서도 세션이 닫히지 않는다.
+  // 마감 게이트의 이어가기는 omp 가 정착(settle)하며 부르는 공식 경로로 낸다. turn_end 의 sendUserMessage 는
+  // 비동기로 steer 큐에 들어가 루프가 먼저 닫히면 버려진다 — 실측: 최근 셀 열 개(과제 여섯)에서 FINISH-BLOCK 이
+  // 로그에만 남고 세션 기록에는 없이 그대로 끝났고(한 셀은 FAIL 22 · 캡 150분 중 29분), 서버 500 으로 끊긴 세션
+  // 다섯 개(과제 셋)는 오류 재개가 같은 식으로 버려졌다. 가짜 서버 재현에서 session_stop 이어가기는 매번 다음 요청을 냈다.
   pi.on("session_stop", () => {
-    if (!owedErrorResume) return undefined;
-    owedErrorResume = false;
-    endGateSends++;
-    log(`turn interrupted (error) — RESUME #${endGateSends}`);
-    return {
-      continue: true,
-      additionalContext:
-        "The previous turn ended with a runtime error, not with your work finished. " +
-        "Nothing you changed has been verified since. Re-run the verification that covers " +
-        "what you touched and continue from what it reports — do not restart from scratch. " +
-        "If you were writing a large file or edit in one call, split it into smaller calls.",
-    };
+    if (!owed) return undefined;
+    const { kind, text } = owed;
+    owed = null;
+    if (kind === "error") { endGateSends++; log(`turn interrupted (error) — RESUME #${endGateSends}`); }
+    else log("finish gate — continuation delivered (session_stop)");
+    return { continue: true, additionalContext: text };
   });
 
   pi.on("agent_end", (e: any) => {
