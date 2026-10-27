@@ -203,7 +203,7 @@ style: |
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
-<!-- sync: lib/hook-changed-checks.ts=7efd857f111071fc -->
+<!-- sync: lib/hook-changed-checks.ts=7eb77562430cd33a -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
 <!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->

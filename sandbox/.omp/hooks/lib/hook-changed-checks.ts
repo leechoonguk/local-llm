@@ -22,12 +22,20 @@
  * 셀이 채점 게이트에서 "커버리지 99 < 100" 하나로 빨간 경우가 과제 셋(파생 표·에이전트 역할·새 리소스)에 걸쳐 다섯 번 나왔다 —
  * 빠진 줄은 전부 그 세션이 새로 쓴 분기였다. 스위트는 병렬로 ~20초라 매번 돌아도 싸고, 그래야 "check-changed 초록" 이
  * 채점 게이트의 백엔드 초록과 같은 뜻이 된다.
+ *
+ * 서브트리 단계(lint·typecheck·스위트)는 그 서브트리를 읽는 내용이 마지막 초록 이후 그대로면 건너뛴다. 실측(7과제 세션 9개):
+ * check-changed 는 셀마다 8~23회 불렸고, 그중 절반 이상은 직전 호출 뒤 백엔드 파이썬 편집이 없었는데도 스위트를 다시 돌았다
+ * (회당 ~35초, 한 셀에서 21회). 내용이 같으면 결과도 같으므로 이건 검증을 줄이는 게 아니라 같은 답을 다시 계산하지 않는 것이다.
+ * 열쇠는 HEAD + 다른 서브트리를 뺀 작업 트리 변경 전부(추적 파일 diff + 추적 안 된 파일 내용)라, 백엔드 테스트가 읽는
+ * `api/*.http` 같은 바깥 파일이 바뀌어도 다시 돈다. 초록만 기억한다 — 빨간 결과는 매번 다시 돌아 그대로 보여 준다.
  */
 
 // @ts-expect-error — Node builtin, not project-compiled
 import { spawnSync } from "node:child_process";
 // @ts-expect-error — Node builtin, not project-compiled
-import { readdirSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+// @ts-expect-error — Node builtin, not project-compiled
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 // @ts-expect-error — Node builtin, not project-compiled
 import { availableParallelism } from "node:os";
 // @ts-expect-error — Node builtin, not project-compiled
@@ -79,6 +87,36 @@ export function runsBackendSuite(files: string[] | null): boolean {
   return files === null || files.some((f) => /^backend\/.+\.py$/.test(f));
 }
 
+/** 서브트리별로 단계를 가르는 디렉터리. */
+const SUBTREES = ["backend", "frontend"];
+
+/**
+ * 서브트리 단계의 결과를 정하는 내용의 지문 — HEAD + 다른 서브트리를 뺀 작업 트리 변경(추적 파일 diff + 추적 안 된 파일 내용).
+ * git 이 없으면 null(그때는 기억하지 않는다).
+ */
+export function subtreeKey(root: string, subtree: string): string | null {
+  const excludes = SUBTREES.filter((d) => d !== subtree).map((d) => `:(exclude)${d}`);
+  const git = (args: string[], input?: string) => spawnSync("git", args, { cwd: root, encoding: "utf-8", input, maxBuffer: 1 << 28 });
+  const head = git(["rev-parse", "HEAD"]);
+  const diff = git(["diff", "--binary", "HEAD", "--", ".", ...excludes]);
+  // --full-name: hash-object 는 경로를 저장소 최상위 기준으로 읽는다(프로젝트가 하위 디렉터리여도).
+  const untracked = git(["ls-files", "--others", "--exclude-standard", "--full-name", "--", ".", ...excludes]);
+  if (head.status !== 0 || diff.status !== 0 || untracked.status !== 0) return null;
+  const paths = untracked.stdout.split("\n").filter((l: string) => l.trim()).sort();
+  const blobs = paths.length ? git(["hash-object", "--stdin-paths"], paths.join("\n") + "\n") : { status: 0, stdout: "" };
+  if (blobs.status !== 0) return null;
+  return createHash("sha256").update(head.stdout).update(diff.stdout).update(paths.join("\n")).update(blobs.stdout).digest("hex");
+}
+
+/** 서브트리마다 마지막으로 초록이었던 지문. 셀 경계에서 러너가 `.omp/state` 를 지운다. */
+const CACHE_FILE = join(projectRoot, ".omp", "state", "check-changed.json");
+function loadGreen(): Record<string, string> {
+  try { return JSON.parse(readFileSync(CACHE_FILE, "utf-8")); } catch { return {}; }
+}
+function saveGreen(green: Record<string, string>): void {
+  try { mkdirSync(join(projectRoot, ".omp", "state"), { recursive: true }); writeFileSync(CACHE_FILE, JSON.stringify(green)); } catch { /* 기억 못 하면 다음에 다시 돈다 */ }
+}
+
 if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-checks.ts")) {
   const files = changedFiles(projectRoot);
   if (files !== null && files.length === 0) {
@@ -96,18 +134,27 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
   const jobs = Math.max(2, Math.min(8, availableParallelism()));
   const r = spawnSync("make", [`-j${jobs}`, "-k", "--no-print-directory", ...checks], { cwd: projectRoot, stdio: "inherit" });
   let status = r.status ?? 1;
-  // 바뀐 서브트리의 lint·typecheck — 검사와 달리 서브트리 Makefile 의 타깃이라 따로 부른다(-k: lint 가 빨개도 typecheck 까지).
-  const subtrees = ["backend", "frontend"].filter((d) => files === null || files.some((p) => p.startsWith(`${d}/`)));
-  for (const d of subtrees) {
-    console.log(`check-changed: ${d} lint + typecheck`);
+  // 바뀐 서브트리의 lint·typecheck(-k: lint 가 빨개도 typecheck 까지), 백엔드는 이어서 스위트 전체 + 커버리지 문턱 —
+  // 채점 게이트가 보는 그대로. 빠진 줄은 term-missing 이 파일·줄 번호로 찍는다. 지문이 마지막 초록과 같으면 건너뛴다.
+  const green = loadGreen();
+  for (const d of SUBTREES.filter((d) => files === null || files.some((p) => p.startsWith(`${d}/`)))) {
+    const suite = d === "backend" && runsBackendSuite(files);
+    const what = suite ? "lint + typecheck + test suite with the coverage gate" : "lint + typecheck";
+    const key = subtreeKey(projectRoot, d);
+    if (key !== null && green[d] === key) {
+      console.log(`check-changed: ${d} ${what} — green, and nothing it reads has changed since that run (skipped)`);
+      continue;
+    }
+    console.log(`check-changed: ${d} ${what}${suite ? " (uncovered lines are listed by file and line)" : ""}`);
     const s = spawnSync("make", ["-k", "--no-print-directory", "-C", d, "lint", "typecheck"], { cwd: projectRoot, stdio: "inherit" });
-    if ((s.status ?? 1) !== 0) status = s.status ?? 1;
+    let ok = (s.status ?? 1) === 0;
+    if (suite) {
+      const t = spawnSync("make", ["--no-print-directory", "-C", d, "test"], { cwd: projectRoot, stdio: "inherit" });
+      ok = ok && (t.status ?? 1) === 0;
+    }
+    if (!ok) { status = 2; delete green[d]; }
+    else if (key !== null) green[d] = key;
   }
-  // 백엔드 스위트 전체 + 커버리지 문턱 — 채점 게이트가 보는 그대로. 빠진 줄은 term-missing 이 파일·줄 번호로 찍는다.
-  if (runsBackendSuite(files)) {
-    console.log("check-changed: backend test suite with the coverage gate (uncovered lines are listed by file and line)");
-    const t = spawnSync("make", ["--no-print-directory", "-C", "backend", "test"], { cwd: projectRoot, stdio: "inherit" });
-    if ((t.status ?? 1) !== 0) status = t.status ?? 1;
-  }
+  saveGreen(green);
   process.exit(status);
 }

@@ -200,7 +200,7 @@ style: |
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
-<!-- sync: lib/hook-changed-checks.ts=7efd857f111071fc -->
+<!-- sync: lib/hook-changed-checks.ts=7eb77562430cd33a -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
 <!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->
@@ -396,3 +396,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-10-27 | 출력 상한까지 퇴화한 툴 호출에 서버가 500(`incomplete_tool_call`)을 돌린 세션 다섯 개(과제 셋)가 미완인 채 종료 — 오류 재개 요청을 `turn_end` 의 `sendUserMessage` 로 보냈으나 재시도 없이 닫히는 루프의 steer 큐에서 버려짐(가짜 서버로 재현: 요청 1회 후 exit 1) | 오류 재개를 `session_stop` 이어가기로 — 같은 재현에서 다음 요청이 나가 세션이 이어짐 |
 | 2026-10-27 | 마감 차단(FINISH-BLOCK)도 같은 길로 버려짐 — 최근 셀 열 개(과제 여섯)에서 차단이 로그에만 있고 세션 기록에는 없이 끝남. 한 셀(ledger)은 압축 직후 산문 마감으로 캡 150분 중 29분에 FAIL 22 | 마감 게이트의 세 메시지(빨강 재구동·마감 차단·오류 재개)를 모두 `session_stop` 이어가기로 — turn_end 는 판정만 |
 | 2026-10-28 | 마감 차단이 실제로 닿자 오탐이 드러남: 단위 검증 판정이 `make test-fast t=<파일>` 을 빼고 있었다("루트 전수 게이트만 마감" 시절 잔재). 한 셀은 해당 테스트와 `check-changed` 를 초록으로 돌리고도 차단 8회(상한). 일괄 재현(loop4)은 3/7 초록, 전 과제가 과제별 판보다 느림 | `test-fast` 와 초록 `check-changed` 를 단위 검증으로 센다 |
+| 2026-10-28 | 시간 회귀 진단: 7과제 세션 9개에서 `check-changed` 가 셀마다 8~23회 불렸고 그 절반 이상은 직전 호출 뒤 백엔드 파이썬 편집이 없었는데도 백엔드 스위트(회당 ~35초)를 다시 돌았다 — 한 셀에서 21회 | 서브트리 단계(lint·typecheck·스위트)는 읽는 내용(HEAD + 다른 서브트리를 뺀 변경)의 지문이 마지막 초록과 같으면 건너뛴다 — 같은 내용 재실행 35초 → 6초, 빨강은 기억하지 않는다 |
