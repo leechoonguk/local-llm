@@ -262,6 +262,7 @@ style: |
 <!-- sync: extensions/checkpoint/=592ac51552233e97 -->
 <!-- sync: extensions/continuity/=5934d96286aae777 -->
 <!-- sync: extensions/edit-headers/=4d304c245136d428 -->
+<!-- sync: extensions/repeat-guard/=6f7af0d4f3dd3e7f -->
 
 # 하네스 룰 & 훅 아키텍처
 
@@ -649,6 +650,18 @@ flowchart TB
 | 손대지 않는 것 | 본문(`+` 행), 시작 > 끝인 범위, 다른 모양 — OMP 의 진단을 그대로 받는다 |
 
 <div class="muted small">OMP 파서는 `-`·`.`·`..`·공백 구분자를 이미 같은 범위로 받는다 — 쉼표 하나를 그 목록에 더한 것과 같다. 근거는 harness-history §10.</div>
+
+---
+
+# 반복 가드 확장 — `.omp/extensions/repeat-guard/`
+
+| 부분 | 동작 |
+|---|---|
+| 세기 | 실패한 툴 호출의 (툴 이름, 입력)을 기억한다. 같은 호출이 잇달아 실패하면 센다. 성공한 호출이나 입력이 다른 호출이 오면 다시 센다 |
+| 막기 | 같은 입력으로 2회 연달아 실패한 호출을 또 보내면 실행하지 않는다. 사유는 직전 오류 + "호출 자체를 바꿔라(빠진 것을 채우거나 다른 길로)" |
+| 대상 | 툴 종류를 가리지 않는다 — 입력이 같으면 결과도 같다는 것만 쓴다 |
+
+<div class="muted small">막는 것은 실행이 아니라 이미 정해진 실패다. 사유가 오류 문구와 달라서 직전 호출을 복사하는 고리를 끊는다. 근거는 harness-history §10.</div>
 
 ---
 
