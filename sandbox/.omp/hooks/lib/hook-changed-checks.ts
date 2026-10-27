@@ -16,16 +16,18 @@
  * check-changed 초록)을 채우고 스스로 끝낸 셀이 루트 게이트에서 lint 12건으로 빨갰다 — 세션에서 `make lint` 는
  * 0회였다. 마감 조건 2 가 lint·typecheck 까지 덮어야 "둘 다 초록" 이 게이트의 초록과 같은 뜻이 된다.
  *
- * 마지막으로 바뀐 코드에 걸린 백엔드 테스트를 돈다: 바뀐 테스트 파일, 그리고 바뀐 `app` 모듈을 import 하는 기존 테스트.
- * 피험자가 고르는 "해당 pytest" 는 자기가 만든 테스트 쪽으로 기운다 — 바꾼 모듈에 원래 걸려 있던 테스트가 깨진 채
- * 마감 두 조건을 모두 채우고 끝낸 세션이 셋 나왔다(하네스 이력). 이 단계가 있어야 "check-changed 초록" 이
- * "바뀐 코드에 걸린 테스트가 초록" 까지 뜻한다.
+ * 마지막으로 백엔드 파이썬이 바뀌었으면 백엔드 스위트 전체를 커버리지 문턱(100%)째 돈다(`make -C backend test`).
+ * 예전에는 바뀐 모듈을 직접 import 하는 테스트만 골라 문턱 없이 돌렸는데, 두 가지가 빠졌다: HTTP 로만 닿는 경로
+ * (라우터 → 서비스 → 저장소)의 테스트, 그리고 새 코드의 커버리지. 실측(하네스 이력): 마감 두 조건을 채우고 스스로 끝낸
+ * 셀이 채점 게이트에서 "커버리지 99 < 100" 하나로 빨간 경우가 과제 셋(파생 표·에이전트 역할·새 리소스)에 걸쳐 다섯 번 나왔다 —
+ * 빠진 줄은 전부 그 세션이 새로 쓴 분기였다. 스위트는 병렬로 ~20초라 매번 돌아도 싸고, 그래야 "check-changed 초록" 이
+ * 채점 게이트의 백엔드 초록과 같은 뜻이 된다.
  */
 
 // @ts-expect-error — Node builtin, not project-compiled
 import { spawnSync } from "node:child_process";
 // @ts-expect-error — Node builtin, not project-compiled
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 // @ts-expect-error — Node builtin, not project-compiled
 import { availableParallelism } from "node:os";
 // @ts-expect-error — Node builtin, not project-compiled
@@ -72,61 +74,9 @@ export function selectChecks(files: string[] | null): string[] {
   return picked;
 }
 
-/**
- * 바뀐 파일에 걸린 백엔드 테스트(backend/ 기준 경로). 고르는 길은 넷이다:
- * 바뀐 테스트 파일 자신, 바뀐 `conftest.py` 아래의 테스트 전부, 바뀐 `app` 모듈을 직접 import 하는 테스트,
- * 그리고 거울 경로(`app/<층>/…/<x>.py` → `tests/<층>/…/test_<x>.py`, 라우터는 `tests/api/test_<x>.py`).
- * 다른 모듈을 거쳐 닿는 의존과 HTTP 로만 닿는 서비스 경로는 따라가지 않는다 — 그것은 루트 게이트의 전수 스위트 몫이다.
- */
-export function affectedTests(root: string, files: string[]): string[] {
-  const backend = join(root, "backend");
-  const testsDir = join(backend, "tests");
-  if (!existsSync(testsDir)) return [];
-  const picked = new Set<string>();
-  const all: string[] = [];
-  const walk = (dir: string): void => {
-    for (const e of readdirSync(dir, { withFileTypes: true })) {
-      const p = join(dir, e.name);
-      if (e.isDirectory()) walk(p);
-      else if (/^test_.*\.py$/.test(e.name)) all.push(p.slice(backend.length + 1));
-    }
-  };
-  walk(testsDir);
-  const modules: string[] = [];
-  for (const f of files) {
-    const m = /^backend\/(.+)\.py$/.exec(f);
-    if (!m) continue;
-    const rel = m[1];
-    if (/^tests\/(?:.*\/)?test_[^/]+$/.test(rel)) { if (existsSync(join(root, f))) picked.add(`${rel}.py`); continue; }
-    if (/^tests\/(?:.*\/)?conftest$/.test(rel)) {
-      const dir = rel.slice(0, -"conftest".length);
-      for (const t of all) if (t.startsWith(dir)) picked.add(t);
-      continue;
-    }
-    if (!rel.startsWith("app/")) continue;
-    const mod = rel.replace(/\/__init__$/, "");
-    if (mod.includes("/")) modules.push(mod.replace(/\//g, "."));
-    const parts = mod.split("/");                     // app, <층>, …, <이름>
-    const name = parts[parts.length - 1];
-    const mirrors = [`tests/${parts.slice(1, -1).join("/")}/test_${name}.py`.replace("//", "/")];
-    if (parts[1] === "routers") mirrors.push(`tests/api/test_${name}.py`);
-    for (const t of mirrors) if (all.includes(t)) picked.add(t);
-  }
-  if (modules.length) {
-    const patterns = modules.map((mod) => {
-      const dot = mod.lastIndexOf(".");
-      const parent = mod.slice(0, dot).replace(/\./g, "\\.");
-      const leaf = mod.slice(dot + 1);
-      const full = mod.replace(/\./g, "\\.");
-      return new RegExp(`^\\s*(?:from\\s+${full}\\s+import\\b|import\\s+${full}\\b|from\\s+${parent}\\s+import\\s+[^\\n]*\\b${leaf}\\b)`, "m");
-    });
-    for (const t of all) {
-      // 주석은 import 가 아니다 — 줄 끝 주석에 이름이 나온 테스트를 고르지 않는다.
-      const src = readFileSync(join(backend, t), "utf-8").replace(/#[^\n]*/g, "");
-      if (patterns.some((re) => re.test(src))) picked.add(t);
-    }
-  }
-  return [...picked].sort();
+/** 백엔드 스위트를 돌아야 하는가 — `backend/` 아래 파이썬(앱·테스트·마이그레이션)이 하나라도 바뀌었으면. */
+export function runsBackendSuite(files: string[] | null): boolean {
+  return files === null || files.some((f) => /^backend\/.+\.py$/.test(f));
 }
 
 if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-checks.ts")) {
@@ -153,11 +103,10 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
     const s = spawnSync("make", ["-k", "--no-print-directory", "-C", d, "lint", "typecheck"], { cwd: projectRoot, stdio: "inherit" });
     if ((s.status ?? 1) !== 0) status = s.status ?? 1;
   }
-  // 바뀐 코드에 걸린 백엔드 테스트 — 커버리지 문턱 없이(일부만 도니까) 병렬로.
-  const tests = files === null ? [] : affectedTests(projectRoot, files);
-  if (tests.length) {
-    console.log(`check-changed: ${tests.length} backend test file(s) covering the change`);
-    const t = spawnSync("make", ["--no-print-directory", "-C", "backend", "test-fast", `t=-n auto ${tests.join(" ")}`], { cwd: projectRoot, stdio: "inherit" });
+  // 백엔드 스위트 전체 + 커버리지 문턱 — 채점 게이트가 보는 그대로. 빠진 줄은 term-missing 이 파일·줄 번호로 찍는다.
+  if (runsBackendSuite(files)) {
+    console.log("check-changed: backend test suite with the coverage gate (uncovered lines are listed by file and line)");
+    const t = spawnSync("make", ["--no-print-directory", "-C", "backend", "test"], { cwd: projectRoot, stdio: "inherit" });
     if ((t.status ?? 1) !== 0) status = t.status ?? 1;
   }
   process.exit(status);

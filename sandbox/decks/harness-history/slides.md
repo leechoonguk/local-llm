@@ -200,7 +200,7 @@ style: |
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
-<!-- sync: lib/hook-changed-checks.ts=421a285806a40dd1 -->
+<!-- sync: lib/hook-changed-checks.ts=7efd857f111071fc -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
 <!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->
@@ -392,3 +392,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-10-27 | 10셀 `edit` 981회 중 370회(38%) 거부, 180회가 "hunk header 없음" — 그중 111회가 sed 습관의 쉼표 범위(`PUT 66,78:`·`CUT 66,78`). 한 셀은 같은 거부를 14회 연속, 우회(`sed -i`·맨 python)도 막혀 리셋까지 갇힘. 통과한 `PUT 17,29=29:` 는 헤더가 본문으로 파일에 박힘 | `edit-headers` 확장 — 쉼표 범위·`CUT N:M` 을 `N.=M` 으로(재생 시 거부 103건 통과) |
 | 2026-10-27 | 셀 16개(과제 5개)에서 같은 툴·같은 입력의 실패를 3회 이상 잇달아 보냄. 최장은 `content` 없는 `write` 58회 연속(매번 "content is required"), 같은 `edit` 거부 41회 연속(16분). 피험자가 "I'm stuck in a loop" 라고 쓰고도 같은 호출을 보냄 | `repeat-guard` 확장 — 같은 입력으로 2회 연달아 실패한 호출은 실행하지 않고 직전 오류와 함께 막음 |
 | 2026-10-27 | `edit-headers` 뒤에도 남은 헤더 거부: 끝 `\` 46건(헤더·본문 줄마다 줄 이음 표시), `PUT N+1:` 22건 — 7과제 전부. OMP 가 받아 버린 몇 건은 `PUT 41*:\` 같은 헤더 문자열이 코드에 박힘 | `edit-headers` 보강 — 끝 `\` 떼기, `PUT N+1:` → `PUT >N:`(재생 시 통과 140 → 196건) |
+| 2026-10-27 | 마감 두 조건을 채우고 스스로 끝낸 셀 다섯 개(과제 셋)가 채점 게이트에서 "커버리지 99 < 100" 하나로 빨강 — 빠진 줄은 전부 새로 쓴 분기. `check-changed` 는 바뀐 모듈을 직접 import 하는 테스트만 문턱 없이 돌아, HTTP 로만 닿는 경로와 커버리지를 못 봄 | `check-changed` 가 백엔드 파이썬 변경 시 스위트 전체를 커버리지 문턱째 돈다(~20초, 빠진 줄을 파일·줄로 출력) |
