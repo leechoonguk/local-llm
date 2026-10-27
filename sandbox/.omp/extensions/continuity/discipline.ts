@@ -36,8 +36,14 @@ import { resolve } from "node:path";
 // 마감을 푸는 검증: 바뀐 단위를 덮는 명령이면 된다. 루트 전수 게이트는 작업을 넘긴 뒤 한 번 돈다.
 // 매 작업 끝에 전수 게이트를 요구하면 한 번이 수 분에서 십수 분이었고 작업 하나에 서너 번 돌았다 —
 // 단위 검증으로 마감하고 전수는 한 번만 돈다.
-/** 단위 검증 — 변경을 덮는 테스트·lint·typecheck. 마감의 필요조건 1. */
-const UNIT_RE = /\bmake\b[^|;&]*\b(?:(?:verify|test)\b(?!-fast)|lint\b|typecheck\b)|\bpytest\b|\bvitest\b|\bnpm\s+(?:run\s+)?(?:test|lint|typecheck|build)\b/;
+/**
+ * 단위 검증 — 변경을 덮는 테스트·lint·typecheck. 마감의 필요조건 1.
+ * `make test-fast t=<파일>` 은 바뀐 단위의 테스트 그 자체라 센다 — 예전에 뺀 것은 "루트 전수 게이트만 마감" 시절의
+ * 잔재였다. 마감 차단이 실제로 닿게 된 뒤 이 구멍이 드러났다: 피험자가 해당 테스트와 `check-changed` 를 초록으로 돌리고도
+ * "nothing has verified" 차단을 상한(8)까지 받았다 — 한 셀에서 차단마다 같은 두 명령을 되풀이하며 ~6분. `make check-changed` 도 센다 — 바뀐 서브트리의
+ * lint·typecheck 와 백엔드 스위트를 커버리지째 돌므로 단위 검증을 포함한다.
+ */
+const UNIT_RE = /\bmake\b[^|;&]*\b(?:(?:verify|test(?:-fast)?|check-changed)\b|lint\b|typecheck\b)|\bpytest\b|\bvitest\b|\bnpm\s+(?:run\s+)?(?:test|lint|typecheck|build)\b/;
 /**
  * 하네스 검증 — 바뀐 파일을 범위로 선언한 check-* 집합. `make check-changed` 가 고르고, 루트 `make verify` 는 전부 돈다.
  * 마감의 필요조건 2. 실측(P9 선별, 셀 3개): 피험자가 pytest 를 11~21회 돌리고 check-* 는 0회 — 고아 메서드·계약 위반은
@@ -47,7 +53,7 @@ function isHarnessVerification(cmd: string): boolean {
   if (/\bmake\b[^|;&]*\bcheck-changed\b/.test(cmd)) return true;
   return /\bmake\b(?:\s+-[a-zA-Z]+)*\s+verify\b(?![-\w])/.test(cmd) && !/\bcd\s|-C\s/.test(cmd);
 }
-const VERIFY_RE = /\bmake\b[^|;&]*\b(?:(?:verify|test)\b(?!-fast)|lint\b|typecheck\b|check-[a-z-]+)|\bpytest\b|\bvitest\b|\bnpm\s+(?:run\s+)?(?:test|lint|typecheck|build)\b|\bnode\s+\.omp\/hooks\/post\/check-[a-z-]+\.ts\b/;
+const VERIFY_RE = /\bmake\b[^|;&]*\b(?:(?:verify|test(?:-fast)?)\b|lint\b|typecheck\b|check-[a-z-]+)|\bpytest\b|\bvitest\b|\bnpm\s+(?:run\s+)?(?:test|lint|typecheck|build)\b|\bnode\s+\.omp\/hooks\/post\/check-[a-z-]+\.ts\b/;
 // 절대 상한: 성장 기반 예산만으로는 **정체된 세션**을 못 잡는다 — 축소판 첫 셀에서
 // ctx 96,074·턴 183초까지 갔는데 컷이 한 번도 안 걸렸다(증가폭이 예산에 못 미쳐서다).
 // 질병 컷을 되살리지 않고 같은 구멍을 막는 최소 장치다. 창을 모르면(0) 적용하지 않는다.

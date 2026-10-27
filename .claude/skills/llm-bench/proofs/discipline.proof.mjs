@@ -122,9 +122,12 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
     sent.length === 1 && /nothing has verified your last change/.test(sent[0] ?? "") && /untruncated/.test(sent[0] ?? ""));
 }
 
-{ // H3e~h: 하네스 검사만으로도 열리지 않고, 좁은 check-<name> 은 어느 조건도 채우지 않으며, 루트 verify 는 둘 다 채운다
+{ // H3e~h: check-changed 초록은 둘 다 채우고, 좁은 check-<name> 은 어느 조건도 채우지 않으며, 루트 verify 는 둘 다 채운다
+  // check-changed 는 바뀐 서브트리의 lint·typecheck·백엔드 스위트(커버리지)를 함께 돈다 — 그 초록 하나로 두 조건이 다 찬다.
   { const { handlers, sent } = makePi(); now += 30_000; editOk(handlers); now += 5_000; bash(handlers, "make check-changed", "PASS"); handlers.turn_end({}, ctx);
-    check("H3e: check-changed alone -> block (nothing has verified)", sent.length === 1 && /nothing has verified your last change/.test(sent[0] ?? "")); }
+    check("H3e: a green check-changed satisfies both conditions -> silent", sent.length === 0); }
+  { const { handlers, sent } = makePi(); now += 30_000; editOk(handlers); now += 5_000; bash(handlers, "cd backend && make test-fast t=\"tests/api/test_x.py\"", "3 passed"); handlers.turn_end({}, ctx);
+    check("H3e2: make test-fast on the touched tests is unit verification -> block names check-changed only", sent.length === 1 && /make check-changed/.test(sent[0] ?? "") && !/nothing has verified/.test(sent[0] ?? "")); }
   { const { handlers, sent } = makePi(); now += 30_000; editOk(handlers); now += 5_000; bash(handlers, "make check-backend-domain", "PASS"); handlers.turn_end({}, ctx);
     check("H3f: a narrow make check-<name> alone -> block", sent.length === 1); }
   { const { handlers, sent } = makePi(); now += 30_000; editOk(handlers); now += 5_000; bash(handlers, "make verify", "all green"); handlers.turn_end({}, ctx);

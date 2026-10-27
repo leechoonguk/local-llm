@@ -243,7 +243,7 @@ style: |
 <!-- sync: ast-grep/rules/transaction-manual/=d55da74f5b7d3829 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
 <!-- sync: extensions/checkpoint/=592ac51552233e97 -->
-<!-- sync: extensions/continuity/=baf673979fb098c5 -->
+<!-- sync: extensions/continuity/=f6bb097e7a41b47e -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=6f7af0d4f3dd3e7f -->
 
@@ -395,3 +395,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-10-27 | 마감 두 조건을 채우고 스스로 끝낸 셀 다섯 개(과제 셋)가 채점 게이트에서 "커버리지 99 < 100" 하나로 빨강 — 빠진 줄은 전부 새로 쓴 분기. `check-changed` 는 바뀐 모듈을 직접 import 하는 테스트만 문턱 없이 돌아, HTTP 로만 닿는 경로와 커버리지를 못 봄 | `check-changed` 가 백엔드 파이썬 변경 시 스위트 전체를 커버리지 문턱째 돈다(~20초, 빠진 줄을 파일·줄로 출력) |
 | 2026-10-27 | 출력 상한까지 퇴화한 툴 호출에 서버가 500(`incomplete_tool_call`)을 돌린 세션 다섯 개(과제 셋)가 미완인 채 종료 — 오류 재개 요청을 `turn_end` 의 `sendUserMessage` 로 보냈으나 재시도 없이 닫히는 루프의 steer 큐에서 버려짐(가짜 서버로 재현: 요청 1회 후 exit 1) | 오류 재개를 `session_stop` 이어가기로 — 같은 재현에서 다음 요청이 나가 세션이 이어짐 |
 | 2026-10-27 | 마감 차단(FINISH-BLOCK)도 같은 길로 버려짐 — 최근 셀 열 개(과제 여섯)에서 차단이 로그에만 있고 세션 기록에는 없이 끝남. 한 셀(ledger)은 압축 직후 산문 마감으로 캡 150분 중 29분에 FAIL 22 | 마감 게이트의 세 메시지(빨강 재구동·마감 차단·오류 재개)를 모두 `session_stop` 이어가기로 — turn_end 는 판정만 |
+| 2026-10-28 | 마감 차단이 실제로 닿자 오탐이 드러남: 단위 검증 판정이 `make test-fast t=<파일>` 을 빼고 있었다("루트 전수 게이트만 마감" 시절 잔재). 한 셀은 해당 테스트와 `check-changed` 를 초록으로 돌리고도 차단 8회(상한). 일괄 재현(loop4)은 3/7 초록, 전 과제가 과제별 판보다 느림 | `test-fast` 와 초록 `check-changed` 를 단위 검증으로 센다 |
