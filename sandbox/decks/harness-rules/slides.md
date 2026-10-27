@@ -261,7 +261,7 @@ style: |
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
 <!-- sync: extensions/checkpoint/=592ac51552233e97 -->
 <!-- sync: extensions/continuity/=5934d96286aae777 -->
-<!-- sync: extensions/edit-headers/=4d304c245136d428 -->
+<!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=6f7af0d4f3dd3e7f -->
 
 # 하네스 룰 & 훅 아키텍처
@@ -647,7 +647,9 @@ flowchart TB
 |---|---|
 | 쉼표 범위 | `edit` 입력의 헤더 줄 `PUT N,M:`·`PUT N,M.=K:`·`CUT N,M @r` 을 OMP 정식 범위 `N.=M` 으로 바꾼다(끝 번호 뒤 구분자+번호는 그 번호가 시작·끝과 같을 때만 버린다 — 다른 번호면 짐작하지 않는다) |
 | `CUT N:M` | CUT 은 본문이 없어 콜론이 범위일 수밖에 없다 — `N.=M` 으로. PUT 의 `N:` 는 본문 헤더라 손대지 않는다 |
-| 손대지 않는 것 | 본문(`+` 행), 시작 > 끝인 범위, 다른 모양 — OMP 의 진단을 그대로 받는다 |
+| `PUT N+1:` | "N 행 다음" — 삽입 `PUT >N:` 으로 |
+| 끝 `\` | 헤더 끝에 `\` 가 붙었으면(줄 이음 표시를 줄마다 붙인 모양) 그 헤더와 본문 줄에서 끝 `\` 하나씩을 뗀다 |
+| 손대지 않는 것 | 그 밖의 본문(`+` 행), 시작 > 끝인 범위, 다른 모양 — OMP 의 진단을 그대로 받는다 |
 
 <div class="muted small">OMP 파서는 `-`·`.`·`..`·공백 구분자를 이미 같은 범위로 받는다 — 쉼표 하나를 그 목록에 더한 것과 같다. 근거는 harness-history §10.</div>
 
