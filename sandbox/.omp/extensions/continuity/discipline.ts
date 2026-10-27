@@ -72,6 +72,7 @@ export function registerDiscipline(pi: any): void {
 
   let endGateSends = 0, lastTurnAt = Date.now();
   let mutatedEver = false;
+  let owedErrorResume = false;   // 오류로 끊긴 턴의 재개 요청 — session_stop 에서 낸다
   const persisted = loadPersisted();
   let lastGateAt = persisted.lastGateAt ?? 0, lastHarnessAt = persisted.lastHarnessAt ?? 0, lastNoticeAt = persisted.lastNoticeAt ?? 0, gateBlocks = 0, turnCount = 0;
   let lastMutationAt = 0;
@@ -183,22 +184,18 @@ export function registerDiscipline(pi: any): void {
       //    끝났다**: 벤치 셀 하나가 18/26 산출물·게이트 빨강 상태에서 32분 만에 종료했고
       //    (캡의 1/3), 마감 개입은 0이었다. 사용자가 멈춘 것이 아니므로 마감 게이트는 살아
       //    있어야 한다 — 오류로 끊긴 턴은 재개를 요청한다(한도는 END_GATE_MAX 를 공유).
+      //    요청은 여기서 보내지 않고 `session_stop` 에서 낸다: 재시도 없이 끝나는 오류 턴은 루프가 곧바로 닫혀
+      //    이 시점의 sendUserMessage(스트리밍 중이라 steer 큐로 간다)가 버려졌다 — 실측: 출력 상한까지 퇴화한
+      //    툴 호출로 서버가 500 을 돌린 세션 다섯 개(과제 셋)가 미완인 채 끝났고, 그중 하나는 RESUME 를 보낸 기록이 남아 있었다.
+      //    omp 가 스스로 재시도하는 오류라면 session_stop 이 오지 않고 다음 턴이 정상으로 끝나며 빚이 지워진다.
       const stopReason = String(e.message?.stopReason ?? e.stopReason ?? "");
       if (stopReason === "aborted") { log("turn interrupted (aborted, 사용자) — 신호 없음"); return; }
       if (stopReason === "error") {
-        if (mutatedEver && endGateSends < END_GATE_MAX) {
-          endGateSends++;
-          pi.sendUserMessage(
-            "The previous turn ended with a runtime error, not with your work finished. " +
-            "Nothing you changed has been verified since. Re-run the verification that covers " +
-            "what you touched and continue from what it reports — do not restart from scratch.",
-          );
-          log(`turn interrupted (error) — RESUME #${endGateSends}`);
-        } else {
-          log("turn interrupted (error) — 예산 소진 또는 변경 없음, 신호 없음");
-        }
+        owedErrorResume = mutatedEver && endGateSends < END_GATE_MAX;
+        log(owedErrorResume ? "turn interrupted (error) — 재개 요청 대기(session_stop)" : "turn interrupted (error) — 예산 소진 또는 변경 없음, 신호 없음");
         return;
       }
+      owedErrorResume = false;
 
       const prose = !(e.toolResults && e.toolResults.length);
       if (prose && endGateSends < END_GATE_MAX) {
@@ -235,6 +232,22 @@ export function registerDiscipline(pi: any): void {
     } catch (e2) { log(`turn_end ERR ${String(e2)}`); }
   });
 
+
+  // 오류로 끊긴 턴의 재개 — omp 가 정착(settle)하며 부르는 공식 이어가기 경로라 프린트 모드에서도 세션이 닫히지 않는다.
+  pi.on("session_stop", () => {
+    if (!owedErrorResume) return undefined;
+    owedErrorResume = false;
+    endGateSends++;
+    log(`turn interrupted (error) — RESUME #${endGateSends}`);
+    return {
+      continue: true,
+      additionalContext:
+        "The previous turn ended with a runtime error, not with your work finished. " +
+        "Nothing you changed has been verified since. Re-run the verification that covers " +
+        "what you touched and continue from what it reports — do not restart from scratch. " +
+        "If you were writing a large file or edit in one call, split it into smaller calls.",
+    };
+  });
 
   pi.on("agent_end", (e: any) => {
     log(`agent_end msgs=${(e.messages||[]).length} endGate=${endGateSends} red=${redSig ? "YES" : "no"}`);
