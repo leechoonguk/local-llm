@@ -12,6 +12,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 const { SANDBOX_DIR } = await import(pathToFileURL(REPO + "/.claude/hooks/lib/sandbox.ts").href);
 const path = `${REPO}/${SANDBOX_DIR}/.omp/hooks/lib/hook-changed-checks.ts`;
+// 모듈은 불러올 때 cwd 로 프로젝트 루트를 정한다(post 훅 디렉터리를 읽는 selectChecks 가 쓴다).
+process.chdir(`${REPO}/${SANDBOX_DIR}`);
 const mod = await import(pathToFileURL(path).href);
 
 let failures = 0;
@@ -22,6 +24,14 @@ check("T2: a changed or new test file runs the suite", mod.runsBackendSuite(["ba
 check("T3: a new migration runs the suite", mod.runsBackendSuite(["backend/alembic/versions/15_x.py"]));
 check("T4: frontend-only and docs-only changes do not", !mod.runsBackendSuite(["frontend/src/x.tsx", "docs/x.md", "backend/api/x.http"]));
 check("T5: no git (unknown change set) runs it", mod.runsBackendSuite(null));
+// S: 프런트 계약 검사는 백엔드와 맞대어 보므로 백엔드만 바뀌어도 골라져야 한다. 근거(2026-10-28): 백엔드 스키마·라우터만 고친
+// 세션이 프런트 계약 회귀 17건으로 끝났는데, 그 검사들의 범위가 frontend/ 뿐이라 check-changed·이른 검사 어디서도 돌지 않았다.
+{
+  const picked = mod.selectChecks(["backend/app/schemas/agent/prompt.py", "backend/app/routers/agent.py"]);
+  const need = ["check-frontend-api-layer", "check-frontend-contract", "check-frontend-domain", "check-frontend-i18n", "check-frontend-screens", "check-frontend-types"];
+  check("S1: a backend-only change selects every frontend check that reads the backend", need.every((c) => picked.includes(c)));
+  check("S2: a backend test-only change does not select them", !mod.selectChecks(["backend/tests/api/test_x.py"]).includes("check-frontend-contract"));
+}
 const src = readFileSync(path, "utf-8");
 check("T6: the suite runs through `make -C <subtree> test` (coverage gate) for the backend only, not the no-cov target",
   /"-C", d, "test"\]/.test(src) && /d === "backend" && runsBackendSuite/.test(src) && !/test-fast/.test(src));

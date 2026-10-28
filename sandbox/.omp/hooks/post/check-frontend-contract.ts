@@ -82,7 +82,8 @@ const NOT_FROM_BROWSER: Record<string, string> = {
 
 export default function checkFrontendContract(pi: ExtensionAPI): void {
   pi.on("tool_result", (event: { toolName?: string; content?: Array<{ type: string; text?: string }> }) => guarded("check-frontend-contract", event, () => {
-    if (!touchesPath(event, ["frontend/"])) return;
+    // backend/app/ 도 범위다 — 이 검사는 백엔드(라우터·스키마 등)와 맞대어 보므로 백엔드만 바뀌어도 깨진다.
+    if (!touchesPath(event, ["frontend/", "backend/app/"])) return;
     if (event.toolName && !MUTATING_TOOLS.has(event.toolName)) return;
 
     const issues = checkFrontendContractSync();

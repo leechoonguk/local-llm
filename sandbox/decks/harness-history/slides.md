@@ -145,16 +145,16 @@ style: |
 <!-- sync: check-duplicate-blocks.ts=4c03b54946771f2b -->
 <!-- sync: check-environment.ts=e5be35a0c4df4958 -->
 <!-- sync: check-frontend-agent-ui.ts=61b5a60bf0e61fdd -->
-<!-- sync: check-frontend-api-layer.ts=4038458acebdf783 -->
+<!-- sync: check-frontend-api-layer.ts=96222f7e6d362caa -->
 <!-- sync: check-frontend-code.ts=1bc3d307fdaef446 -->
 <!-- sync: check-frontend-components.ts=3785d33d702d0e62 -->
-<!-- sync: check-frontend-contract.ts=8713aefb44ef3d19 -->
+<!-- sync: check-frontend-contract.ts=7445b4038e69a0a1 -->
 <!-- sync: check-frontend-design.ts=cb84af61b54c16f5 -->
-<!-- sync: check-frontend-domain.ts=2b5a249e121d8e66 -->
-<!-- sync: check-frontend-i18n.ts=8eb8db6d586b60e6 -->
+<!-- sync: check-frontend-domain.ts=3e9989994bf92a42 -->
+<!-- sync: check-frontend-i18n.ts=e238bd4202dea248 -->
 <!-- sync: check-frontend-routing.ts=0012c29f0d99d8fe -->
-<!-- sync: check-frontend-screens.ts=947418ea931bd5a9 -->
-<!-- sync: check-frontend-types.ts=370c153e1c03d342 -->
+<!-- sync: check-frontend-screens.ts=25b2d17c1cea9e25 -->
+<!-- sync: check-frontend-types.ts=18413c1615054884 -->
 <!-- sync: check-makefiles.ts=30bc1f153b716e01 -->
 <!-- sync: check-omp-hooks.ts=1db35cba05aaa853 -->
 <!-- sync: check-omp-rules.ts=272d9cf40d3c5faf -->
@@ -400,3 +400,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-10-28 | 시간 회귀 진단: 7과제 세션 9개에서 `check-changed` 가 셀마다 8~23회 불렸고 그 절반 이상은 직전 호출 뒤 백엔드 파이썬 편집이 없었는데도 백엔드 스위트(회당 ~35초)를 다시 돌았다 — 한 셀에서 21회 | 서브트리 단계(lint·typecheck·스위트)는 읽는 내용(HEAD + 다른 서브트리를 뺀 변경)의 지문이 마지막 초록과 같으면 건너뛴다 — 같은 내용 재실행 35초 → 6초, 빨강은 기억하지 않는다 |
 | 2026-10-28 | 탈선 분석: 같은 하네스·같은 과제(probe)가 15분 초록과 40분 TO 로 갈림 — 오류율은 같고(27·29%) 갈린 셀은 시드 마이그레이션 이름·저장소 raise 위반을 25분에야 처음 봤다. 7과제 셀 32개에서 첫 `check-changed` 는 wall 의 45~89% 지점, 그때 드러난 FAIL 71건은 해당 파일을 처음 쓴 뒤 중앙값 18분(p75 33분, 최대 70분) 뒤에 모델에게 닿았다 | 이른 검사 확장: 편집이 있었으면 4분 간격으로 `check-changed --checks-only` 를 뒤에서 돌리고 새 FAIL 줄만 다음 툴 결과에 붙인다 |
 | 2026-10-28 | 이른 검사 첫 측정(probe n=3): 1판은 첫 편집 전 서버 오류(`incomplete_tool_call`)로 2.5분 만에 산출 0 종료 — 오류 재개가 "변경이 있었던 세션" 에만 걸려 있었다(같은 모양 세션 2개). 나머지 둘은 초록 32분·TO 40분, TO 판은 알림을 받아 위반을 6→1 로 줄였으나 시간 안에 못 끝냄 | 첫 변경 전 오류도 재개한다 — 검증 요구 없이 "이어서 하라" 문구, 같은 재개 예산(2) |
+| 2026-10-28 | 이른 검사 + 오류 재개 측정: probe 3/3(26·25·26분), syncboard 3/3(18·28·33분), agent-role 2/3(26·27분, 이전 53분·빨강 62분). 빨간 1판은 백엔드 스키마·라우터만 고쳐 프런트 계약 회귀 17건으로 TO — 그 검사들(프런트 6개)은 백엔드와 맞대어 보면서 범위를 `frontend/` 로만 선언해 `check-changed`·이른 검사 어디서도 돌지 않았다(이른 검사는 3건만 봄) | 백엔드를 읽는 프런트 검사 6개의 범위에 `backend/app/` 추가 |
