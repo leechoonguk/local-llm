@@ -333,10 +333,15 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
   check("S2c: 마감 차단은 session_stop 의 이어가기로만 나간다", before === 0 && r?.continue === true && /nothing has verified/.test(r.additionalContext ?? ""));
 }
 
-{ // S3: 아무것도 안 바꾼 세션의 오류 중단은 조용하다(할 말이 없다)
+{ // S3: 첫 변경 전의 오류 중단도 재개한다(2026-10-28 기대 변경 — 예전 "침묵"은 할 말이 없다는 가정이었는데,
+  // 서버가 퇴화한 툴 호출을 오류로 끊은 세션 둘이 첫 편집 전이었고 둘 다 산출 0 으로 끝났다). 검증 요구는 하지 않는다.
   const { handlers, sent } = makePi();
   handlers.turn_end({ message: { role: "assistant", stopReason: "error" } }, ctx);
-  check("S3: 변경 없는 오류 중단 -> 침묵", sent.length === 0);
+  check("S3: 변경 없는 오류 중단 -> '이어서 하라' 재개(검증 요구 없음)",
+    sent.length === 1 && /before you changed anything/.test(sent[0] ?? "") && !/verified/.test(sent[0] ?? ""));
+  handlers.turn_end({ message: { role: "assistant", stopReason: "error" } }, ctx);
+  handlers.turn_end({ message: { role: "assistant", stopReason: "error" } }, ctx);
+  check("S3b: 같은 END_GATE_MAX(2) 예산을 쓴다", sent.length === 2);
 }
 
 { // P6: a Dep-alias replacement in services.py is announced (non-import wiring line)

@@ -243,7 +243,7 @@ style: |
 <!-- sync: ast-grep/rules/transaction-manual/=d55da74f5b7d3829 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
 <!-- sync: extensions/checkpoint/=592ac51552233e97 -->
-<!-- sync: extensions/continuity/=f6bb097e7a41b47e -->
+<!-- sync: extensions/continuity/=7949669430ae21bd -->
 <!-- sync: extensions/early-checks/=2d33b535cfe25505 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=6f7af0d4f3dd3e7f -->
@@ -399,3 +399,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-10-28 | 마감 차단이 실제로 닿자 오탐이 드러남: 단위 검증 판정이 `make test-fast t=<파일>` 을 빼고 있었다("루트 전수 게이트만 마감" 시절 잔재). 한 셀은 해당 테스트와 `check-changed` 를 초록으로 돌리고도 차단 8회(상한). 일괄 재현(loop4)은 3/7 초록, 전 과제가 과제별 판보다 느림 | `test-fast` 와 초록 `check-changed` 를 단위 검증으로 센다 |
 | 2026-10-28 | 시간 회귀 진단: 7과제 세션 9개에서 `check-changed` 가 셀마다 8~23회 불렸고 그 절반 이상은 직전 호출 뒤 백엔드 파이썬 편집이 없었는데도 백엔드 스위트(회당 ~35초)를 다시 돌았다 — 한 셀에서 21회 | 서브트리 단계(lint·typecheck·스위트)는 읽는 내용(HEAD + 다른 서브트리를 뺀 변경)의 지문이 마지막 초록과 같으면 건너뛴다 — 같은 내용 재실행 35초 → 6초, 빨강은 기억하지 않는다 |
 | 2026-10-28 | 탈선 분석: 같은 하네스·같은 과제(probe)가 15분 초록과 40분 TO 로 갈림 — 오류율은 같고(27·29%) 갈린 셀은 시드 마이그레이션 이름·저장소 raise 위반을 25분에야 처음 봤다. 7과제 셀 32개에서 첫 `check-changed` 는 wall 의 45~89% 지점, 그때 드러난 FAIL 71건은 해당 파일을 처음 쓴 뒤 중앙값 18분(p75 33분, 최대 70분) 뒤에 모델에게 닿았다 | 이른 검사 확장: 편집이 있었으면 4분 간격으로 `check-changed --checks-only` 를 뒤에서 돌리고 새 FAIL 줄만 다음 툴 결과에 붙인다 |
+| 2026-10-28 | 이른 검사 첫 측정(probe n=3): 1판은 첫 편집 전 서버 오류(`incomplete_tool_call`)로 2.5분 만에 산출 0 종료 — 오류 재개가 "변경이 있었던 세션" 에만 걸려 있었다(같은 모양 세션 2개). 나머지 둘은 초록 32분·TO 40분, TO 판은 알림을 받아 위반을 6→1 로 줄였으나 시간 안에 못 끝냄 | 첫 변경 전 오류도 재개한다 — 검증 요구 없이 "이어서 하라" 문구, 같은 재개 예산(2) |

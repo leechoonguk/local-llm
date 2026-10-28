@@ -65,6 +65,12 @@ const ERROR_RESUME =
   "Nothing you changed has been verified since. Re-run the verification that covers " +
   "what you touched and continue from what it reports — do not restart from scratch. " +
   "If you were writing a large file or edit in one call, split it into smaller calls.";
+// 첫 변경 전에 난 오류 — 확인할 변경이 없으니 이어서 하라고만 한다. 예전에는 침묵했고, 그런 세션은 산출 없이 끝났다
+// (서버가 퇴화한 툴 호출을 오류로 끊은 세션 둘이 첫 편집 전이었다).
+const ERROR_RESUME_FRESH =
+  "The previous turn ended with a runtime error before you changed anything — the task is not done. " +
+  "Continue it from where you were, without re-reading what you already read. " +
+  "If you were writing a large file or edit in one call, split it into smaller calls.";
 // 하드 finish-block 의 상한(실측): 퇴행 루프(툴 0, 같은 사설 반복)에 무제한
 // 게이트가 물리면 차단 104회 × ~25s 로 캡을 태우고, 차단 프롬프트 자체가 ctx 를 91k 까지
 // 밀어 올려 모델 창 초과 오류로 끝났다. 상한 뒤에는 빨간 채로 끝나게 둔다 — 그 행이 측정이다.
@@ -205,11 +211,11 @@ export function registerDiscipline(pi: any): void {
       const stopReason = String(e.message?.stopReason ?? e.stopReason ?? "");
       if (stopReason === "aborted") { log("turn interrupted (aborted, 사용자) — 신호 없음"); return; }
       if (stopReason === "error") {
-        if (mutatedEver && endGateSends < END_GATE_MAX) {
-          owed = { kind: "error", text: ERROR_RESUME };
+        if (endGateSends < END_GATE_MAX) {
+          owed = { kind: "error", text: mutatedEver ? ERROR_RESUME : ERROR_RESUME_FRESH };
           log("turn interrupted (error) — 재개 요청 대기(session_stop)");
         } else {
-          log("turn interrupted (error) — 예산 소진 또는 변경 없음, 신호 없음");
+          log("turn interrupted (error) — 예산 소진, 신호 없음");
         }
         return;
       }
