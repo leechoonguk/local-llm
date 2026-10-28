@@ -200,7 +200,7 @@ style: |
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
-<!-- sync: lib/hook-changed-checks.ts=7eb77562430cd33a -->
+<!-- sync: lib/hook-changed-checks.ts=112948456354a376 -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
 <!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->
@@ -244,6 +244,7 @@ style: |
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
 <!-- sync: extensions/checkpoint/=592ac51552233e97 -->
 <!-- sync: extensions/continuity/=f6bb097e7a41b47e -->
+<!-- sync: extensions/early-checks/=2d33b535cfe25505 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=6f7af0d4f3dd3e7f -->
 
@@ -397,3 +398,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-10-27 | 마감 차단(FINISH-BLOCK)도 같은 길로 버려짐 — 최근 셀 열 개(과제 여섯)에서 차단이 로그에만 있고 세션 기록에는 없이 끝남. 한 셀(ledger)은 압축 직후 산문 마감으로 캡 150분 중 29분에 FAIL 22 | 마감 게이트의 세 메시지(빨강 재구동·마감 차단·오류 재개)를 모두 `session_stop` 이어가기로 — turn_end 는 판정만 |
 | 2026-10-28 | 마감 차단이 실제로 닿자 오탐이 드러남: 단위 검증 판정이 `make test-fast t=<파일>` 을 빼고 있었다("루트 전수 게이트만 마감" 시절 잔재). 한 셀은 해당 테스트와 `check-changed` 를 초록으로 돌리고도 차단 8회(상한). 일괄 재현(loop4)은 3/7 초록, 전 과제가 과제별 판보다 느림 | `test-fast` 와 초록 `check-changed` 를 단위 검증으로 센다 |
 | 2026-10-28 | 시간 회귀 진단: 7과제 세션 9개에서 `check-changed` 가 셀마다 8~23회 불렸고 그 절반 이상은 직전 호출 뒤 백엔드 파이썬 편집이 없었는데도 백엔드 스위트(회당 ~35초)를 다시 돌았다 — 한 셀에서 21회 | 서브트리 단계(lint·typecheck·스위트)는 읽는 내용(HEAD + 다른 서브트리를 뺀 변경)의 지문이 마지막 초록과 같으면 건너뛴다 — 같은 내용 재실행 35초 → 6초, 빨강은 기억하지 않는다 |
+| 2026-10-28 | 탈선 분석: 같은 하네스·같은 과제(probe)가 15분 초록과 40분 TO 로 갈림 — 오류율은 같고(27·29%) 갈린 셀은 시드 마이그레이션 이름·저장소 raise 위반을 25분에야 처음 봤다. 7과제 셀 32개에서 첫 `check-changed` 는 wall 의 45~89% 지점, 그때 드러난 FAIL 71건은 해당 파일을 처음 쓴 뒤 중앙값 18분(p75 33분, 최대 70분) 뒤에 모델에게 닿았다 | 이른 검사 확장: 편집이 있었으면 4분 간격으로 `check-changed --checks-only` 를 뒤에서 돌리고 새 FAIL 줄만 다음 툴 결과에 붙인다 |

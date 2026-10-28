@@ -13,19 +13,19 @@
  * 테스트는 피험자가 바뀐 단위로 이미 돌린다. 범위를 읽지 못한 훅은 보수적으로 넣는다.
  *
  * 바뀐 서브트리(backend/·frontend/)의 `lint`·`typecheck` 도 뒤이어 돈다. 실측: 마감 두 조건(바뀐 pytest 초록 +
- * check-changed 초록)을 채우고 스스로 끝낸 셀이 루트 게이트에서 lint 12건으로 빨갰다 — 세션에서 `make lint` 는
+ * check-changed 초록)을 채우고 스스로 끝낸 세션이 루트 게이트에서 lint 12건으로 빨갰다 — 세션에서 `make lint` 는
  * 0회였다. 마감 조건 2 가 lint·typecheck 까지 덮어야 "둘 다 초록" 이 게이트의 초록과 같은 뜻이 된다.
  *
  * 마지막으로 백엔드 파이썬이 바뀌었으면 백엔드 스위트 전체를 커버리지 문턱(100%)째 돈다(`make -C backend test`).
  * 예전에는 바뀐 모듈을 직접 import 하는 테스트만 골라 문턱 없이 돌렸는데, 두 가지가 빠졌다: HTTP 로만 닿는 경로
  * (라우터 → 서비스 → 저장소)의 테스트, 그리고 새 코드의 커버리지. 실측(하네스 이력): 마감 두 조건을 채우고 스스로 끝낸
- * 셀이 채점 게이트에서 "커버리지 99 < 100" 하나로 빨간 경우가 과제 셋(파생 표·에이전트 역할·새 리소스)에 걸쳐 다섯 번 나왔다 —
+ * 세션이 루트 게이트에서 "커버리지 99 < 100" 하나로 빨간 경우가 작업 세 종류(파생 표·에이전트 역할·새 리소스)에 걸쳐 다섯 번 나왔다 —
  * 빠진 줄은 전부 그 세션이 새로 쓴 분기였다. 스위트는 병렬로 ~20초라 매번 돌아도 싸고, 그래야 "check-changed 초록" 이
  * 채점 게이트의 백엔드 초록과 같은 뜻이 된다.
  *
- * 서브트리 단계(lint·typecheck·스위트)는 그 서브트리를 읽는 내용이 마지막 초록 이후 그대로면 건너뛴다. 실측(7과제 세션 9개):
- * check-changed 는 셀마다 8~23회 불렸고, 그중 절반 이상은 직전 호출 뒤 백엔드 파이썬 편집이 없었는데도 스위트를 다시 돌았다
- * (회당 ~35초, 한 셀에서 21회). 내용이 같으면 결과도 같으므로 이건 검증을 줄이는 게 아니라 같은 답을 다시 계산하지 않는 것이다.
+ * 서브트리 단계(lint·typecheck·스위트)는 그 서브트리를 읽는 내용이 마지막 초록 이후 그대로면 건너뛴다. 실측(세션 9개):
+ * check-changed 는 세션마다 8~23회 불렸고, 그중 절반 이상은 직전 호출 뒤 백엔드 파이썬 편집이 없었는데도 스위트를 다시 돌았다
+ * (회당 ~35초, 한 세션에서 21회). 내용이 같으면 결과도 같으므로 이건 검증을 줄이는 게 아니라 같은 답을 다시 계산하지 않는 것이다.
  * 열쇠는 HEAD + 다른 서브트리를 뺀 작업 트리 변경 전부(추적 파일 diff + 추적 안 된 파일 내용)라, 백엔드 테스트가 읽는
  * `api/*.http` 같은 바깥 파일이 바뀌어도 다시 돈다. 초록만 기억한다 — 빨간 결과는 매번 다시 돌아 그대로 보여 준다.
  */
@@ -108,7 +108,7 @@ export function subtreeKey(root: string, subtree: string): string | null {
   return createHash("sha256").update(head.stdout).update(diff.stdout).update(paths.join("\n")).update(blobs.stdout).digest("hex");
 }
 
-/** 서브트리마다 마지막으로 초록이었던 지문. 셀 경계에서 러너가 `.omp/state` 를 지운다. */
+/** 서브트리마다 마지막으로 초록이었던 지문. 작업이 새로 시작될 때 `.omp/state` 와 함께 지워진다. */
 const CACHE_FILE = join(projectRoot, ".omp", "state", "check-changed.json");
 function loadGreen(): Record<string, string> {
   try { return JSON.parse(readFileSync(CACHE_FILE, "utf-8")); } catch { return {}; }
@@ -130,10 +130,12 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
   );
   // -k: 하나가 빨개도 나머지를 돌려 한 번에 전부 보여 준다. 출력은 그대로 흘린다.
   // -j: 검사들은 서로 독립이라 나란히 돈다 — 실측(백엔드 변경, 검사 38개): 직렬 10.5s → -j8 5.0s.
-  // 피험자가 셀마다 10~15회 부르니 셀당 1~2분이다. 검사가 각자 `==> 이름` 머리글을 찍어 섞여도 읽힌다.
+  // 세션마다 10~15회 불리니 세션당 1~2분이다. 검사가 각자 `==> 이름` 머리글을 찍어 섞여도 읽힌다.
   const jobs = Math.max(2, Math.min(8, availableParallelism()));
   const r = spawnSync("make", [`-j${jobs}`, "-k", "--no-print-directory", ...checks], { cwd: projectRoot, stdio: "inherit" });
   let status = r.status ?? 1;
+  // --checks-only: 검사만(lint·typecheck·스위트 제외) — 작업 중 뒤에서 도는 이른 검사(extensions/early-checks)용.
+  if (process.argv.includes("--checks-only")) process.exit(status);
   // 바뀐 서브트리의 lint·typecheck(-k: lint 가 빨개도 typecheck 까지), 백엔드는 이어서 스위트 전체 + 커버리지 문턱 —
   // 채점 게이트가 보는 그대로. 빠진 줄은 term-missing 이 파일·줄 번호로 찍는다. 지문이 마지막 초록과 같으면 건너뛴다.
   const green = loadGreen();

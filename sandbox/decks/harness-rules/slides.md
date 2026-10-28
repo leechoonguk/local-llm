@@ -217,7 +217,7 @@ style: |
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
-<!-- sync: lib/hook-changed-checks.ts=7eb77562430cd33a -->
+<!-- sync: lib/hook-changed-checks.ts=112948456354a376 -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
 <!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->
@@ -261,6 +261,7 @@ style: |
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
 <!-- sync: extensions/checkpoint/=592ac51552233e97 -->
 <!-- sync: extensions/continuity/=f6bb097e7a41b47e -->
+<!-- sync: extensions/early-checks/=2d33b535cfe25505 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=6f7af0d4f3dd3e7f -->
 
@@ -664,6 +665,19 @@ flowchart TB
 | 대상 | 툴 종류를 가리지 않는다 — 입력이 같으면 결과도 같다는 것만 쓴다 |
 
 <div class="muted small">막는 것은 실행이 아니라 이미 정해진 실패다. 사유가 오류 문구와 달라서 직전 호출을 복사하는 고리를 끊는다. 근거는 harness-history §10.</div>
+
+---
+
+# 이른 검사 확장 — `.omp/extensions/early-checks/`
+
+| 부분 | 동작 |
+|---|---|
+| 시점 | 마지막 실행에서 4분이 지났고 그 사이 파일 편집이 성공했으면, 툴 결과가 올 때 검사를 뒤에서 띄운다 — 모델은 기다리지 않는다 |
+| 범위 | `check-changed --checks-only` — 바뀐 파일을 덮는 `check-*` 만(lint·typecheck·테스트 스위트 제외, ~4초) |
+| 알림 | 끝난 뒤 첫 툴 결과에 아직 알리지 않은 FAIL 줄만 붙인다(최대 12줄). 초록이면 아무 말도 하지 않는다 |
+| 중복 | 모델이 직접 돌린 `check-changed` 출력은 본 것으로 센다. 고쳐서 사라진 위반이 다시 생기면 다시 알린다 |
+
+<div class="muted small">편집마다 도는 post 훅은 꺼 두었다(`config.yml`) — 그 사이를 메운다. 근거는 harness-history §10.</div>
 
 ---
 
