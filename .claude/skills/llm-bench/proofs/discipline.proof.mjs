@@ -122,6 +122,14 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
     sent.length === 1 && /nothing has verified your last change/.test(sent[0] ?? "") && /untruncated/.test(sent[0] ?? ""));
 }
 
+{ // H3j: pipefail 이 붙은 파이프는 종료코드가 검증의 것이라 센다 — 명령 라우팅 훅이 검증 파이프에 붙여 실행한다(2026-10-29)
+  const { handlers, sent } = makePi();
+  now += 30_000; editOk(handlers);
+  now += 5_000; bash(handlers, "set -o pipefail; make check-changed 2>&1 | tail -30", "check-changed: all 40 checks green");
+  handlers.turn_end({}, ctx);
+  check("H3j: a piped check-changed under pipefail counts as verification -> finish is silent", sent.length === 0);
+}
+
 { // H3e~h: check-changed 초록은 둘 다 채우고, 좁은 check-<name> 은 어느 조건도 채우지 않으며, 루트 verify 는 둘 다 채운다
   // check-changed 는 바뀐 서브트리의 lint·typecheck·백엔드 스위트(커버리지)를 함께 돈다 — 그 초록 하나로 두 조건이 다 찬다.
   { const { handlers, sent } = makePi(); now += 30_000; editOk(handlers); now += 5_000; bash(handlers, "make check-changed", "PASS"); handlers.turn_end({}, ctx);

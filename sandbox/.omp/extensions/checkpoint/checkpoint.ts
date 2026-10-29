@@ -67,20 +67,25 @@ export function registerCheckpoint(pi: any): void {
       "next step, and which verifications are still red. A later note replaces this one; carry forward anything still relevant.",
     parameters: T.Object({
       done: T.Array(T.String(), { description: "Todo items finished so far" }),
-      changed_files: T.Array(T.String(), { description: "Every file you created or edited (repo-relative paths)" }),
-      decisions: T.Array(T.String(), { description: "Design decisions you made that later steps must keep" }),
-      contracts: T.Array(T.String(), { description: "Rules/check requirements you learned that still apply (e.g. 'every agent route needs CurrentUserDep')" }),
-      remaining: T.Array(T.String(), { description: "Todo items still open" }),
+      changed_files: T.Optional(T.Array(T.String(), { description: "Files you created or edited (the harness adds any you leave out)" })),
+      decisions: T.Optional(T.Array(T.String(), { description: "Design decisions you made that later steps must keep" })),
+      contracts: T.Optional(T.Array(T.String(), { description: "Rules/check requirements you learned that still apply (e.g. 'every agent route needs CurrentUserDep')" })),
+      remaining: T.Optional(T.Array(T.String(), { description: "Todo items still open" })),
       next: T.String({ description: "The single next action" }),
-      red: T.Array(T.String(), { description: "Verifications still failing, with the failing test or check name" }),
+      red: T.Optional(T.Array(T.String(), { description: "Verifications still failing, with the failing test or check name" })),
     }),
-    async execute(_id: string, params: Omit<Note, "at">) {
-      const missing = [...written].filter((f) => !params.changed_files.some((c) => norm(cwd, c) === f));
+    async execute(_id: string, raw: Partial<Omit<Note, "at">>) {
+      // 빠진 목록은 거절하지 않고 채운다 — 바뀐 파일은 하네스가 도구 결과로 이미 안다. 실측(세션 58개): 메모 633회 중
+      // 45% 가 거절됐고 그중 237회가 "changed_files 에 빠진 파일", 나머지 다수가 빈 목록 필드 누락이었다 — 거절마다
+      // 메모 전체(가장 비싼 턴)를 다시 썼다.
+      const given = (raw.changed_files ?? []).map((c) => norm(cwd, c));
+      const params: Omit<Note, "at"> = {
+        done: raw.done ?? [], next: raw.next ?? "",
+        changed_files: [...new Set([...given, ...written])],
+        decisions: raw.decisions ?? [], contracts: raw.contracts ?? [], remaining: raw.remaining ?? [], red: raw.red ?? [],
+      };
       if (!params.next.trim() || params.done.length === 0) {
         return reply("A checkpoint needs at least one finished item in `done` and a concrete `next`.", true);
-      }
-      if (missing.length) {
-        return reply(`changed_files is missing files you changed this session: ${missing.join(", ")}. Write the note again with every changed file.`, true);
       }
       const note: Note = { at: Date.now(), ...params };
       noteAt = tick();

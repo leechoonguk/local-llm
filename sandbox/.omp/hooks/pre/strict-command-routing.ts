@@ -1,4 +1,5 @@
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
+import { resolveProjectRoot } from "../lib/hook-project-root.ts";
 
 /**
  * Strict-Command-Routing Pre Hook
@@ -24,6 +25,14 @@ import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
  * `&&` / `||` / `;` / `|` / `(`, with optional `sudo`). A binary path used as
  * an argument — e.g. `ls backend/.venv/bin/ruff` — is NOT an invocation and
  * is not blocked.
+ *
+ * 막지 않고 고쳐 실행하는 두 모양(재작성): 의미가 하나로 정해지는 명령은 거절 대신 같은 뜻의 명령으로 바꿔 돌린다.
+ * 실측(세션 58개 전수): 훅 거절이 툴 오류의 25%(1,110건)였고, 그중 파이프 302·맨 pytest 239 — 거절된 턴은 모델이
+ * 같은 명령을 고쳐 다시 보내는 데 한 턴씩을 더 썼다.
+ *  - 검증 명령의 파이프(`make lint | tail`) → `set -o pipefail; …` 를 앞에 붙인다. 막던 이유(파이프가 종료코드를
+ *    덮는다)가 pipefail 로 사라진다. 마감 게이트도 pipefail 이 붙은 실행은 검증으로 센다(continuity/discipline.ts).
+ *  - 맨 pytest(`pytest tests/x.py`, `.venv/bin/pytest …`, `cd backend && pytest …`) → `make -C <backend> test-fast t="…"`.
+ *    안내만 하던 시절 그 안내(`make test-fast`)는 루트에 없는 타깃이라 다시 실패했다(5건).
  *
  * To add/remove rules: modify the denylist array. No other logic changes needed.
  */
@@ -71,6 +80,10 @@ export default function strictCommandRouting(pi: ExtensionAPI): void {
     // 실행을 검증으로 세지 않아 답변마다 "make verify 를 돌려라" 를 되풀이한다.
     // 처음엔 전수 게이트만 막았다 — 한 셀에서 bash 62회 중 59회가 `make check-changed | tail`·`make lint | tail`
     // 꼴이었고 마감 게이트가 초록 실행을 못 본 채 8번 막다가 캡에서 풀렸다(decks/harness-history). 검증 명령 전부로 넓혔다.
+    if (tool === "bash") {
+      const rewritten = rewriteCommand(cmd);
+      if (rewritten !== cmd) return { input: { ...(event.input as Record<string, unknown>), command: rewritten } };
+    }
     if (VERIFICATION.test(cmd) && GATE_TRUNCATION.test(cmd)) {
       return {
         block: true,
@@ -129,7 +142,7 @@ const denylist: Array<{
     // 걸려, **이 규칙의 안내문이 권하는 바로 그 명령**을 자기가 막는다(전수 점검: 17건/10세션).
     // `.venv/bin/pytest` 도 여기서 먼저 걸려 아래 전용 규칙의 올바른 안내를 못 받았다(55건).
     pattern: /(?:^|[&|;()\n]\s*)(?:sudo\s+)?(?:python3?|pytest)\b(?:\s|$)/,
-    target: 'make test-fast t="..." (단발 파이썬은 backend/.venv/bin/python 절대경로)',
+    target: 'make -C backend test-fast t="tests/..." (단발 파이썬은 backend/.venv/bin/python 절대경로)',
   },
   {
     desc: "Pytest 직접 실행",
@@ -167,3 +180,26 @@ const denylist: Array<{
     target: "make down",
   },
 ];
+
+/** 맨 pytest 한 줄: `[cd <dir> &&] [경로/][python -m ]pytest <인자> [| 필터]`. */
+const BARE_PYTEST = /^\s*(?:cd\s+(\S+)\s*&&\s*)?(?:(?:[^\s&|;()]+\/)?python3?\s+-m\s+|(?:[^\s&|;()]+\/)?)pytest\b([^|;&\n]*)(\|[^;&\n]*)?$/;
+
+/**
+ * 의미가 하나로 정해지는 명령을 같은 뜻의 허용 명령으로 바꾼다. 바꿀 것이 없으면 그대로 돌려준다.
+ * 1) 맨 pytest → backend 의 `make test-fast t="…"`(인자 그대로, `backend/` 접두 경로는 backend 기준으로).
+ * 2) 파이프로 잘리는 검증 명령 → `set -o pipefail;` 접두(종료코드가 검증의 것이 된다).
+ */
+export function rewriteCommand(cmd: string): string {
+  let out = cmd;
+  const m = BARE_PYTEST.exec(cmd);
+  if (m && !/^make\s/.test(cmd.trim())) {
+    const dir = (m[1] ?? "").replace(/\/$/, "");
+    const args = m[2].trim().split(/\s+/).filter(Boolean).map((a) => (dir ? a : a.replace(/^backend\//, ""))).join(" ");
+    const quotable = !/["'`$\\]/.test(args);
+    if (quotable && (dir === "" || dir === "backend" || dir.endsWith("/backend"))) {
+      out = `make -C ${resolveProjectRoot()}/backend test-fast t="${args}"${m[3] ? ` ${m[3].trim()}` : ""}`;
+    }
+  }
+  if (VERIFICATION.test(out) && GATE_TRUNCATION.test(out) && !/\bpipefail\b/.test(out)) out = `set -o pipefail; ${out}`;
+  return out;
+}

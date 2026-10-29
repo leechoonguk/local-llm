@@ -35,7 +35,7 @@ import { spawnSync } from "node:child_process";
 // @ts-expect-error — Node builtin, not project-compiled
 import { createHash } from "node:crypto";
 // @ts-expect-error — Node builtin, not project-compiled
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync, writeSync } from "node:fs";
 // @ts-expect-error — Node builtin, not project-compiled
 import { availableParallelism } from "node:os";
 // @ts-expect-error — Node builtin, not project-compiled
@@ -87,6 +87,36 @@ export function runsBackendSuite(files: string[] | null): boolean {
   return files === null || files.some((f) => /^backend\/.+\.py$/.test(f));
 }
 
+/**
+ * 검사 출력을 위반 중심으로 줄인다: 초록 검사(`==> 이름` + PASS 줄)와 make 의 명령 메아리(`node .omp/hooks/post/…`)를 빼고,
+ * 끝에 FAIL 줄 전부를 한 번 더 모은다. 실측(세션 58개): 빨간 검사 실행 248회 중 124회는 출력이 길어 도구 결과의 가운데가
+ * 생략되면서 FAIL 줄이 모델에게 하나도 보이지 않았다 — 초록 검사 40여 개의 PASS 줄이 위반을 가운데로 밀어낸다.
+ * 끝의 요약은 생략·`| tail` 어느 쪽에서도 남는다.
+ */
+export function compactChecks(output: string): string {
+  const kept: string[] = [];
+  const fails: string[] = [];
+  let passed = 0;
+  let block: string[] = [];
+  const flush = () => {
+    if (block.length && block.slice(1).every((l) => /^\s*PASS\b/.test(l) || !l.trim())) passed++;
+    else kept.push(...block);
+    block = [];
+  };
+  for (const line of output.split("\n")) {
+    if (/^node \.omp\/hooks\/post\//.test(line)) continue;
+    if (/^==> /.test(line)) { flush(); block = [line]; continue; }
+    if (/^\s*FAIL\b/.test(line)) fails.push(line.trim());
+    if (block.length) block.push(line); else kept.push(line);
+  }
+  flush();
+  const body = kept.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  const summary = fails.length
+    ? `check-changed: ${fails.length} FAIL (${passed} checks green)\n${fails.map((f) => `  ${f}`).join("\n")}`
+    : `check-changed: all ${passed} checks green`;
+  return `${body ? `${body}\n` : ""}${summary}\n`;
+}
+
 /** 서브트리별로 단계를 가르는 디렉터리. */
 const SUBTREES = ["backend", "frontend"];
 
@@ -117,14 +147,17 @@ function saveGreen(green: Record<string, string>): void {
   try { mkdirSync(join(projectRoot, ".omp", "state"), { recursive: true }); writeFileSync(CACHE_FILE, JSON.stringify(green)); } catch { /* 기억 못 하면 다음에 다시 돈다 */ }
 }
 
+/** 동기 출력 한 줄 — 자식 단계(stdio inherit)의 출력과 순서가 섞이지 않게(macOS 파이프에서 console.log 는 비동기다). */
+function say(line: string): void { writeSync(1, `${line}\n`); }
+
 if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-checks.ts")) {
   const files = changedFiles(projectRoot);
   if (files !== null && files.length === 0) {
-    console.log("check-changed: 바뀐 파일이 없다 — 돌릴 검사가 없다");
+    say("check-changed: 바뀐 파일이 없다 — 돌릴 검사가 없다");
     process.exit(0);
   }
   const checks = selectChecks(files);
-  console.log(
+  say(
     `check-changed: ${files === null ? "git 없음 — 전부" : `바뀐 파일 ${files.length}개`} → ${checks.length}개 검사` +
       ` (${checks.join(" ")})`,
   );
@@ -132,8 +165,12 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
   // -j: 검사들은 서로 독립이라 나란히 돈다 — 실측(백엔드 변경, 검사 38개): 직렬 10.5s → -j8 5.0s.
   // 세션마다 10~15회 불리니 세션당 1~2분이다. 검사가 각자 `==> 이름` 머리글을 찍어 섞여도 읽힌다.
   const jobs = Math.max(2, Math.min(8, availableParallelism()));
-  const r = spawnSync("make", [`-j${jobs}`, "-k", "--no-print-directory", ...checks], { cwd: projectRoot, stdio: "inherit" });
+  const r = spawnSync("make", [`-j${jobs}`, "-k", "--no-print-directory", ...checks], { cwd: projectRoot, encoding: "utf-8", maxBuffer: 1 << 26 });
   let status = r.status ?? 1;
+  const compact = compactChecks(`${r.stdout ?? ""}${r.stderr ?? ""}`);
+  writeSync(1, compact); // 동기 — 뒤이은 단계(stdio inherit) 출력과 순서가 섞이지 않게
+  const checksSummary = compact.slice(compact.lastIndexOf("check-changed: ")).trimEnd();
+  const stageReds: string[] = [];
   // --checks-only: 검사만(lint·typecheck·스위트 제외) — 작업 중 뒤에서 도는 이른 검사(extensions/early-checks)용.
   if (process.argv.includes("--checks-only")) process.exit(status);
   // 바뀐 서브트리의 lint·typecheck(-k: lint 가 빨개도 typecheck 까지), 백엔드는 이어서 스위트 전체 + 커버리지 문턱 —
@@ -144,19 +181,24 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
     const what = suite ? "lint + typecheck + test suite with the coverage gate" : "lint + typecheck";
     const key = subtreeKey(projectRoot, d);
     if (key !== null && green[d] === key) {
-      console.log(`check-changed: ${d} ${what} — green, and nothing it reads has changed since that run (skipped)`);
+      say(`check-changed: ${d} ${what} — green, and nothing it reads has changed since that run (skipped)`);
       continue;
     }
-    console.log(`check-changed: ${d} ${what}${suite ? " (uncovered lines are listed by file and line)" : ""}`);
+    say(`check-changed: ${d} ${what}${suite ? " (uncovered lines are listed by file and line)" : ""}`);
     const s = spawnSync("make", ["-k", "--no-print-directory", "-C", d, "lint", "typecheck"], { cwd: projectRoot, stdio: "inherit" });
     let ok = (s.status ?? 1) === 0;
     if (suite) {
       const t = spawnSync("make", ["--no-print-directory", "-C", d, "test"], { cwd: projectRoot, stdio: "inherit" });
       ok = ok && (t.status ?? 1) === 0;
     }
-    if (!ok) { status = 2; delete green[d]; }
+    if (!ok) { status = 2; delete green[d]; stageReds.push(`${d} ${what}`); }
     else if (key !== null) green[d] = key;
   }
   saveGreen(green);
+  // 스위트 출력 뒤에 판정을 한 번 더 — 끝만 보이는 경우(생략·`| tail`)에도 검사 위반과 빨간 단계가 남는다.
+  if (status !== 0) {
+    writeSync(1, `\n${checksSummary}\n`);
+    for (const red of stageReds) writeSync(1, `check-changed: RED — ${red} (see its output above)\n`);
+  }
   process.exit(status);
 }

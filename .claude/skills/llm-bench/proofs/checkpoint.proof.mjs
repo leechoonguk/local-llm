@@ -14,7 +14,7 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
 
 process.chdir(mkdtempSync(join(tmpdir(), "checkpoint-proof-")));
 const stub = (kind) => (...a) => ({ kind, a });
-const Type = { Object: stub("object"), Array: stub("array"), String: stub("string") };
+const Type = { Object: stub("object"), Array: stub("array"), String: stub("string"), Optional: (x) => x };
 function harness() {
   const h = {}; let tool = null; const sent = [];
   mod.registerCheckpoint({ typebox: { Type }, registerTool: (t) => { tool = t; }, on: (e, f) => { h[e] = f; }, sendUserMessage: (m) => sent.push(m) });
@@ -38,8 +38,9 @@ function harness() {
   t.result("edit", { path: "backend/app/models/agent/prompt.py#0D77" });
   check("C1: a note with no `next` is refused", (await t.note({ next: " " })).isError === true);
   t.result("write", { path: "backend/app/schemas/agent/prompt.py" });
-  const miss = await t.note();
-  check("C2: a note that leaves out a changed file is refused and names it", miss.isError === true && /schemas\/agent\/prompt\.py/.test(miss.content[0].text));
+  // 2026-10-29 계약 변경: 빠진 파일은 거절하지 않고 하네스가 채운다(도구 결과로 이미 안다) — 메모 거절 45% 가 재작성 턴이었다.
+  const miss = await t.note({ changed_files: undefined, remaining: undefined, decisions: undefined });
+  check("C2: a note that leaves out changed files and list fields is saved, with the files filled in", miss.isError === false);
   const ok = await t.note({ changed_files: ["backend/app/models/agent/prompt.py", "backend/app/schemas/agent/prompt.py"] });
   check("C3: a complete note is saved", ok.isError === false && /wire runner\.py/.test(ok.content[0].text));
   t.result("edit", { path: "backend/app/agent/roles/runner.py" });

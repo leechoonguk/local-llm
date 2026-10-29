@@ -17,7 +17,7 @@
 // @ts-expect-error — Node builtin, not project-compiled
 import { existsSync, readFileSync, statSync } from "node:fs";
 // @ts-expect-error — Node builtin, not project-compiled
-import { dirname, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 // @ts-expect-error — Node builtin, not project-compiled
 import { spawnSync } from "node:child_process";
 
@@ -145,10 +145,13 @@ export default function strictAdditiveWrites(pi: any) {
       // or {path, edits: [{old_string, new_string}]}.
       const pairs: Array<{ old_string?: unknown; new_string?: unknown }> =
         Array.isArray((event.input as any).edits) ? (event.input as any).edits : [event.input as any];
-      // 이 세션이 새로 만든 파일(HEAD 에 없는 파일)은 지켜야 할 기존 코드가 없다 — 자기 코드를 고치는 편집이다.
-      // 실측(edit.mode replace 셀 5개): 막힌 edit 대부분이 방금 자기가 쓴 파일에서 안 쓰는 import 를 지우는 lint 수정이었다.
+      // 지키는 것은 **기존 코드**(HEAD 에 있던 줄)다. 세션이 새로 만든 파일, 그리고 기존 파일 안이라도 세션이 직접
+      // 써 넣은 줄은 자기 코드라 고치고 지울 수 있어야 한다. 실측(edit.mode replace 세션 11개): 막힌 edit 대부분이
+      // 방금 쓴 파일에서 안 쓰는 import 를 지우는 lint 수정이었고, 한 세션은 자기가 기존 저장소에 넣은
+      // `async with self.session.begin():`(중첩 트랜잭션 오류의 원인)을 걷어내려다 8번 막혀 TO 로 끝났다.
       const path = String(event.input.path ?? "").replace(/#[0-9A-Fa-f]{4}$/, "");
-      if (path && !trackedAtHead(resolve(process.cwd(), path))) return;
+      const head = path ? headLines(resolve(process.cwd(), path)) : null;
+      if (head === null) return;
       // 테스트 파일의 import 소실은 수집 단계에서 즉시 터진다 — 위 hashline 분기와 같은 제외.
       const isTestPath = /(^|\/)tests?\//.test(path) || /(^|\/)test_[^/]*\.py$/.test(path) || /\.(spec|test)\.[jt]sx?$/.test(path);
       for (const pr of pairs) {
@@ -159,9 +162,9 @@ export default function strictAdditiveWrites(pi: any) {
         // asked to ADD a model import, the model swapped the `User` line for
         // `Notice`. A replaced import is wiped code; add alongside instead.
         const oldImports = meaningfulLines(oldStr).filter((l: string) => /^(from\s+\S+\s+import\b|import\s+\S)/.test(l));
-        const dropped = oldImports.filter((l: string) => !newStr.includes(l));
+        const dropped = oldImports.filter((l: string) => !newStr.includes(l) && head.has(l));
         // "새 import" 는 old_string 에 없던 import 줄이다. 남아 있는 이웃 import 를 새 것으로 세면
-        // import 하나를 지우기만 하는 편집이 "교체" 로 막힌다(실측, 위 replace 셀).
+        // import 하나를 지우기만 하는 편집이 "교체" 로 막힌다(실측, 위 replace 세션).
         const oldSet = new Set(meaningfulLines(oldStr));
         const addsImport = meaningfulLines(newStr).some((l: string) => /^(from\s+\S+\s+import\b|import\s+\S)/.test(l) && !oldSet.has(l));
         if (!isTestPath && dropped.length > 0 && addsImport) {
@@ -179,7 +182,7 @@ export default function strictAdditiveWrites(pi: any) {
         // management — a small edit invisible to the other rules.
         const wrapper = (l: string) => /^(?:async\s+)?with\b.*:$/.test(l) || /^try\s*:$/.test(l);
         const newSetW = new Set(meaningfulLines(newStr));
-        const droppedWrappers = meaningfulLines(oldStr).filter((l: string) => wrapper(l) && !newSetW.has(l));
+        const droppedWrappers = meaningfulLines(oldStr).filter((l: string) => wrapper(l) && !newSetW.has(l) && head.has(l));
         const retainedOthers = meaningfulLines(oldStr).filter((l: string) => !wrapper(l) && newSetW.has(l)).length;
         if (droppedWrappers.length > 0 && retainedOthers > 0) {
           return {
@@ -190,7 +193,7 @@ export default function strictAdditiveWrites(pi: any) {
           };
         }
         // (c) Egregious deletion: a large block mostly vanishes.
-        const oldLines = meaningfulLines(oldStr);
+        const oldLines = meaningfulLines(oldStr).filter((l: string) => head.has(l));
         if (oldLines.length >= 8) {
           const newLines = meaningfulLines(newStr);
           const newSet = new Set(newLines);
@@ -298,13 +301,13 @@ function safeRead(p: string): string | null {
   } catch { return null; }
 }
 
-/** HEAD 에 있는 파일인가. git 을 못 부르면 true(보수적으로 지킨다). */
-function trackedAtHead(abs: string): boolean {
+/** HEAD 판 파일의 의미 있는 줄(앞뒤 공백 제거). HEAD 에 없는 파일이거나 git 을 못 부르면 null(fail-open). */
+function headLines(abs: string): Set<string> | null {
   try {
-    const r = spawnSync("git", ["ls-files", "--error-unmatch", "--", abs], { cwd: dirname(abs), encoding: "utf-8" });
-    if (r.error) return true;
-    return r.status === 0;
-  } catch { return true; }
+    const r = spawnSync("git", ["show", `HEAD:./${basename(abs)}`], { cwd: dirname(abs), encoding: "utf-8", maxBuffer: 1 << 26 });
+    if (r.error || r.status !== 0) return null;
+    return new Set(meaningfulLines(r.stdout));
+  } catch { return null; }
 }
 
 function meaningfulLines(content: string): string[] {

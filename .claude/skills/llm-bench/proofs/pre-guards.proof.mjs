@@ -88,7 +88,9 @@ check("F7 플러그인 편집 툴(replace)의 평문 path 도 같은 경계",
 
 // --- strict-command-routing.ts — make 타깃으로 라우팅 ---
 const routing = await load("strict-command-routing.ts");
-check("R1 bare pytest BLOCK", blocked(routing("bash", { command: "pytest -q" })));
+// 2026-10-29 계약 변경: 의미가 하나로 정해지는 명령은 막지 않고 같은 뜻으로 고쳐 실행한다(거절 턴 = 재전송 한 턴).
+const rewritten = (r) => r?.input?.command ?? null;
+check("R1 bare pytest is rewritten to backend test-fast", !blocked(routing("bash", { command: "pytest -q" })) && /^make -C \S+\/backend test-fast t="-q"$/.test(rewritten(routing("bash", { command: "pytest -q" })) ?? ""));
 check("R2 make 는 통과", !blocked(routing("bash", { command: "make test" })));
 check("R3 eval 본문의 subprocess 실행도 같은 우회다",
   blocked(routing("eval", { code: 'subprocess.run(["pytest", "-q"], check=True)' })));
@@ -101,10 +103,12 @@ check("R6 안내문이 권하는 절대경로 파이썬은 스스로 막지 않�
 check("R7 docker compose 직접 실행 BLOCK",
   blocked(routing("bash", { command: "docker compose up -d" })));
 // 검증 명령의 절단 — 파이프가 종료코드를 덮고 마감 게이트가 잘린 실행을 세지 않는다(2026-10-23: 62회 중 59회 절단, 마감 8회 차단)
-check("R8 make verify | tail BLOCK", blocked(routing("bash", { command: "make verify 2>&1 | tail -20" })));
-check("R9 make check-changed | tail BLOCK", blocked(routing("bash", { command: "cd /x/sandbox && make check-changed 2>&1 | tail -30" })));
-check("R10 하위 디렉터리 make lint | tail BLOCK", blocked(routing("bash", { command: "cd backend && make lint | tail -5" })));
-check("R11 make test-fast | grep BLOCK", blocked(routing("bash", { command: 'make test-fast t="tests/x.py" 2>&1 | grep -E "passed|failed"' })));
+check("R8 make verify | tail gets pipefail", rewritten(routing("bash", { command: "make verify 2>&1 | tail -20" })) === "set -o pipefail; make verify 2>&1 | tail -20");
+check("R9 make check-changed | tail gets pipefail", rewritten(routing("bash", { command: "cd /x/sandbox && make check-changed 2>&1 | tail -30" })) === "set -o pipefail; cd /x/sandbox && make check-changed 2>&1 | tail -30");
+check("R10 하위 디렉터리 make lint | tail gets pipefail", rewritten(routing("bash", { command: "cd backend && make lint | tail -5" })) === "set -o pipefail; cd backend && make lint | tail -5");
+check("R11 make test-fast | grep gets pipefail", /^set -o pipefail; make test-fast/.test(rewritten(routing("bash", { command: 'make test-fast t="tests/x.py" 2>&1 | grep -E "passed|failed"' })) ?? ""));
+check("R11b cd backend && pytest path | tail -> test-fast with pipefail", /^set -o pipefail; make -C \S+\/backend test-fast t="tests\/a\.py::t" \| tail -5$/.test(rewritten(routing("bash", { command: "cd backend && .venv/bin/pytest tests/a.py::t | tail -5" })) ?? ""));
+check("R11c quoted pytest args are not rewritten (still routed by the denylist)", blocked(routing("bash", { command: 'pytest -k "a and b"' })));
 check("R12 잘리지 않은 검증은 통과", !blocked(routing("bash", { command: "make check-changed" })) && !blocked(routing("bash", { command: "cd backend && make lint && make typecheck" })));
 check("R13 검증이 아닌 명령의 파이프는 이 가드의 대상이 아니다", !blocked(routing("bash", { command: "git status --porcelain | head -20" })));
 

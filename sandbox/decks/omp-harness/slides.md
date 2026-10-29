@@ -101,10 +101,10 @@ style: |
 <!-- sync: root-git-workflow.md=f0426b4545558ce8 -->
 <!-- sync: root-makefile.md=d57510ba8b5d3e9c -->
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
-<!-- sync: strict-additive-writes.ts=c5508249597b495d -->
+<!-- sync: strict-additive-writes.ts=f471db0c4b0da262 -->
 <!-- sync: strict-backend-app-structure.ts=78a545055f47d91c -->
 <!-- sync: strict-backend-migrations.ts=7500a9a131c153ac -->
-<!-- sync: strict-command-routing.ts=4088584b6fe400f7 -->
+<!-- sync: strict-command-routing.ts=d1b43be652ef0e92 -->
 <!-- sync: strict-frontend-app-structure.ts=ff3bfbaaae973a76 -->
 <!-- sync: strict-no-subagents.ts=442ea25cec44fa09 -->
 <!-- sync: strict-no-vcs-publish.ts=aaa6892f0571306f -->
@@ -203,7 +203,7 @@ style: |
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
-<!-- sync: lib/hook-changed-checks.ts=112948456354a376 -->
+<!-- sync: lib/hook-changed-checks.ts=89da118243b8fc3f -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
 <!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->
@@ -245,8 +245,8 @@ style: |
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=d55da74f5b7d3829 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/checkpoint/=592ac51552233e97 -->
-<!-- sync: extensions/continuity/=7949669430ae21bd -->
+<!-- sync: extensions/checkpoint/=a9effccdf3ec959e -->
+<!-- sync: extensions/continuity/=340cb1c10fe0e92b -->
 <!-- sync: extensions/early-checks/=2d33b535cfe25505 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=6f7af0d4f3dd3e7f -->

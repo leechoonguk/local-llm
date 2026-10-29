@@ -6,6 +6,8 @@
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 // 피험자 트리 위치의 단일 진실(env LLM_BENCH_SANDBOX, 기본 sandbox).
 const { SANDBOX_DIR } = await import(pathToFileURL(REPO + "/.claude/hooks/lib/sandbox.ts").href);
@@ -15,11 +17,21 @@ const hook = (await import(pathToFileURL(SB + "/.omp/hooks/pre/strict-additive-w
 
 const handlers = {};
 hook({ on: (e, h) => { handlers[e] = h; } });
-// replace 형 편집은 HEAD 에 있는 파일만 지킨다(세션이 새로 만든 파일은 제외) — 경로가 실재하는 추적 파일이어야
-// 아래 케이스들이 가드를 탄다. 훅처럼 피험자 트리를 cwd 로 둔다.
-process.chdir(SB);
-const TRACKED = "backend/app/services/component.py";
-const edit = (old_string, new_string, path = TRACKED) => handlers.tool_call({ toolName: "edit", input: { path, old_string, new_string } }, {});
+// replace 형 편집은 **HEAD 에 있던 줄**만 지킨다(세션이 새로 만든 파일·직접 써 넣은 줄은 자기 코드다).
+// 그래서 케이스마다 old_string 을 임시 git 저장소의 HEAD 에 커밋해 두고 편집한다 — 훅처럼 그 저장소를 cwd 로 둔다.
+const GREPO = join(FIXROOT, "guard-repo");
+rmSync(GREPO, { recursive: true, force: true });
+mkdirSync(join(GREPO, "backend/app/services"), { recursive: true });
+mkdirSync(join(GREPO, "backend/tests"), { recursive: true });
+const git = (...a) => execFileSync("git", ["-c", "user.email=p@x", "-c", "user.name=p", ...a], { cwd: GREPO, stdio: "pipe" });
+git("init", "-q");
+process.chdir(GREPO);
+const TRACKED = "backend/app/services/batch.py";
+const commitHead = (path, text) => { writeFileSync(join(GREPO, path), text + "\n"); git("add", "-A"); git("commit", "-q", "--allow-empty", "-m", "c"); };
+const edit = (old_string, new_string, path = TRACKED, headText = old_string) => {
+  if (headText !== null) commitHead(path, headText);
+  return handlers.tool_call({ toolName: "edit", input: { path, old_string, new_string } }, {});
+};
 
 let bad = 0;
 const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`); if (!cond) bad++; };
@@ -35,10 +47,16 @@ check("4 rename sweep pass", edit(Array.from({length:10},(_,i)=>`old_${i} = calc
 // 5. pure import removal (no new import) -> pass
 check("5 pure removal pass", edit("import unused_module\nx = 1", "x = 1") === undefined);
 
+const wrappedNew = "async def create(self, data):\n    async with self.session.begin():\n        obj = Batch(**data)";
+const unwrappedNew = "async def create(self, data):\n    obj = Batch(**data)";
 // 5b. 이웃 import 가 남는 import 삭제는 교체가 아니다 -> pass (실측: edit.mode replace 셀에서 lint 수정이 막혔다)
 check("5b import removal with neighbours kept pass", edit("from datetime import UTC, datetime\nfrom uuid import uuid4\n\nimport pytest", "from datetime import UTC, datetime\n\nimport pytest") === undefined);
 // 5c. 세션이 새로 만든 파일(HEAD 에 없음)은 대상이 아니다 -> 교체도 pass
-check("5c untracked new file pass", edit("from app.models.user import User", "from app.models.notice import Notice", "backend/app/services/zz_untracked_new.py") === undefined);
+check("5c untracked new file pass", edit("from app.models.user import User", "from app.models.notice import Notice", "backend/app/services/zz_untracked_new.py", null) === undefined);
+// 5f. 기존 파일이라도 세션이 써 넣은 래퍼(HEAD 에 없는 줄)를 걷어내는 편집은 pass — 실측: 자기가 넣은 중첩 begin() 을 못 지워 TO
+check("5f unwrap of a line not at HEAD pass", edit(wrappedNew, unwrappedNew, TRACKED, "async def create(self, data):\n    obj = Batch(**data)") === undefined);
+// 5g. 같은 편집이라도 그 래퍼가 HEAD 에 있던 줄이면 BLOCK
+check("5g unwrap of a HEAD line BLOCK", edit(wrappedNew, unwrappedNew)?.block === true);
 // 5d. 테스트 파일의 import 교체 -> pass (hashline 분기와 같은 제외)
 check("5d test file import swap pass", edit("from app.models.user import User", "from app.models.notice import Notice", "backend/tests/conftest.py") === undefined);
 // 5e. 추적 파일에서 import 를 지우고 다른 import 를 새로 넣으면 여전히 교체 -> BLOCK
@@ -54,7 +72,6 @@ check("7 wrap-add pass", edit(unwrapped, wrapped) === undefined);
 check("8 full replace pass", edit("with lock:\n    do_old()", "run_new_thing()") === undefined);
 
 // 9-13: omp 18 patch-form cases (measured grammar: PUT N.: replace / PUT N+k@: insert)
-const { mkdirSync, writeFileSync, rmSync } = await import("node:fs");
 const FIX = join(FIXROOT, "addfix");
 rmSync(FIX, { recursive: true, force: true });
 mkdirSync(FIX + "/backend/app/dependencies", { recursive: true });

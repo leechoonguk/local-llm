@@ -143,7 +143,8 @@ export function registerDiscipline(pi: any): void {
       if (/^bash/i.test(event.toolName)) {
         const cmdStr = norm(str(event.input)).slice(0, 300);
         const cmdTk = tokens(cmdStr);
-        const truncated = /\|\s*(?:tail|head|grep|sed|awk|wc)\b/.test(cmdStr);
+        // pipefail 이 붙으면 파이프가 종료코드를 덮지 않는다 — 명령 라우팅 훅이 검증 파이프에 붙여 실행한다.
+        const truncated = /\|\s*(?:tail|head|grep|sed|awk|wc)\b/.test(cmdStr) && !/\bpipefail\b/.test(cmdStr);
         const verified = !truncated && VERIFY_RE.test(cmdStr);
         const unit = !truncated && UNIT_RE.test(cmdStr);
         const harness = !truncated && isHarnessVerification(cmdStr);

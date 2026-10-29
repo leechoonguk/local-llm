@@ -98,10 +98,10 @@ style: |
 <!-- sync: root-git-workflow.md=f0426b4545558ce8 -->
 <!-- sync: root-makefile.md=d57510ba8b5d3e9c -->
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
-<!-- sync: strict-additive-writes.ts=c5508249597b495d -->
+<!-- sync: strict-additive-writes.ts=f471db0c4b0da262 -->
 <!-- sync: strict-backend-app-structure.ts=78a545055f47d91c -->
 <!-- sync: strict-backend-migrations.ts=7500a9a131c153ac -->
-<!-- sync: strict-command-routing.ts=4088584b6fe400f7 -->
+<!-- sync: strict-command-routing.ts=d1b43be652ef0e92 -->
 <!-- sync: strict-frontend-app-structure.ts=ff3bfbaaae973a76 -->
 <!-- sync: strict-no-subagents.ts=442ea25cec44fa09 -->
 <!-- sync: strict-no-vcs-publish.ts=aaa6892f0571306f -->
@@ -200,7 +200,7 @@ style: |
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
-<!-- sync: lib/hook-changed-checks.ts=112948456354a376 -->
+<!-- sync: lib/hook-changed-checks.ts=89da118243b8fc3f -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
 <!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->
@@ -242,8 +242,8 @@ style: |
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=d55da74f5b7d3829 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/checkpoint/=592ac51552233e97 -->
-<!-- sync: extensions/continuity/=7949669430ae21bd -->
+<!-- sync: extensions/checkpoint/=a9effccdf3ec959e -->
+<!-- sync: extensions/continuity/=340cb1c10fe0e92b -->
 <!-- sync: extensions/early-checks/=2d33b535cfe25505 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=6f7af0d4f3dd3e7f -->
@@ -403,3 +403,5 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-10-28 | 이른 검사 + 오류 재개 측정: probe 3/3(26·25·26분), syncboard 3/3(18·28·33분), agent-role 2/3(26·27분, 이전 53분·빨강 62분). 빨간 1판은 백엔드 스키마·라우터만 고쳐 프런트 계약 회귀 17건으로 TO — 그 검사들(프런트 6개)은 백엔드와 맞대어 보면서 범위를 `frontend/` 로만 선언해 `check-changed`·이른 검사 어디서도 돌지 않았다(이른 검사는 3건만 봄) | 백엔드를 읽는 프런트 검사 6개의 범위에 `backend/app/` 추가 |
 | 2026-10-29 | 전수 진단(셀 58개·턴 2.1만): 툴 호출이 전부 거절된 턴이 생성 시간의 20% — 초록·빨강 셀이 같아(19·17%) 실패 원인이 아니라 고정세. 가장 큰 몫은 edit(hashline) 호출의 36% 형식 오류(모델이 헤더 문법을 지어냄). 같은 하네스에서 두 편집 모드를 번갈아 10셀: hashline 초록 1/5(턴 291~524), replace 초록 4/5(턴 105~238), agent-role 16·25분(이전 최고 53분) | 편집 툴을 replace(old_string → new_string)로 — `config.yml` `edit.mode` |
 | 2026-10-29 | replace 셀에 남은 edit 거절 대부분이 덮어쓰기 가드의 오탐: 방금 쓴 파일·테스트 파일에서 안 쓰는 import 하나를 지우는 lint 수정이 "import 교체" 로 막혔다 — 남아 있는 이웃 import 를 새 import 로 셌다. 한 셀은 막힌 편집을 되풀이하다 TO | 새 import 는 old_string 에 없던 줄만 센다, HEAD 에 없는 파일(세션이 만든 파일)·테스트 파일은 import 규칙 대상이 아니다(hashline 분기와 같은 제외) |
+| 2026-10-29 | replace 기본 첫 측정(probe·agent-role 각 3판): agent-role 3/3(17·33·28분), probe 2/3 — 빨간 판은 자기가 기존 저장소에 넣은 `async with self.session.begin():`(중첩 트랜잭션 오류의 원인)을 걷어내려다 덮어쓰기 가드에 8번 막혀 TO. 가드는 old_string 의 줄을 전부 "기존 코드" 로 봤다 | 덮어쓰기 가드(replace 형)는 HEAD 에 있던 줄만 지킨다 — 세션이 써 넣은 줄은 자기 코드 |
+| 2026-10-29 | 전수 진단: 훅 거절이 툴 오류의 25%(1,110건) — 파이프로 자른 검증 302·맨 pytest 239. 맨 pytest 의 안내(`make test-fast`)는 루트에 없는 타깃이라 다시 실패(5건). 진행 메모 633회 중 45% 거절(빠진 changed_files 237·빈 목록 필드 누락) — 거절마다 가장 비싼 턴을 다시 씀. 빨간 검사 실행 248회 중 124회는 도구 결과 가운데 생략으로 FAIL 줄이 하나도 안 보임 | 막지 않고 고쳐 실행: 검증 파이프엔 `set -o pipefail` 을 붙이고(마감 게이트도 검증으로 셈), 맨 pytest 는 `make -C backend test-fast t=…` 로. 진행 메모는 바뀐 파일·빈 목록을 하네스가 채움. `check-changed` 는 초록 검사를 접고 끝에 FAIL 요약(빨간 단계 포함)을 다시 찍음 |
