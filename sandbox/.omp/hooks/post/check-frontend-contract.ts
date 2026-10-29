@@ -251,6 +251,8 @@ function agentToolEndpoints(): Set<string> {
   return endpoints;
 }
 
+// 메시지는 정당한 출구 셋을 다 말한다 — 화면, 챗 툴의 endpoint=, 사용자의 면제. 예전 문구가 화면과 면제 둘만 말하자
+// 에이전트 라우트를 더한 세션 2개가 쓰지 않을 프런트 전송 함수를 만들고, 이어서 이 파일의 면제 목록을 직접 고쳤다.
 function checkRouteCoverage(): string[] {
   const issues: string[] = [];
   const endpointsSource = readIfPresent(join(SRC_DIRECTORIES.lib, "endpoints.ts"));
@@ -287,9 +289,11 @@ function checkRouteCoverage(): string[] {
   for (const route of routes) {
     if (calls.has(route.signature) || exempt.has(route.signature) || agentReads.has(route.signature)) continue;
     issues.push(
-      `${route.source}: ${route.signature} has no frontend caller — either a screen is ` +
-        "missing or the route should not be published (declare it in NOT_FROM_BROWSER with " +
-        "its reason)",
+      `${route.source}: ${route.signature} has no caller — a screen reaches it through a ` +
+        "service function and a query hook, or a chat tool reads it (declare the tool with " +
+        "endpoint=\"<VERB> <path>\" in backend/app/agent/tools/, rule://backend-agent). Exempting " +
+        "a route no browser should call (NOT_FROM_BROWSER) belongs to the user — that list is " +
+        "harness code: ask, do not edit it",
     );
   }
 

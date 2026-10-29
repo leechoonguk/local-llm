@@ -67,8 +67,13 @@ and nothing rendered them, and `listSecrets` had no hook. `listSecrets` is gone;
 the execute chain now ends in a screen (`IntegrationRunPanel`), so the route
 is covered by a caller rather than by an exemption.
 
+A route a chat tool reads is covered by that tool: declaring the tool with
+`endpoint="<VERB> <path>"` in `backend/app/agent/tools/` is its caller
+(rule://backend-agent), and it needs no frontend service.
+
 A route reachable only by an orchestrator or an operator belongs in
-`NOT_FROM_BROWSER` **with its reason** (`check-frontend-contract.ts`). The list
+`NOT_FROM_BROWSER` **with its reason** (`check-frontend-contract.ts`). That
+list is harness code, so an entry is the user's decision — ask for it. The list
 is checked in both directions too: an exemption whose route no longer exists
 fails, so it cannot rot into a blanket allowance.
 
@@ -199,7 +204,7 @@ What is left for a reader:
 - Re-declare the audit columns in a domain interface
 - Type a wire value as `any` to make a mismatch compile
 - Build a request URL from a string template outside `endpoints.ts`
-- Publish a route no screen calls without declaring why in `NOT_FROM_BROWSER`
+- Publish a route no screen or chat tool calls without declaring why in `NOT_FROM_BROWSER`
 - Leave an endpoint constant behind after the feature that used it
 - Enforce a length or a character shape in the dialog that the server does not
 - Trust a `pattern` nobody measured against the data the app already ships

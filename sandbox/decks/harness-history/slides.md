@@ -81,7 +81,7 @@ style: |
 <!-- sync: frontend-api-layer.md=a3ae70a98ad25ee7 -->
 <!-- sync: frontend-code-conventions.md=6b4773fce1f1884c -->
 <!-- sync: frontend-components.md=7ee4b218f49d81b6 -->
-<!-- sync: frontend-contract.md=caf0b71421896ec8 -->
+<!-- sync: frontend-contract.md=74f0f84284b88599 -->
 <!-- sync: frontend-design.md=0b4ee34f145fb1a5 -->
 <!-- sync: frontend-domain.md=1e6ff65bc14c663e -->
 <!-- sync: frontend-i18n.md=8f29e0573d1d25b6 -->
@@ -148,7 +148,7 @@ style: |
 <!-- sync: check-frontend-api-layer.ts=96222f7e6d362caa -->
 <!-- sync: check-frontend-code.ts=1bc3d307fdaef446 -->
 <!-- sync: check-frontend-components.ts=3785d33d702d0e62 -->
-<!-- sync: check-frontend-contract.ts=7445b4038e69a0a1 -->
+<!-- sync: check-frontend-contract.ts=2e4fef478e318be0 -->
 <!-- sync: check-frontend-design.ts=cb84af61b54c16f5 -->
 <!-- sync: check-frontend-domain.ts=3e9989994bf92a42 -->
 <!-- sync: check-frontend-i18n.ts=e238bd4202dea248 -->
@@ -405,3 +405,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-10-29 | replace 셀에 남은 edit 거절 대부분이 덮어쓰기 가드의 오탐: 방금 쓴 파일·테스트 파일에서 안 쓰는 import 하나를 지우는 lint 수정이 "import 교체" 로 막혔다 — 남아 있는 이웃 import 를 새 import 로 셌다. 한 셀은 막힌 편집을 되풀이하다 TO | 새 import 는 old_string 에 없던 줄만 센다, HEAD 에 없는 파일(세션이 만든 파일)·테스트 파일은 import 규칙 대상이 아니다(hashline 분기와 같은 제외) |
 | 2026-10-29 | replace 기본 첫 측정(probe·agent-role 각 3판): agent-role 3/3(17·33·28분), probe 2/3 — 빨간 판은 자기가 기존 저장소에 넣은 `async with self.session.begin():`(중첩 트랜잭션 오류의 원인)을 걷어내려다 덮어쓰기 가드에 8번 막혀 TO. 가드는 old_string 의 줄을 전부 "기존 코드" 로 봤다 | 덮어쓰기 가드(replace 형)는 HEAD 에 있던 줄만 지킨다 — 세션이 써 넣은 줄은 자기 코드 |
 | 2026-10-29 | 전수 진단: 훅 거절이 툴 오류의 25%(1,110건) — 파이프로 자른 검증 302·맨 pytest 239. 맨 pytest 의 안내(`make test-fast`)는 루트에 없는 타깃이라 다시 실패(5건). 진행 메모 633회 중 45% 거절(빠진 changed_files 237·빈 목록 필드 누락) — 거절마다 가장 비싼 턴을 다시 씀. 빨간 검사 실행 248회 중 124회는 도구 결과 가운데 생략으로 FAIL 줄이 하나도 안 보임 | 막지 않고 고쳐 실행: 검증 파이프엔 `set -o pipefail` 을 붙이고(마감 게이트도 검증으로 셈), 맨 pytest 는 `make -C backend test-fast t=…` 로. 진행 메모는 바뀐 파일·빈 목록을 하네스가 채움. `check-changed` 는 초록 검사를 접고 끝에 FAIL 요약(빨간 단계 포함)을 다시 찍음 |
+| 2026-10-29 | 7과제 스윕(재작성·메모 자동 채움·FAIL 요약 후): 유효 초록 4/7, 직전 스윕 대비 초록 과제 시간 절반 이하·턴 수 −35~70%. 파생 테이블 세션이 또(직전 스윕과 같은 경로) 경로 커버리지 검사의 면제 목록을 직접 고쳐 무효 — 위반 문구가 "화면이 없거나 면제 목록에 넣어라" 둘만 말했고, 에이전트 라우트의 정당한 출구(챗 툴의 `endpoint=`)는 말하지 않았다. 세션은 쓰지 않을 프런트 전송 함수 11개를 만든 뒤 면제 목록을 편집 | 위반 문구가 출구 셋을 다 말한다 — 화면(서비스+훅), 챗 툴의 `endpoint=`, 면제는 하네스 코드라 사용자에게 묻는다. 규칙 문서도 같은 셋 |

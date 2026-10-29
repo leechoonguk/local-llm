@@ -84,7 +84,7 @@ style: |
 <!-- sync: frontend-api-layer.md=a3ae70a98ad25ee7 -->
 <!-- sync: frontend-code-conventions.md=6b4773fce1f1884c -->
 <!-- sync: frontend-components.md=7ee4b218f49d81b6 -->
-<!-- sync: frontend-contract.md=caf0b71421896ec8 -->
+<!-- sync: frontend-contract.md=74f0f84284b88599 -->
 <!-- sync: frontend-design.md=0b4ee34f145fb1a5 -->
 <!-- sync: frontend-domain.md=1e6ff65bc14c663e -->
 <!-- sync: frontend-i18n.md=8f29e0573d1d25b6 -->
@@ -151,7 +151,7 @@ style: |
 <!-- sync: check-frontend-api-layer.ts=96222f7e6d362caa -->
 <!-- sync: check-frontend-code.ts=1bc3d307fdaef446 -->
 <!-- sync: check-frontend-components.ts=3785d33d702d0e62 -->
-<!-- sync: check-frontend-contract.ts=7445b4038e69a0a1 -->
+<!-- sync: check-frontend-contract.ts=2e4fef478e318be0 -->
 <!-- sync: check-frontend-design.ts=cb84af61b54c16f5 -->
 <!-- sync: check-frontend-domain.ts=3e9989994bf92a42 -->
 <!-- sync: check-frontend-i18n.ts=e238bd4202dea248 -->
