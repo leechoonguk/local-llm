@@ -98,7 +98,7 @@ style: |
 <!-- sync: root-git-workflow.md=f0426b4545558ce8 -->
 <!-- sync: root-makefile.md=d57510ba8b5d3e9c -->
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
-<!-- sync: strict-additive-writes.ts=0e318ce25f5fb130 -->
+<!-- sync: strict-additive-writes.ts=c5508249597b495d -->
 <!-- sync: strict-backend-app-structure.ts=78a545055f47d91c -->
 <!-- sync: strict-backend-migrations.ts=7500a9a131c153ac -->
 <!-- sync: strict-command-routing.ts=4088584b6fe400f7 -->
@@ -401,3 +401,5 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-10-28 | 탈선 분석: 같은 하네스·같은 과제(probe)가 15분 초록과 40분 TO 로 갈림 — 오류율은 같고(27·29%) 갈린 셀은 시드 마이그레이션 이름·저장소 raise 위반을 25분에야 처음 봤다. 7과제 셀 32개에서 첫 `check-changed` 는 wall 의 45~89% 지점, 그때 드러난 FAIL 71건은 해당 파일을 처음 쓴 뒤 중앙값 18분(p75 33분, 최대 70분) 뒤에 모델에게 닿았다 | 이른 검사 확장: 편집이 있었으면 4분 간격으로 `check-changed --checks-only` 를 뒤에서 돌리고 새 FAIL 줄만 다음 툴 결과에 붙인다 |
 | 2026-10-28 | 이른 검사 첫 측정(probe n=3): 1판은 첫 편집 전 서버 오류(`incomplete_tool_call`)로 2.5분 만에 산출 0 종료 — 오류 재개가 "변경이 있었던 세션" 에만 걸려 있었다(같은 모양 세션 2개). 나머지 둘은 초록 32분·TO 40분, TO 판은 알림을 받아 위반을 6→1 로 줄였으나 시간 안에 못 끝냄 | 첫 변경 전 오류도 재개한다 — 검증 요구 없이 "이어서 하라" 문구, 같은 재개 예산(2) |
 | 2026-10-28 | 이른 검사 + 오류 재개 측정: probe 3/3(26·25·26분), syncboard 3/3(18·28·33분), agent-role 2/3(26·27분, 이전 53분·빨강 62분). 빨간 1판은 백엔드 스키마·라우터만 고쳐 프런트 계약 회귀 17건으로 TO — 그 검사들(프런트 6개)은 백엔드와 맞대어 보면서 범위를 `frontend/` 로만 선언해 `check-changed`·이른 검사 어디서도 돌지 않았다(이른 검사는 3건만 봄) | 백엔드를 읽는 프런트 검사 6개의 범위에 `backend/app/` 추가 |
+| 2026-10-29 | 전수 진단(셀 58개·턴 2.1만): 툴 호출이 전부 거절된 턴이 생성 시간의 20% — 초록·빨강 셀이 같아(19·17%) 실패 원인이 아니라 고정세. 가장 큰 몫은 edit(hashline) 호출의 36% 형식 오류(모델이 헤더 문법을 지어냄). 같은 하네스에서 두 편집 모드를 번갈아 10셀: hashline 초록 1/5(턴 291~524), replace 초록 4/5(턴 105~238), agent-role 16·25분(이전 최고 53분) | 편집 툴을 replace(old_string → new_string)로 — `config.yml` `edit.mode` |
+| 2026-10-29 | replace 셀에 남은 edit 거절 대부분이 덮어쓰기 가드의 오탐: 방금 쓴 파일·테스트 파일에서 안 쓰는 import 하나를 지우는 lint 수정이 "import 교체" 로 막혔다 — 남아 있는 이웃 import 를 새 import 로 셌다. 한 셀은 막힌 편집을 되풀이하다 TO | 새 import 는 old_string 에 없던 줄만 센다, HEAD 에 없는 파일(세션이 만든 파일)·테스트 파일은 import 규칙 대상이 아니다(hashline 분기와 같은 제외) |

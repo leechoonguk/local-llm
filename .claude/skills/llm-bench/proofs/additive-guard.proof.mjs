@@ -15,7 +15,11 @@ const hook = (await import(pathToFileURL(SB + "/.omp/hooks/pre/strict-additive-w
 
 const handlers = {};
 hook({ on: (e, h) => { handlers[e] = h; } });
-const edit = (old_string, new_string) => handlers.tool_call({ toolName: "edit", input: { path: "backend/app/services/batch.py", old_string, new_string } }, {});
+// replace 형 편집은 HEAD 에 있는 파일만 지킨다(세션이 새로 만든 파일은 제외) — 경로가 실재하는 추적 파일이어야
+// 아래 케이스들이 가드를 탄다. 훅처럼 피험자 트리를 cwd 로 둔다.
+process.chdir(SB);
+const TRACKED = "backend/app/services/component.py";
+const edit = (old_string, new_string, path = TRACKED) => handlers.tool_call({ toolName: "edit", input: { path, old_string, new_string } }, {});
 
 let bad = 0;
 const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`); if (!cond) bad++; };
@@ -30,6 +34,15 @@ check("3 shrink delete BLOCK", edit(Array.from({length:10},(_,i)=>`line_${i} = c
 check("4 rename sweep pass", edit(Array.from({length:10},(_,i)=>`old_${i} = calc_${i}()`).join("\n"), Array.from({length:10},(_,i)=>`new_${i} = calc_${i}()`).join("\n")) === undefined);
 // 5. pure import removal (no new import) -> pass
 check("5 pure removal pass", edit("import unused_module\nx = 1", "x = 1") === undefined);
+
+// 5b. 이웃 import 가 남는 import 삭제는 교체가 아니다 -> pass (실측: edit.mode replace 셀에서 lint 수정이 막혔다)
+check("5b import removal with neighbours kept pass", edit("from datetime import UTC, datetime\nfrom uuid import uuid4\n\nimport pytest", "from datetime import UTC, datetime\n\nimport pytest") === undefined);
+// 5c. 세션이 새로 만든 파일(HEAD 에 없음)은 대상이 아니다 -> 교체도 pass
+check("5c untracked new file pass", edit("from app.models.user import User", "from app.models.notice import Notice", "backend/app/services/zz_untracked_new.py") === undefined);
+// 5d. 테스트 파일의 import 교체 -> pass (hashline 분기와 같은 제외)
+check("5d test file import swap pass", edit("from app.models.user import User", "from app.models.notice import Notice", "backend/tests/conftest.py") === undefined);
+// 5e. 추적 파일에서 import 를 지우고 다른 import 를 새로 넣으면 여전히 교체 -> BLOCK
+check("5e removal plus a new import BLOCK", edit("from datetime import UTC\nfrom uuid import uuid4", "from datetime import UTC\nfrom app.models.notice import Notice")?.block === true);
 
 // 6. unwrap: context manager line removed, body survives -> BLOCK (measured v2 cell #2 class)
 const wrapped = "async def create(self, data):\n    async with self.session.begin():\n        obj = Batch(**data)\n        self.session.add(obj)\n        return obj";

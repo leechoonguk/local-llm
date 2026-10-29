@@ -115,7 +115,7 @@ style: |
 <!-- sync: root-git-workflow.md=f0426b4545558ce8 -->
 <!-- sync: root-makefile.md=d57510ba8b5d3e9c -->
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
-<!-- sync: strict-additive-writes.ts=0e318ce25f5fb130 -->
+<!-- sync: strict-additive-writes.ts=c5508249597b495d -->
 <!-- sync: strict-backend-app-structure.ts=78a545055f47d91c -->
 <!-- sync: strict-backend-migrations.ts=7500a9a131c153ac -->
 <!-- sync: strict-command-routing.ts=4088584b6fe400f7 -->

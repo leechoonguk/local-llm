@@ -4,6 +4,15 @@
 bashInterceptor:
   enabled: true
 
+# ── 편집 툴: 문자열 치환(replace) ─────────────────────────────────────────────
+#
+# omp 기본값은 hashline(줄 번호·해시 앵커 패치)이다. 실측(같은 하네스·omp 18.13.3, 두 모드를 번갈아 10셀):
+# hashline 은 edit 호출의 31~60% 가 형식 오류로 거절됐고(모델이 헤더 문법을 지어낸다) 초록 1/5,
+# replace(old_string → new_string)는 초록 4/5 에 턴 수가 1/2~1/4 였다. omp 도 같은 계열 모델(Qwen 3.8·Kimi·
+# DeepSeek)에는 replace 를 기본으로 준다. 환경변수 `PI_EDIT_VARIANT` 가 이 값보다 우선한다.
+edit:
+  mode: replace
+
 # ── Post hooks: disabled per tool call, run once as the closing gate ──────────
 #
 # 실측(`make hook-report`, 125 세션 / 변이 도구 호출 18,760건): post 훅 52개가

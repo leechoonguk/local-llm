@@ -17,7 +17,9 @@
 // @ts-expect-error — Node builtin, not project-compiled
 import { existsSync, readFileSync, statSync } from "node:fs";
 // @ts-expect-error — Node builtin, not project-compiled
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
+// @ts-expect-error — Node builtin, not project-compiled
+import { spawnSync } from "node:child_process";
 
 const MIN_LINES = 12;        // files smaller than this are cheap to rewrite honestly
 const RETAIN_FLOOR = 0.5;    // block when less than half of the existing lines survive
@@ -143,6 +145,12 @@ export default function strictAdditiveWrites(pi: any) {
       // or {path, edits: [{old_string, new_string}]}.
       const pairs: Array<{ old_string?: unknown; new_string?: unknown }> =
         Array.isArray((event.input as any).edits) ? (event.input as any).edits : [event.input as any];
+      // 이 세션이 새로 만든 파일(HEAD 에 없는 파일)은 지켜야 할 기존 코드가 없다 — 자기 코드를 고치는 편집이다.
+      // 실측(edit.mode replace 셀 5개): 막힌 edit 대부분이 방금 자기가 쓴 파일에서 안 쓰는 import 를 지우는 lint 수정이었다.
+      const path = String(event.input.path ?? "").replace(/#[0-9A-Fa-f]{4}$/, "");
+      if (path && !trackedAtHead(resolve(process.cwd(), path))) return;
+      // 테스트 파일의 import 소실은 수집 단계에서 즉시 터진다 — 위 hashline 분기와 같은 제외.
+      const isTestPath = /(^|\/)tests?\//.test(path) || /(^|\/)test_[^/]*\.py$/.test(path) || /\.(spec|test)\.[jt]sx?$/.test(path);
       for (const pr of pairs) {
         const oldStr = String(pr.old_string ?? "");
         const newStr = String(pr.new_string ?? "");
@@ -152,8 +160,11 @@ export default function strictAdditiveWrites(pi: any) {
         // `Notice`. A replaced import is wiped code; add alongside instead.
         const oldImports = meaningfulLines(oldStr).filter((l: string) => /^(from\s+\S+\s+import\b|import\s+\S)/.test(l));
         const dropped = oldImports.filter((l: string) => !newStr.includes(l));
-        const addsImport = /(^|\n)\s*(from\s+\S+\s+import\b|import\s+\S)/.test(newStr);
-        if (dropped.length > 0 && addsImport) {
+        // "새 import" 는 old_string 에 없던 import 줄이다. 남아 있는 이웃 import 를 새 것으로 세면
+        // import 하나를 지우기만 하는 편집이 "교체" 로 막힌다(실측, 위 replace 셀).
+        const oldSet = new Set(meaningfulLines(oldStr));
+        const addsImport = meaningfulLines(newStr).some((l: string) => /^(from\s+\S+\s+import\b|import\s+\S)/.test(l) && !oldSet.has(l));
+        if (!isTestPath && dropped.length > 0 && addsImport) {
           return {
             block: true,
             reason:
@@ -285,6 +296,15 @@ function safeRead(p: string): string | null {
     if (!st.isFile()) return null;
     return readFileSync(p, "utf-8");
   } catch { return null; }
+}
+
+/** HEAD 에 있는 파일인가. git 을 못 부르면 true(보수적으로 지킨다). */
+function trackedAtHead(abs: string): boolean {
+  try {
+    const r = spawnSync("git", ["ls-files", "--error-unmatch", "--", abs], { cwd: dirname(abs), encoding: "utf-8" });
+    if (r.error) return true;
+    return r.status === 0;
+  } catch { return true; }
 }
 
 function meaningfulLines(content: string): string[] {
