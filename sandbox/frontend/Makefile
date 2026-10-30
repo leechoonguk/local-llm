@@ -25,8 +25,11 @@ verify: lint typecheck build ## Run lint, typecheck, and build (fail-fast)
 lint: ## Lint (eslint)
 	npx eslint .
 
+# --pretty 는 오류 줄 아래에 밑줄과 "expected type comes from property …" 를 붙인다 — 한 줄 형식은 한 줄의 어느 값이
+# 틀렸는지 말하지 않아, 같은 줄의 다른 키를 고치며 같은 오류를 8~13번 되돌린 세션이 셋 있었다. 색 코드는 걷어낸다.
 typecheck: ## Type-check (tsc --noEmit)
-	npx tsc --noEmit
+	@echo "npx tsc --noEmit"; out=$$(npx tsc --noEmit --pretty 2>&1); status=$$?; \
+		[ -z "$$out" ] || printf '%s\n' "$$out" | perl -pe 's/\e\[[0-9;]*m//g'; exit $$status
 
 build: ## Production build (tsc -b && vite build)
 	npx tsc -b && npx vite build
