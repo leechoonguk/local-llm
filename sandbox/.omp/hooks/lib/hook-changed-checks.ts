@@ -35,7 +35,7 @@ import { spawnSync } from "node:child_process";
 // @ts-expect-error — Node builtin, not project-compiled
 import { createHash } from "node:crypto";
 // @ts-expect-error — Node builtin, not project-compiled
-import { mkdirSync, readdirSync, readFileSync, writeFileSync, writeSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, writeSync } from "node:fs";
 // @ts-expect-error — Node builtin, not project-compiled
 import { availableParallelism } from "node:os";
 // @ts-expect-error — Node builtin, not project-compiled
@@ -56,6 +56,15 @@ export function changedFiles(root: string): string[] | null {
   const untracked = spawnSync("git", ["ls-files", "--others", "--exclude-standard"], { cwd: root, encoding: "utf-8" });
   if (tracked.status !== 0 || untracked.status !== 0) return null;
   return [...tracked.stdout.split("\n"), ...untracked.stdout.split("\n")].filter((l) => l.trim());
+}
+
+/** 바뀐 백엔드 파이썬 파일의 ruff 위반(`backend/<path>:줄:열: 코드 문구`). venv 가 없으면 빈 목록. */
+export function lintLines(files: string[] | null, root: string): string[] {
+  const ruff = join(root, "backend", ".venv", "bin", "ruff");
+  const py = (files ?? []).filter((f) => /^backend\/(?:app|tests|alembic)\/.+\.py$/.test(f) && existsSync(join(root, f))).map((f) => f.slice(8));
+  if (!py.length || !existsSync(ruff)) return [];
+  const r = spawnSync(ruff, ["check", "--output-format=concise", ...py], { cwd: join(root, "backend"), encoding: "utf-8" });
+  return String(r.stdout ?? "").split("\n").filter((l) => /^\S+:\d+:\d+: /.test(l)).map((l) => `backend/${l.trim()}`);
 }
 
 /** 훅 하나의 선언 범위. 전역이면 "global", 읽지 못하면 null. */
@@ -231,8 +240,14 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
   const checksSummary = compact.slice(compact.lastIndexOf("check-changed: ")).trimEnd();
   const stageReds: string[] = [];
   const stageDiagnostics: string[] = [];
-  // --checks-only: 검사만(lint·typecheck·스위트 제외) — 작업 중 뒤에서 도는 이른 검사(extensions/early-checks)용.
-  if (process.argv.includes("--checks-only")) process.exit(status);
+  // --checks-only: 검사 + 바뀐 파이썬 파일의 ruff(1초 안팎, typecheck·스위트 제외) — 작업 중 뒤에서 도는 이른 검사
+  // (extensions/early-checks)용. ruff 를 넣은 근거(r7): 75분 동안 check-changed·lint 를 한 번도 안 돌린 세션이 테스트 파일의
+  // E501 을 끝까지 몰랐고, 이른 검사는 "0 FAIL" 이라 했다.
+  if (process.argv.includes("--checks-only")) {
+    const lint = lintLines(files, projectRoot);
+    if (lint.length) { writeSync(1, lint.map((l) => `    FAIL: lint: ${l}\n`).join("")); status = status || 1; }
+    process.exit(status);
+  }
   // 바뀐 서브트리의 lint·typecheck(-k: lint 가 빨개도 typecheck 까지), 백엔드는 이어서 스위트 전체 + 커버리지 문턱 —
   // 채점 게이트가 보는 그대로. 빠진 줄은 term-missing 이 파일·줄 번호로 찍는다. 지문이 마지막 초록과 같으면 건너뛴다.
   const green = loadGreen();

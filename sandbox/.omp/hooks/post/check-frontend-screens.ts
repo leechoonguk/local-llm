@@ -278,7 +278,8 @@ function checkRowKeysAreIdentities(fileLabel: string, content: string): string[]
     if (/\.id\b/.test(expression)) continue;
     issues.push(
       `${fileLabel}: rowKey is not the row's id — a key built from the row's words collides ` +
-        "when the server writes two rows alike, and React then keeps a stale row on every page",
+        "when the server writes two rows alike, and React then keeps a stale row on every page. " +
+        "Key the rows by their id: `rowKey={(row) => row.id}`",
     );
   }
   return issues;

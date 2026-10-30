@@ -17,6 +17,8 @@ import { resolveProjectRoot } from "../lib/hook-project-root.ts";
  *     타깃으로 바꿔 실행한다. 맨 python 은 backend 가상환경의 python 으로 바꾼다.
  *  2. `make <타깃>` 이 그 디렉터리의 Makefile 에 없고 다른 Makefile 한 곳에만 있으면 그쪽에서 실행한다.
  *     `make test t=…` 는 인자를 무시하고 스위트 전체를 돌리므로 `test-fast` 로 바꾼다.
+ *     커버리지를 보려는 pytest(`--cov…`)는 `test-cov` 로 보낸다 — `test-fast` 는 `--no-cov` 를 붙여 `--cov` 를 말없이
+ *     지운다. 실측(r7): 두 세션이 사라진 커버리지 표를 별칭·래퍼 탓으로 보고 strace 까지 25분을 썼다.
  *  3. 파이프로 걸러 보는 make 실행은 출력을 모은 뒤 거르고 make 의 종료코드를 돌려준다. `set -o pipefail` 만 붙이던
  *     시절에는 `| head` 가 앞 명령을 SIGPIPE 로 끊어 초록 실행이 141 로 끝났다(세션 17개 42건).
  * 막는 것: DB 리비전 표를 손으로 고치는 alembic 하위 명령(`stamp` 등)과 docker/psql 직접 실행 — 출구는 `make db-query`·
@@ -97,13 +99,10 @@ function routeHead(head: string, cwd: string, root: string): Routed {
   const fe = `${root}/frontend`;
   const strip = (args: string) => (cwd === "backend" ? args : args.replace(/(^|\s)backend\//g, "$1"));
 
-  let m = /^(?:[^\s]*\/)?(?:python3?\s+-m\s+pytest|pytest)(?:\s+(.*))?$/.exec(h);
+  let m = /^(?:[^\s]*\/)?(?:python3?\s+-m\s+pytest|pytest)(?:\s+([\s\S]*))?$/.exec(h);
   if (m) {
     if (cwd !== "" && cwd !== "backend") return { block: `pytest runs from the backend: \`make -C backend test-fast t="tests/…"\` (paths relative to backend/).` };
-    const args = strip((m[1] ?? "").trim());
-    const q = quote(args);
-    if (q === null) return { block: `The pytest arguments mix both quote kinds and cannot be passed through. Run \`make -C backend test-fast t="<test paths and -k/-x flags>"\` with one kind of quotes.` };
-    return { command: `make -C ${be} test-fast t=${q}${redir}` };
+    return testTarget(strip((m[1] ?? "").trim()), be, redir);
   }
   m = /^(?:[^\s]*\/)?(?:python3?\s+-m\s+)?alembic(?:\s+(.*))?$/.exec(h);
   if (m) return routeAlembic((m[1] ?? "").trim(), be, redir);
@@ -112,7 +111,7 @@ function routeHead(head: string, cwd: string, root: string): Routed {
   if (/^(?:[^\s]*\/)?pyright(?:\s|$)/.test(h)) return { command: `make -C ${be} typecheck${redir}` };
   m = /^npx\s+(tsc|eslint|vite\s+build)\b/.exec(h);
   if (m) return { command: `make -C ${fe} ${m[1] === "tsc" ? "typecheck" : m[1] === "eslint" ? "lint" : "build"}${redir}` };
-  m = /^python3?(\s.*)?$/.exec(h);
+  m = /^python3?(\s[\s\S]*)?$/.exec(h) ?? (cwd === "" ? /^(?:\.\/)?\.venv\/bin\/python3?(\s[\s\S]*)?$/.exec(h) : null);
   if (m) return { command: `${be}/.venv/bin/python${m[1] ?? ""}${redir}` };
   if (/^(?:docker(?:\s+compose|-compose)|docker\s+exec|psql)\b/.test(h)) {
     return { block: `Containers and the database are reached through make, not docker/psql. ${DB_EXITS}` };
@@ -157,10 +156,30 @@ function routeMake(h: string, cwd: string, root: string, redir: string): Routed 
   if (name === "test" && vars.some((v) => /^t=/.test(v))) { name = "test-fast"; use = use ?? "backend"; }
   if (use === null) {
     if (owners.length > 1) return { block: `\`make ${target}\` is not a target here — run \`${owners.map((d) => `make -C ${d || "."} ${target}`).join("` or `")}\`.` };
-    return null; // 어디에도 없는 타깃은 make 가 직접 "No rule" 로 답하게 둔다 — 지어낸 이름은 고칠 수 없다.
+    // 어디에도 없는 타깃은 고칠 수 없다 — 대신 목록이 있는 곳과, 바뀐 파일을 덮는 검사 타깃을 댄다.
+    // 실행 디렉터리의 Makefile 을 못 읽었으면(없는 곳, 다른 구조) 판단하지 않고 make 에 맡긴다.
+    if (makeTargets(root, dir).size === 0) return null;
+    return { block: `No Makefile here has a \`${target}\` target. \`make help\` (root, backend/, frontend/) lists the targets; the checks covering what you changed run with \`make check-changed\` (root).` };
   }
-  if (use === dir && name === target) return null;
-  return { command: ["make", "-C", use ? `${root}/${use}` : root, name, ...vars].join(" ") + redir };
+  // t= 경로는 그 Makefile 의 디렉터리 기준이다 — 루트 기준으로 적은 `backend/`·`frontend/` 접두를 뗀다(r7 4세션).
+  const vs = (use ? vars.join(" ").replace(new RegExp(`(^|\\s|t=["']?)${use}/`, "g"), "$1") : vars.join(" "));
+  if (name === "test-fast" && /--cov\b/.test(vs)) {
+    const t = /^t=(?:"([^"]*)"|'([^']*)'|(\S*))$/.exec(vs);
+    if (t) return testTarget(t[1] ?? t[2] ?? t[3] ?? "", `${root}/backend`, redir);
+  }
+  if (use === dir && name === target && vs === vars.join(" ")) return null;
+  return { command: ["make", "-C", use ? `${root}/${use}` : root, name, ...(vs ? [vs] : [])].join(" ") + redir };
+}
+
+/** pytest 인자 → test-fast, 또는 `--cov` 가 있으면 커버리지 표를 내는 test-cov(대상 모듈은 m=). */
+function testTarget(args: string, be: string, redir: string): Routed {
+  const cov = [...args.matchAll(/--cov=(\S+)/g)].map((c) => c[1]);
+  const wantsCov = /--cov\b/.test(args);
+  const rest = wantsCov ? args.replace(/\s*--(?:no-)?cov(?:-[a-z-]+)?(?:=\S+)?/g, "").trim() : args;
+  const q = quote(rest);
+  if (q === null) return { block: `The pytest arguments mix both quote kinds and cannot be passed through. Run \`make -C backend test-fast t="<test paths and -k/-x flags>"\` with one kind of quotes.` };
+  if (!wantsCov) return { command: `make -C ${be} test-fast t=${q}${redir}` };
+  return { command: `make -C ${be} test-cov t=${q}${cov.length ? ` m="${cov.join(" ")}"` : ""}${redir}` };
 }
 
 /** eval 본문에서 프로젝트 도구를 실행하는 우회 — 셸로 실행할 같은 뜻의 명령을 댄다. */

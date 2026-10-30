@@ -66,7 +66,8 @@ Run from the project root.
 | `make infra-down` | `docker compose down postgres redis phoenix` | Stop infrastructure only |
 | `make db-init` | `docker compose down -v postgres` | Reset DB: drop, recreate, migrate |
 | `make db-query` | `make -C backend migrate` + `docker compose exec -T postgres psql -c` | Run SQL at head — `make db-query q="SELECT …"` |
-| `make logs` | `docker compose logs -f` | Tail logs from all services |
+| `make logs` | `docker compose logs --tail=200` | Last 200 log lines of all services (returns — safe inside a pipe or `$( )`) |
+| `make logs-follow` | `docker compose logs -f` | Follow logs from all services (never returns) |
 | `make ps` | `docker compose ps` | List running services |
 | `make config` | `docker compose config --quiet` | Resolve and validate the compose configuration — the only command that interpolates every variable without touching a container |
 | `make clean` | `make -C backend clean` + `make -C frontend clean` | Remove backend and frontend caches |
@@ -172,7 +173,7 @@ port block together.
 1. **Start infrastructure**: `make infra-up` (postgres, redis, phoenix)
 2. **Start full stack**: `make up` (backend + infra)
 3. **Reset database**: `make db-init` (drops + migrates)
-4. **View logs**: `make logs` (follow mode)
+4. **View logs**: `make logs` (last 200 lines; `make logs-follow` follows)
 5. **Stop infrastructure**: `make infra-down` (keeps backend running)
 6. **Stop everything**: `make down`
 7. **Remove Docker services and volumes**: `make docker-clean` (data loss)

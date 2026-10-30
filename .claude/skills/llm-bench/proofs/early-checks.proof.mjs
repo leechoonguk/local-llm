@@ -78,5 +78,20 @@ check("E1: FAIL lines are extracted, trimmed and de-duplicated; FAILED (pytest) 
   check("E12: a long list is capped and points at make check-changed for the rest", n.includes("and 8 more") && n.includes("make check-changed"));
 }
 
+{
+  // 2026-10-31(r7, 세션 39개 중 8개): 이 세션이 고친 테스트의 같은 노드가 거듭 빨갰고, 모델은 제품 코드를 그 기대에 맞췄다.
+  check("E13: failing node ids are read from FAILED and ERROR lines",
+    JSON.stringify(mod.failedNodes("FAILED tests/a.py::test_x[1] - AssertionError\nERROR tests/b.py::t - E\n1 failed")) === JSON.stringify(["tests/a.py::test_x[1]", "tests/b.py::t"]));
+  check("E14: a test file this session did not change gets no notice", mod.testLoopText("tests/a.py::test_x", 3, "") === null);
+  const t = mod.testLoopText("tests/a.py::test_x", 3, "--- a/x\n+++ b/x\n-    assert a == 3\n+    assert a == 4\n");
+  check("E15: the notice names the node, says HEAD passed, and shows the diff",
+    t.includes("`tests/a.py::test_x` has failed 3 times") && /At HEAD this test passed/.test(t) && t.includes("+    assert a == 4") && /new test of its own/.test(t));
+}
+{
+  // 2026-10-31(r7): 75분 동안 lint 를 한 번도 안 돌린 세션 — 이른 검사가 ruff 를 넣어 테스트 파일의 E501 을 알린다.
+  const { lintLines } = await import(pathToFileURL(`${REPO}/${SANDBOX_DIR}/.omp/hooks/lib/hook-changed-checks.ts`).href);
+  check("E16: lint lines cover only changed backend python files that exist", lintLines(["frontend/a.ts", "backend/app/missing.py"], `${REPO}/${SANDBOX_DIR}`).length === 0);
+}
+
 console.log(failures ? `\n${failures} FAILED` : "\nall green");
 process.exit(failures ? 1 : 0);

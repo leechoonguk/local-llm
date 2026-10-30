@@ -61,14 +61,15 @@ before changing anything — a red fixed without a cause comes back.
 
 Every shell call starts at the project root. The targets live in three Makefiles — use the one named here:
 
-- One test file or test: `make -C backend test-fast t="tests/<path>.py::<name> -x"` (no coverage gate).
-  `make -C backend test` runs the whole suite under the 100% coverage floor and ignores `t=`.
+- One test file or test: `make -C backend test-fast t="tests/<path>.py::<name> -x"` (no coverage, no gate).
+  Coverage of some files: `make -C backend test-cov t="tests/<path>.py" m="app/<module>.py"` (the table with
+  missing lines, no threshold). `make -C backend test` runs the whole suite under the 100% coverage floor and ignores `t=`.
 - Backend lint / auto-fix / types: `make -C backend lint`, `make -C backend fix`, `make -C backend typecheck`.
   Frontend: `make -C frontend lint`, `make -C frontend typecheck`, `make -C frontend build`.
 - Changed-file gate (root): `make check-changed`.
 - Migrations (backend): `make -C backend migrate-gen m="<what the revision does>"`, `make -C backend migrate`,
   `make -C backend migrate-down`.
-- Database (root): `make db-query q="SELECT …"`. `make db-init` drops the database and re-applies every
+- Database (root): `make db-query q="SELECT …"`; `make ps`, `make logs` (last 200 lines). `make db-init` drops the database and re-applies every
   migration file — the way back whenever the database and the migration files disagree. Never `alembic stamp`
   and never edit `alembic_version` by hand.
 - One-off Python: `backend/.venv/bin/python` (there is no `python` on PATH). `make help` in each directory lists the rest.

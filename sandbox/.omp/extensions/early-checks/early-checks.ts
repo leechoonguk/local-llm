@@ -10,9 +10,13 @@
  *
  * 모델이 직접 돌린 `check-changed` 출력도 "이미 본 위반" 으로 센다 — 같은 위반을 두 번 알리지 않는다. 고쳐서 사라진
  * 위반이 다시 생기면 다시 알린다.
+ *
+ * 같은 테스트가 거듭 빨갛고 그 테스트 파일을 이 세션이 고쳤으면, `TEST_LOOP_AT` 번째 실패에 HEAD 대비 그 파일의 diff 를
+ * 붙인다. 측정(세션 39개 중 8개, 시간 초과 둘 포함): 고친 테스트의 같은 노드가 5회 이상 실패하는 동안 모델은 제품 코드를
+ * 그 기대에 맞춰 고쳤다 — HEAD 의 테스트는 HEAD 의 코드에서 통과했으므로, 무엇이 바뀌었는지가 곧 진단이다.
  */
 // @ts-expect-error — Node builtin, not project-compiled
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 // @ts-expect-error — Node builtin, not project-compiled
 import { appendFileSync } from "node:fs";
 import { FILE_EDIT_TOOLS } from "../../hooks/lib/hook-mutating-tools.ts";
@@ -22,6 +26,8 @@ import { resolveProjectRoot } from "../../hooks/lib/hook-project-root.ts";
 const INTERVAL_MS = Number(process.env.EARLY_CHECKS_INTERVAL_MS ?? "") >= 0 && process.env.EARLY_CHECKS_INTERVAL_MS
   ? Number(process.env.EARLY_CHECKS_INTERVAL_MS) : 4 * 60_000;
 const MAX_LINES = 12;            // 한 번에 붙이는 FAIL 줄 수
+const TEST_LOOP_AT = 3;          // 고친 테스트의 같은 노드가 이만큼 실패하면 diff 를 붙인다(그 뒤로는 이 간격마다)
+const DIFF_LINES = 60;
 
 /** 검사 출력에서 FAIL 줄(앞뒤 공백 제거, 중복 제거, 순서 유지). */
 export function failLines(output: string): string[] {
@@ -44,7 +50,25 @@ export function noticeText(fails: string[], total: number): string {
   const more = fails.length > MAX_LINES ? `\n  … and ${fails.length - MAX_LINES} more — run \`make check-changed\` for all` : "";
   return `\n\n[early check] The checks covering the files you have changed so far report ${fails.length} new violation(s)` +
     ` (${total} in all):\n${shown}${more}\n` +
+    (fails.some((l) => l.startsWith("lint:") && l.includes("[*]")) ? "Lint lines marked [*] are fixed for you by `make -C backend fix`.\n" : "") +
     "Fix these now, before building more on the same files — they are the rules the closing gate grades.";
+}
+
+/** 테스트 실행 출력의 실패 노드 id(`tests/x.py::test_a[p]`). */
+export function failedNodes(output: string): string[] {
+  return [...new Set([...output.matchAll(/^(?:FAILED|ERROR)\s+(\S+\.py::\S+)/gm)].map((m) => m[1]))];
+}
+
+/** 고친 테스트가 거듭 실패할 때 붙일 알림 — diff 가 비면(이 세션이 고치지 않은 파일) null. */
+export function testLoopText(node: string, times: number, diff: string): string | null {
+  if (!diff.trim()) return null;
+  const lines = diff.split("\n");
+  const shown = lines.slice(0, DIFF_LINES).join("\n") + (lines.length > DIFF_LINES ? `\n… (${lines.length - DIFF_LINES} more lines)` : "");
+  return `\n\n[test loop] \`${node}\` has failed ${times} times, and this session changed its test file. At HEAD this test passed ` +
+    "against the code at HEAD, so the cause is in what changed — your edit of the test (below) or of the code it calls. " +
+    "If your edit changed what the test expects, check that the task asks for that behaviour before changing production code to fit it; " +
+    "if it does not, restore the expectation, and put the new behaviour in a new test of its own.\n" +
+    `git diff HEAD -- ${node.split("::")[0]}:\n${shown}\n`;
 }
 
 /** 검사 실행 시점인가 — 진행 중이 아니고, 간격이 지났고, 그 사이 파일 편집이 있었으면. */
@@ -59,6 +83,7 @@ export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChe
   const state = { running: false, lastRun: clock(), editsSince: 0 };
   let seen = new Set<string>();
   let pending: { fails: string[]; total: number } | null = null;
+  const nodeFails = new Map<string, number>();
 
   pi.on("tool_result", (event: any) => {
     try {
@@ -70,6 +95,17 @@ export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChe
         state.lastRun = clock();
         state.editsSince = 0;
         pending = null;
+      }
+      let loop: string | null = null;
+      if (name === "bash" && /\b(?:test-fast|test-cov|pytest)\b/.test(String(event.input?.command ?? ""))) {
+        for (const node of failedNodes(textOf(event.content))) {
+          const n = (nodeFails.get(node) ?? 0) + 1;
+          nodeFails.set(node, n);
+          if (!loop && n >= TEST_LOOP_AT && (n - TEST_LOOP_AT) % TEST_LOOP_AT === 0 && existedAtHead(node)) {
+            loop = testLoopText(node, n, diffVsHead(`backend/${node.split("::")[0]}`));
+          }
+        }
+        if (loop) log(`test loop notice: ${loop.split("`")[1]}`);
       }
       if (due(state, clock())) {
         state.running = true;
@@ -83,12 +119,12 @@ export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChe
           log(`run: ${now.length} FAIL, ${fresh.length} new`);
         }).catch((e) => log(`run ERR ${String(e)}`)).finally(() => { state.running = false; });
       }
-      if (!pending) return undefined;
-      const { fails, total } = pending;
+      if (!pending && !loop) return undefined;
+      const extra = [loop, pending ? noticeText(pending.fails, pending.total) : null].filter(Boolean) as string[];
+      if (pending) log(`notice: ${pending.fails.length} new FAIL appended to ${name}`);
       pending = null;
-      log(`notice: ${fails.length} new FAIL appended to ${name}`);
       const content = Array.isArray(event.content) ? event.content : [];
-      return { content: [...content, { type: "text", text: noticeText(fails, total) }] };
+      return { content: [...content, ...extra.map((text) => ({ type: "text", text }))] };
     } catch (e) { log(`tool_result ERR ${String(e)}`); return undefined; }
   });
 
@@ -107,6 +143,19 @@ function runChecks(): Promise<string> {
     p.on("close", () => resolve(out));
     p.on("error", () => resolve(""));
   });
+}
+
+/** 그 테스트 함수가 HEAD 에도 있었는가 — 새로 쓴 테스트에는 "HEAD 에서 통과했다" 가 성립하지 않는다. */
+function existedAtHead(node: string): boolean {
+  const [file, ...rest] = node.split("::");
+  const fn = (rest.at(-1) ?? "").replace(/\[.*$/, "");
+  const r = spawnSync("git", ["show", `HEAD:./backend/${file}`], { cwd: resolveProjectRoot(), encoding: "utf-8" });
+  return r.status === 0 && new RegExp(`\\bdef ${fn}\\(`).test(String(r.stdout ?? ""));
+}
+
+function diffVsHead(path: string): string {
+  const r = spawnSync("git", ["diff", "HEAD", "--", path], { cwd: resolveProjectRoot(), encoding: "utf-8" });
+  return r.status === 0 ? String(r.stdout ?? "") : "";
 }
 
 function textOf(content: unknown): string {

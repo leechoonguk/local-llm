@@ -68,8 +68,9 @@ const W = { path: "a.py", i: "service" };
   const h = {};
   mod.registerRepeatGuard({ on: (e, f) => { h[e] = f; } });
   const D = { command: "docker compose exec postgres psql -c 'UPDATE alembic_version'" };
-  const r1 = h.tool_call({ toolName: "bash", toolCallId: "b1", input: D });
-  const r2 = h.tool_call({ toolName: "bash", toolCallId: "b2", input: D });
+  // 2026-10-31 기대 변경: 결과 없는 호출은 턴을 넘긴 뒤에야 실패로 센다(같은 턴의 병렬 호출은 아직 진행 중이다).
+  const r1 = h.tool_call({ toolName: "bash", toolCallId: "b1", input: D }); h.turn_end();
+  const r2 = h.tool_call({ toolName: "bash", toolCallId: "b2", input: D }); h.turn_end();
   const r3 = h.tool_call({ toolName: "bash", toolCallId: "b3", input: D });
   check("R11: calls a hook refused (no tool_result) are counted; the third is blocked", r1 === undefined && r2 === undefined && r3?.block === true);
   check("R12: the reason for a refused call says it was refused before running", /refused before it ran/.test(r3?.reason ?? ""));
@@ -85,6 +86,21 @@ const W = { path: "a.py", i: "service" };
   }
   check("R14: a call that ran and failed is counted once, not twice", h.tool_call({ toolName: "bash", toolCallId: "a3", input: { command: "make check-changed" } })?.block === true &&
     /FAIL: x/.test(mod.blockReason("bash", 2, "FAIL: x")));
+}
+
+{
+  // 2026-10-31(r7): 한 배치의 같은 read 다섯 개 — 앞 둘이 성공했는데 셋이 막혔다. 진행 중인 호출은 실패가 아니다.
+  const h = {};
+  mod.registerRepeatGuard({ on: (e, f) => { h[e] = f; } });
+  const R = { path: "a.py" };
+  const calls = ["p1", "p2", "p3", "p4", "p5"].map((id) => h.tool_call({ toolName: "read", toolCallId: id, input: R }));
+  check("R15: identical calls in one parallel batch all run", calls.every((r) => r === undefined));
+  for (const id of ["p1", "p2", "p3", "p4", "p5"]) h.tool_result({ toolName: "read", toolCallId: id, input: R, isError: false, content: [] });
+  h.turn_end();
+  check("R16: a refused call that never got a result still counts after its turn ends",
+    (h.tool_call({ toolName: "bash", toolCallId: "q1", input: { command: "x" } }), h.turn_end(),
+     h.tool_call({ toolName: "bash", toolCallId: "q2", input: { command: "x" } }), h.turn_end(),
+     h.tool_call({ toolName: "bash", toolCallId: "q3", input: { command: "x" } }))?.block === true);
 }
 
 console.log(failures ? `\n${failures} FAILED` : "\nall green");

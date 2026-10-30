@@ -152,5 +152,28 @@ function harness() {
   check("C25: the verification block says what has not run", /has not run yet/.test(mod.verificationState(null, null, 3)));
 }
 
+{
+  // 2026-10-31(r7): 요약의 단위 검증 줄이 라우팅 래퍼째 150자에서 잘려 테스트 대상이 사라졌고(리셋 10회), 무엇이 빨간지 없었다.
+  const wrapped = `set -o pipefail; cd backend && { out=$(make -C /x/sandbox/backend test-fast t="tests/agent/roles/test_runner.py -x" 2>&1); s=$?; printf '%s\\n' "$out" | tail -30; (exit $s); }`;
+  check("C26: the unit verification is recorded as the make target the model meant",
+    mod.intentOf(wrapped) === `make -C backend test-fast t="tests/agent/roles/test_runner.py -x"`);
+  const lines = mod.failureLines("....F\nE       assert 'a' in 'b'\nFAILED tests/x.py::test_a - AssertionError\n1 failed, 3 passed");
+  check("C27: a red unit run keeps the failing node and assertion, not the counts",
+    lines.length === 2 && lines.includes("FAILED tests/x.py::test_a - AssertionError") && !lines.some((l) => l.includes("passed")));
+  // 2026-10-31(r7): 리셋 0.5분 뒤 아무 일 없이 쓴 메모로 6분 뒤 다시 리셋해 그 사이 관찰을 잃었다.
+  const h = {}; let tool = null;
+  mod.registerCheckpoint({ typebox: { Type }, registerTool: (x) => { tool = x; }, on: (e, f) => { h[e] = f; }, sendUserMessage: () => {} });
+  const ctx = { getContextUsage: () => ({ tokens: 50000, contextWindow: 131072 }) };
+  const compact = () => h.session_before_compact({ preparation: { firstKeptEntryId: "k", tokensBefore: 1 }, branchEntries: [] }, ctx);
+  h.tool_result({ toolName: "write", input: { path: "backend/app/a.py" }, isError: false });
+  await tool.execute("id", { done: ["a"], next: "b" });
+  check("C28a: a note after work is fresh — compaction uses it", !!compact()?.compaction);
+  await tool.execute("id", { done: ["a"], next: "b" });
+  check("C28b: a note written after a reset with no work since is not fresh — compaction waits", compact()?.cancel === true);
+  h.tool_result({ toolName: "bash", input: { command: "make lint" }, isError: false, content: [] });
+  await tool.execute("id", { done: ["a", "lint"], next: "c" });
+  check("C28c: after a command the next note is fresh again", !!compact()?.compaction);
+}
+
 console.log(failures ? `\n${failures} FAILED` : "\nall green");
 process.exit(failures ? 1 : 0);

@@ -306,6 +306,10 @@ export function listMisnamedSeedFiles(): string[] {
     // 같은 오타를 냈고 아무 지적도 없었다. 규약은 backend-migrations.md 에 이미 적혀 있다.
     // 문구는 바꿀 파일명을 말한다 — 결과만 말하던 문구에 세션이 고칠 형태를 찾지 못했다.
     const INTEGRATION_TABLES = new Set(["provider", "secret", "operation", "field"]);
+    const content = readFileSync(join(versionsDir, filename), "utf-8");
+    // 본문이 integration 테이블에 쓰지 않으면 파일명의 `integration` 은 주제어일 뿐이다(예: 오래된 호출 기록을 지우는 잡의
+    // 스케줄 시드) — 실측(r7): 그런 파일을 integration 시드로 읽고 이름을 바꾸라 해서 세션이 이름을 비틀어 피했다.
+    if (!/\bintegration_(?:provider|secret|operation|field)\b/.test(content)) continue;
     if (!INTEGRATION_TABLES.has(table)) {
       const singular = table.replace(/s$/, "");
       const target = INTEGRATION_TABLES.has(singular) ? singular : "<provider|secret|operation|field>";
@@ -318,7 +322,6 @@ export function listMisnamedSeedFiles(): string[] {
       continue;
     }
 
-    const content = readFileSync(join(versionsDir, filename), "utf-8");
     const operationSeed = OPERATION_SEED.exec(content)?.[1];
     const providerSeed = PROVIDER_SEED.exec(content)?.[1];
     const owns = table === "operation" || table === "field";

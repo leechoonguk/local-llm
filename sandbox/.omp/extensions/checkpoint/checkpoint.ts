@@ -50,6 +50,9 @@ export function registerCheckpoint(pi: any): void {
   const writtenSinceNote = new Set<string>();
   const notes: Note[] = [];
   let fresh = false;                         // 마지막 압축 이후에 쓴 메모가 있는가
+  // 리셋 직후 아무 일도 하기 전에 쓴 메모는 요약을 되풀이할 뿐이다 — 그 메모로 다음 리셋을 하면 그 사이 관찰이 사라진다
+  // (실측 r7: 리셋 0.5분 뒤 메모, 6분 뒤 그 메모로 다시 리셋). 리셋 뒤 명령·편집이 하나라도 있어야 새 메모로 친다.
+  let resets = 0, workSinceReset = false;
   // 순서 비교는 벽시계가 아니라 사건 번호로 한다 — 같은 밀리초 안의 사건이 같은 값을 받으면 `>` 비교가 침묵한다.
   let clock = 0;
   const tick = (): number => ++clock;
@@ -60,7 +63,7 @@ export function registerCheckpoint(pi: any): void {
   // 리셋을 넘어 이어 줄 마지막 검증 결과 — 메모는 모델이 쓰지만, 무엇이 빨간지는 도구 결과가 안다(압축 직후 "초록이었다"는
   // 기억으로 마감을 주장한 세션이 있었다).
   let lastGate: { command: string; ok: boolean; lines: string[]; at: number } | null = null;
-  let lastUnit: { command: string; ok: boolean; at: number } | null = null;
+  let lastUnit: { command: string; ok: boolean; at: number; lines: string[] } | null = null;
 
   pi.registerTool({
     // 이름은 OMP 내장 탐색 checkpoint/rewind 와 겹치면 안 된다 — 겹치면 OMP 가 이 툴 호출을 탐색 checkpoint 로 읽고
@@ -98,7 +101,7 @@ export function registerCheckpoint(pi: any): void {
       const note: Note = { at: Date.now(), ...params };
       noteAt = tick();
       notes.push(note);
-      fresh = true;
+      fresh = resets === 0 || workSinceReset;
       nudges = 0;
       writtenSinceNote.clear();
       try { mkdirSync(STATE_DIR, { recursive: true }); writeFileSync(NOTE_FILE, renderNote(note)); } catch {}
@@ -148,13 +151,14 @@ export function registerCheckpoint(pi: any): void {
     if (/\bcheck-changed\b/.test(command)) {
       lastGate = { command, ok, at: tick(), lines: [...new Set(text.split("\n").map((l) => l.trim()).filter((l) => /^FAIL\b|^FAILED\s|^check-changed: (?:RED|\d+ FAIL)/.test(l)))].slice(0, 12) };
     } else if (/\btest-fast\b|\bpytest\b|\bmake\b[^|;&]*\b(?:lint|typecheck)\b/.test(command)) {
-      lastUnit = { command: command.slice(0, 200), ok, at: tick() };
+      lastUnit = { command: intentOf(command), ok, at: tick(), lines: ok ? [] : failureLines(text) };
     }
   };
 
   pi.on("tool_result", (event: any) => {
     try {
       const name = String(event.toolName ?? "");
+      if (name === "bash" || ((name === "write" || name === "edit") && !event.isError)) workSinceReset = true;
       if (event.isError) { if (name === "bash") recordVerification(String(event.input?.command ?? ""), contentText(event.content), false); return; }
       if (name === "todo" && String(event.input?.op ?? "") === "done") {
         todoDoneAt = tick();
@@ -202,7 +206,7 @@ export function registerCheckpoint(pi: any): void {
         return undefined;
       }
       const summary = renderSummary(taskText(event.branchEntries), notes, [...written], [...writtenSinceNote], verificationState(lastGate, lastUnit, clock));
-      fresh = false; holdWants = 0; holdNudgedAt = 0; base = -1;
+      fresh = false; holdWants = 0; holdNudgedAt = 0; base = -1; resets++; workSinceReset = false;
       log(`COMPACT from note #${notes.length} (${prep.tokensBefore} tokens before)`);
       return { compaction: { summary, firstKeptEntryId: prep.firstKeptEntryId, tokensBefore: prep.tokensBefore } };
     } catch (e) { log(`before_compact ERR ${String(e)}`); return undefined; }
@@ -214,6 +218,21 @@ export function registerCheckpoint(pi: any): void {
 // ---- helpers (details after the entry point — check-code-layout) ----
 function reply(text: string, isError: boolean) {
   return { content: [{ type: "text", text }], isError, details: {} };
+}
+
+/** 셸 래퍼(라우팅의 버퍼링·cd·절대 경로)를 벗긴, 모델이 뜻한 검증 명령 — 래퍼째 자르면 테스트 대상이 잘려 나간다. */
+export function intentOf(command: string): string {
+  const m = /\bmake\s+(?:-C\s+(\S+)\s+)?(test-fast|test-cov|test|lint|typecheck|fix)\b((?:\s+[a-z]+=(?:"[^"]*"|'[^']*'|\S+))*)/.exec(command);
+  if (!m) return command.slice(0, 200);
+  const dir = m[1] ? ` -C ${m[1].replace(/^.*\/(backend|frontend)$/, "$1")}` : "";
+  return `make${dir} ${m[2]}${m[3]}`.slice(0, 300);
+}
+
+/** 빨간 단위 검증에서 무엇이 빨간지 말하는 줄(실패 테스트 id·단언·타입/린트 오류)만. */
+export function failureLines(text: string): string[] {
+  const pick = text.split("\n").map((l) => l.trim()).filter((l) =>
+    /^FAILED\s|^ERROR\s+tests?\/|^E\s{2,}\S|\s-\s+error[\s:]|^[A-Z]+\d{3,4}\s|^\S+:\d+:\d+: [A-Z]+\d+|error TS\d+/.test(l));
+  return [...new Set(pick)].slice(0, 8).map((l) => (l.length > 220 ? `${l.slice(0, 220)}…` : l));
 }
 
 function contentText(content: unknown): string {
@@ -255,7 +274,7 @@ function renderNote(n: Note): string {
 /** 리셋 요약에 넣을 마지막 검증 상태 — 무엇을 돌렸고 무엇이 빨갰는지, 그 뒤 도구 호출이 몇 번 있었는지. */
 export function verificationState(
   gate: { command: string; ok: boolean; lines: string[]; at: number } | null,
-  unit: { command: string; ok: boolean; at: number } | null,
+  unit: { command: string; ok: boolean; at: number; lines?: string[] } | null,
   now: number,
 ): string {
   const parts: string[] = [];
@@ -263,7 +282,10 @@ export function verificationState(
     parts.push(`- \`make check-changed\` ${gate.ok ? "was green" : "was RED"} (${now - gate.at} tool events ago)` +
       (gate.lines.length ? `:\n${gate.lines.map((l) => `    ${l}`).join("\n")}` : ""));
   } else parts.push("- `make check-changed` has not run yet this session.");
-  if (unit) parts.push(`- last unit verification \`${unit.command}\` ${unit.ok ? "passed" : "failed"} (${now - unit.at} tool events ago)`);
+  if (unit) {
+    parts.push(`- last unit verification \`${unit.command}\` ${unit.ok ? "passed" : "failed"} (${now - unit.at} tool events ago)` +
+      (unit.lines?.length ? `:\n${unit.lines.map((l) => `    ${l}`).join("\n")}` : ""));
+  }
   parts.push("Anything changed since then is unverified — rerun before relying on it.");
   return `## Last verification (tool log)\n${parts.join("\n")}`;
 }

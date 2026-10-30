@@ -405,7 +405,8 @@ function checkEnvSourceUsage(apiDir: string, examplePath: string): string[] {
     if (declared.has(name)) continue;
     issues.push(
       `${file}: {{$dotenv ${name}}} is not declared in api/.env.example — a fresh clone ` +
-        "resolves nothing and sends the template text as the value",
+        "resolves nothing and sends the template text as the value. " +
+        `Add a line \`${name}=<example value>\` to api/.env.example`,
     );
   }
   for (const name of declared) {
@@ -768,7 +769,9 @@ function checkEndpointCoverage(
     if (!requests.some((request) => request.method === endpoint.method && pattern.test(request.path))) {
       issues.push(
         `${name}.http: no request block for ${endpoint.method} ${endpoint.path} — ` +
-          "every router endpoint needs a matching .http request",
+          `every router endpoint needs a matching .http request. Append a block to api/${name}.http: ` +
+          `\`### <what it does>\`, then \`${endpoint.method} {{base}}${endpoint.path}\` with the headers and body the ` +
+          "neighbouring blocks in that file use",
       );
     }
   }

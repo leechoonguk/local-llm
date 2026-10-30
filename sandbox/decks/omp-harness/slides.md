@@ -58,9 +58,9 @@ style: |
 <!-- sync: backend-integration-configuration.md=dfc7fc81a4778a35 -->
 <!-- sync: backend-integration.md=44f89e3261744814 -->
 <!-- sync: backend-ledger.md=6cd351e5450b8a94 -->
-<!-- sync: backend-makefile.md=5edd7581cf0f9c73 -->
+<!-- sync: backend-makefile.md=2a05950ad8135fd3 -->
 <!-- sync: backend-middleware.md=fcadfdcdcc9ae677 -->
-<!-- sync: backend-migrations.md=ff2394ac19a45d6b -->
+<!-- sync: backend-migrations.md=e680bb83c3dac8c4 -->
 <!-- sync: backend-model-files.md=b2c5f76dc38e3ed2 -->
 <!-- sync: backend-naming.md=03330c0adc5c321f -->
 <!-- sync: backend-ownership.md=9ca5c8030acd972c -->
@@ -99,12 +99,12 @@ style: |
 <!-- sync: omp-skills.md=565606e45030ad9c -->
 <!-- sync: product-areas.md=daf6251211cf9e2a -->
 <!-- sync: root-git-workflow.md=f0426b4545558ce8 -->
-<!-- sync: root-makefile.md=d57510ba8b5d3e9c -->
+<!-- sync: root-makefile.md=c572dfa2d9086d41 -->
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
-<!-- sync: strict-additive-writes.ts=a18d3646a321755c -->
+<!-- sync: strict-additive-writes.ts=6d50a4ead8cfffc0 -->
 <!-- sync: strict-backend-app-structure.ts=78a545055f47d91c -->
 <!-- sync: strict-backend-migrations.ts=7500a9a131c153ac -->
-<!-- sync: strict-command-routing.ts=f1458295d17b7cb4 -->
+<!-- sync: strict-command-routing.ts=adf827a56c3df120 -->
 <!-- sync: strict-frontend-app-structure.ts=ff3bfbaaae973a76 -->
 <!-- sync: strict-no-subagents.ts=442ea25cec44fa09 -->
 <!-- sync: strict-no-vcs-publish.ts=9f077dd08efaba70 -->
@@ -127,9 +127,9 @@ style: |
 <!-- sync: check-backend-file-upload.ts=b24433ded49eb052 -->
 <!-- sync: check-backend-integration-configuration.ts=4b408258d26c231e -->
 <!-- sync: check-backend-integration.ts=ced6b4ddedab32af -->
-<!-- sync: check-backend-ledger.ts=94dc7b65ce9c8ed5 -->
+<!-- sync: check-backend-ledger.ts=a64de23125b2c496 -->
 <!-- sync: check-backend-middleware.ts=cf8567c4fcca47f3 -->
-<!-- sync: check-backend-migrations.ts=08d80fb2be254758 -->
+<!-- sync: check-backend-migrations.ts=b0a1ad6dec34688c -->
 <!-- sync: check-backend-model-files.ts=db139dedd0648874 -->
 <!-- sync: check-backend-naming.ts=1d90130ea78e6da8 -->
 <!-- sync: check-backend-ownership.ts=fac9867cc93b8452 -->
@@ -156,7 +156,7 @@ style: |
 <!-- sync: check-frontend-domain.ts=3e9989994bf92a42 -->
 <!-- sync: check-frontend-i18n.ts=ef33f6a408b05aba -->
 <!-- sync: check-frontend-routing.ts=d27e9151b96d72b6 -->
-<!-- sync: check-frontend-screens.ts=e6c152dde293c074 -->
+<!-- sync: check-frontend-screens.ts=8977b1536b4828e9 -->
 <!-- sync: check-frontend-types.ts=4a30f271332c6c27 -->
 <!-- sync: check-makefiles.ts=30bc1f153b716e01 -->
 <!-- sync: check-omp-hooks.ts=1db35cba05aaa853 -->
@@ -171,7 +171,7 @@ style: |
 <!-- sync: lib/backend-agent-trace.ts=79823bf6a7eeb24c -->
 <!-- sync: lib/backend-agent.ts=f0445c7448260d0a -->
 <!-- sync: lib/backend-api-flow.ts=a46af7c94155916f -->
-<!-- sync: lib/backend-api-http.ts=ee9a363cb1ee0b5c -->
+<!-- sync: lib/backend-api-http.ts=6c6e8164135acf4a -->
 <!-- sync: lib/backend-auth.ts=37171f1e127f8dfb -->
 <!-- sync: lib/backend-closed-vocab.ts=d51f7d4da416232b -->
 <!-- sync: lib/backend-derivations.ts=1bd767e5d98e1526 -->
@@ -182,7 +182,7 @@ style: |
 <!-- sync: lib/backend-integration-configuration.ts=7c4aeeb3fb69355f -->
 <!-- sync: lib/backend-layout.ts=d573613d056e5a22 -->
 <!-- sync: lib/backend-ledger-feeds.ts=bd01d6cb84d7eca5 -->
-<!-- sync: lib/backend-migration-policy.ts=0848204840781c26 -->
+<!-- sync: lib/backend-migration-policy.ts=91895e89805e21c1 -->
 <!-- sync: lib/backend-model-files.ts=850424f4ca8939b5 -->
 <!-- sync: lib/backend-naming.ts=a0ba5f5b09d8d733 -->
 <!-- sync: lib/backend-orm-sync.ts=948d6662c56f09bc -->
@@ -203,7 +203,7 @@ style: |
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
-<!-- sync: lib/hook-changed-checks.ts=f257cd633838e6d1 -->
+<!-- sync: lib/hook-changed-checks.ts=3085755502945156 -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
 <!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->
@@ -245,11 +245,11 @@ style: |
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=d55da74f5b7d3829 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/checkpoint/=de79318d202d03b5 -->
+<!-- sync: extensions/checkpoint/=91ebe7208fa8458c -->
 <!-- sync: extensions/continuity/=340cb1c10fe0e92b -->
-<!-- sync: extensions/early-checks/=2d33b535cfe25505 -->
+<!-- sync: extensions/early-checks/=d01a32b4f22e4768 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
-<!-- sync: extensions/repeat-guard/=d4674152e93847ff -->
+<!-- sync: extensions/repeat-guard/=3146d5a4e382c1f4 -->
 
 # 우리 하네스 (OMP) 소개
 

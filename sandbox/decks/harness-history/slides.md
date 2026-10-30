@@ -55,9 +55,9 @@ style: |
 <!-- sync: backend-integration-configuration.md=dfc7fc81a4778a35 -->
 <!-- sync: backend-integration.md=44f89e3261744814 -->
 <!-- sync: backend-ledger.md=6cd351e5450b8a94 -->
-<!-- sync: backend-makefile.md=5edd7581cf0f9c73 -->
+<!-- sync: backend-makefile.md=2a05950ad8135fd3 -->
 <!-- sync: backend-middleware.md=fcadfdcdcc9ae677 -->
-<!-- sync: backend-migrations.md=ff2394ac19a45d6b -->
+<!-- sync: backend-migrations.md=e680bb83c3dac8c4 -->
 <!-- sync: backend-model-files.md=b2c5f76dc38e3ed2 -->
 <!-- sync: backend-naming.md=03330c0adc5c321f -->
 <!-- sync: backend-ownership.md=9ca5c8030acd972c -->
@@ -96,12 +96,12 @@ style: |
 <!-- sync: omp-skills.md=565606e45030ad9c -->
 <!-- sync: product-areas.md=daf6251211cf9e2a -->
 <!-- sync: root-git-workflow.md=f0426b4545558ce8 -->
-<!-- sync: root-makefile.md=d57510ba8b5d3e9c -->
+<!-- sync: root-makefile.md=c572dfa2d9086d41 -->
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
-<!-- sync: strict-additive-writes.ts=a18d3646a321755c -->
+<!-- sync: strict-additive-writes.ts=6d50a4ead8cfffc0 -->
 <!-- sync: strict-backend-app-structure.ts=78a545055f47d91c -->
 <!-- sync: strict-backend-migrations.ts=7500a9a131c153ac -->
-<!-- sync: strict-command-routing.ts=f1458295d17b7cb4 -->
+<!-- sync: strict-command-routing.ts=adf827a56c3df120 -->
 <!-- sync: strict-frontend-app-structure.ts=ff3bfbaaae973a76 -->
 <!-- sync: strict-no-subagents.ts=442ea25cec44fa09 -->
 <!-- sync: strict-no-vcs-publish.ts=9f077dd08efaba70 -->
@@ -124,9 +124,9 @@ style: |
 <!-- sync: check-backend-file-upload.ts=b24433ded49eb052 -->
 <!-- sync: check-backend-integration-configuration.ts=4b408258d26c231e -->
 <!-- sync: check-backend-integration.ts=ced6b4ddedab32af -->
-<!-- sync: check-backend-ledger.ts=94dc7b65ce9c8ed5 -->
+<!-- sync: check-backend-ledger.ts=a64de23125b2c496 -->
 <!-- sync: check-backend-middleware.ts=cf8567c4fcca47f3 -->
-<!-- sync: check-backend-migrations.ts=08d80fb2be254758 -->
+<!-- sync: check-backend-migrations.ts=b0a1ad6dec34688c -->
 <!-- sync: check-backend-model-files.ts=db139dedd0648874 -->
 <!-- sync: check-backend-naming.ts=1d90130ea78e6da8 -->
 <!-- sync: check-backend-ownership.ts=fac9867cc93b8452 -->
@@ -153,7 +153,7 @@ style: |
 <!-- sync: check-frontend-domain.ts=3e9989994bf92a42 -->
 <!-- sync: check-frontend-i18n.ts=ef33f6a408b05aba -->
 <!-- sync: check-frontend-routing.ts=d27e9151b96d72b6 -->
-<!-- sync: check-frontend-screens.ts=e6c152dde293c074 -->
+<!-- sync: check-frontend-screens.ts=8977b1536b4828e9 -->
 <!-- sync: check-frontend-types.ts=4a30f271332c6c27 -->
 <!-- sync: check-makefiles.ts=30bc1f153b716e01 -->
 <!-- sync: check-omp-hooks.ts=1db35cba05aaa853 -->
@@ -168,7 +168,7 @@ style: |
 <!-- sync: lib/backend-agent-trace.ts=79823bf6a7eeb24c -->
 <!-- sync: lib/backend-agent.ts=f0445c7448260d0a -->
 <!-- sync: lib/backend-api-flow.ts=a46af7c94155916f -->
-<!-- sync: lib/backend-api-http.ts=ee9a363cb1ee0b5c -->
+<!-- sync: lib/backend-api-http.ts=6c6e8164135acf4a -->
 <!-- sync: lib/backend-auth.ts=37171f1e127f8dfb -->
 <!-- sync: lib/backend-closed-vocab.ts=d51f7d4da416232b -->
 <!-- sync: lib/backend-derivations.ts=1bd767e5d98e1526 -->
@@ -179,7 +179,7 @@ style: |
 <!-- sync: lib/backend-integration-configuration.ts=7c4aeeb3fb69355f -->
 <!-- sync: lib/backend-layout.ts=d573613d056e5a22 -->
 <!-- sync: lib/backend-ledger-feeds.ts=bd01d6cb84d7eca5 -->
-<!-- sync: lib/backend-migration-policy.ts=0848204840781c26 -->
+<!-- sync: lib/backend-migration-policy.ts=91895e89805e21c1 -->
 <!-- sync: lib/backend-model-files.ts=850424f4ca8939b5 -->
 <!-- sync: lib/backend-naming.ts=a0ba5f5b09d8d733 -->
 <!-- sync: lib/backend-orm-sync.ts=948d6662c56f09bc -->
@@ -200,7 +200,7 @@ style: |
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
-<!-- sync: lib/hook-changed-checks.ts=f257cd633838e6d1 -->
+<!-- sync: lib/hook-changed-checks.ts=3085755502945156 -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
 <!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->
@@ -242,11 +242,11 @@ style: |
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=d55da74f5b7d3829 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/checkpoint/=de79318d202d03b5 -->
+<!-- sync: extensions/checkpoint/=91ebe7208fa8458c -->
 <!-- sync: extensions/continuity/=340cb1c10fe0e92b -->
-<!-- sync: extensions/early-checks/=2d33b535cfe25505 -->
+<!-- sync: extensions/early-checks/=d01a32b4f22e4768 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
-<!-- sync: extensions/repeat-guard/=d4674152e93847ff -->
+<!-- sync: extensions/repeat-guard/=3146d5a4e382c1f4 -->
 
 # 하네스 실측 & 판단 이력
 
@@ -410,3 +410,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-10-30 | 7과제 일괄 스윕(모양 선언 문구·tsc 위치 출력 후): 6/7 초록(probe 13·syncboard 13·agent-tool 38·agent-role 27·derived 51·vehicle 92분), 하네스 편집은 원장 세션 하나. 원장 세션은 결과만 말하는 두 위반("CALLER 입력을 200 블록이 보낸 적 없다", "경로 자리표시자를 채우는 PATH 필드가 없다")에 40분 — 그 입력을 단독 필터로 보내는 블록이 하나씩 필요하다는 규칙은 문구에 없었다 — 그 뒤 검사를 고쳤다. 이어 실패한 테스트 하나를 스위트 출력 가운데 생략 때문에 "커버리지 99%" 로만 보고 50분, 150분 TO | 두 위반이 고칠 길을 말한다(입력마다 단독 필터 200 블록 / 자리표시자마다 PATH 필드와 그 출처). `check-changed` 가 빨간 단계의 진단 줄(실패 테스트·커버리지 미달·빠진 줄·pyright·ruff·tsc·eslint 오류)을 출력 끝에 다시 찍는다 |
 | 2026-10-30 | 7과제 일괄 스윕(결과만 말하던 연동 문구에 해법·끝 요약에 빨간 단계 진단 줄): 6/7 초록(probe 12·syncboard 19·agent-tool 31·agent-role 26·derived 64·vehicle 46분 — 차량이 절반으로), 하네스 편집 0. 원장 세션은 빨강: 자기가 만든 마이그레이션을 다시 쓰려는 write·`>` 를 추가 전용 가드가 막았고(이 두 분기만 HEAD 가 아니라 작업 파일 기준이었다), DB 이력을 `alembic stamp` 로 맞추다 꼬인 뒤 막힌 docker·eval 호출을 10·50·39회 연달아 보냈다 — 반복 가드는 결과 이벤트로 세는데 훅이 막은 호출은 결과가 없어 한 번도 발화하지 않았다. 이 구간 생성 속도 56 tok/s(평소 40)는 같은 글을 되풀이해 MTP 추측이 맞은 퇴화 신호였다. |
 | 2026-10-30 | 사건별 덧대기를 멈추고 세션 32개(r2b~r6)를 세 관점으로 전수 진단: 정체 구간 147개가 wall 의 62%, 가장 큰 손실은 리셋(317회·평균 4.4분 간격·생성의 21%) — 리셋 직후가 이미 28k 인데 압축 임계가 53k 였다. 범주별 원칙으로 한 번에 고쳤다: (1) 뜻이 정해지는 명령은 고쳐 실행 — pytest·ruff·pyright·alembic·npx 를 make 타깃으로, 다른 Makefile 에만 있는 타깃은 그쪽에서, `make … \| head` 는 출력을 모은 뒤 걸러 종료코드 보존(141 오탐 42건), 막을 때는 실재 출구(`make db-init`·`db-query`) (2) 가드는 HEAD 에 있던 코드만 지킨다(write·`>`·eval open, import 목록 확장, 테스트의 try) (3) 위반 문구 40여 개가 고칠 곳·정확한 이름을 말하고, 하네스 소유 목록은 "사용자에게 물어라" (4) 반복 가드는 호출 시점에 세어 막힌 호출도 센다 (5) 이음매 권유는 리셋 직후 사용률 +15점, 리셋 요약에 마지막 check-changed 판정 (6) migrate-gen 이 먼저 head 로 올리고 빈 리비전을 스키마/시드로 구분, 슬러그를 자르지 않는다 (7) 커버리지 미달 줄을 원문·감싼 함수와 함께, 아무도 안 부르는 함수는 지우라고. RULES.md 에 명령 표. 이어서 r7 일괄 스윕(압축 임계 40→55%, 러너 환경). |
+| 2026-10-31 | 범주 수정 뒤 7과제 일괄 스윕(압축 임계 55%): 6/7 초록(probe 11·syncboard 16·agent-tool 28·derived 53·vehicle 40·원장 125분 — 원장이 처음 일괄 초록, 나머지 5과제 합 −15%), 하네스 편집 0, exit 141 0건·"No rule" 1건·pytest/ruff 거절 0건. agent-role 75분 TO: 기존 흐름 테스트에 단계 하나를 끼워 넣어 같은 노드가 12회 빨갰고, 그 기대에 맞춰 제품 코드를 고쳐 테스트 둘을 더 깼다(75분 동안 check-changed·lint 0회). 4관점 진단(원인·시간·장치·정답): `--cov` 를 `test-fast`(`--no-cov`)로 보내 커버리지 표가 사라져 두 세션이 25분, 빈 리비전을 적용한 뒤 지워 DB 가 없는 리비전을 가리킨 15분, `make logs` 가 따라가기라 5분, 한 배치의 같은 read 를 반복 가드가 막음, 리셋 요약의 검증 줄이 래퍼째 잘림, derived 는 기준 리비전에 테이블을 덧붙이고도 초록(빈 DB 에선 서지 않는다) | 커버리지는 `test-cov`(문턱 없는 표, m= 모듈)로 보낸다 · migrate·migrate-gen 이 DB 이력 어긋남에 `make db-init` 을 말하고, 적용 안 한 빈 리비전이 있으면 생성을 멈추고, 빈 upgrade 를 세 경우로 안내, 잠금으로 한 번에 하나 · `make logs` 는 끝나는 200줄 · check-backend-migrations 가 바뀐 리비전이 있으면 빈 임시 DB 에 사슬을 올려 보고 HEAD 리비전 수정을 말한다 · 이른 검사에 바뀐 파이썬 파일 ruff · 이 세션이 고친 기존 테스트의 같은 노드가 3회 빨가면 HEAD 대비 diff 와 "HEAD 에선 통과했다" · 반복 가드는 같은 턴의 진행 중 호출을 세지 않는다 · 리셋 요약에 뜻한 명령과 실패 노드, 리셋 뒤 일 없이 쓴 메모는 새 메모가 아니다 · 라우팅 누락(여러 줄 python, 루트 기준 t= 접두, 어디에도 없는 타깃) · 결과만 말하던 문구 셋에 고칠 동작, 연동 파일명 오탐·여러 줄 import 오탐·대문자 키 문구 |

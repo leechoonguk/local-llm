@@ -86,11 +86,19 @@ make -C backend migrate-gen m="add <name> table"
   autogenerate compares the models with the database, so an unapplied revision would be generated again.
 - `m` must be non-empty — the message becomes the filename slug; `make migrate-gen`
   refuses an empty one, and `NN_.py`-style empty-slug files fail `make check-backend-migrations`.
-- A generated file whose `upgrade()` is only `pass` means autogenerate saw no model change. Two cases:
-  for a **schema** change, the model is not written or not registered yet — delete the revision, fix the
-  model, generate again; for a **data seed** (rows, no schema), an empty revision is the starting point —
-  fill `upgrade()` with `op.bulk_insert(sa.table("<table>", …), [...])` over one table and `downgrade()`
-  with the matching delete. An empty upgrade left as is fails the check.
+- A generated file whose `upgrade()` is only `pass` means autogenerate saw no model change. It is not
+  applied yet — settle it before the next `migrate` or `migrate-gen` (migrate-gen refuses to start while an
+  unapplied empty revision exists; once applied, deleting it leaves the database at a revision with no file).
+  Three cases:
+  - **data seed** (rows, no schema): the starting point — fill `upgrade()` with
+    `op.bulk_insert(sa.table("<table>", …), [...])` over one table and `downgrade()` with the matching delete;
+  - **a change autogenerate cannot compare** (a CHECK body, a server default, an enum value): keep the file
+    and write the `op.*` calls into `upgrade()` and `downgrade()` yourself;
+  - **schema change whose model is not written or registered yet**: delete the revision now, fix the model,
+    generate again.
+  An empty upgrade left as is fails the check.
+- **Never change or delete a revision file that exists at HEAD** — the committed chain is what every other
+  database was built from. A schema change goes in a new revision.
 - **You edited a revision you had already applied** (the ORM/DB sync check now disagrees):
   `make -C backend migrate-down` until the database is below it, then `make -C backend migrate`.
   If the chain will not step down, `make db-init` (root) rebuilds the database from the files.

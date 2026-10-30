@@ -10,6 +10,10 @@
  * 전에 끊으므로(첫 차단 확장에서 멈춘다) 결과로 세면 영영 0 이다: 실측(세션 32개)에서 같은 차단 호출 98회 동안 한 번도 발화하지
  * 않았고, 한 세션은 같은 docker·eval 호출을 10·50·39회 보내며 마지막 12분을 썼다. 이 확장은 pre 훅보다 먼저 불리므로 막힌
  * 호출도 본다. 어떤 툴이든 성공하면(파일이 바뀌었거나 새 사실을 읽었다) 전부 다시 센다. 툴 종류를 가리지 않는다.
+ *
+ * 결과를 아직 기다리는 호출은 "실패"가 아니다. 한 턴의 병렬 호출은 결과보다 호출이 먼저 다 오므로, 같은 턴에 보낸 같은 호출은
+ * 세지 않는다 — 실측(r7): 한 배치의 같은 read 다섯 개 중 앞 둘이 성공했는데 셋이 "already failed 2 times" 로 막혔다.
+ * 결과 없이 턴을 넘긴 호출은 훅이 막은 것이므로 그때부터 실패로 센다.
  */
 // @ts-expect-error — Node builtin, not project-compiled
 import { appendFileSync } from "node:fs";
@@ -33,21 +37,23 @@ export function blockReason(toolName: string, failures: number, error: string): 
 export function registerRepeatGuard(pi: any): void {
   const logPath = process.env.STUCK_RESET_LOG || "";
   const log = (s: string) => { if (logPath) { try { appendFileSync(logPath, `[repeat-guard] ${s}\n`); } catch {} } };
-  const sent = new Map<string, number>();     // 마지막 성공 이후 같은 호출을 보낸 횟수
+  const failed = new Map<string, number>();   // 마지막 성공 이후 같은 호출이 오류로 끝난 횟수
   const lastError = new Map<string, string>();
   let blocked = 0;
+  let turn = 0;
   // 키는 모델이 보낸 원래 입력으로 만든다 — 다른 확장이 tool_call 에서 입력을 고치면 tool_result 의 입력은 고친 쪽이라
   // 결과 쪽에서 다시 만들면 두 키가 어긋난다. 호출 id 로 이어 준다.
   const keys = new Map<string, string>();
-  const pending = new Map<string, number>();  // 호출 시점에 이미 센, 결과를 기다리는 호출
+  const pending = new Map<string, number[]>(); // 결과를 기다리는 호출 — 보낸 턴 번호
 
   pi.on("tool_call", (event: { toolName?: string; toolCallId?: string; input?: unknown }) => {
     try {
       const name = String(event.toolName ?? "");
       const key = callKey(name, event.input);
       if (event.toolCallId) keys.set(event.toolCallId, key);
-      const n = sent.get(key) ?? 0;
-      if (n < REPEAT_LIMIT) { sent.set(key, n + 1); pending.set(key, (pending.get(key) ?? 0) + 1); return undefined; }
+      const waiting = pending.get(key) ?? [];
+      const n = (failed.get(key) ?? 0) + waiting.filter((t) => t < turn).length;
+      if (n < REPEAT_LIMIT) { pending.set(key, [...waiting, turn]); return undefined; }
       blocked++;
       log(`BLOCK #${blocked} ${name} after ${n} identical unsuccessful calls`);
       return { block: true, reason: blockReason(name, n, lastError.get(key) ?? "") };
@@ -59,14 +65,15 @@ export function registerRepeatGuard(pi: any): void {
       const id = String(event.toolCallId ?? "");
       const key = keys.get(id) ?? callKey(String(event.toolName ?? ""), event.input);
       keys.delete(id);
-      const counted = pending.get(key) ?? 0;
-      if (counted > 1) pending.set(key, counted - 1); else pending.delete(key);
-      if (!event.isError) { sent.clear(); lastError.clear(); pending.clear(); return; }
-      // 호출 시점 이벤트 없이 결과만 오는 경로(재생·합성)는 여기서 센다.
-      if (counted === 0) sent.set(key, (sent.get(key) ?? 0) + 1);
+      const waiting = pending.get(key) ?? [];
+      if (waiting.length > 1) pending.set(key, waiting.slice(1)); else pending.delete(key);
+      if (!event.isError) { failed.clear(); lastError.clear(); pending.clear(); return; }
+      failed.set(key, (failed.get(key) ?? 0) + 1);
       lastError.set(key, textOf(event.content));
     } catch (e) { log(`tool_result ERR ${String(e)}`); }
   });
+
+  pi.on("turn_end", () => { turn++; });
 
   log(`loaded repeat-guard. limit=${REPEAT_LIMIT}`);
 }

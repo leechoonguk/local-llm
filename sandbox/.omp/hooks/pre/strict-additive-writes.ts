@@ -169,7 +169,9 @@ export default function strictAdditiveWrites(pi: any) {
         const oldImports = meaningfulLines(oldStr).filter((l: string) => /^(from\s+\S+\s+import\b|import\s+\S)/.test(l));
         // 사라진 것은 줄이 아니라 항목이다 — `from x import A, B` → `from x import A, B, C` 는 확장이지 교체가 아니다
         // (실측: import 목록 확장 26건 중 24건이 막혔다).
-        const newKeys = new Set(meaningfulLines(newStr).flatMap(entryKeys));
+        // 괄호로 여러 줄에 걸친 import 는 한 줄로 접어 읽는다 — 한 줄 목록을 괄호 목록으로 바꾼 편집이 항목을 전부 잃은 것으로
+        // 보여 막혔다(r7).
+        const newKeys = new Set(meaningfulLines(newStr.replace(/\(([^()]*)\)/g, (_m: string, g: string) => `(${g.replace(/\s+/g, " ")})`)).flatMap(entryKeys));
         const dropped = oldImports.filter((l: string) => !newStr.includes(l) && head.has(l) &&
           entryKeys(l).some((k) => !newKeys.has(k)));
         // "새 import" 는 old_string 에 없던 import 줄이다. 남아 있는 이웃 import 를 새 것으로 세면
