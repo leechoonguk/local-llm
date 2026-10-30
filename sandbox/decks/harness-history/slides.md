@@ -166,7 +166,7 @@ style: |
 <!-- sync: lib/ast-rules.ts=7d8313da1927a4d5 -->
 <!-- sync: lib/backend-agent-contract.ts=b335037b0b39748e -->
 <!-- sync: lib/backend-agent-trace.ts=79823bf6a7eeb24c -->
-<!-- sync: lib/backend-agent.ts=c9324efdbb4bd25e -->
+<!-- sync: lib/backend-agent.ts=281abad9aefedd48 -->
 <!-- sync: lib/backend-api-flow.ts=a46af7c94155916f -->
 <!-- sync: lib/backend-api-http.ts=8cf02b39ecf78f34 -->
 <!-- sync: lib/backend-auth.ts=37171f1e127f8dfb -->
@@ -179,9 +179,9 @@ style: |
 <!-- sync: lib/backend-integration-configuration.ts=7c4aeeb3fb69355f -->
 <!-- sync: lib/backend-layout.ts=d573613d056e5a22 -->
 <!-- sync: lib/backend-ledger-feeds.ts=bd01d6cb84d7eca5 -->
-<!-- sync: lib/backend-migration-policy.ts=b7c47d56b8854e49 -->
+<!-- sync: lib/backend-migration-policy.ts=77b8bbdd7b4bc3cf -->
 <!-- sync: lib/backend-model-files.ts=850424f4ca8939b5 -->
-<!-- sync: lib/backend-naming.ts=543dcd6120a18fa1 -->
+<!-- sync: lib/backend-naming.ts=a0ba5f5b09d8d733 -->
 <!-- sync: lib/backend-orm-sync.ts=948d6662c56f09bc -->
 <!-- sync: lib/backend-reachability.ts=4824137ecc341bd4 -->
 <!-- sync: lib/backend-relations.ts=d3039d56b241ab22 -->
@@ -406,3 +406,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-10-29 | replace 기본 첫 측정(probe·agent-role 각 3판): agent-role 3/3(17·33·28분), probe 2/3 — 빨간 판은 자기가 기존 저장소에 넣은 `async with self.session.begin():`(중첩 트랜잭션 오류의 원인)을 걷어내려다 덮어쓰기 가드에 8번 막혀 TO. 가드는 old_string 의 줄을 전부 "기존 코드" 로 봤다 | 덮어쓰기 가드(replace 형)는 HEAD 에 있던 줄만 지킨다 — 세션이 써 넣은 줄은 자기 코드 |
 | 2026-10-29 | 전수 진단: 훅 거절이 툴 오류의 25%(1,110건) — 파이프로 자른 검증 302·맨 pytest 239. 맨 pytest 의 안내(`make test-fast`)는 루트에 없는 타깃이라 다시 실패(5건). 진행 메모 633회 중 45% 거절(빠진 changed_files 237·빈 목록 필드 누락) — 거절마다 가장 비싼 턴을 다시 씀. 빨간 검사 실행 248회 중 124회는 도구 결과 가운데 생략으로 FAIL 줄이 하나도 안 보임 | 막지 않고 고쳐 실행: 검증 파이프엔 `set -o pipefail` 을 붙이고(마감 게이트도 검증으로 셈), 맨 pytest 는 `make -C backend test-fast t=…` 로. 진행 메모는 바뀐 파일·빈 목록을 하네스가 채움. `check-changed` 는 초록 검사를 접고 끝에 FAIL 요약(빨간 단계 포함)을 다시 찍음 |
 | 2026-10-29 | 7과제 스윕(재작성·메모 자동 채움·FAIL 요약 후): 유효 초록 4/7, 직전 스윕 대비 초록 과제 시간 절반 이하·턴 수 −35~70%. 파생 테이블 세션이 또(직전 스윕과 같은 경로) 경로 커버리지 검사의 면제 목록을 직접 고쳐 무효 — 위반 문구가 "화면이 없거나 면제 목록에 넣어라" 둘만 말했고, 에이전트 라우트의 정당한 출구(챗 툴의 `endpoint=`)는 말하지 않았다. 세션은 쓰지 않을 프런트 전송 함수 11개를 만든 뒤 면제 목록을 편집 | 위반 문구가 출구 셋을 다 말한다 — 화면(서비스+훅), 챗 툴의 `endpoint=`, 면제는 하네스 코드라 사용자에게 묻는다. 규칙 문서도 같은 셋 |
+| 2026-10-30 | 7과제 일괄 스윕(출구 문구 후): 초록 5/7(probe 35·syncboard 14·agent-role 16·derived 48·ledger 91분), 직전 빨강 3과제는 그 사이 각 2판 6/6 초록. 툴 세션이 이번엔 툴 모양 검사(`backend-agent.ts`)를 고쳐 무효 — 위반 문구 "툴은 Page[X] 를 답하는데 라우트는 X" 가 모양을 정하는 선언(`paged=False`)을 말하지 않았다. 차량 세션은 tsc 한 줄 오류(79행 51열)를 같은 줄의 다른 키 탓으로 읽고 30분 TO — 동기화 보드 세션 둘도 같은 유형을 8·13번 되돌렸다 | 툴 모양 위반이 선언 셋(`paged=False`·`kind="rank"`·없음)을 말하고, 상위 위반 문구 중 고칠 길이 없던 둘(섹션 앞 코드·SQL 문자열 마이그레이션)도 길을 말한다. 프런트 `make typecheck` 는 `--pretty`(밑줄 + "expected type comes from property …")를 색 없이 낸다 |

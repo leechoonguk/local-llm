@@ -183,7 +183,7 @@ style: |
 <!-- sync: lib/ast-rules.ts=7d8313da1927a4d5 -->
 <!-- sync: lib/backend-agent-contract.ts=b335037b0b39748e -->
 <!-- sync: lib/backend-agent-trace.ts=79823bf6a7eeb24c -->
-<!-- sync: lib/backend-agent.ts=c9324efdbb4bd25e -->
+<!-- sync: lib/backend-agent.ts=281abad9aefedd48 -->
 <!-- sync: lib/backend-api-flow.ts=a46af7c94155916f -->
 <!-- sync: lib/backend-api-http.ts=8cf02b39ecf78f34 -->
 <!-- sync: lib/backend-auth.ts=37171f1e127f8dfb -->
@@ -196,9 +196,9 @@ style: |
 <!-- sync: lib/backend-integration-configuration.ts=7c4aeeb3fb69355f -->
 <!-- sync: lib/backend-layout.ts=d573613d056e5a22 -->
 <!-- sync: lib/backend-ledger-feeds.ts=bd01d6cb84d7eca5 -->
-<!-- sync: lib/backend-migration-policy.ts=b7c47d56b8854e49 -->
+<!-- sync: lib/backend-migration-policy.ts=77b8bbdd7b4bc3cf -->
 <!-- sync: lib/backend-model-files.ts=850424f4ca8939b5 -->
-<!-- sync: lib/backend-naming.ts=543dcd6120a18fa1 -->
+<!-- sync: lib/backend-naming.ts=a0ba5f5b09d8d733 -->
 <!-- sync: lib/backend-orm-sync.ts=948d6662c56f09bc -->
 <!-- sync: lib/backend-reachability.ts=4824137ecc341bd4 -->
 <!-- sync: lib/backend-relations.ts=d3039d56b241ab22 -->

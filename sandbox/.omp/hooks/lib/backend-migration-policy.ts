@@ -1292,7 +1292,11 @@ export function checkMigrationPolicy(): string[] {
     // one is allowed, correcting one was not, and a renamed job code had to
     // choose between the seed and the policy.
     if (RAW_EXECUTE_PATTERN.test(content)) {
-      issues.push(`${filename}: unpushed migration uses unscoped raw operations`);
+      issues.push(
+        `${filename}: unpushed migration uses unscoped raw operations — a SQL string cannot be read for ` +
+          "the table it touches; declare the table with `sa.table(...)` in this file and use `op.bulk_insert(t, rows)` " +
+          "or `op.execute(t.update()/t.delete()...)`, or `op.drop_constraint` + `op.create_check_constraint` for a CHECK",
+      );
       continue;
     }
 

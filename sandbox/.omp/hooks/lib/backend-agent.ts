@@ -1153,7 +1153,12 @@ function signatureIssues(path: string, tool: DeclaredTool, route: GetRoute): str
   }
   const answers = tool.reads ? tool.itemModel : tool.folds ? "RankPage" : `Page[${tool.itemModel}]`;
   if (answers !== route.returns) {
-    issues.push(`app/${path}: ${tool.name} answers ${answers} but ${route.signature} answers ${route.returns}`);
+    // 고치는 쪽을 말한다 — 모양 선언이 빠진 세션이 이 검사(하네스 코드)를 고쳐 맞춘 적이 있다.
+    issues.push(
+      `app/${path}: ${tool.name} answers ${answers} but ${route.signature} answers ${route.returns} — the Tool( ` +
+        "block declares its shape: `paged=False` for one object, `kind=\"rank\"` for a RankPage, neither " +
+        "for Page[item_model]; make the declaration (or item_model) match the route",
+    );
   }
   return issues;
 }

@@ -140,7 +140,10 @@ function checkSectionDividers(base: string): string[] {
     );
     const firstDivider = lines.findIndex((l: string) => /^# ={60}$/.test(l));
     if (firstCode !== -1 && firstDivider > firstCode) {
-      issues.push(`${fileName}: code appears before the first section divider`);
+      issues.push(
+        `${fileName}: code appears before the first section divider — only the module docstring and ` +
+          "comments may precede it; open the file with the `# ====...====` / `# Imports` banner and move the code under it",
+      );
     }
     // Import order, grouping and the blank lines after the block are owned by
     // ruff's `I` rules (`lines-after-imports = 2`). This file used to *require*
