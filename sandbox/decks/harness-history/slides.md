@@ -168,7 +168,7 @@ style: |
 <!-- sync: lib/backend-agent-trace.ts=79823bf6a7eeb24c -->
 <!-- sync: lib/backend-agent.ts=281abad9aefedd48 -->
 <!-- sync: lib/backend-api-flow.ts=a46af7c94155916f -->
-<!-- sync: lib/backend-api-http.ts=8cf02b39ecf78f34 -->
+<!-- sync: lib/backend-api-http.ts=27a48702c649e5a8 -->
 <!-- sync: lib/backend-auth.ts=37171f1e127f8dfb -->
 <!-- sync: lib/backend-closed-vocab.ts=d51f7d4da416232b -->
 <!-- sync: lib/backend-derivations.ts=1bd767e5d98e1526 -->
@@ -200,7 +200,7 @@ style: |
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
-<!-- sync: lib/hook-changed-checks.ts=89da118243b8fc3f -->
+<!-- sync: lib/hook-changed-checks.ts=b8f800320f146c4d -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
 <!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->
@@ -407,3 +407,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-10-29 | 전수 진단: 훅 거절이 툴 오류의 25%(1,110건) — 파이프로 자른 검증 302·맨 pytest 239. 맨 pytest 의 안내(`make test-fast`)는 루트에 없는 타깃이라 다시 실패(5건). 진행 메모 633회 중 45% 거절(빠진 changed_files 237·빈 목록 필드 누락) — 거절마다 가장 비싼 턴을 다시 씀. 빨간 검사 실행 248회 중 124회는 도구 결과 가운데 생략으로 FAIL 줄이 하나도 안 보임 | 막지 않고 고쳐 실행: 검증 파이프엔 `set -o pipefail` 을 붙이고(마감 게이트도 검증으로 셈), 맨 pytest 는 `make -C backend test-fast t=…` 로. 진행 메모는 바뀐 파일·빈 목록을 하네스가 채움. `check-changed` 는 초록 검사를 접고 끝에 FAIL 요약(빨간 단계 포함)을 다시 찍음 |
 | 2026-10-29 | 7과제 스윕(재작성·메모 자동 채움·FAIL 요약 후): 유효 초록 4/7, 직전 스윕 대비 초록 과제 시간 절반 이하·턴 수 −35~70%. 파생 테이블 세션이 또(직전 스윕과 같은 경로) 경로 커버리지 검사의 면제 목록을 직접 고쳐 무효 — 위반 문구가 "화면이 없거나 면제 목록에 넣어라" 둘만 말했고, 에이전트 라우트의 정당한 출구(챗 툴의 `endpoint=`)는 말하지 않았다. 세션은 쓰지 않을 프런트 전송 함수 11개를 만든 뒤 면제 목록을 편집 | 위반 문구가 출구 셋을 다 말한다 — 화면(서비스+훅), 챗 툴의 `endpoint=`, 면제는 하네스 코드라 사용자에게 묻는다. 규칙 문서도 같은 셋 |
 | 2026-10-30 | 7과제 일괄 스윕(출구 문구 후): 초록 5/7(probe 35·syncboard 14·agent-role 16·derived 48·ledger 91분), 직전 빨강 3과제는 그 사이 각 2판 6/6 초록. 툴 세션이 이번엔 툴 모양 검사(`backend-agent.ts`)를 고쳐 무효 — 위반 문구 "툴은 Page[X] 를 답하는데 라우트는 X" 가 모양을 정하는 선언(`paged=False`)을 말하지 않았다. 차량 세션은 tsc 한 줄 오류(79행 51열)를 같은 줄의 다른 키 탓으로 읽고 30분 TO — 동기화 보드 세션 둘도 같은 유형을 8·13번 되돌렸다 | 툴 모양 위반이 선언 셋(`paged=False`·`kind="rank"`·없음)을 말하고, 상위 위반 문구 중 고칠 길이 없던 둘(섹션 앞 코드·SQL 문자열 마이그레이션)도 길을 말한다. 프런트 `make typecheck` 는 `--pretty`(밑줄 + "expected type comes from property …")를 색 없이 낸다 |
+| 2026-10-30 | 7과제 일괄 스윕(모양 선언 문구·tsc 위치 출력 후): 6/7 초록(probe 13·syncboard 13·agent-tool 38·agent-role 27·derived 51·vehicle 92분), 하네스 편집은 원장 세션 하나. 원장 세션은 결과만 말하는 두 위반("CALLER 입력을 200 블록이 보낸 적 없다", "경로 자리표시자를 채우는 PATH 필드가 없다")에 40분 — 그 입력을 단독 필터로 보내는 블록이 하나씩 필요하다는 규칙은 문구에 없었다 — 그 뒤 검사를 고쳤다. 이어 실패한 테스트 하나를 스위트 출력 가운데 생략 때문에 "커버리지 99%" 로만 보고 50분, 150분 TO | 두 위반이 고칠 길을 말한다(입력마다 단독 필터 200 블록 / 자리표시자마다 PATH 필드와 그 출처). `check-changed` 가 빨간 단계의 진단 줄(실패 테스트·커버리지 미달·빠진 줄·pyright·ruff·tsc·eslint 오류)을 출력 끝에 다시 찍는다 |

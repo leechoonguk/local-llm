@@ -149,6 +149,29 @@ function saveGreen(green: Record<string, string>): void {
 
 /** 동기 출력 한 줄 — 자식 단계(stdio inherit)의 출력과 순서가 섞이지 않게(macOS 파이프에서 console.log 는 비동기다). */
 function say(line: string): void { writeSync(1, `${line}\n`); }
+const MAX_DIAGNOSTICS = 15;
+/** 단계 출력에서 판정을 가르는 줄 — pytest 요약(FAILED/ERROR), 커버리지 문턱·빠진 줄, pyright·ruff·tsc·eslint 오류. */
+const DIAGNOSTIC = [
+  /^(?:FAILED|ERROR) \S/,
+  /Coverage failure|Required test coverage of \d+% not reached/,
+  /^\S+\.py\s+\d+\s+[1-9]\d*\s+\d+%\s+\S/,
+  /\s- error: /,
+  /^[A-Z]+\d+ (?:\[\*\] )?\S/,
+  /^\s*--> \S+:\d+:\d+/,
+  /^\S+:\d+:\d+ - error TS\d+/,
+  /^\s+\d+:\d+\s+error\s/,
+];
+export function diagnosticLines(output: string): string[] {
+  return output.split("\n").map((l) => l.trimEnd()).filter((l) => DIAGNOSTIC.some((re) => re.test(l))).map((l) => l.trim());
+}
+
+/** make 단계를 돌려 출력을 그대로 흘리고(동기), 끝에 다시 보일 진단 줄을 남긴다. */
+function runStage(args: string[]): { ok: boolean; diagnostics: string[] } {
+  const r = spawnSync("make", args, { cwd: projectRoot, encoding: "utf-8", maxBuffer: 1 << 28 });
+  const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
+  writeSync(1, out);
+  return { ok: (r.status ?? 1) === 0, diagnostics: (r.status ?? 1) === 0 ? [] : diagnosticLines(out) };
+}
 
 if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-checks.ts")) {
   const files = changedFiles(projectRoot);
@@ -171,6 +194,7 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
   writeSync(1, compact); // 동기 — 뒤이은 단계(stdio inherit) 출력과 순서가 섞이지 않게
   const checksSummary = compact.slice(compact.lastIndexOf("check-changed: ")).trimEnd();
   const stageReds: string[] = [];
+  const stageDiagnostics: string[] = [];
   // --checks-only: 검사만(lint·typecheck·스위트 제외) — 작업 중 뒤에서 도는 이른 검사(extensions/early-checks)용.
   if (process.argv.includes("--checks-only")) process.exit(status);
   // 바뀐 서브트리의 lint·typecheck(-k: lint 가 빨개도 typecheck 까지), 백엔드는 이어서 스위트 전체 + 커버리지 문턱 —
@@ -185,13 +209,15 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
       continue;
     }
     say(`check-changed: ${d} ${what}${suite ? " (uncovered lines are listed by file and line)" : ""}`);
-    const s = spawnSync("make", ["-k", "--no-print-directory", "-C", d, "lint", "typecheck"], { cwd: projectRoot, stdio: "inherit" });
-    let ok = (s.status ?? 1) === 0;
+    const s = runStage(["-k", "--no-print-directory", "-C", d, "lint", "typecheck"]);
+    let ok = s.ok;
+    let diagnostics = s.diagnostics;
     if (suite) {
-      const t = spawnSync("make", ["--no-print-directory", "-C", d, "test"], { cwd: projectRoot, stdio: "inherit" });
-      ok = ok && (t.status ?? 1) === 0;
+      const t = runStage(["--no-print-directory", "-C", d, "test"]);
+      ok = ok && t.ok;
+      diagnostics = [...diagnostics, ...t.diagnostics];
     }
-    if (!ok) { status = 2; delete green[d]; stageReds.push(`${d} ${what}`); }
+    if (!ok) { status = 2; delete green[d]; stageReds.push(`${d} ${what}`); stageDiagnostics.push(...diagnostics); }
     else if (key !== null) green[d] = key;
   }
   saveGreen(green);
@@ -199,6 +225,11 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
   if (status !== 0) {
     writeSync(1, `\n${checksSummary}\n`);
     for (const red of stageReds) writeSync(1, `check-changed: RED — ${red} (see its output above)\n`);
+    // 빨간 단계의 진단 줄(실패한 테스트·타입 오류·커버리지 빠진 줄)을 끝에 다시 — 스위트 출력은 길어서 가운데가
+    // 생략되고, 실패 테스트 하나가 "커버리지 99%" 로만 보여 50분을 커버리지 탓으로 쓴 세션이 있었다.
+    const shown = [...new Set(stageDiagnostics)];
+    for (const line of shown.slice(0, MAX_DIAGNOSTICS)) writeSync(1, `  ${line}\n`);
+    if (shown.length > MAX_DIAGNOSTICS) writeSync(1, `  … and ${shown.length - MAX_DIAGNOSTICS} more above\n`);
   }
   process.exit(status);
 }

@@ -998,11 +998,13 @@ function checkExternalApiCoverage(apiDir: string): string[] {
       if (filters.length === 1) proven.add(filters[0]);
     }
     const missing = (listIntegrationCallerInputs().get(code) ?? []).filter((key) => !proven.has(key));
+    // 문구는 고치는 길을 말한다 — 결과만 말하던 두 위반에 40분 매달린 세션이 이 검사(하네스 코드)를 고쳐 맞췄다.
     if (missing.length > 0) {
       issues.push(
         `${file}: seeded CALLER input(s) with no success-path block: ${missing.join(", ")} — ` +
           "a request field the file never sends in a 200 call is a wire mapping that has " +
-          "never been proven",
+          "never been proven. Add one 200 block per input whose `inputs` carry that input as the " +
+          "only filter beside the paging keys (a block with two filters proves neither)",
       );
     }
     issues.push(...checkPagingContract(file, code, http, requests, sections));
@@ -1047,7 +1049,9 @@ function checkPagingContract(
     if (unfilled.length > 0) {
       issues.push(
         `${file}: operation '${code}' seeds path_template placeholder(s) ${unfilled.join(", ")} ` +
-          "that no PATH field fills — the request path cannot be resolved, so every call answers 502",
+          "that no PATH field fills — the request path cannot be resolved, so every call answers 502. " +
+          "Seed a field row named after each placeholder with location PATH (source SECRET for a " +
+          "credential, LITERAL for a fixed segment, CALLER for a value the caller sends)",
       );
     }
   }
