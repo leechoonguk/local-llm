@@ -1,4 +1,4 @@
-.PHONY: help install dev down migrate migrate-gen migrate-down verify test test-fast fix lint typecheck clean
+.PHONY: help install dev down migrate migrate-gen migrate-down verify test test-fast test-cov fix lint typecheck clean
 
 UV := uv
 
@@ -19,23 +19,52 @@ dev: ## Run backend locally (migrate + uvicorn on BACKEND_PORT, reload)
 down: ## Stop backend (kill uvicorn on BACKEND_PORT)
 	lsof -ti:$(BACKEND_PORT) | xargs kill -9 2>/dev/null; echo "==> stopped :$(BACKEND_PORT)"
 
+# alembic 을 실행하고, 실패가 DB 이력과 디스크 리비전의 어긋남이면 출구를 덧붙인다(사용: $(call alembic,upgrade head)).
+# 실측: 적용한 리비전 파일을 지운 뒤 "Can't locate revision" 이 14회 이어졌고, alembic 출력은 무엇을 할지 말하지 않았다.
+define alembic
+out=$$(.venv/bin/alembic $(1) 2>&1); s=$$?; printf '%s\n' "$$out"; \
+if [ $$s -ne 0 ]; then \
+  if printf '%s' "$$out" | grep -q "Can't locate revision"; then \
+    echo "NOTE: the database is at a revision whose file is no longer in alembic/versions (deleted or renumbered after it was applied). Rebuild the database from the files on disk with \`make db-init\` (project root), then migrate again. Do not stamp or edit alembic_version."; \
+  elif printf '%s' "$$out" | grep -q "Target database is not up to date"; then \
+    echo "NOTE: revisions on disk are not applied yet - run \`make -C backend migrate\` first. Generate revisions one at a time; each numbers itself after the last."; \
+  fi; \
+fi; exit $$s
+endef
+
 migrate: ## Apply alembic migrations to head
-	.venv/bin/alembic upgrade head
+	@$(call alembic,upgrade head)
 
 migrate-down: ## Roll back the most recent migration (alembic downgrade -1)
-	.venv/bin/alembic downgrade -1
+	@$(call alembic,downgrade -1)
 
 # autogenerate 는 모델과 DB 를 비교한다 — 적용 안 한 리비전이 있으면 같은 변경을 또 만든다. 그래서 먼저 head 로 올린다.
-# 빈 upgrade() 는 스키마 변경이면 모델이 아직 없다는 뜻이고, 데이터 시드면 채울 출발점이다 — 둘을 출력에서 구분해 준다.
+# 그 전에 적용 안 한 빈 리비전이 있으면 멈춘다 — 올린 뒤에 지우면 DB 가 파일 없는 리비전을 가리킨다(실측 r7, 15분).
+# 동시 실행은 같은 번호를 두 번 만든다(한 배치에 여섯 번) — 디렉터리 잠금으로 하나씩, 주인이 죽은 잠금은 걷는다.
+# 빈 upgrade() 는 세 경우다(시드·autogenerate 가 못 보는 변경·모델 미작성) — 출력에서 구분해 준다.
+GEN_LOCK := alembic/.migrate-gen.lock
+EMPTY_UPGRADE = ! sed -n '/^def upgrade/,/^def downgrade/p' $(1) | grep -qE '^\s+op\.'
 migrate-gen: ## Generate a new migration from model changes (usage: make migrate-gen m="msg")
 	@test -n "$(strip $(m))" || { echo 'ERROR: non-empty m="<message>" is required - the message becomes the filename slug'; exit 1; }
-	@.venv/bin/alembic upgrade head
-	@next=$$(($(shell ls alembic/versions/[0-9]*_*.py 2>/dev/null | xargs -L1 basename 2>/dev/null | cut -d_ -f1 | sort -n | tail -1) + 1)); \
-		echo "==> new migration rev: $$next"; \
-		.venv/bin/alembic revision --autogenerate --rev-id $$next -m "$(m)" && \
-		f=$$(ls alembic/versions/$${next}_*.py) && \
-		if sed -n '/^def upgrade/,/^def downgrade/p' $$f | grep -qE '^\s+op\.'; then :; else \
-			echo "NOTE: $$f has an empty upgrade() - no model change was detected. Schema change: delete it, write/register the model, generate again. Data seed: fill upgrade() with op.bulk_insert(sa.table(...), [...])."; fi
+	@if ! mkdir $(GEN_LOCK) 2>/dev/null; then \
+		kill -0 "$$(cat $(GEN_LOCK)/pid 2>/dev/null)" 2>/dev/null && { echo "ERROR: another migrate-gen is running - run them one at a time; each numbers itself after the last."; exit 1; }; \
+		rm -rf $(GEN_LOCK); mkdir $(GEN_LOCK) || exit 1; \
+	fi; echo $$$$ > $(GEN_LOCK)/pid; trap 'rm -rf $(GEN_LOCK)' EXIT; \
+	cur=$$(.venv/bin/alembic current 2>/dev/null | awk 'NR==1{print $$1}'); \
+	for f in alembic/versions/[0-9]*_*.py; do \
+		n=$$(basename $$f | cut -d_ -f1); \
+		if [ -n "$$cur" ] && [ "$$n" -gt "$$cur" ] 2>/dev/null && $(call EMPTY_UPGRADE,$$f); then \
+			echo "ERROR: $$f is not applied yet and its upgrade() is empty. Fill it (data seed, or op.* calls autogenerate cannot produce) or delete it before generating another revision."; exit 1; \
+		fi; \
+	done; \
+	( $(call alembic,upgrade head) ) >/dev/null || { $(call alembic,upgrade head); }; \
+	next=$$(($$(ls alembic/versions/[0-9]*_*.py 2>/dev/null | xargs -L1 basename | cut -d_ -f1 | sort -n | tail -1) + 1)); \
+	echo "==> new migration rev: $$next"; \
+	.venv/bin/alembic revision --autogenerate --rev-id $$next -m "$(m)" || exit 1; \
+	f=$$(ls alembic/versions/$${next}_*.py); \
+	if $(call EMPTY_UPGRADE,$$f); then \
+		echo "NOTE: $$f has an empty upgrade() - autogenerate found no model change. It is not applied yet; settle it before running migrate or migrate-gen again: (1) data seed - fill upgrade() with op.bulk_insert(sa.table(...), [...]); (2) a change autogenerate cannot compare (a CHECK body, a server default, an enum value) - keep this file and write the op.* calls into upgrade() and downgrade(); (3) the model is not written or registered yet - delete this file now, write the model, generate again."; \
+	fi
 
 verify: lint typecheck test ## Run lint, typecheck, and test (fail-fast)
 
@@ -44,6 +73,10 @@ test: ## Run tests (pytest, xdist 워커 병렬 — 스위트 전체는 병렬�
 
 test-fast: ## Run tests without the coverage gate (usage: make test-fast t="tests/api/test_x.py")
 	.venv/bin/pytest -q --no-cov $(t)
+
+# 몇 파일만 돌리고 커버리지 표를 본다 — 문턱 없이, m= 모듈(기본 app)의 빠진 줄을 보여 준다. 경로·점 표기 모두 받는다.
+test-cov: ## Run some tests and print the coverage table (usage: make test-cov t="tests/x.py" m="app/services/x.py")
+	.venv/bin/pytest -q -o addopts= $(foreach c,$(or $(m),app),--cov=$(subst /,.,$(patsubst %.py,%,$(patsubst %/,%,$(c))))) --cov-report=term-missing:skip-covered $(t)
 
 fix: ## Auto-fix lint and formatting (ruff --fix + format; alembic 제외 — 마이그레이션은 불변 산출물)
 	.venv/bin/ruff check --fix app tests

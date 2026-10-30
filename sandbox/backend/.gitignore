@@ -9,3 +9,5 @@ cov_html/
 # Env / DB
 .env
 .venv/
+# migrate-gen 동시 실행 잠금(scripts/migrate-gen.sh)
+alembic/.migrate-gen.lock/
