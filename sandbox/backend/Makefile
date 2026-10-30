@@ -25,11 +25,17 @@ migrate: ## Apply alembic migrations to head
 migrate-down: ## Roll back the most recent migration (alembic downgrade -1)
 	.venv/bin/alembic downgrade -1
 
+# autogenerate 는 모델과 DB 를 비교한다 — 적용 안 한 리비전이 있으면 같은 변경을 또 만든다. 그래서 먼저 head 로 올린다.
+# 빈 upgrade() 는 스키마 변경이면 모델이 아직 없다는 뜻이고, 데이터 시드면 채울 출발점이다 — 둘을 출력에서 구분해 준다.
 migrate-gen: ## Generate a new migration from model changes (usage: make migrate-gen m="msg")
 	@test -n "$(strip $(m))" || { echo 'ERROR: non-empty m="<message>" is required - the message becomes the filename slug'; exit 1; }
+	@.venv/bin/alembic upgrade head
 	@next=$$(($(shell ls alembic/versions/[0-9]*_*.py 2>/dev/null | xargs -L1 basename 2>/dev/null | cut -d_ -f1 | sort -n | tail -1) + 1)); \
 		echo "==> new migration rev: $$next"; \
-		.venv/bin/alembic revision --autogenerate --rev-id $$next -m "$(m)"
+		.venv/bin/alembic revision --autogenerate --rev-id $$next -m "$(m)" && \
+		f=$$(ls alembic/versions/$${next}_*.py) && \
+		if sed -n '/^def upgrade/,/^def downgrade/p' $$f | grep -qE '^\s+op\.'; then :; else \
+			echo "NOTE: $$f has an empty upgrade() - no model change was detected. Schema change: delete it, write/register the model, generate again. Data seed: fill upgrade() with op.bulk_insert(sa.table(...), [...])."; fi
 
 verify: lint typecheck test ## Run lint, typecheck, and test (fail-fast)
 
