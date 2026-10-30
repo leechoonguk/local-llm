@@ -162,7 +162,11 @@ function checkDomainTypes(domain: string, sharedTs: string): string[] {
       // Every request model the server accepts, nested ones included: the
       // backend is the canonical shape, and a client that cannot express a
       // field the API takes is a gap nobody discovers until they need it.
-      issues.push(`${label}: no interface ${target} — ${model} has no TypeScript counterpart`);
+      // 고칠 형태를 말한다 — "counterpart 가 없다" 만으로는 무엇을 쓸지 몰라 세션마다 같은 위반이 남았다.
+      issues.push(
+        `${label}: no interface ${target} — ${model} has no TypeScript counterpart; add ` +
+          `\`export interface ${target} {\` to ${label} with one field per ${model} field`,
+      );
       continue;
     }
     const isResponse = model.endsWith(RESPONSE_SUFFIX);

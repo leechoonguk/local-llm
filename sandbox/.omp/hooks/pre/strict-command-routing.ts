@@ -1,205 +1,240 @@
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
+// @ts-expect-error — Node builtin, not project-compiled
+import { existsSync, readFileSync } from "node:fs";
+// @ts-expect-error — Node builtin, not project-compiled
+import { join, relative, resolve } from "node:path";
 import { resolveProjectRoot } from "../lib/hook-project-root.ts";
 
 /**
- * Strict-Command-Routing Pre Hook
+ * Strict-Command-Routing Pre Hook — 뜻이 하나로 정해지는 명령은 같은 뜻의 프로젝트 명령으로 고쳐 실행하고, 그럴 수
+ * 없는 명령만 막는다. 막을 때는 이 저장소에 실제로 있는 출구를 이름으로 댄다.
  *
- * All commands that have a `make` target must use `make <target>`.
- * Direct tool invocations (ruff, pytest, pyright, npx, docker-compose)
- * and port killing are blocked.
+ * 왜 고쳐 실행하는가(측정, decks/harness-history §10): 세션 32개에서 훅 거절이 툴 오류의 큰 몫이었고, 거절된 턴은 모델이
+ * 같은 뜻의 명령을 다시 만드는 데 한 턴 이상을 더 썼다. 그 다음 시도도 자주 틀렸다 — 안내문이 `make test`·`make lint`·
+ * `make migrate` 를 루트에서 부르라고 했는데 그 타깃은 backend/ 에만 있어 "No rule to make target" 이 92건 났다.
+ * 그래서 규칙은 셋이다.
+ *  1. 같은 뜻의 make 타깃이 있는 도구 호출(pytest·ruff·pyright·alembic 의 정해진 하위 명령·npx tsc/eslint)은 그
+ *     타깃으로 바꿔 실행한다. 맨 python 은 backend 가상환경의 python 으로 바꾼다.
+ *  2. `make <타깃>` 이 그 디렉터리의 Makefile 에 없고 다른 Makefile 한 곳에만 있으면 그쪽에서 실행한다.
+ *     `make test t=…` 는 인자를 무시하고 스위트 전체를 돌리므로 `test-fast` 로 바꾼다.
+ *  3. 파이프로 걸러 보는 make 실행은 출력을 모은 뒤 거르고 make 의 종료코드를 돌려준다. `set -o pipefail` 만 붙이던
+ *     시절에는 `| head` 가 앞 명령을 SIGPIPE 로 끊어 초록 실행이 141 로 끝났다(세션 17개 42건).
+ * 막는 것: DB 리비전 표를 손으로 고치는 alembic 하위 명령(`stamp` 등)과 docker/psql 직접 실행 — 출구는 `make db-query`·
+ * `make db-init`(DB 를 지우고 마이그레이션 파일로 다시 만든다)·`make -C backend migrate-down`. 실측(r6): 꼬인 DB 이력을
+ * `alembic stamp` 와 `UPDATE alembic_version` 으로 맞추려다 같은 거절을 99회 받았고, 안내문은 "make <target>" 뿐이었다.
  *
- * A verification command (`make verify|test|test-fast|lint|typecheck|check-*`,
- * `pytest`, `vitest`, `npm test|lint|typecheck|build`) additionally may not have
- * its output truncated by a pipe. Two separate failures come from the same shape:
- * `make verify | tail` returns **tail's** exit code, so a red gate reads green;
- * and the session's own finish gate refuses to count a truncated run as a
- * verification, so the model is asked to verify again after every answer. That
- * is a measured loop — six `make verify | tail` runs in one session, each one
- * green, each one followed by the same "run make verify" notice. The guard
- * first covered only the full gate; a later cell truncated 59 of 62 shell
- * calls (`make check-changed | tail`, `make lint | tail`, `make test-fast … |
- * tail`), the finish gate blocked eight times on green runs it could not see,
- * and released only at the cap — so every verification shape is covered now.
- *
- * Denylist patterns are anchored to a command boundary (line start, or after
- * `&&` / `||` / `;` / `|` / `(`, with optional `sudo`). A binary path used as
- * an argument — e.g. `ls backend/.venv/bin/ruff` — is NOT an invocation and
- * is not blocked.
- *
- * 막지 않고 고쳐 실행하는 두 모양(재작성): 의미가 하나로 정해지는 명령은 거절 대신 같은 뜻의 명령으로 바꿔 돌린다.
- * 실측(세션 58개 전수): 훅 거절이 툴 오류의 25%(1,110건)였고, 그중 파이프 302·맨 pytest 239 — 거절된 턴은 모델이
- * 같은 명령을 고쳐 다시 보내는 데 한 턴씩을 더 썼다.
- *  - 검증 명령의 파이프(`make lint | tail`) → `set -o pipefail; …` 를 앞에 붙인다. 막던 이유(파이프가 종료코드를
- *    덮는다)가 pipefail 로 사라진다. 마감 게이트도 pipefail 이 붙은 실행은 검증으로 센다(continuity/discipline.ts).
- *  - 맨 pytest(`pytest tests/x.py`, `.venv/bin/pytest …`, `cd backend && pytest …`) → `make -C <backend> test-fast t="…"`.
- *    안내만 하던 시절 그 안내(`make test-fast`)는 루트에 없는 타깃이라 다시 실패했다(5건).
- *
- * To add/remove rules: modify the denylist array. No other logic changes needed.
+ * 판정은 최상위 명령 조각(`&&`·`||`·`;`·줄바꿈, 인용부호 안은 제외) 단위다. `cd <dir>` 조각은 이후 조각의 작업
+ * 디렉터리를 바꾼다. 히어독이 있는 명령은 고치지 않고 차단 판정만 한다(본문을 조각으로 자르면 내용이 바뀐다).
  */
 
-/**
- * Every verification shape the session may count — the same family
- * `continuity/discipline.ts` recognises (plus `test-fast`, whose exit code is
- * hidden by a pipe just the same).
- */
-const VERIFICATION =
-  /\bmake\b[^|;&]*\b(?:verify|test(?:-fast)?|lint|typecheck|check-[a-z-]+)\b|\bpytest\b|\bvitest\b|\bnpm\s+(?:run\s+)?(?:test|lint|typecheck|build)\b|\bnode\s+\.omp\/hooks\/post\/check-[a-z-]+\.ts\b/;
+type Routed = { command: string } | { block: string } | null;
 
-/** The filters that drop a gate's lines and its exit code with them. */
-const GATE_TRUNCATION = /\|\s*(?:tail|head|grep|sed|awk|wc)\b/;
+const FILTER = /^\s*(?:tail|head|grep|sed|awk|wc|sort|uniq|cut)\b/;
+const DB_EXITS =
+  "Run SQL with `make db-query q=\"SELECT …\"` (root). To start the database over from the migration files, " +
+  "run `make db-init` (root — drops the database, recreates it and applies every revision); to undo only the last " +
+  "revision, `make -C backend migrate-down`. Service status and logs: `make ps`, `make logs`; stack: `make up`, `make down`.";
 
 export default function strictCommandRouting(pi: ExtensionAPI): void {
   pi.on("tool_call", (event: { toolName?: string; input?: Record<string, unknown> }) => {
-    // 실행 채널은 셋이다: bash, eval(파이썬/JS 본문에서 subprocess.run·execSync), hub(op:start).
-    // bash 만 보면 전수 점검 기준 32% 가 샌다(차단 185 vs 우회 87).
     const tool = String(event.toolName ?? "");
-    if (!/^(bash|eval)$/.test(tool)) return;
-
-    const cmd = String((event.input as any)?.command ?? (event.input as any)?.code ?? "");
-
-    // eval 본문에서는 라우팅 대상이 인용부호 안에 들어간다(`subprocess.run(["pytest", …])`) — 셸용
-    // 패턴이 못 잡는다. 전수 점검: eval 로 85건/25세션이 우회했다. 실행 함수 + 대상 도구가
-    // 같은 본문에 있으면 막고, 셸과 같은 안내(make 타깃)를 준다.
+    const input = (event.input ?? {}) as Record<string, unknown>;
     if (tool === "eval") {
-      const runner = /\b(subprocess\.(?:run|call|check_output|Popen)|execSync|spawnSync|os\.system)\b/;
-      const routed = /\b(pytest|ruff|pyright|alembic|npm|npx|docker[-\s]compose)\b/;
-      if (runner.test(cmd) && routed.test(cmd)) {
-        return {
-          block: true,
-          reason:
-            "도구를 eval 본문에서 직접 실행하지 않는다 — 셸에서 막히는 것과 같은 우회다. " +
-            "프로젝트의 make 타깃을 쓰세요(`make verify`, `make test-fast t=\"tests/...\"`, `make lint`, `make migrate-gen m=\"...\"`).",
-        };
-      }
+      const reason = evalBypass(String(input.code ?? input.command ?? ""));
+      return reason ? { block: true, reason } : undefined;
     }
-
-    // --- Verification: never truncated ---
-    // 허용목록보다 먼저다. `make verify | tail` 은 `make ` 로 시작하므로 아래 allowlist 가
-    // 그대로 통과시켰고, 그래서 이 두 실패가 같은 세션에서 동시에 일어났다: 파이프의
-    // 종료코드가 게이트의 것을 덮어 빨간 게이트가 초록으로 읽히고, 마감 게이트는 잘린
-    // 실행을 검증으로 세지 않아 답변마다 "make verify 를 돌려라" 를 되풀이한다.
-    // 처음엔 전수 게이트만 막았다 — 한 셀에서 bash 62회 중 59회가 `make check-changed | tail`·`make lint | tail`
-    // 꼴이었고 마감 게이트가 초록 실행을 못 본 채 8번 막다가 캡에서 풀렸다(decks/harness-history). 검증 명령 전부로 넓혔다.
-    if (tool === "bash") {
-      const rewritten = rewriteCommand(cmd);
-      if (rewritten !== cmd) return { input: { ...(event.input as Record<string, unknown>), command: rewritten } };
-    }
-    if (VERIFICATION.test(cmd) && GATE_TRUNCATION.test(cmd)) {
-      return {
-        block: true,
-        reason:
-          "검증 출력을 파이프로 자르지 않는다 — `make lint | tail`·`make check-changed | tail` 은 tail 의 " +
-          "종료코드를 돌려주므로 빨간 검사가 초록으로 보이고, 세션의 마감 게이트도 잘린 실행을 " +
-          "검증으로 세지 않아 같은 요구가 반복된다.\n\n  → 검증 명령(make verify·test·lint·typecheck·check-*, " +
-          "pytest, vitest)은 그대로 실행하세요(출력이 길면 결과가 artifact 로 남는다).",
-      };
-    }
-
-    // --- Allowlist ---
-    if (cmd.startsWith("make ")) return;
-
-    // --- Denylist (patterns anchored to a command boundary) ---
-    for (const rule of denylist) {
-      if (rule.pattern.test(cmd)) {
-        return {
-          block: true,
-          reason: `\`${rule.desc}\` — 직접 실행 금지\n\nmake 타겟을 사용하세요:\n  → \`${rule.target}\``,
-        };
-      }
-    }
+    if (tool !== "bash") return undefined;
+    const cmd = String(input.command ?? "");
+    const r = routeCommand(cmd, resolveProjectRoot());
+    if (!r) return undefined;
+    if ("block" in r) return { block: true, reason: r.block };
+    return r.command === cmd ? undefined : { input: { ...input, command: r.command } };
   });
 }
 
-/**
- * Anchors the given binary name to a command boundary (start or after `&&`, `||`, `;`, `|`, `(`, optional `sudo`).
- * Allows whitespace-free relative-path prefixes (`backend/`, `./`, `repo/pkg/`), but never an argument word —
- * e.g. `ls backend/.venv/bin/ruff` stays unblocked because `ls ` (with space) cannot be part of the prefix.
- */
-const atCmdStart = (bin: string) => `(?:^|[&|;()]\\s*)(?:sudo\\s+)?(?:[^\\s&|;()]+/)*${bin}\\b`;
-
-const denylist: Array<{
-  desc: string;
-  pattern: RegExp;
-  target: string;
-}> = [
-  {
-    desc: "Alembic 직접 실행",
-    pattern: new RegExp(`${atCmdStart("\\.venv/bin/alembic")}(?:\\s|$)`),
-    target: "make migrate",
-  },
-  {
-    // ruff 자동수정·포맷터가 alembic 을 건드리면 기존 마이그레이션 37개가 통째로
-    // 재서식된다(실측, +2256/-2413 순수 포맷 처닝). 마이그레이션은 불변.
-    desc: "Ruff 자동수정/포맷을 alembic 에 실행",
-    pattern: /\bruff\b[^|;&]*(?:--fix|\bformat\b)[^|;&]*\balembic\b|\bruff\b[^|;&]*\balembic\b[^|;&]*(?:--fix|\bformat\b)/,
-    target: "make fix (app/tests 한정)",
-  },
-  {
-    // 실측: `python` not found → which python3 → 상대 .venv 경로 실패 →
-    // 절대경로, 0.5m 우회. 어포던스는 있으므로 라우팅으로 바로 안내한다.
-    desc: "bare python/pytest 직접 실행",
-    // bare 는 경로 없는 호출만이다. atCmdStart 의 경로 접두를 쓰면 `backend/.venv/bin/python -c` 까지
-    // 걸려, **이 규칙의 안내문이 권하는 바로 그 명령**을 자기가 막는다(전수 점검: 17건/10세션).
-    // `.venv/bin/pytest` 도 여기서 먼저 걸려 아래 전용 규칙의 올바른 안내를 못 받았다(55건).
-    pattern: /(?:^|[&|;()\n]\s*)(?:sudo\s+)?(?:python3?|pytest)\b(?:\s|$)/,
-    target: 'make -C backend test-fast t="tests/..." (단발 파이썬은 backend/.venv/bin/python 절대경로)',
-  },
-  {
-    desc: "Pytest 직접 실행",
-    pattern: new RegExp(`${atCmdStart("\\.venv/bin/pytest")}(?:\\s|$)`),
-    target: "make test",
-  },
-  {
-    desc: "Ruff 직접 실행",
-    pattern: new RegExp(`${atCmdStart("\\.venv/bin/ruff")}(?:\\s|$)`),
-    target: "make lint",
-  },
-  {
-    desc: "Pyright 직접 실행",
-    pattern: new RegExp(`${atCmdStart("\\.venv/bin/pyright")}(?:\\s|$)`),
-    target: "make typecheck",
-  },
-  {
-    desc: "Script 직접 실행",
-    pattern: new RegExp(`${atCmdStart("(?:npx|bash|sh)")}\\s+\\S*scripts/`),
-    target: "make <target>",
-  },
-  {
-    desc: "npx tool 직접 실행",
-    pattern: new RegExp(`${atCmdStart("npx")}\\s+(?:vite|eslint|tsc)\\b`),
-    target: "make <target>",
-  },
-  {
-    desc: "Docker compose 직접 실행",
-    pattern: new RegExp(`${atCmdStart("docker")}\\s+compose\\b`),
-    target: "make <target>",
-  },
-  {
-    desc: "포트 killing",
-    pattern: new RegExp(`${atCmdStart("lsof")}\\s+-ti:\\d+\\s*\\|\\s*xargs\\s+kill\\b`),
-    target: "make down",
-  },
-];
-
-/** 맨 pytest 한 줄: `[cd <dir> &&] [경로/][python -m ]pytest <인자> [| 필터]`. */
-const BARE_PYTEST = /^\s*(?:cd\s+(\S+)\s*&&\s*)?(?:(?:[^\s&|;()]+\/)?python3?\s+-m\s+|(?:[^\s&|;()]+\/)?)pytest\b([^|;&\n]*)(\|[^;&\n]*)?$/;
-
-/**
- * 의미가 하나로 정해지는 명령을 같은 뜻의 허용 명령으로 바꾼다. 바꿀 것이 없으면 그대로 돌려준다.
- * 1) 맨 pytest → backend 의 `make test-fast t="…"`(인자 그대로, `backend/` 접두 경로는 backend 기준으로).
- * 2) 파이프로 잘리는 검증 명령 → `set -o pipefail;` 접두(종료코드가 검증의 것이 된다).
- */
-export function rewriteCommand(cmd: string): string {
-  let out = cmd;
-  const m = BARE_PYTEST.exec(cmd);
-  if (m && !/^make\s/.test(cmd.trim())) {
-    const dir = (m[1] ?? "").replace(/\/$/, "");
-    const args = m[2].trim().split(/\s+/).filter(Boolean).map((a) => (dir ? a : a.replace(/^backend\//, ""))).join(" ");
-    const quotable = !/["'`$\\]/.test(args);
-    if (quotable && (dir === "" || dir === "backend" || dir.endsWith("/backend"))) {
-      out = `make -C ${resolveProjectRoot()}/backend test-fast t="${args}"${m[3] ? ` ${m[3].trim()}` : ""}`;
-    }
+/** 셸 명령 하나를 판정한다 — 고친 명령, 차단 사유, 또는 null(그대로). */
+export function routeCommand(cmd: string, root: string): Routed {
+  if (/<<-?\s*['"]?\w+/.test(cmd)) {
+    const before = cmd.slice(0, cmd.search(/<<-?\s*['"]?\w+/));
+    for (const seg of splitTop(before).parts) { const r = routeHead(seg.trim(), "", root); if (r && "block" in r) return r; }
+    return null;
   }
-  if (VERIFICATION.test(out) && GATE_TRUNCATION.test(out) && !/\bpipefail\b/.test(out)) out = `set -o pipefail; ${out}`;
+  const { parts, seps } = splitTop(cmd);
+  let cwd = "";                    // 프로젝트 루트 기준 상대 디렉터리("" = 루트)
+  let changed = false;
+  const out: string[] = [];
+  for (const raw of parts) {
+    const lead = /^\s*(?:(?:do|then|else)\s+)?/.exec(raw)![0];
+    const body = raw.slice(lead.length);
+    const cd = /^cd\s+(\S+)\s*$/.exec(body.trim());
+    if (cd) { cwd = relDir(root, cwd, cd[1]); out.push(raw); continue; }
+    const pipes = splitPipes(body);
+    const head = pipes[0].trim();
+    const r = routeHead(head, cwd, root);
+    if (r && "block" in r) return r;
+    let next = r ? r.command : head;
+    let segChanged = !!r;
+    const filters = pipes.slice(1);
+    if (/^make\s/.test(next) && filters.length && filters.every((f) => FILTER.test(f))) {
+      next = `{ out=$(${/2>&1/.test(next) ? next : `${next} 2>&1`}); s=$?; printf '%s\\n' "$out" |${filters.join("|")}; (exit $s); }`;
+      segChanged = true;
+    } else if (filters.length) next = [next, ...filters.map((f) => f.trimEnd())].join(" |");
+    changed ||= segChanged;
+    out.push(segChanged ? `${lead}${next}` : raw);
+  }
+  if (!changed) return null;
+  let joined = out.map((p, i) => (i === 0 ? p.trim() : ` ${p.trim()}`) + (seps[i] ?? "")).join("");
+  if (/\$\(make\s/.test(joined) && !/\bpipefail\b/.test(joined)) joined = `set -o pipefail; ${joined}`;
+  return { command: joined.trim() };
+}
+
+/** 파이프 앞 명령 하나. */
+function routeHead(head: string, cwd: string, root: string): Routed {
+  let h = head.replace(/^sudo\s+/, "");
+  const redir = /(\s+\d?>&?\d?\S*)+$/.exec(h)?.[0] ?? "";
+  h = h.slice(0, h.length - redir.length).trim().replace(/^uv\s+run\s+/, "");
+  const be = `${root}/backend`;
+  const fe = `${root}/frontend`;
+  const strip = (args: string) => (cwd === "backend" ? args : args.replace(/(^|\s)backend\//g, "$1"));
+
+  let m = /^(?:[^\s]*\/)?(?:python3?\s+-m\s+pytest|pytest)(?:\s+(.*))?$/.exec(h);
+  if (m) {
+    if (cwd !== "" && cwd !== "backend") return { block: `pytest runs from the backend: \`make -C backend test-fast t="tests/…"\` (paths relative to backend/).` };
+    const args = strip((m[1] ?? "").trim());
+    const q = quote(args);
+    if (q === null) return { block: `The pytest arguments mix both quote kinds and cannot be passed through. Run \`make -C backend test-fast t="<test paths and -k/-x flags>"\` with one kind of quotes.` };
+    return { command: `make -C ${be} test-fast t=${q}${redir}` };
+  }
+  m = /^(?:[^\s]*\/)?(?:python3?\s+-m\s+)?alembic(?:\s+(.*))?$/.exec(h);
+  if (m) return routeAlembic((m[1] ?? "").trim(), be, redir);
+  m = /^(?:[^\s]*\/)?ruff(?:\s+(.*))?$/.exec(h);
+  if (m) return { command: `make -C ${be} ${/--fix|\bformat\b/.test(m[1] ?? "") ? "fix" : "lint"}${redir}` };
+  if (/^(?:[^\s]*\/)?pyright(?:\s|$)/.test(h)) return { command: `make -C ${be} typecheck${redir}` };
+  m = /^npx\s+(tsc|eslint|vite\s+build)\b/.exec(h);
+  if (m) return { command: `make -C ${fe} ${m[1] === "tsc" ? "typecheck" : m[1] === "eslint" ? "lint" : "build"}${redir}` };
+  m = /^python3?(\s.*)?$/.exec(h);
+  if (m) return { command: `${be}/.venv/bin/python${m[1] ?? ""}${redir}` };
+  if (/^(?:docker(?:\s+compose|-compose)|docker\s+exec|psql)\b/.test(h)) {
+    return { block: `Containers and the database are reached through make, not docker/psql. ${DB_EXITS}` };
+  }
+  if (/^(?:npx|bash|sh)\s+\S*scripts\//.test(h)) return { block: "Project scripts run through their make targets — `make help` in the root, backend/ or frontend/ lists them." };
+  if (/^lsof\s+-ti:\d+\s*$/.test(h)) return { block: "Stop the backend with `make -C backend down` (frontend: `make -C frontend down`, whole stack: `make down`)." };
+  if (/^make(\s|$)/.test(h)) return routeMake(h, cwd, root, redir);
+  return null;
+}
+
+function routeAlembic(args: string, be: string, redir: string): Routed {
+  const sub = args.split(/\s+/)[0] ?? "";
+  if (/^upgrade\s+head$/.test(args)) return { command: `make -C ${be} migrate${redir}` };
+  if (/^downgrade\s+-1$/.test(args)) return { command: `make -C ${be} migrate-down${redir}` };
+  if (sub === "revision") {
+    const msg = /-m\s+(?:"([^"]*)"|'([^']*)'|(\S+))/.exec(args);
+    const text = msg ? (msg[1] ?? msg[2] ?? msg[3]) : "";
+    if (/--autogenerate/.test(args) && text && !/["'`$\\]/.test(text)) return { command: `make -C ${be} migrate-gen m="${text}"${redir}` };
+    return { block: "New revisions come from `make -C backend migrate-gen m=\"<what the revision does>\"` — it numbers the file and autogenerates the change from the models." };
+  }
+  if (/^(?:current|history|heads|show|branches|check|upgrade|downgrade)$/.test(sub)) return { command: `cd ${be} && .venv/bin/alembic ${args}${redir}` };
+  return {
+    block: `\`alembic ${sub}\` rewrites which revision the database believes it is at, so the database and the migration files stop agreeing. ${DB_EXITS}`,
+  };
+}
+
+function routeMake(h: string, cwd: string, root: string, redir: string): Routed {
+  if (cwd.startsWith("\u0000")) return null; // 프로젝트 밖 디렉터리의 make 는 이 훅의 대상이 아니다
+  const toks = h.split(/\s+/);
+  let dir = cwd;
+  const rest: string[] = [];
+  for (let i = 1; i < toks.length; i++) {
+    if (toks[i] === "-C" && toks[i + 1]) { dir = relDir(root, cwd, toks[++i]); continue; }
+    rest.push(toks[i]);
+  }
+  const target = rest.find((t) => !t.startsWith("-") && !t.includes("="));
+  if (!target) return null;
+  const vars = rest.filter((t) => t !== target);
+  const owners = ["", "backend", "frontend"].filter((d) => makeTargets(root, d).has(target));
+  let use = makeTargets(root, dir).has(target) ? dir : owners.length === 1 ? owners[0] : null;
+  let name = target;
+  if (name === "test" && vars.some((v) => /^t=/.test(v))) { name = "test-fast"; use = use ?? "backend"; }
+  if (use === null) {
+    if (owners.length > 1) return { block: `\`make ${target}\` is not a target here — run \`${owners.map((d) => `make -C ${d || "."} ${target}`).join("` or `")}\`.` };
+    return null; // 어디에도 없는 타깃은 make 가 직접 "No rule" 로 답하게 둔다 — 지어낸 이름은 고칠 수 없다.
+  }
+  if (use === dir && name === target) return null;
+  return { command: ["make", "-C", use ? `${root}/${use}` : root, name, ...vars].join(" ") + redir };
+}
+
+/** eval 본문에서 프로젝트 도구를 실행하는 우회 — 셸로 실행할 같은 뜻의 명령을 댄다. */
+export function evalBypass(code: string): string | null {
+  if (!/\b(subprocess\.(?:run|call|check_call|check_output|Popen)|execSync|spawnSync|os\.system)\b/.test(code)) return null;
+  const tool = /\b(pytest|ruff|pyright|alembic|psql|npm|npx|docker[-\s]compose|docker)\b/.exec(code)?.[1];
+  if (!tool) return null;
+  const how: Record<string, string> = {
+    pytest: "`make -C backend test-fast t=\"tests/…\"`",
+    ruff: "`make -C backend lint` (auto-fix: `make -C backend fix`)",
+    pyright: "`make -C backend typecheck`",
+    alembic: "`make -C backend migrate` / `migrate-down` / `migrate-gen m=\"…\"`",
+    npm: "`make -C frontend lint` / `typecheck` / `build`",
+    npx: "`make -C frontend lint` / `typecheck` / `build`",
+  };
+  const lead = "Run project tools from the shell, not from an eval body — the same routing applies there.";
+  return how[tool] ? `${lead} Use ${how[tool]}.` : `${lead} ${DB_EXITS}`;
+}
+
+// ---- helpers (details after the entry point — check-code-layout) ----
+const targetCache = new Map<string, Set<string>>();
+
+function makeTargets(root: string, dir: string): Set<string> {
+  const file = join(root, dir, "Makefile");
+  if (!targetCache.has(file)) {
+    const names = new Set<string>();
+    if (existsSync(file)) for (const m of readFileSync(file, "utf-8").matchAll(/^([A-Za-z0-9_.-]+)\s*:(?!=)/gm)) names.add(m[1]);
+    targetCache.set(file, names);
+  }
+  return targetCache.get(file)!;
+}
+
+function relDir(root: string, cwd: string, to: string): string {
+  const abs = to.startsWith("/") ? to : resolve(root, cwd, to);
+  const rel = relative(root, abs);
+  return rel.startsWith("..") ? "\u0000outside" : rel;
+}
+
+function quote(args: string): string | null {
+  if (!args.includes('"')) return `"${args}"`;
+  if (!args.includes("'")) return `'${args}'`;
+  return null;
+}
+
+/** 인용부호·$( ) 밖의 `&&`·`||`·`;`·줄바꿈으로 자른다. */
+function splitTop(cmd: string): { parts: string[]; seps: string[] } {
+  const parts: string[] = [], seps: string[] = [];
+  let cur = "", q = "", depth = 0;
+  for (let i = 0; i < cmd.length; i++) {
+    const c = cmd[i], two = cmd.slice(i, i + 2);
+    if (q) { cur += c; if (c === q && cmd[i - 1] !== "\\") q = ""; continue; }
+    if (c === "'" || c === '"' || c === "`") { q = c; cur += c; continue; }
+    if (two === "$(") { depth++; cur += two; i++; continue; }
+    if (c === ")" && depth > 0) { depth--; cur += c; continue; }
+    if (depth === 0 && (two === "&&" || two === "||")) { parts.push(cur); seps.push(` ${two}`); cur = ""; i++; continue; }
+    if (depth === 0 && (c === ";" || c === "\n")) { parts.push(cur); seps.push(c === ";" ? ";" : "\n"); cur = ""; continue; }
+    cur += c;
+  }
+  parts.push(cur);
+  return { parts, seps };
+}
+
+function splitPipes(seg: string): string[] {
+  const out: string[] = [];
+  let cur = "", q = "", depth = 0;
+  for (let i = 0; i < seg.length; i++) {
+    const c = seg[i];
+    if (q) { cur += c; if (c === q && seg[i - 1] !== "\\") q = ""; continue; }
+    if (c === "'" || c === '"' || c === "`") { q = c; cur += c; continue; }
+    if (c === "(") depth++;
+    if (c === ")" && depth > 0) depth--;
+    if (c === "|" && depth === 0 && seg[i + 1] !== "|" && seg[i - 1] !== "|") { out.push(cur); cur = ""; continue; }
+    cur += c;
+  }
+  out.push(cur);
   return out;
 }

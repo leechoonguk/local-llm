@@ -89,7 +89,10 @@ export default function checkTooling(pi: ExtensionAPI): void {
       event.toolName,
       "check-tooling",
       issues,
-      "move the script to .omp/hooks/ (a check) or .omp/extensions/ (session behaviour)",
+      // 예전 힌트는 스크립트를 .omp/ 로 옮기라고 했다 — 하네스 코드는 사용자 몫이라 프로젝트 쪽 출구만 말한다.
+      "delete the stray script and run one-off commands inline in the shell; application code " +
+        "belongs under backend/app/, backend/tests/, backend/alembic/ or frontend/. .omp/ is " +
+        "harness code and belongs to the user: ask, do not add to it",
     );
     if (warning === null) return;
     console.error(warning);
@@ -102,15 +105,19 @@ export function checkToolingSync(): string[] {
 
   for (const path of walk(projectRoot)) {
     if (path.endsWith(".py") && !PYTHON_ROOTS.some((root) => path.startsWith(root))) {
+      // 이 블록의 문구들은 .omp/ 로 옮기라고 하던 것을 프로젝트 쪽 출구로 바꾼다 — 하네스 코드는 사용자 몫이다.
       issues.push(
-        `${path}: Python outside the application roots — automation belongs in ` +
-          ".omp/hooks/ as TypeScript (tooling.md)",
+        `${path}: Python outside the application roots (tooling.md) — move it under ` +
+          "backend/app/, backend/tests/ or backend/alembic/ if it is application code, otherwise " +
+          "delete it and run the one-off inline (e.g. `uv run python -c …` in backend/); .omp/ is " +
+          "harness code and belongs to the user: ask, do not add to it",
       );
     }
     if (path.endsWith(".sh") && SHELL_FILES[path] !== true) {
       issues.push(
-        `${path}: shell script outside backend/scripts/start.sh — write the check or ` +
-          "runner in .omp/hooks/ and register a make target",
+        `${path}: shell script outside backend/scripts/start.sh — delete it and run the ` +
+          "commands inline in the shell; .omp/ is harness code and belongs to the user: ask, do " +
+          "not add to it",
       );
     }
     if (/^\.omp\/(hooks|extensions)\//.test(path) && !path.endsWith(".ts")) {
@@ -118,12 +125,18 @@ export function checkToolingSync(): string[] {
     }
     if (ADHOC_SCRIPT_DIRS[path.split("/")[0]] === true) {
       issues.push(
-        `${path}: repository-root script directory — tooling that is not under ` +
-          ".omp/hooks/ is invisible to check-omp-hooks and to every make target",
+        `${path}: repository-root script directory — tooling there is invisible to every make ` +
+          "target; delete the file and run one-off commands inline in the shell (app code " +
+          "belongs under backend/app/ or frontend/src/). .omp/hooks/ is harness code and belongs " +
+          "to the user: ask, do not add to it",
       );
     }
     if (SCRIPT_EXTENSIONS.test(path) && !SCRIPT_ROOTS.some((root) => path.startsWith(root))) {
-      issues.push(`${path}: script outside .omp/hooks/, .omp/extensions/, frontend/ and decks/ (tooling.md)`);
+      issues.push(
+        `${path}: script outside .omp/hooks/, .omp/extensions/, frontend/ and decks/ (tooling.md) — ` +
+          "move it under frontend/ if the app uses it, otherwise delete it and run the one-off " +
+          "inline; .omp/ is harness code and belongs to the user: ask, do not add to it",
+      );
     }
   }
 

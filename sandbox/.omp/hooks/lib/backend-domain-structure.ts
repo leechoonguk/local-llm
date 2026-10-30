@@ -272,12 +272,15 @@ export function checkColumnLengthParity(base: string): string[] {
       const column = columns.get(field);
       if (column === undefined) continue;
 
+      // 두 문구는 쓸 값을 말한다 — 결과만 말하던 문구에 세션이 고칠 곳을 찾지 못하고 같은 위반을 되풀이했다.
       const capped = /\bmax_length\s*=\s*(\w+)/.exec(declaration);
       if (capped === null) {
         issues.add(
           `schemas/${relative}: ${field} accepts any length but the column is ` +
             `String(${column}) — an over-long value is refused by the database as a 500, ` +
-            "not by the schema as a 422",
+            `not by the schema as a 422; add max_length=${column} to its Field(...) — e.g. ` +
+            `\`${field}: str = Field(max_length=${column})\`, keeping its type and default — in ` +
+            "every Create/Update request that declares it",
         );
         continue;
       }
@@ -285,7 +288,8 @@ export function checkColumnLengthParity(base: string): string[] {
       if (declared === undefined || declared <= column) continue;
       issues.add(
         `schemas/${relative}: ${field} caps at ${declared} but the column is ` +
-          `String(${column}) — the schema admits a value the database then refuses`,
+          `String(${column}) — the schema admits a value the database then refuses; set ` +
+          `max_length=${column} on it`,
       );
     }
   }
@@ -811,11 +815,20 @@ export function checkDomainStructure(): string[] {
       const derivedTables = derivedTablesOf(base, name);
       const ledgerLeaves = ledgerTablesOf(base, name);
       let complete = 0;
+      // 가족이 하나도 없을 때 문구가 낼 정확한 이름 — 검사한 첫 엔티티 파일과 그 파일의 이름으로 계산한다.
+      // 예전 문구는 "도메인 이름 또는 leaf 이름" 이라는 틀만 말해 세션이 실제로 쓸 클래스 이름을 몰랐다.
+      let owed: { where: string; names: string[] } | null = null;
       for (const [leaf, source] of schemaLeafSources(schemaDir, name)) {
         if (leaf !== null && ledgerLeaves.includes(leaf)) continue;
         const families = leaf === null ? [cls] : [cls, `${cls}${pascalCase(leaf)}`];
         const where = leaf === null ? `schemas/${name}.py` : `schemas/${name}/${leaf}.py`;
         const wanted = leaf !== null && derivedTables.includes(leaf) ? ["ReadResponse"] : suffixes;
+        if (owed === null && wanted === suffixes) {
+          const family =
+            families.find((candidate) => new RegExp(`class\\s+${candidate}Base\\b`).test(source)) ??
+            families[families.length - 1];
+          owed = { where, names: ["Base", ...suffixes].map((suffix) => family + suffix) };
+        }
         for (const family of families) {
           if (!new RegExp(`class\\s+${family}Base\\b`).test(source)) continue;
           const missing = wanted.filter(
@@ -831,10 +844,13 @@ export function checkDomainStructure(): string[] {
         }
       }
       if (complete === 0) {
+        const target = owed ?? {
+          where: `schemas/${name}.py`,
+          names: ["Base", ...suffixes].map((suffix) => cls + suffix),
+        };
         issues.push(
-          `${name}: no schema declares a complete class family - one file owes ` +
-            `${cls}Base plus ${suffixes.map((suffix) => cls + suffix).join(", ")}, ` +
-            "under the domain's name or a leaf's",
+          `${name}: no schema declares a complete class family - declare ` +
+            `${target.names.map((className) => `class ${className}`).join(", ")} in ${target.where}`,
         );
       }
 
@@ -858,10 +874,12 @@ export function checkDomainStructure(): string[] {
             .map((f) => f[2]);
           if (fields.length > 0 && fields.every((f) => /^(?:list\[)?\w+ReadResponse\]?$/.test(f))) continue;
           const where = leaf === null ? `schemas/${name}.py` : `schemas/${name}/${leaf}.py`;
+          // 이 블록의 두 문구는 쓸 줄을 말한다 — 결과만 말하던 문구에 세션이 고칠 곳을 찾지 못하고 같은 위반을 되풀이했다.
           if (!/^\s+version:\s*int\b/m.test(declaration[3])) {
             issues.push(
               `${name}: ${where}: ${declaration[1]} does not expose version: int - the ` +
-                "optimistic-lock revision is part of every Read response (backend-table-design.md)",
+                "optimistic-lock revision is part of every Read response (backend-table-design.md); " +
+                `add the field line \`version: int\` in the body of ${declaration[1]} itself`,
             );
           }
           // A row read carries the row's identity beside its revision: a nested read
@@ -870,7 +888,8 @@ export function checkDomainStructure(): string[] {
           if (!/^\s+id:\s*UUID\b/m.test(declaration[3])) {
             issues.push(
               `${name}: ${where}: ${declaration[1]} does not expose id: UUID - a row read carries ` +
-                "its identity, or the client has nothing but the row's words to key it by",
+                "its identity, or the client has nothing but the row's words to key it by; add the " +
+                `field line \`id: UUID\` in the body of ${declaration[1]} itself (from uuid import UUID)`,
             );
           }
         }
@@ -883,18 +902,29 @@ export function checkDomainStructure(): string[] {
       )) {
         const [, className, classBody] = declaration;
         if (!/model_config\s*=\s*ConfigDict\(/.test(classBody)) continue;
+        // 아래 네 문구는 쓸 형태를 말한다 — 짧은 진단만 있던 문구에 세션이 고칠 형태를 찾지 못했다.
         if (!/extra=["']forbid["']/.test(classBody)) {
-          issues.push(`${name}: schema class ${className} missing extra="forbid"`);
+          issues.push(
+            `${name}: schema class ${className} missing extra="forbid" — add extra="forbid" to its ` +
+              "model_config = ConfigDict(...)",
+          );
         }
       }
       if (!schemaContent.includes("from_attributes=True")) {
-        issues.push(`${name}: schema Read missing from_attributes=True`);
+        issues.push(
+          `${name}: schema Read missing from_attributes=True — give the ReadResponse ` +
+            '`model_config = ConfigDict(from_attributes=True, extra="forbid")`',
+        );
       }
       if (!schemaContent.includes("def to_read(") || !schemaContent.includes("def to_read_list(")) {
-        issues.push(`${name}: schema missing to_read()/to_read_list() helpers`);
+        issues.push(
+          `${name}: schema missing to_read()/to_read_list() helpers — add module functions ` +
+            "`def to_read(row: <Model>) -> <X>ReadResponse` and " +
+            "`def to_read_list(rows: list[<Model>]) -> list[<X>ReadResponse]` at the end of the schema file",
+        );
       }
       if (!schemaContent.includes("id: UUID")) {
-        issues.push(`${name}: schema Read missing id: UUID`);
+        issues.push(`${name}: schema Read missing id: UUID — add the field line \`id: UUID\` to the ReadResponse`);
       }
     }
 
@@ -1025,7 +1055,14 @@ export function checkDomainStructure(): string[] {
         const module = file.replace(/\.py$/, "").split("/").join(".");
         if (!new RegExp(`from app\\.models\\.${module} import\\s*[\\w(]`).test(envContent)) {
           // premature-ok: autogenerate 는 import 없는 모델을 보지 못한다 — 이 등록은 모델 자체의 속성이다.
-          issues.push(`${module}: not imported in alembic/env.py`);
+          // 문구는 넣을 import 줄을 그대로 말한다 — 결과만 말하던 문구에 세션이 고칠 형태를 찾지 못했다.
+          const classes = [...readFileSync(join(modelDir, file), "utf-8").matchAll(/^class (\w+)\(/gm)]
+            .map((hit: RegExpMatchArray) => hit[1]);
+          issues.push(
+            `${module}: not imported in alembic/env.py — add ` +
+              `\`from app.models.${module} import ${classes.length > 0 ? classes.join(", ") : "<ModelClass>"}  ` +
+              "# noqa: F401 — on metadata` to backend/alembic/env.py beside the other model imports",
+          );
         }
       }
     }

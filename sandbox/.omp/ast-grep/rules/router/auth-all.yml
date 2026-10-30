@@ -20,4 +20,5 @@ rule:
       - all:
           - regex: "@router\\.get\\(\"\"\\)"
           - regex: "async def health\\("
-message: "all endpoints must require authentication (current_user: CurrentUserDep) — public: POST /auth/login, POST /user/, GET /health; cookie-authenticated: POST /auth/refresh, POST /auth/logout (RefreshCookieDep required)"
+# 메시지는 쓸 파라미터를 말한다 — 규칙만 말하던 메시지에 세션이 고칠 형태를 찾지 못했다.
+message: "all endpoints must require authentication — add the parameter `current_user: CurrentUserDep` to this endpoint's signature (from app.dependencies.auth import CurrentUserDep). Public: POST /auth/login, POST /user/, GET /health; cookie-authenticated: POST /auth/refresh, POST /auth/logout (RefreshCookieDep required)"

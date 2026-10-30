@@ -29,17 +29,22 @@ export default function strictAdditiveWrites(pi: any) {
     const toolName = String(event.toolName ?? "");
 
     if (toolName === "bash" || toolName === "eval") {
+      // 지키는 것은 HEAD 에 있던 코드다 — 세션이 만든 파일을 다시 쓰는 것은 자기 작업이다. 실측(세션 32개): write·`>` 차단
+      // 7건이 전부 세션이 만든 파일이었고(`migrate-gen` 이 만든 빈 리비전을 채우려던 것 포함), 그중 한 세션은 막힌 마이그레이션을
+      // 고치지 못한 채 DB 이력을 손으로 맞추다 끝났다. 반대로 eval 의 `open(…, "w")` 는 이 가드가 보지 않아 두 번 새었다.
       const body = String(event.input.command ?? event.input.code ?? "");
-      const m = body.match(/(?<![>\d&])>\s*([\w@./-]+\.(?:py|ts|tsx|js|mjs|md|yml|yaml|toml|json|http))\b/);
-      if (!m) return;
-      const abs = resolve(process.cwd(), m[1]);
-      if (!existsSync(abs)) return;
-      if (countLines(abs) < MIN_LINES) return;
+      const target = toolName === "bash"
+        ? body.match(/(?<![>\d&])>\s*([\w@./-]+\.(?:py|ts|tsx|js|mjs|md|yml|yaml|toml|json|http))\b/)?.[1]
+        : body.match(/\bopen\(\s*(?:r|f)?["']([^"']+\.(?:py|ts|tsx|js|mjs|md|yml|yaml|toml|json|http))["']\s*,\s*["']w/)?.[1] ??
+          body.match(/Path\(\s*["']([^"']+\.(?:py|ts|tsx|js|mjs|md|yml|yaml|toml|json|http))["']\s*\)\.write_text\(/)?.[1];
+      if (!target) return;
+      const head = headLines(resolve(process.cwd(), target));
+      if (head === null || head.size < MIN_LINES) return;
       return {
         block: true,
         reason:
-          `\`> ${m[1]}\` truncates an existing file — append with >>, or use the edit tool ` +
-          "for targeted changes. An additive task must not wipe existing content.",
+          `${toolName === "bash" ? `\`> ${target}\`` : "this eval"} overwrites ${target}, which holds committed code — ` +
+          "change it with the edit tool (targeted old/new text), or append with >>. Files this session created can be rewritten freely.",
       };
     }
 
@@ -162,7 +167,11 @@ export default function strictAdditiveWrites(pi: any) {
         // asked to ADD a model import, the model swapped the `User` line for
         // `Notice`. A replaced import is wiped code; add alongside instead.
         const oldImports = meaningfulLines(oldStr).filter((l: string) => /^(from\s+\S+\s+import\b|import\s+\S)/.test(l));
-        const dropped = oldImports.filter((l: string) => !newStr.includes(l) && head.has(l));
+        // 사라진 것은 줄이 아니라 항목이다 — `from x import A, B` → `from x import A, B, C` 는 확장이지 교체가 아니다
+        // (실측: import 목록 확장 26건 중 24건이 막혔다).
+        const newKeys = new Set(meaningfulLines(newStr).flatMap(entryKeys));
+        const dropped = oldImports.filter((l: string) => !newStr.includes(l) && head.has(l) &&
+          entryKeys(l).some((k) => !newKeys.has(k)));
         // "새 import" 는 old_string 에 없던 import 줄이다. 남아 있는 이웃 import 를 새 것으로 세면
         // import 하나를 지우기만 하는 편집이 "교체" 로 막힌다(실측, 위 replace 세션).
         const oldSet = new Set(meaningfulLines(oldStr));
@@ -184,7 +193,8 @@ export default function strictAdditiveWrites(pi: any) {
         const newSetW = new Set(meaningfulLines(newStr));
         const droppedWrappers = meaningfulLines(oldStr).filter((l: string) => wrapper(l) && !newSetW.has(l) && head.has(l));
         const retainedOthers = meaningfulLines(oldStr).filter((l: string) => !wrapper(l) && newSetW.has(l)).length;
-        if (droppedWrappers.length > 0 && retainedOthers > 0) {
+        // 테스트 파일은 제외 — 디버그로 넣은 `try:` 를 걷어내는 편집이 5건 모두 막혔다(트랜잭션 래퍼는 앱 코드의 일이다).
+        if (!isTestPath && droppedWrappers.length > 0 && retainedOthers > 0) {
           return {
             block: true,
             reason:
@@ -219,9 +229,10 @@ export default function strictAdditiveWrites(pi: any) {
     const path = String(event.input.path ?? "").replace(/#[0-9A-Fa-f]{4}$/, "");
     if (!/\.(?:py|ts|tsx|js|mjs|yml|yaml|toml|json|http)$/.test(path)) return;
     const abs = resolve(process.cwd(), path);
-    const fileText = safeRead(abs);
-    if (fileText === null) return;
-    const oldLines = meaningfulLines(fileText);
+    // 비교 대상은 HEAD 의 줄이다 — 세션이 만든 파일(HEAD 에 없음)과 세션이 넣은 줄은 자유롭게 다시 쓸 수 있다.
+    const head = headLines(abs);
+    if (head === null) return;
+    const oldLines = [...head];
     if (oldLines.length < MIN_LINES) return;
     const newSet = new Set(meaningfulLines(String(event.input.content ?? event.input.text ?? "")));
     const retained = oldLines.filter((l: string) => newSet.has(l)).length / oldLines.length;
@@ -312,8 +323,4 @@ function headLines(abs: string): Set<string> | null {
 
 function meaningfulLines(content: string): string[] {
   return content.split("\n").map((l: string) => l.trim()).filter((l: string) => l !== "");
-}
-
-function countLines(path: string): number {
-  try { return meaningfulLines(readFileSync(path, "utf-8")).length; } catch { return 0; }
 }

@@ -695,17 +695,33 @@ function checkStructure(
             `expected ${position + 1} (sections are numbered 1..n in run order)`,
         );
       }
+      // 고칠 형태를 말한다 — 규칙만 말하던 문구에 세션이 어떤 제목을 쓸지 몰랐다.
       if (declaredStatus(section.title) === null) {
         issues.push(
           `${name}.http: section "${section.number}. ${section.title}" does not state its ` +
-            "expected status code in the title",
+            "expected status code in the title — end it with \" — <status>\", e.g. " +
+            `"### ${section.number}. ${section.title.trim()} — 200"`,
         );
       }
     });
+    // 어느 요청에 헤더가 없고 어느 헤더에 요청이 없는지 짚는다 — 개수만 말하던 문구에 세션이 고칠 블록을 찾지 못했다.
     if (sections.length !== requests.length) {
+      const headless = requests.filter((request, position) => {
+        const previous = position === 0 ? -1 : requests[position - 1].index;
+        return !sections.some((section) => section.index > previous && section.index < request.index);
+      });
+      const empty = sections.filter((section, position) => {
+        const next = position + 1 < sections.length ? sections[position + 1].index : http.length;
+        return !requests.some((request) => request.index > section.index && request.index < next);
+      });
+      const fixes = [
+        ...headless.map((request) => `add a "### <n>. <title> — <status>" line above ${request.method} ${request.target}`),
+        ...empty.map((section) => `delete the header "${section.number}. ${section.title}", which has no request below it`),
+      ];
       issues.push(
         `${name}.http: ${requests.length} request(s) but ${sections.length} numbered ` +
-          "section(s) — every request block needs exactly one section header",
+          "section(s) — every request block needs exactly one section header" +
+          (fixes.length > 0 ? `; ${fixes.join("; ")}` : ""),
       );
     }
   }
@@ -890,11 +906,14 @@ function checkCrudSequence(
       for (const column of uniqueColumns) {
         const field = new RegExp(`"${column}"\\s*:\\s*"([^"]*)"`).exec(body);
         if (field === null) continue;
+        // 쓸 값을 그대로 말한다 — 결과만 말하던 문구에 세션이 고칠 형태를 찾지 못했다.
         if (!field[1].includes("{{$guid}}")) {
+          const stem = field[1].replace(/\{\{\$timestamp\}\}/g, "").replace(/[-_.@]+$/, "");
           issues.push(
             `${name}.http: "${column}": "${field[1]}" carries no {{$guid}} — ${column} is ` +
               "unique, so a static value 409s on the second run and {{$timestamp}} 409s on a " +
-              "second run inside the same second",
+              `second run inside the same second; write it as "${column}": ` +
+              `"${stem === "" ? "" : `${stem}-`}{{$guid}}" in the create request body`,
           );
         }
       }
@@ -1069,9 +1088,13 @@ function checkPagingContract(
       const body = blockBody(http, request, requests);
       const sent = PAGING_KEYS.filter((key) => new RegExp(`"${key}"\\s*:`).test(body));
       if (sent.length > 0) {
+        // 고치는 두 길을 말한다 — 결과만 말하던 문구에 세션이 고칠 곳을 찾지 못하고 같은 위반을 되풀이했다.
         issues.push(
           `${file}: sends paging input(s) ${sent.join(", ")} but the operation seeds none — ` +
-            "an input no field row declares is dropped in silence",
+            `an input no field row declares is dropped in silence; remove ${sent.join(", ")} from ` +
+            `this execute body, or, if the provider pages, seed them as CALLER field rows ` +
+            `(\`('${sent[0]}', '<wire name>', 'QUERY', 'CALLER', …)\`) in the operation's ` +
+            "*_integration_field.py migration",
         );
       }
     }

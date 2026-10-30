@@ -786,9 +786,12 @@ function checkFetchDisablesControls(): string[] {
     // The props before renderCells: the cells' own JSX closes tags of its own.
     for (const call of sectionCode.matchAll(/<ServerPagedTable\b([\s\S]*?)(?:renderCells=|\/>)/g)) {
       if (/loading=\{(?:\w+\.)?(?:isFetching|loading)\}/.test(call[1])) continue;
+      // 쓸 prop 과 그 자리를 말한다 — 결과만 말하던 문구에 세션이 고칠 형태를 찾지 못했다.
       issues.push(
         `${file.label}: ServerPagedTable without loading={<query>.isFetching} — the dialog's page ` +
-          "in flight shows no bar and its footer stays live for a second, racing request",
+          "in flight shows no bar and its footer stays live for a second, racing request; pass " +
+          "loading={<query>.isFetching}, where <query> is the query whose rows the table shows, " +
+          "as a prop written before renderCells=",
       );
     }
   }

@@ -165,12 +165,48 @@ export function diagnosticLines(output: string): string[] {
   return output.split("\n").map((l) => l.trimEnd()).filter((l) => DIAGNOSTIC.some((re) => re.test(l))).map((l) => l.trim());
 }
 
+/**
+ * 커버리지 표의 빠진 줄을 소스와 함께 보여 준다 — `app/x.py  40  2  95%  31-32` 는 줄 번호뿐이라, 모델은 그 줄이 무엇인지
+ * 다시 읽고 어떤 테스트가 닿을지 추측했다(세션마다 ~20분, 진단 이후에도 그대로). 줄마다 원문과 감싼 함수를 붙이고, 그 함수를
+ * 프로젝트 어디서도 부르지 않으면 지울 코드라고 말한다 — 아무도 부르지 않는 분기를 테스트로 덮는 것은 헛일이다.
+ */
+export function coverageContext(diagnostics: string[], backendDir: string, maxLines = 8): string[] {
+  const out: string[] = [];
+  for (const row of diagnostics) {
+    const m = /^(\S+\.py)\s+\d+\s+[1-9]\d*\s+\d+%\s+(\S.*)$/.exec(row);
+    if (!m || out.length >= maxLines) continue;
+    let src: string[];
+    try { src = readFileSync(join(backendDir, m[1]), "utf-8").split("\n"); } catch { continue; }
+    const lines = m[2].split(/,\s*/).flatMap((r) => {
+      const [a, b] = r.replace(/->.*/, "").split("-").map(Number);
+      return Number.isFinite(a) ? [a, ...(Number.isFinite(b) && b > a ? [b] : [])] : [];
+    });
+    for (const n of [...new Set(lines)]) {
+      if (out.length >= maxLines) break;
+      let def = "";
+      for (let i = n - 1; i >= 0; i--) { const d = /^\s*(?:async\s+)?def\s+(\w+)/.exec(src[i] ?? ""); if (d) { def = d[1]; break; } }
+      const callers = def ? referencesOf(def, backendDir) : -1;
+      const note = def ? (callers === 0 ? ` — in ${def}(), which nothing calls: delete it rather than test it` : ` — in ${def}()`) : "";
+      out.push(`${m[1]}:${n}: ${(src[n - 1] ?? "").trim()}${note}`);
+    }
+  }
+  return out;
+}
+
+/** app/·tests/ 에서 이름이 정의 밖에 나오는 횟수(정의 줄 제외). */
+function referencesOf(name: string, backendDir: string): number {
+  const r = spawnSync("grep", ["-rEn", "--include=*.py", `\\b${name}\\b`, "app", "tests"], { cwd: backendDir, encoding: "utf-8" });
+  return (r.stdout ?? "").split("\n").filter((l: string) => l && !new RegExp(`def\\s+${name}\\b`).test(l)).length;
+}
+
 /** make 단계를 돌려 출력을 그대로 흘리고(동기), 끝에 다시 보일 진단 줄을 남긴다. */
 function runStage(args: string[]): { ok: boolean; diagnostics: string[] } {
   const r = spawnSync("make", args, { cwd: projectRoot, encoding: "utf-8", maxBuffer: 1 << 28 });
   const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
   writeSync(1, out);
-  return { ok: (r.status ?? 1) === 0, diagnostics: (r.status ?? 1) === 0 ? [] : diagnosticLines(out) };
+  if ((r.status ?? 1) === 0) return { ok: true, diagnostics: [] };
+  const diagnostics = diagnosticLines(out);
+  return { ok: false, diagnostics: [...diagnostics, ...coverageContext(diagnostics, join(projectRoot, "backend"))] };
 }
 
 if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-checks.ts")) {

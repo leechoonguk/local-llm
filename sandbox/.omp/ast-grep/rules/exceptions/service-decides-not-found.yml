@@ -1,7 +1,7 @@
 id: exceptions-service-decides-not-found
 language: python
 # The other half of rule 10. Once repositories stop raising, "no row" has to be
-# decided somewhere. Measured on a bench subject right after the repository rule
+# decided somewhere. Measured in a session right after the repository rule
 # landed: the model dropped the raise instead of moving it up — `delete`
 # returned nothing, the service never looked, and the job's `except
 # NotFoundError` became unreachable code that its test covered only with a
@@ -20,4 +20,5 @@ rule:
       kind: raise_statement
       stopBy: end
       regex: "^raise NotFoundError\\b"
-message: "service get/delete takes an id but never raises NotFoundError — the repository returns the row or a bool; the service decides the failure (backend-exceptions.md rule 10)"
+# 메시지는 쓸 코드를 말한다 — 규칙만 말하던 메시지에 세션이 고칠 형태를 찾지 못했다.
+message: "service get/delete takes an id but never raises NotFoundError — the repository returns the row or a bool; the service decides the failure (backend-exceptions.md rule 10): in this method's own body write `if row is None: raise NotFoundError(<the id>)` after the repository get (for a delete, `if not deleted: raise NotFoundError(<the id>)`), importing NotFoundError from app.core.exceptions"

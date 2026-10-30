@@ -112,9 +112,13 @@ function report(hookName: string, event: GuardedEvent, error: unknown): ContentO
   noticeCounts.set(key, count);
   if (count > MAX_NOTICES_PER_CRASH) return { content: original };
 
+  // 예전 문구("fix the hook")는 하네스 코드를 고치라고 했다 — 훅은 사용자 몫이라 알리고, 세션이 할 수 있는
+  // 프로젝트 쪽 확인만 말한다.
   const notice =
-    `\n<system-notice>\n${summary} — fix the hook (details in .omp/state/hook-crash.log), ` +
-    `then re-run "make ${hookName}"\n</system-notice>`;
+    `\n<system-notice>\n${summary} — the hook is harness code and belongs to the user: tell the ` +
+    "user it crashed (details in .omp/state/hook-crash.log) and do not edit .omp/. If the file " +
+    `you just wrote is malformed (syntax, encoding), fix that file, then re-run "make ${hookName}"` +
+    "\n</system-notice>";
   return { content: [...original, { type: "text", text: notice }] };
 }
 

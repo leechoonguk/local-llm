@@ -123,9 +123,12 @@ function checkHandlers(source: string, defined: Set<string>): string[] {
     // is handled — otherwise the whole branch is unmapped.
     const parents = parentsOf(source, name);
     if (parents.some((parent) => handledSet.has(parent))) continue;
+    // 쓸 등록을 말한다 — 결과만 말하던 문구에 세션이 고칠 형태를 찾지 못했다.
     issues.push(
       `core/exceptions.py: ${name} has no @app.exception_handler — an unhandled exception ` +
-        "escapes as 500 with a stack trace instead of the uniform error body",
+        "escapes as 500 with a stack trace instead of the uniform error body; register " +
+        `\`@app.exception_handler(${name})\` in setup_exception_handler beside the others, ` +
+        "returning the same body (detail, code, request id) they return",
     );
   }
   // The allowlist is not only permission, it is a requirement: `StaleDataError`
@@ -137,14 +140,19 @@ function checkHandlers(source: string, defined: Set<string>): string[] {
     if (handledSet.has(name)) continue;
     issues.push(
       `core/exceptions.py: ${name} has no @app.exception_handler - it is ` +
-        `${EXTERNAL_HANDLED[name]}, and unmapped it escapes as 500 on every concurrent write`,
+        `${EXTERNAL_HANDLED[name]}, and unmapped it escapes as 500 on every concurrent write; ` +
+        `register \`@app.exception_handler(${name})\` in setup_exception_handler beside the others`,
     );
   }
+  // 예전 문구는 허용 목록(이 파일, 하네스 코드)에 더하라고 했다 — 프로젝트 쪽 출구를 말하고 목록은 사용자에게 넘긴다.
   for (const name of handled) {
     if (defined.has(name) || EXTERNAL_HANDLED[name] !== undefined) continue;
     issues.push(
-      `core/exceptions.py: handler registered for ${name}, which is not defined here — ` +
-        "an intentional third-party mapping must be declared in the rule and the allowlist",
+      `core/exceptions.py: handler registered for ${name}, which is not defined here — define ` +
+        `\`class ${name}(Exception)\` in app/core/exceptions.py and raise that, map the ` +
+        "failure to an existing core exception, or delete the handler. A third-party exception " +
+        "mapping is declared in EXTERNAL_HANDLED, which is harness code and belongs to the " +
+        "user: ask, do not edit it",
     );
   }
   for (const [name, count] of countBy(handled)) {

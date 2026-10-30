@@ -354,9 +354,14 @@ function checkLedgerReadsTheContract(feed: LedgerFeed): string[] {
     // A walked feed whose seed reads as answering nothing is the reader's
     // defect, not a pass: measured on the first screen feed, whose selectors
     // matched no pointer pattern, so every key it read went unchecked.
+    // 예전 문구("or the reader is wrong")는 검사를 고치라는 말로 읽혔다 — 시드가 가져야 할 형태를 말한다.
     return [
       `${label}: the field seed of ${feed.operation} reads as answering no RESPONSE rows - ` +
-        "a walked feed has columns, so the seed's RESPONSE_ROWS or the reader is wrong",
+        "a walked feed has columns; the operation's *_integration_field.py migration (the one " +
+        "whose OPERATION_ID = uuid5(…) names this operation) must declare a module-level " +
+        "`RESPONSE_ROWS = [` list, closed by `]` at column 0, of one " +
+        "`('<snake_key>', '<wire path or selector>', …)` tuple per answered column with " +
+        "single-quoted strings, as the existing field seeds do",
     ];
   }
 
@@ -365,18 +370,23 @@ function checkLedgerReadsTheContract(feed: LedgerFeed): string[] {
     [...(/^UNSTORED_KEYS\s*=\s*frozenset\(\{([^}]*)\}\)/m.exec(schema)?.[1] ?? "").matchAll(/"([a-z0-9_]+)"/g)]
       .map((m) => m[1]),
   );
+  // 두 문구는 고치는 길을 말한다 — 결과만 말하던 문구에 세션이 고칠 곳을 찾지 못하고 같은 위반을 되풀이했다.
   for (const key of read) {
     if (seeded.includes(key)) continue;
     issues.push(
       `${label}: from_record reads "${key}", which ${feed.operation} never answers - the column ` +
-        "is NULL on every record and the sync reports success",
+        `is NULL on every record and the sync reports success; read one of the keys its ` +
+        `RESPONSE_ROWS answers (${seeded.join(", ")}) or add a ('${key}', …) row to that seed`,
     );
   }
   for (const key of seeded) {
     if (read.has(key) || unstored.has(key)) continue;
     issues.push(
       `${label}: ${feed.operation} answers "${key}" and the ledger neither stores it nor declines ` +
-        "it in UNSTORED_KEYS - data dropped on the floor, or a column that was never added",
+        `it in UNSTORED_KEYS - data dropped on the floor, or a column that was never added; ` +
+        `store it with record.get("${key}") in from_record (and its model column), or, if it is ` +
+        `declined on purpose, list "${key}" in a module-level ` +
+        `\`UNSTORED_KEYS = frozenset({"${key}", …})\` in this file with a comment saying why`,
     );
   }
   return issues;

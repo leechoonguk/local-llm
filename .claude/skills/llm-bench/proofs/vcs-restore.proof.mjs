@@ -40,6 +40,10 @@ check("R11c: nor another revision, nor a bare commit", blocked(run("git show HEA
 check("R11d: the block names the two open shapes", /git diff -- <경로>.*git show HEAD:sandbox/.test(run("git show HEAD~1:x.py")?.reason ?? ""));
 check("R12: quoted execSync in an eval body is the same read path", blocked(run("execSync('git show HEAD~2:x.py')")));
 check("R13: one closed read in a chain closes the command", blocked(run("git diff -- backend && git log -p -- backend")));
+// 2026-10-30(셀 32개 진단): 안내문이 권하는 두 모양이 체인 안에서 막혔다 — 조각이 공백으로 시작했고, `2>/dev/null` 이 리비전으로 읽혔다(4/4).
+check("R14: the open shapes pass after `cd … &&` and with a stderr redirect",
+  !blocked(run("cd /x/sandbox && git diff HEAD -- backend/app")) && !blocked(run("git show HEAD:sandbox/backend/app/main.py 2>/dev/null")));
+check("R14b: a redirect does not open another revision", blocked(run("cd /x && git show HEAD~1:sandbox/x.py 2>/dev/null")));
 delete process.env.BENCH_CELL;
 check("R9: interactive sessions may restore and read freely",
   !blocked(run("git checkout HEAD -- backend/app/models/notice.py")) && !blocked(run("git show HEAD:x.py")));

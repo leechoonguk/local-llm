@@ -57,6 +57,22 @@ Before the first edit of a step, write the plan in one paragraph: which files, i
 and what each test will assert. When a check or test goes red, name the cause in one sentence
 before changing anything — a red fixed without a cause comes back.
 
+## Commands
+
+Every shell call starts at the project root. The targets live in three Makefiles — use the one named here:
+
+- One test file or test: `make -C backend test-fast t="tests/<path>.py::<name> -x"` (no coverage gate).
+  `make -C backend test` runs the whole suite under the 100% coverage floor and ignores `t=`.
+- Backend lint / auto-fix / types: `make -C backend lint`, `make -C backend fix`, `make -C backend typecheck`.
+  Frontend: `make -C frontend lint`, `make -C frontend typecheck`, `make -C frontend build`.
+- Changed-file gate (root): `make check-changed`.
+- Migrations (backend): `make -C backend migrate-gen m="<what the revision does>"`, `make -C backend migrate`,
+  `make -C backend migrate-down`.
+- Database (root): `make db-query q="SELECT …"`. `make db-init` drops the database and re-applies every
+  migration file — the way back whenever the database and the migration files disagree. Never `alembic stamp`
+  and never edit `alembic_version` by hand.
+- One-off Python: `backend/.venv/bin/python` (there is no `python` on PATH). `make help` in each directory lists the rest.
+
 ## Working pattern
 
 - 작업 중 검증은 바뀐 단위만 돌린다(해당 pytest 파일·`make lint`·`make typecheck`·해당 `make check-*`). 어느 check 가
@@ -72,9 +88,14 @@ before changing anything — a red fixed without a cause comes back.
 - 한 계층이 서면 그 계층의 테스트를 곧바로 쓴다. 끝에 몰아서 쓰지 않는다.
 - 마이그레이션은 프로젝트의 생성 명령으로만, 실제 메시지를 붙여 만든다.
 - 배선 파일(import·라우터 등록·DI 별칭)에 이미 다른 항목이 있으면 **나란히 추가**한다. 기존 줄을 교체하지 않는다.
-- 게이트 출력을 `head`/`tail`/`grep` 으로 자르지 않는다. 파이프는 파이프의 종료코드를 돌려주므로 빨간 게이트가
-  초록으로 보인다. 검증 명령(verify·test·lint·typecheck·check-*·pytest·vitest)의 절단은 `strict-command-routing` 이
-  그 호출을 거부한다 — 잘린 실행은 마감 게이트가 검증으로 세지도 않는다.
+- 검증 출력은 그대로 읽는 것이 기본이다. `make … | tail` 처럼 걸러 보면 `strict-command-routing` 이 출력을 모은 뒤 거르고
+  make 의 종료코드를 돌려준다 — 걸러진 줄에 실패 줄이 빠질 수 있으니, 빨강이면 거르지 않고 다시 읽는다.
+- 빨강의 원인을 적을 때는 근거를 인용한다 — 컴파일러 오류의 줄·열, 실패한 단언, 응답 본문. 줄·열을 읽기 전에 세운 가설이
+  가장 오래 헛돈다.
+- 작업의 진입점이 부르는 코드만 쓴다. 명세가 말하지 않는 입력을 위한 분기나 아무도 부르지 않는 메서드는 커버리지 문턱이
+  테스트를 요구하는 죽은 코드다 — 쓰지 않는다.
+- 자기가 넣은 시드가 CHECK 제약 위반으로 실패하면 틀린 것은 값이다. 기준선 마이그레이션의 제약을 넓혀 맞추지 않는다 —
+  허용 값은 그 제약과 해당 규칙서가 말한다.
 - 검증을 언제 처음 돌리느냐보다 **어떤 순서로 쌓느냐**가 결과를 가른다. 시계를 보지 말고 계층 단위로 확인한다.
 
 ## Subagents

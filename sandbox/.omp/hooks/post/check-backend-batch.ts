@@ -465,11 +465,15 @@ function checkDatabaseManagedSchedule(batchDir: string): string[] {
         "such a row with a warning, so the job never runs and nothing on the screen says so",
     );
   }
+  // 쓸 마이그레이션의 형태와 본보기 파일을 말한다 — 결과만 말하던 문구에 세션이 고칠 곳을 찾지 못하고 같은 위반을 되풀이했다.
   for (const code of registered.keys()) {
     if (!seeded.has(code)) {
       issues.push(
         `'${code}' is registered but no migration seeds a batch row for it — ` +
-          "a job that exists only in Python never runs",
+          "a job that exists only in Python never runs; add a new revision that " +
+          `op.bulk_insert(table("batch_schedule", …), [{"code": "${code}", "cron": …, "enabled": False, …}]) ` +
+          "modelled on backend/alembic/versions/3_seed_batch_schedules.py (a new file chained " +
+          "after the current head, not an edit of a pushed revision)",
       );
     }
   }

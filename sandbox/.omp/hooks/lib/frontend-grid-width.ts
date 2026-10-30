@@ -399,11 +399,13 @@ export function checkGridColumnWidths(): string[] {
     // silence there reads exactly like a column that fits.
     const defined = new Set(columnDefinitions(content).map((column) => column.field));
     const unread = [...floors.keys()].filter((field) => !defined.has(field));
+    // 고칠 형태를 말한다 — "이 검사가 못 읽는 형태" 만 말하던 문구는 검사를 고치라는 말로 읽혔다.
     if (unread.length > 0) {
       issues.push(
         `${file}: ${unread.join(", ")} floor in COLUMN but no column definition was read for ` +
           "them - the columns are written in a form this check does not parse, so their headers " +
-          "and badges are unmeasured",
+          "and badges are unmeasured; write each as `{ ...sized('<field>'), headerName: t('…'), … }` " +
+          "in this file's columns array, or remove its COLUMN entry if the grid has no such column",
       );
       continue;
     }
@@ -413,10 +415,12 @@ export function checkGridColumnWidths(): string[] {
       const header = longest(labels, column.headerKeys);
       if (header !== null) {
         const needed = Math.ceil(ink(header, HEADER_INK) + CELL_PADDING + SORT_ICON);
+        // 바꿀 값을 말한다 — 모자란 픽셀만 말하던 문구에 세션이 어느 숫자를 고칠지 몰랐다.
         if (floor < needed) {
           issues.push(
             `${file}: column '${column.field}' floors at ${floor}px but its header ` +
-              `'${header}' needs ${needed}px - the grid ellipsises a title that does not fit`,
+              `'${header}' needs ${needed}px - the grid ellipsises a title that does not fit; set ` +
+              `COLUMN.${column.field}.floor to ${needed} (or shorten that header in the locales)`,
           );
         }
       }
@@ -430,7 +434,8 @@ export function checkGridColumnWidths(): string[] {
       if (floor < needed) {
         issues.push(
           `${file}: column '${column.field}' floors at ${floor}px but the badge '${badge}' needs ` +
-            `${needed}px - a badge sets white-space: nowrap, so the cell cuts it mid-word`,
+            `${needed}px - a badge sets white-space: nowrap, so the cell cuts it mid-word; set ` +
+            `COLUMN.${column.field}.floor to ${needed} (or shorten that label in the locales)`,
         );
       }
     }
@@ -465,11 +470,15 @@ function checkDialogTableWidths(full: Map<string, string>): string[] {
     // came back undefined and every badge check quietly skipped. "I could not
     // read it" is a different answer from "there is nothing wrong with it", and
     // only one of them may pass.
+    // 예전 문구("Teach the scanner")는 검사(하네스 코드)를 고치라고 했다 — 프로젝트 쪽 형태만 말한다.
     if (cells.length !== columns.length) {
       issues.push(
         `${file}: ${columns.length} dialog columns declared but ${cells.length} cells read - ` +
           "the table is written in a form this check does not parse, so every badge in it is " +
-          "unmeasured. Teach the scanner the form or write the table in the existing one",
+          "unmeasured. Write the cells in one of the two forms the other dialogs use, one cell " +
+          "per declared column in the columns' order: `cells={(row) => [<cell>, <cell>, …]}` " +
+          "(PagedTableSection) or `renderCells={(row) => (<><TableCell>…</TableCell>…</>)}` " +
+          "(ServerPagedTable)",
       );
       continue;
     }
@@ -481,7 +490,9 @@ function checkDialogTableWidths(full: Map<string, string>): string[] {
         if (width < needed) {
           issues.push(
             `${file}: dialog column '${column[1]}' is ${column[4]}% (${width}px) but its header ` +
-              `'${header}' needs ${needed}px - a table header wraps or clips, never shrinks`,
+              `'${header}' needs ${needed}px - a table header wraps or clips, never shrinks; set ` +
+              `its width to '${Math.ceil((needed / DIALOG_TABLE_WIDTH) * 100)}%' and take the ` +
+              "difference from a wider column (or shorten that header in the locales)",
           );
         }
       }
@@ -497,7 +508,9 @@ function checkDialogTableWidths(full: Map<string, string>): string[] {
       if (width < needed) {
         issues.push(
           `${file}: dialog column '${column[1]}' is ${column[4]}% (${width}px) but the badge ` +
-            `'${badge}' needs ${needed}px - a badge sets white-space: nowrap`,
+            `'${badge}' needs ${needed}px - a badge sets white-space: nowrap; set its width to ` +
+            `'${Math.ceil((needed / DIALOG_TABLE_WIDTH) * 100)}%' and take the difference from a ` +
+            "wider column (or shorten that label in the locales)",
         );
       }
     }

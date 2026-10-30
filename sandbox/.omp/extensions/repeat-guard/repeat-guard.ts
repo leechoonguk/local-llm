@@ -6,8 +6,10 @@
  * (16분)이었다. 피험자가 "I'm stuck in a loop" 라고 쓰고도 같은 호출을 보냈다. 입력이 같으면 결과도 같다 — 막는 것은
  * 실행이 아니라 이미 정해진 실패이고, 막는 사유는 오류 문구와 달라서 복사 고리를 끊는다.
  *
- * 성공한 호출이나 입력이 다른 호출이 오면 다시 센다. 툴 종류를 가리지 않는다. `content` 없는 `write` 는 스키마가 아니라
- * 실행 단계에서 거부되므로 이 확장의 이벤트가 돈다 — 실 세션에서 세 번째 같은 호출이 막히는 것을 확인했다.
+ * 세는 단위는 "마지막 성공 이후 같은 호출을 보낸 횟수"다 — 호출 시점에 센다. 훅이 막은 호출은 omp 가 tool_result 를 내기
+ * 전에 끊으므로(첫 차단 확장에서 멈춘다) 결과로 세면 영영 0 이다: 실측(세션 32개)에서 같은 차단 호출 98회 동안 한 번도 발화하지
+ * 않았고, 한 세션은 같은 docker·eval 호출을 10·50·39회 보내며 마지막 12분을 썼다. 이 확장은 pre 훅보다 먼저 불리므로 막힌
+ * 호출도 본다. 어떤 툴이든 성공하면(파일이 바뀌었거나 새 사실을 읽었다) 전부 다시 센다. 툴 종류를 가리지 않는다.
  */
 // @ts-expect-error — Node builtin, not project-compiled
 import { appendFileSync } from "node:fs";
@@ -21,8 +23,9 @@ export function callKey(toolName: string, input: unknown): string {
 
 export function blockReason(toolName: string, failures: number, error: string): string {
   const last = error.length > ERROR_PREVIEW ? `${error.slice(0, ERROR_PREVIEW)}…` : error;
+  const was = last ? `The last error was:\n${last}\n` : "Each time it was refused before it ran — the refusal names the route that does run.\n";
   return `Not run: this exact \`${toolName}\` call already failed ${failures} times in a row with the same input. ` +
-    `The last error was:\n${last}\n` +
+    was +
     "Sending it again cannot succeed. Change the call itself — supply what the error says is missing or wrong, " +
     "or reach the same goal another way (read the current state first, or split a large change into smaller calls).";
 }
@@ -30,20 +33,24 @@ export function blockReason(toolName: string, failures: number, error: string): 
 export function registerRepeatGuard(pi: any): void {
   const logPath = process.env.STUCK_RESET_LOG || "";
   const log = (s: string) => { if (logPath) { try { appendFileSync(logPath, `[repeat-guard] ${s}\n`); } catch {} } };
-  let failedKey = "", failures = 0, failedError = "", blocked = 0;
+  const sent = new Map<string, number>();     // 마지막 성공 이후 같은 호출을 보낸 횟수
+  const lastError = new Map<string, string>();
+  let blocked = 0;
   // 키는 모델이 보낸 원래 입력으로 만든다 — 다른 확장이 tool_call 에서 입력을 고치면 tool_result 의 입력은 고친 쪽이라
   // 결과 쪽에서 다시 만들면 두 키가 어긋난다. 호출 id 로 이어 준다.
   const keys = new Map<string, string>();
+  const pending = new Map<string, number>();  // 호출 시점에 이미 센, 결과를 기다리는 호출
 
   pi.on("tool_call", (event: { toolName?: string; toolCallId?: string; input?: unknown }) => {
     try {
       const name = String(event.toolName ?? "");
       const key = callKey(name, event.input);
       if (event.toolCallId) keys.set(event.toolCallId, key);
-      if (failures < REPEAT_LIMIT || key !== failedKey) return undefined;
+      const n = sent.get(key) ?? 0;
+      if (n < REPEAT_LIMIT) { sent.set(key, n + 1); pending.set(key, (pending.get(key) ?? 0) + 1); return undefined; }
       blocked++;
-      log(`BLOCK #${blocked} ${name} after ${failures} identical failures`);
-      return { block: true, reason: blockReason(name, failures, failedError) };
+      log(`BLOCK #${blocked} ${name} after ${n} identical unsuccessful calls`);
+      return { block: true, reason: blockReason(name, n, lastError.get(key) ?? "") };
     } catch (e) { log(`tool_call ERR ${String(e)}`); return undefined; }
   });
 
@@ -52,10 +59,12 @@ export function registerRepeatGuard(pi: any): void {
       const id = String(event.toolCallId ?? "");
       const key = keys.get(id) ?? callKey(String(event.toolName ?? ""), event.input);
       keys.delete(id);
-      if (!event.isError) { failedKey = ""; failures = 0; return; }
-      failures = key === failedKey ? failures + 1 : 1;
-      failedKey = key;
-      failedError = textOf(event.content);
+      const counted = pending.get(key) ?? 0;
+      if (counted > 1) pending.set(key, counted - 1); else pending.delete(key);
+      if (!event.isError) { sent.clear(); lastError.clear(); pending.clear(); return; }
+      // 호출 시점 이벤트 없이 결과만 오는 경로(재생·합성)는 여기서 센다.
+      if (counted === 0) sent.set(key, (sent.get(key) ?? 0) + 1);
+      lastError.set(key, textOf(event.content));
     } catch (e) { log(`tool_result ERR ${String(e)}`); }
   });
 

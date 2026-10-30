@@ -91,9 +91,12 @@ function harness() {
   t.result("todo", { op: "done", task: "z" }); t.turnEnd(41);
   const whileFresh = t.sent.length;
   t.compact(52);                                     // 메모가 압축으로 쓰였다 — 이제 새 메모가 필요하다
+  // 2026-10-30 기대 변경: 리셋 직후 첫 turn_end 가 기준 사용률을 잰다(여기 41%) — 이음매 권유는 그보다 NUDGE_GAIN(15점) 위에서다.
   t.result("todo", { op: "done", task: "w" }); t.turnEnd(41);
+  const rightAfterReset = t.sent.length;
+  t.result("todo", { op: "done", task: "v" }); t.turnEnd(57);
   check("C18: no nudge while the note is fresh; once it is spent the reset count lets the next seam nudge again",
-    whileFresh === 3 && t.sent.length === 4);
+    whileFresh === 3 && rightAfterReset === 3 && t.sent.length === 4);
 }
 {
   const t = harness();
@@ -122,6 +125,31 @@ function harness() {
   t.result("edit", { path: "backend/app/z.py" });
   t.result("todo", { op: "done", task: 'Write a progress_note after phase "model"' }); t.turnEnd(12);
   check("C21: marking the planted item done without a note is caught at once, whatever the usage", t.sent.length === 1 && /without writing the note/.test(t.sent[0]));
+}
+
+{
+  // 2026-10-30(셀 32개 진단): 리셋이 4.4분 간격으로 317회 — 리셋 직후가 이미 22–30% 라 절대 35% 이음매가 곧바로 다시 권했다.
+  const t = harness();
+  t.turnEnd(28);                                       // 시작 직후 기준 28%
+  t.result("write", { path: "backend/app/a.py" });
+  t.result("todo", { op: "done", task: "a" }); t.turnEnd(38);
+  check("C22: a seam only a few points above the post-reset baseline does not nudge", t.sent.length === 0);
+  t.result("todo", { op: "done", task: "b" }); t.turnEnd(44);
+  check("C23: a seam NUDGE_GAIN above the baseline nudges", t.sent.length === 1);
+}
+{
+  // 리셋 요약은 마지막 검증 결과를 도구 기록에서 싣는다 — 압축 직후 "초록이었다"는 기억으로 마감을 주장한 세션이 있었다.
+  const h = {}; let tool = null;
+  mod.registerCheckpoint({ typebox: { Type }, registerTool: (x) => { tool = x; }, on: (e, f) => { h[e] = f; }, sendUserMessage: () => {} });
+  h.tool_result({ toolName: "write", input: { path: "backend/app/a.py" }, isError: false });
+  h.tool_result({ toolName: "bash", input: { command: "make check-changed" }, isError: true,
+    content: [{ type: "text", text: "==> check-x\n    FAIL: a.py: bad\ncheck-changed: 1 FAIL\n" }] });
+  await tool.execute("id", { done: ["a"], next: "fix a.py" });
+  const sum = h.session_before_compact({ preparation: { firstKeptEntryId: "k", tokensBefore: 1 }, branchEntries: [] },
+    { getContextUsage: () => ({ tokens: 50000, contextWindow: 131072 }) })?.compaction?.summary ?? "";
+  check("C24: the reset summary carries the last check-changed verdict and its FAIL lines",
+    /check-changed` was RED/.test(sum) && sum.includes("FAIL: a.py: bad"));
+  check("C25: the verification block says what has not run", /has not run yet/.test(mod.verificationState(null, null, 3)));
 }
 
 console.log(failures ? `\n${failures} FAILED` : "\nall green");

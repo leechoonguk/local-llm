@@ -285,10 +285,12 @@ function checkErrorCodeParity(keysByLocale: Map<string, Set<string>>): string[] 
   for (const locale of LOCALES) {
     const keys = keysByLocale.get(locale)!;
     for (const code of codes) {
+      // 고칠 자리를 말한다 — 결과만 말하던 문구에 세션이 고칠 곳을 찾지 못하고 같은 위반을 되풀이했다.
       if (!keys.has(`common.errors.${code}`)) {
         issues.push(
           `frontend/src/locales/${locale}.ts: no errors.${code} — the backend answers with ` +
-            "that code and the screen would have nothing to say",
+            `that code and the screen would have nothing to say; add \`${code}: '<sentence>'\` ` +
+            "inside the common.errors block of that file",
         );
       }
     }
@@ -415,9 +417,12 @@ function checkReferencedKeys(known: Set<string>): string[] {
     for (const reference of parseKeyReferences(file.content)) {
       const full = `${reference.namespace}.${reference.key}`;
       if (!known.has(full)) {
+        // 고칠 두 길을 말한다 — "no locale declares" 만으로는 키를 어느 파일 어느 경로에 둘지 몰랐다.
         issues.push(
           `${file.label}:${reference.line}: t('${reference.key}') resolves to ${full}, which ` +
-            "no locale declares",
+            `no locale declares — add ${full} (nested: ${full.split(".").join(" → ")}) to ` +
+            `${LOCALES.map((locale) => `frontend/src/locales/${locale}.ts`).join(" and ")}, ` +
+            "or change the call to a key that exists in its namespace",
         );
       }
     }

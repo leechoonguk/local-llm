@@ -302,13 +302,18 @@ export function listMisnamedSeedFiles(): string[] {
     // on the name being right, which is what makes grandfathering safe.
     if (isPushedMigration(join("backend", "alembic", "versions", filename))) continue;
     // 파일명이 지목한 테이블이 네 개 중 하나인지 먼저 본다. 예전에는 임의의 소문자 토큰을 받아서
-    // `…_integration_fields.py`(복수형) 같은 오타가 조용히 통과했다 — 실측 감사에서 두 셀이
+    // `…_integration_fields.py`(복수형) 같은 오타가 조용히 통과했다 — 실측 감사에서 두 세션이
     // 같은 오타를 냈고 아무 지적도 없었다. 규약은 backend-migrations.md 에 이미 적혀 있다.
+    // 문구는 바꿀 파일명을 말한다 — 결과만 말하던 문구에 세션이 고칠 형태를 찾지 못했다.
     const INTEGRATION_TABLES = new Set(["provider", "secret", "operation", "field"]);
     if (!INTEGRATION_TABLES.has(table)) {
+      const singular = table.replace(/s$/, "");
+      const target = INTEGRATION_TABLES.has(singular) ? singular : "<provider|secret|operation|field>";
       issues.push(
         `${filename}: '_integration_${table}' is not one of the four integration tables ` +
-          "(provider, secret, operation, field) — the filename must name the table it seeds",
+          "(provider, secret, operation, field) — the filename must name the table it seeds; " +
+          `rename it to ${filename.split("_")[0]}_${kind}_${subject}_integration_${target}.py ` +
+          "(the singular name of the table whose rows it inserts)",
       );
       continue;
     }
@@ -802,7 +807,7 @@ export function listIntegrationPathFields(): Map<string, string[]> {
  * `skill://integration` takes the key from the column's documented description, not
  * from the wire name: the key is the caller-facing contract, and a key that is just
  * the provider's spelling lower-cased publishes that spelling to every caller, so
- * swapping provider breaks them. A benchmarked run keyed all four of an operation's
+ * swapping provider breaks them. A measured run keyed all four of an operation's
  * filters that way and passed every hook and all 150 tests (measured) — the
  * convention was stated in three places and enforced in none.
  *
@@ -1314,9 +1319,18 @@ export function checkMigrationPolicy(): string[] {
 
     // Schema and data migrations both target exactly one table. `table(...)`
     // declarations make a bulk seed's target explicit to this checker.
-    if (tables.size !== 1) {
+    // 두 경우 모두 고치는 길을 말한다 — 개수만 말하던 문구에 세션이 무엇을 바꿀지 몰랐다.
+    if (tables.size > 1) {
       issues.push(
-        `${filename}: unpushed migration must target exactly one table (found ${tables.size || "none"})`,
+        `${filename}: unpushed migration must target exactly one table (found ${[...tables].sort().join(", ")}) — ` +
+          "split it into one revision per table, each chained to the previous by down_revision",
+      );
+    } else if (tables.size === 0) {
+      issues.push(
+        `${filename}: unpushed migration must target exactly one table (found none) — name the ` +
+          'table as a string literal: the first argument of op.create_table/add_column/alter_column(...) ' +
+          '("<table>", ...), or `sa.table("<table>", sa.column(...))` declared in this file for a ' +
+          "data change; a table name held in a variable is not read",
       );
     }
   }

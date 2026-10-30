@@ -103,14 +103,34 @@ check("R6 안내문이 권하는 절대경로 파이썬은 스스로 막지 않�
 check("R7 docker compose 직접 실행 BLOCK",
   blocked(routing("bash", { command: "docker compose up -d" })));
 // 검증 명령의 절단 — 파이프가 종료코드를 덮고 마감 게이트가 잘린 실행을 세지 않는다(2026-10-23: 62회 중 59회 절단, 마감 8회 차단)
-check("R8 make verify | tail gets pipefail", rewritten(routing("bash", { command: "make verify 2>&1 | tail -20" })) === "set -o pipefail; make verify 2>&1 | tail -20");
-check("R9 make check-changed | tail gets pipefail", rewritten(routing("bash", { command: "cd /x/sandbox && make check-changed 2>&1 | tail -30" })) === "set -o pipefail; cd /x/sandbox && make check-changed 2>&1 | tail -30");
-check("R10 하위 디렉터리 make lint | tail gets pipefail", rewritten(routing("bash", { command: "cd backend && make lint | tail -5" })) === "set -o pipefail; cd backend && make lint | tail -5");
-check("R11 make test-fast | grep gets pipefail", /^set -o pipefail; make test-fast/.test(rewritten(routing("bash", { command: 'make test-fast t="tests/x.py" 2>&1 | grep -E "passed|failed"' })) ?? ""));
-check("R11b cd backend && pytest path | tail -> test-fast with pipefail", /^set -o pipefail; make -C \S+\/backend test-fast t="tests\/a\.py::t" \| tail -5$/.test(rewritten(routing("bash", { command: "cd backend && .venv/bin/pytest tests/a.py::t | tail -5" })) ?? ""));
-check("R11c quoted pytest args are not rewritten (still routed by the denylist)", blocked(routing("bash", { command: 'pytest -k "a and b"' })));
+// 2026-10-30 기대 변경: `set -o pipefail;` 만 붙이던 형태는 `| head` 가 앞 명령을 SIGPIPE 로 끊어 초록 실행이 141 로 끝났다
+// (17셀 42건). 출력을 모은 뒤 거르고 make 의 종료코드를 돌려주는 형태로 바꿨다 — pipefail 표지는 마감 게이트가 세도록 남긴다.
+const buffered = (inner, filter) => `{ out=$(${inner}); s=$?; printf '%s\\n' "$out" | ${filter}; (exit $s); }`;
+check("R8 make verify | tail is buffered and keeps make's exit code", rewritten(routing("bash", { command: "make verify 2>&1 | tail -20" })) === `set -o pipefail; ${buffered("make verify 2>&1", "tail -20")}`);
+check("R9 make check-changed | tail is buffered", rewritten(routing("bash", { command: "cd /x/sandbox && make check-changed 2>&1 | tail -30" })) === `set -o pipefail; cd /x/sandbox && ${buffered("make check-changed 2>&1", "tail -30")}`);
+check("R10 하위 디렉터리 make lint | tail is buffered", rewritten(routing("bash", { command: "cd backend && make lint | tail -5" })) === `set -o pipefail; cd backend && ${buffered("make lint 2>&1", "tail -5")}`);
+check("R11 make test-fast | grep is buffered", (rewritten(routing("bash", { command: 'cd backend && make test-fast t="tests/x.py" 2>&1 | grep -E "passed|failed"' })) ?? "").includes('(exit $s)'));
+check("R11b cd backend && pytest path | tail -> test-fast, buffered", /^set -o pipefail; cd backend && \{ out=\$\(make -C \S+\/backend test-fast t="tests\/a\.py::t" 2>&1\); s=\$\?; printf '%s\\n' "\$out" \| tail -5; \(exit \$s\); \}$/.test(rewritten(routing("bash", { command: "cd backend && .venv/bin/pytest tests/a.py::t | tail -5" })) ?? ""));
+// 2026-10-30 기대 변경: 큰따옴표 인자는 작은따옴표로 감싸 넘긴다 — 막던 시절 그 뒤 첫 시도가 맞은 비율은 0~30% 였다.
+check("R11c quoted pytest args pass through in the other quote kind", /^make -C \S+\/backend test-fast t='-k "a and b"'$/.test(rewritten(routing("bash", { command: 'pytest -k "a and b"' })) ?? ""));
 check("R12 잘리지 않은 검증은 통과", !blocked(routing("bash", { command: "make check-changed" })) && !blocked(routing("bash", { command: "cd backend && make lint && make typecheck" })));
-check("R13 검증이 아닌 명령의 파이프는 이 가드의 대상이 아니다", !blocked(routing("bash", { command: "git status --porcelain | head -20" })));
+check("R13 검증이 아닌 명령의 파이프는 이 가드의 대상이 아니다", !blocked(routing("bash", { command: "git status --porcelain | head -20" })) && rewritten(routing("bash", { command: "git status --porcelain | head -20" })) === null);
+// 2026-10-30: 거절 대신 실행 — 타깃은 그것이 있는 Makefile 에서, 막을 때는 실재하는 출구를 이름으로(셀 32개 진단, "No rule" 92건).
+const { routeCommand, evalBypass } = await import(pathToFileURL(join(SB, ".omp/hooks/pre/strict-command-routing.ts")).href);
+check("R14 a target that only another Makefile has runs there", routeCommand("make -C backend db-init", SB)?.command === `make -C ${SB} db-init` && routeCommand("make migrate", SB)?.command === `make -C ${SB}/backend migrate`);
+check("R15 make test with t= becomes test-fast (test ignores t=)", routeCommand("make test t=tests/x.py", SB)?.command === `make -C ${SB}/backend test-fast t=tests/x.py`);
+check("R16 a target two Makefiles own names both", /make -C backend lint.*make -C frontend lint/.test(routeCommand("make lint", SB)?.block ?? ""));
+check("R17 alembic stamp is refused and names make db-init", /make db-init/.test(routeCommand("cd backend && uv run alembic stamp 22", SB)?.block ?? ""));
+check("R18 alembic upgrade head / revision --autogenerate become make targets", routeCommand(".venv/bin/alembic upgrade head", SB)?.command === `make -C ${SB}/backend migrate` &&
+  routeCommand('.venv/bin/alembic revision --autogenerate -m "add x table"', SB)?.command === `make -C ${SB}/backend migrate-gen m="add x table"`);
+check("R19 read-only alembic subcommands run", /\.venv\/bin\/alembic current$/.test(routeCommand("alembic current", SB)?.command ?? ""));
+check("R20 docker/psql are refused with the db exits named", ["docker compose exec postgres psql", "psql -U app"].every((c) => /make db-query.*make db-init/.test(routeCommand(c, SB)?.block ?? "")));
+check("R21 eval running docker names the db exits; eval running pytest names test-fast",
+  /make db-init/.test(evalBypass("import subprocess\nsubprocess.run(['docker','compose','ps'])") ?? "") && /test-fast/.test(evalBypass("subprocess.run(['pytest'])") ?? ""));
+check("R22 bare python becomes the backend venv python", routeCommand("python3 -c 'print(1)'", SB)?.command === `${SB}/backend/.venv/bin/python -c 'print(1)'`);
+check("R23 a heredoc body is not rewritten", routeCommand("cat > x.py <<'EOF'\npytest\nEOF", SB) === null);
+check("R24 ruff/pyright/npx tsc become their make targets", routeCommand("ruff check app --fix", SB)?.command === `make -C ${SB}/backend fix` &&
+  routeCommand("npx tsc --noEmit", SB)?.command === `make -C ${SB}/frontend typecheck`);
 
 // --- strict-no-subagents.ts — 도구 이름만 보고 무조건 막는다 ---
 const subagents = await load("strict-no-subagents.ts");

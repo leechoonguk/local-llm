@@ -290,10 +290,14 @@ export function memoryIssues(path: string, code: string): string[] {
   if (path !== AGENT_MODULE.build) {
     for (const match of code.matchAll(ROLE_CALL)) {
       const args = callArguments(code, (match.index ?? 0) + match[0].length);
+      // 고칠 형태를 말한다 — 결과만 말하던 문구에 세션이 고칠 곳을 찾지 못하고 같은 위반을 되풀이했다.
       if (!/\bmiddleware=\[[^\]]*\bConversationMemory\(/.test(args)) {
         issues.push(
           `app/${path}: ${match[1]}( carries no ConversationMemory( in its middleware= list — a role's ` +
-            "refs and subject live in the graph's state, kept by that middleware",
+            "refs and subject live in the graph's state, kept by that middleware; write " +
+            "`middleware=[ConversationMemory(toolkit), …]` inline in this call (a list built " +
+            "elsewhere and passed by name is not read), importing it from " +
+            "app.agent.memory.state as the other roles do",
         );
       }
       const threaded = /\bcheckpointer=/.test(args);
@@ -848,15 +852,29 @@ export function agentApiIssues(
     }
     const prefix = /APIRouter\(\s*prefix="([^"]*)"/.exec(router)?.[1] ?? "";
     const served = new Set(getRoutes(router).map((route) => route.signature));
+    // 더할 데코레이터를 그대로 말한다 — 결과만 말하던 문구에 세션이 고칠 곳을 찾지 못하고 같은 위반을 되풀이했다.
     for (const entity of manifest.entities) {
       const base = `GET ${prefix}/${entity.slug}`;
       for (const route of [`${base}/`, `${base}/facets`, `${base}/rank`]) {
-        if (!served.has(route)) issues.push(`app/${routerPath}: entity ${entity.name} has no ${route} — the agent API serves every entity's list, facets and rank`);
+        if (!served.has(route)) {
+          issues.push(
+            `app/${routerPath}: entity ${entity.name} has no ${route} — the agent API serves every ` +
+              `entity's list, facets and rank; add \`@router.get("${route.slice(`GET ${prefix}`.length)}")\` ` +
+              "to that router with a handler shaped like the other entities' handler for the same " +
+              "route there",
+          );
+        }
       }
     }
     for (const edge of manifest.edges) {
       const route = `GET ${prefix}/${edge.source}/{${edge.param}}/${edge.edge}`;
-      if (!served.has(route)) issues.push(`app/${routerPath}: edge ${edge.source}.${edge.edge} has no ${route} — every declared edge is a related-rows route of the agent API`);
+      if (!served.has(route)) {
+        issues.push(
+          `app/${routerPath}: edge ${edge.source}.${edge.edge} has no ${route} — every declared edge ` +
+            `is a related-rows route of the agent API; add \`@router.get("${route.slice(`GET ${prefix}`.length)}")\` ` +
+            "to that router with a handler shaped like its other related-rows handlers",
+        );
+      }
     }
     for (const tool of declaredTools(tools)) {
       if (tool.endpoint !== null && !tool.endpoint.startsWith(`GET ${prefix}/`)) {

@@ -64,11 +64,14 @@ function checkDeadAliases(sources: Map<string, string>): DeadSurface[] {
       ([path, content]) => path !== depsPath && new RegExp(`\\b${alias}\\b`).test(content),
     );
     if (used) continue;
+    // 고치는 길을 말한다 — 결과만 말하던 문구에 세션이 고칠 곳을 찾지 못하고 같은 위반을 되풀이했다.
     dead.push({
       label: `app/${depsPath}`,
       detail:
         `${alias} is declared and injected nowhere — a DI alias is read by an endpoint ` +
-        "signature and nothing else, so one without a router is a wire to no socket",
+        "signature and nothing else, so one without a router is a wire to no socket; take it " +
+        `as a parameter (\`<name>: ${alias}\`) of the endpoint in app/routers/ that needs it, ` +
+        "or delete the alias",
     });
   }
   return dead;
@@ -92,11 +95,16 @@ function checkDeadMethods(sources: Map<string, string>): DeadSurface[] {
         ([other, source]) => other !== path && new RegExp(`\\.${method}\\b`).test(source),
       );
       if (used) continue;
+      // 고치는 길을 말한다 — 결과만 말하던 문구에 세션이 고칠 곳을 찾지 못하고 같은 위반을 되풀이했다.
+      // 세는 것은 다른 app/ 모듈의 `.이름` 호출뿐이라 그 셋을 그대로 적는다.
       dead.push({
         label: `app/${path}`,
         detail:
           `${method} is called by nothing in app/ — a method beyond the CRUD template was ` +
-          "written for a purpose, and one no entry point can reach is a purpose that never landed",
+          "written for a purpose, and one no entry point can reach is a purpose that never landed; " +
+          `call it as .${method}(…) from the router, service or batch job under app/ that needs it ` +
+          "(a call from its own file or from tests does not count), rename it " +
+          `_${method} if only its own class uses it, or delete it`,
       });
     }
   }

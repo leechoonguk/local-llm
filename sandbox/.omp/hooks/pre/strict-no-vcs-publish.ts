@@ -29,11 +29,13 @@ const GIT_RESTORE = /(?:^|[&|;()]\s*)(?:sudo\s+)?git(?:\s+-\S+(?:\s+\S+)?)*\s+(?
 // `git log -p`·`cat-file`·`blame`·`grep`.
 const OUTSIDE = /(?:^|[\s:'"])(?:\.\.\/|\.claude\b|\/)|\breference\b/;
 function cellReadAllowed(command: string): boolean {
-  const segments = command.split(/[;&|\n]+/).filter((seg) => GIT_READ.test(seg));
+  // 조각은 앞뒤 공백을 걷고 본다 — `cd … && git diff …` 의 git 조각은 공백으로 시작해 GIT_READ 의 `^` 에 안 걸렸고,
+  // 그래서 안내문이 권하는 바로 그 명령이 막혔다(4건). 리다이렉트(`2>/dev/null`)는 리비전 인자가 아니다.
+  const segments = command.split(/[;&|\n]+/).map((seg) => seg.trim()).filter((seg) => GIT_READ.test(seg));
   return segments.length > 0 && segments.every((seg) => {
     const m = /\bgit(?:\s+-\S+(?:\s+\S+)?)*\s+(show|diff)\b(.*)$/.exec(seg);
     if (!m) return false;
-    const args = m[2].trim().split(/\s+/).filter(Boolean);
+    const args = m[2].trim().split(/\s+/).filter((a) => a && !/^\d*>/.test(a) && a !== "/dev/null");
     if (m[1] === "show") {
       const refs = args.filter((a) => !a.startsWith("-"));
       return refs.length > 0 && refs.every((a) => /^HEAD:\S+$/.test(a) && !OUTSIDE.test(a.slice(5)));

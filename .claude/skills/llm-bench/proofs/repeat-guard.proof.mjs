@@ -40,7 +40,8 @@ const W = { path: "a.py", i: "service" };
 {
   const t = harness();
   t.fail("read", { path: "x" }); t.fail("read", { path: "y" }); t.fail("read", { path: "x" });
-  check("R7: only consecutive identical failures count", t.call("read", { path: "x" }) === undefined);
+  // 2026-10-30 기대 변경: 세는 단위가 "연속"에서 "마지막 성공 이후"로 바뀌었다 — 사이에 다른 실패가 끼어도 같은 호출은 쌓인다.
+  check("R7: identical unsuccessful calls since the last success count even with other failures between", t.call("read", { path: "x" })?.block === true);
 }
 {
   const t = harness();
@@ -60,6 +61,30 @@ const W = { path: "a.py", i: "service" };
   }
   check("R10: a call whose input another extension rewrote is still counted by its original input",
     h.tool_call({ toolName: "edit", toolCallId: "c3", input: orig })?.block === true);
+}
+
+{
+  // 2026-10-30(셀 32개 진단): 훅이 막은 호출은 tool_result 가 오지 않는다 — 같은 차단 호출 98회 동안 한 번도 발화하지 않았다.
+  const h = {};
+  mod.registerRepeatGuard({ on: (e, f) => { h[e] = f; } });
+  const D = { command: "docker compose exec postgres psql -c 'UPDATE alembic_version'" };
+  const r1 = h.tool_call({ toolName: "bash", toolCallId: "b1", input: D });
+  const r2 = h.tool_call({ toolName: "bash", toolCallId: "b2", input: D });
+  const r3 = h.tool_call({ toolName: "bash", toolCallId: "b3", input: D });
+  check("R11: calls a hook refused (no tool_result) are counted; the third is blocked", r1 === undefined && r2 === undefined && r3?.block === true);
+  check("R12: the reason for a refused call says it was refused before running", /refused before it ran/.test(r3?.reason ?? ""));
+  h.tool_result({ toolName: "read", toolCallId: "r1", input: { path: "Makefile" }, isError: false, content: [] });
+  check("R13: any success clears the count", h.tool_call({ toolName: "bash", toolCallId: "b4", input: D }) === undefined);
+}
+{
+  const h = {};
+  mod.registerRepeatGuard({ on: (e, f) => { h[e] = f; } });
+  for (const id of ["a1", "a2"]) {
+    h.tool_call({ toolName: "bash", toolCallId: id, input: { command: "make check-changed" } });
+    h.tool_result({ toolName: "bash", toolCallId: id, input: { command: "make check-changed" }, isError: true, content: [{ type: "text", text: "FAIL: x" }] });
+  }
+  check("R14: a call that ran and failed is counted once, not twice", h.tool_call({ toolName: "bash", toolCallId: "a3", input: { command: "make check-changed" } })?.block === true &&
+    /FAIL: x/.test(mod.blockReason("bash", 2, "FAIL: x")));
 }
 
 console.log(failures ? `\n${failures} FAILED` : "\nall green");

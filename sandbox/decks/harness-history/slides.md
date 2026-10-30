@@ -44,7 +44,7 @@ style: |
 <!-- sync: backend-audit-log.md=8ff51ab42272c7b2 -->
 <!-- sync: backend-auth.md=96c341a1d5492ff5 -->
 <!-- sync: backend-background-tasks.md=f44f5777655cd583 -->
-<!-- sync: backend-batch.md=559d6ff799353266 -->
+<!-- sync: backend-batch.md=227c7444ab352b74 -->
 <!-- sync: backend-code-conventions.md=0bf48fdb99b9c4f1 -->
 <!-- sync: backend-contract.md=9972041ca942f822 -->
 <!-- sync: backend-core-config.md=2df96e9e761e6fea -->
@@ -57,7 +57,7 @@ style: |
 <!-- sync: backend-ledger.md=6cd351e5450b8a94 -->
 <!-- sync: backend-makefile.md=5edd7581cf0f9c73 -->
 <!-- sync: backend-middleware.md=fcadfdcdcc9ae677 -->
-<!-- sync: backend-migrations.md=9a4ebf7b1e04346e -->
+<!-- sync: backend-migrations.md=ff2394ac19a45d6b -->
 <!-- sync: backend-model-files.md=b2c5f76dc38e3ed2 -->
 <!-- sync: backend-naming.md=03330c0adc5c321f -->
 <!-- sync: backend-ownership.md=9ca5c8030acd972c -->
@@ -98,13 +98,13 @@ style: |
 <!-- sync: root-git-workflow.md=f0426b4545558ce8 -->
 <!-- sync: root-makefile.md=d57510ba8b5d3e9c -->
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
-<!-- sync: strict-additive-writes.ts=f471db0c4b0da262 -->
+<!-- sync: strict-additive-writes.ts=a18d3646a321755c -->
 <!-- sync: strict-backend-app-structure.ts=78a545055f47d91c -->
 <!-- sync: strict-backend-migrations.ts=7500a9a131c153ac -->
-<!-- sync: strict-command-routing.ts=d1b43be652ef0e92 -->
+<!-- sync: strict-command-routing.ts=f1458295d17b7cb4 -->
 <!-- sync: strict-frontend-app-structure.ts=ff3bfbaaae973a76 -->
 <!-- sync: strict-no-subagents.ts=442ea25cec44fa09 -->
-<!-- sync: strict-no-vcs-publish.ts=aaa6892f0571306f -->
+<!-- sync: strict-no-vcs-publish.ts=9f077dd08efaba70 -->
 <!-- sync: strict-rule-sections.ts=041a27349ec185e8 -->
 <!-- sync: strict-tooling.ts=f7d4539448fee996 -->
 <!-- sync: check-ast-rules.ts=02939fa97e028c08 -->
@@ -116,7 +116,7 @@ style: |
 <!-- sync: check-backend-audit-log.ts=556ba3b7e59fb9a4 -->
 <!-- sync: check-backend-auth.ts=36aa2f114b7893e5 -->
 <!-- sync: check-backend-background-tasks.ts=ce650499e3873dae -->
-<!-- sync: check-backend-batch.ts=12b6c0b152683cfc -->
+<!-- sync: check-backend-batch.ts=e04a6903ce43d5f1 -->
 <!-- sync: check-backend-contract.ts=a0462a878c8e5007 -->
 <!-- sync: check-backend-core-config.ts=80bf2b91f94b74c4 -->
 <!-- sync: check-backend-domain.ts=00b63a93091fd651 -->
@@ -124,7 +124,7 @@ style: |
 <!-- sync: check-backend-file-upload.ts=b24433ded49eb052 -->
 <!-- sync: check-backend-integration-configuration.ts=4b408258d26c231e -->
 <!-- sync: check-backend-integration.ts=ced6b4ddedab32af -->
-<!-- sync: check-backend-ledger.ts=33d117de768e416f -->
+<!-- sync: check-backend-ledger.ts=94dc7b65ce9c8ed5 -->
 <!-- sync: check-backend-middleware.ts=cf8567c4fcca47f3 -->
 <!-- sync: check-backend-migrations.ts=08d80fb2be254758 -->
 <!-- sync: check-backend-model-files.ts=db139dedd0648874 -->
@@ -140,7 +140,7 @@ style: |
 <!-- sync: check-backend-table-design.ts=33d1c4503283acbf -->
 <!-- sync: check-backend-tests.ts=a2aa0952f97d6fc3 -->
 <!-- sync: check-backend-transaction.ts=57525f4c9b807d16 -->
-<!-- sync: check-code-layout.ts=9de763bb10f5a558 -->
+<!-- sync: check-code-layout.ts=2e54c6de0a73f5a7 -->
 <!-- sync: check-decks-sync.ts=3aa02d4778e4b828 -->
 <!-- sync: check-duplicate-blocks.ts=4c03b54946771f2b -->
 <!-- sync: check-environment.ts=e5be35a0c4df4958 -->
@@ -148,49 +148,49 @@ style: |
 <!-- sync: check-frontend-api-layer.ts=96222f7e6d362caa -->
 <!-- sync: check-frontend-code.ts=1bc3d307fdaef446 -->
 <!-- sync: check-frontend-components.ts=3785d33d702d0e62 -->
-<!-- sync: check-frontend-contract.ts=2e4fef478e318be0 -->
+<!-- sync: check-frontend-contract.ts=75c9f8e93b4b7daf -->
 <!-- sync: check-frontend-design.ts=cb84af61b54c16f5 -->
 <!-- sync: check-frontend-domain.ts=3e9989994bf92a42 -->
-<!-- sync: check-frontend-i18n.ts=e238bd4202dea248 -->
-<!-- sync: check-frontend-routing.ts=0012c29f0d99d8fe -->
-<!-- sync: check-frontend-screens.ts=25b2d17c1cea9e25 -->
-<!-- sync: check-frontend-types.ts=18413c1615054884 -->
+<!-- sync: check-frontend-i18n.ts=ef33f6a408b05aba -->
+<!-- sync: check-frontend-routing.ts=d27e9151b96d72b6 -->
+<!-- sync: check-frontend-screens.ts=e6c152dde293c074 -->
+<!-- sync: check-frontend-types.ts=4a30f271332c6c27 -->
 <!-- sync: check-makefiles.ts=30bc1f153b716e01 -->
 <!-- sync: check-omp-hooks.ts=1db35cba05aaa853 -->
 <!-- sync: check-omp-rules.ts=272d9cf40d3c5faf -->
 <!-- sync: check-omp-skills.ts=86069fd4693d7065 -->
 <!-- sync: check-omp-types.ts=38ca205797d33401 -->
 <!-- sync: check-product-areas.ts=84de7c6248bf15e9 -->
-<!-- sync: check-tooling.ts=457b639e2a8b54c7 -->
+<!-- sync: check-tooling.ts=fa632e80d3eb1657 -->
 <!-- sync: check-verify.ts=b8bc201e3f6eb167 -->
 <!-- sync: lib/ast-rules.ts=7d8313da1927a4d5 -->
-<!-- sync: lib/backend-agent-contract.ts=b335037b0b39748e -->
+<!-- sync: lib/backend-agent-contract.ts=7464ece9b6921fae -->
 <!-- sync: lib/backend-agent-trace.ts=79823bf6a7eeb24c -->
-<!-- sync: lib/backend-agent.ts=281abad9aefedd48 -->
+<!-- sync: lib/backend-agent.ts=f0445c7448260d0a -->
 <!-- sync: lib/backend-api-flow.ts=a46af7c94155916f -->
-<!-- sync: lib/backend-api-http.ts=27a48702c649e5a8 -->
+<!-- sync: lib/backend-api-http.ts=ee9a363cb1ee0b5c -->
 <!-- sync: lib/backend-auth.ts=37171f1e127f8dfb -->
 <!-- sync: lib/backend-closed-vocab.ts=d51f7d4da416232b -->
 <!-- sync: lib/backend-derivations.ts=1bd767e5d98e1526 -->
 <!-- sync: lib/backend-domain-layers.ts=c966d9426fed0a28 -->
-<!-- sync: lib/backend-domain-structure.ts=2af1d5caa064e937 -->
-<!-- sync: lib/backend-exceptions.ts=4979de50880f3ab5 -->
+<!-- sync: lib/backend-domain-structure.ts=674a32db34f713cd -->
+<!-- sync: lib/backend-exceptions.ts=1b33fee64b67b5d9 -->
 <!-- sync: lib/backend-external-api-probe.ts=455eec117779f7ea -->
 <!-- sync: lib/backend-integration-configuration.ts=7c4aeeb3fb69355f -->
 <!-- sync: lib/backend-layout.ts=d573613d056e5a22 -->
 <!-- sync: lib/backend-ledger-feeds.ts=bd01d6cb84d7eca5 -->
-<!-- sync: lib/backend-migration-policy.ts=77b8bbdd7b4bc3cf -->
+<!-- sync: lib/backend-migration-policy.ts=0848204840781c26 -->
 <!-- sync: lib/backend-model-files.ts=850424f4ca8939b5 -->
 <!-- sync: lib/backend-naming.ts=a0ba5f5b09d8d733 -->
 <!-- sync: lib/backend-orm-sync.ts=948d6662c56f09bc -->
-<!-- sync: lib/backend-reachability.ts=4824137ecc341bd4 -->
+<!-- sync: lib/backend-reachability.ts=8f38a071ae945088 -->
 <!-- sync: lib/backend-relations.ts=d3039d56b241ab22 -->
 <!-- sync: lib/backend-repository-files.ts=3b8f01867ced3273 -->
 <!-- sync: lib/backend-service-injection.ts=71cea573cfeb3db8 -->
 <!-- sync: lib/frontend-agent-ui.ts=fbd594364e6693d6 -->
 <!-- sync: lib/frontend-component-split.ts=1dd21be763173f9c -->
 <!-- sync: lib/frontend-contract.ts=9537515564ce46e0 -->
-<!-- sync: lib/frontend-grid-width.ts=ba0f229987ce5859 -->
+<!-- sync: lib/frontend-grid-width.ts=cf98169dbb7b4454 -->
 <!-- sync: lib/frontend-i18n.ts=6d311e5592da6d1f -->
 <!-- sync: lib/frontend-record-dialog.ts=66528fadd2e4b4fa -->
 <!-- sync: lib/frontend-request-contract.ts=2686edaea1005aa5 -->
@@ -200,7 +200,7 @@ style: |
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
-<!-- sync: lib/hook-changed-checks.ts=b8f800320f146c4d -->
+<!-- sync: lib/hook-changed-checks.ts=f257cd633838e6d1 -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
 <!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->
@@ -213,7 +213,7 @@ style: |
 <!-- sync: lib/hook-safety-guard.ts=6d23050389a76a12 -->
 <!-- sync: lib/hook-scope.ts=7bdf79caa1d5a523 -->
 <!-- sync: lib/hook-tool-paths.ts=0517b61f2aa28b28 -->
-<!-- sync: lib/hook-visibility.ts=378b831827345c84 -->
+<!-- sync: lib/hook-visibility.ts=dffd8d84a0e8be29 -->
 <!-- sync: ast-grep/rules/audit/=fa43ff9131409a46 -->
 <!-- sync: ast-grep/rules/audit-readonly/=4371bf3c9670540a -->
 <!-- sync: ast-grep/rules/auth/=ef53c5cd221f6c11 -->
@@ -224,7 +224,7 @@ style: |
 <!-- sync: ast-grep/rules/domain/=ccec8670ed0fef6e -->
 <!-- sync: ast-grep/rules/env-security/=b3302595d17d11db -->
 <!-- sync: ast-grep/rules/environment/=fb6e9a8e5845def9 -->
-<!-- sync: ast-grep/rules/exceptions/=f3a3ff7c73af9902 -->
+<!-- sync: ast-grep/rules/exceptions/=15773af0c7c9258c -->
 <!-- sync: ast-grep/rules/factory/=f12bdc8bde61c55a -->
 <!-- sync: ast-grep/rules/frontend-api/=c7b82385c1a92ade -->
 <!-- sync: ast-grep/rules/frontend-screen/=1c0b4de411947650 -->
@@ -236,17 +236,17 @@ style: |
 <!-- sync: ast-grep/rules/offload/=4bb3cc65a9370b86 -->
 <!-- sync: ast-grep/rules/ownership/=9723397c4a35ebf5 -->
 <!-- sync: ast-grep/rules/ownership-router/=cf764d3af48ee904 -->
-<!-- sync: ast-grep/rules/router/=8090e6b2d97520f9 -->
+<!-- sync: ast-grep/rules/router/=d3cbca387319589b -->
 <!-- sync: ast-grep/rules/service/=45cc71c05ceb3001 -->
 <!-- sync: ast-grep/rules/sse/=4783690ba4800aa2 -->
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=d55da74f5b7d3829 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/checkpoint/=a9effccdf3ec959e -->
+<!-- sync: extensions/checkpoint/=de79318d202d03b5 -->
 <!-- sync: extensions/continuity/=340cb1c10fe0e92b -->
 <!-- sync: extensions/early-checks/=2d33b535cfe25505 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
-<!-- sync: extensions/repeat-guard/=6f7af0d4f3dd3e7f -->
+<!-- sync: extensions/repeat-guard/=d4674152e93847ff -->
 
 # 하네스 실측 & 판단 이력
 
@@ -408,3 +408,5 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-10-29 | 7과제 스윕(재작성·메모 자동 채움·FAIL 요약 후): 유효 초록 4/7, 직전 스윕 대비 초록 과제 시간 절반 이하·턴 수 −35~70%. 파생 테이블 세션이 또(직전 스윕과 같은 경로) 경로 커버리지 검사의 면제 목록을 직접 고쳐 무효 — 위반 문구가 "화면이 없거나 면제 목록에 넣어라" 둘만 말했고, 에이전트 라우트의 정당한 출구(챗 툴의 `endpoint=`)는 말하지 않았다. 세션은 쓰지 않을 프런트 전송 함수 11개를 만든 뒤 면제 목록을 편집 | 위반 문구가 출구 셋을 다 말한다 — 화면(서비스+훅), 챗 툴의 `endpoint=`, 면제는 하네스 코드라 사용자에게 묻는다. 규칙 문서도 같은 셋 |
 | 2026-10-30 | 7과제 일괄 스윕(출구 문구 후): 초록 5/7(probe 35·syncboard 14·agent-role 16·derived 48·ledger 91분), 직전 빨강 3과제는 그 사이 각 2판 6/6 초록. 툴 세션이 이번엔 툴 모양 검사(`backend-agent.ts`)를 고쳐 무효 — 위반 문구 "툴은 Page[X] 를 답하는데 라우트는 X" 가 모양을 정하는 선언(`paged=False`)을 말하지 않았다. 차량 세션은 tsc 한 줄 오류(79행 51열)를 같은 줄의 다른 키 탓으로 읽고 30분 TO — 동기화 보드 세션 둘도 같은 유형을 8·13번 되돌렸다 | 툴 모양 위반이 선언 셋(`paged=False`·`kind="rank"`·없음)을 말하고, 상위 위반 문구 중 고칠 길이 없던 둘(섹션 앞 코드·SQL 문자열 마이그레이션)도 길을 말한다. 프런트 `make typecheck` 는 `--pretty`(밑줄 + "expected type comes from property …")를 색 없이 낸다 |
 | 2026-10-30 | 7과제 일괄 스윕(모양 선언 문구·tsc 위치 출력 후): 6/7 초록(probe 13·syncboard 13·agent-tool 38·agent-role 27·derived 51·vehicle 92분), 하네스 편집은 원장 세션 하나. 원장 세션은 결과만 말하는 두 위반("CALLER 입력을 200 블록이 보낸 적 없다", "경로 자리표시자를 채우는 PATH 필드가 없다")에 40분 — 그 입력을 단독 필터로 보내는 블록이 하나씩 필요하다는 규칙은 문구에 없었다 — 그 뒤 검사를 고쳤다. 이어 실패한 테스트 하나를 스위트 출력 가운데 생략 때문에 "커버리지 99%" 로만 보고 50분, 150분 TO | 두 위반이 고칠 길을 말한다(입력마다 단독 필터 200 블록 / 자리표시자마다 PATH 필드와 그 출처). `check-changed` 가 빨간 단계의 진단 줄(실패 테스트·커버리지 미달·빠진 줄·pyright·ruff·tsc·eslint 오류)을 출력 끝에 다시 찍는다 |
+| 2026-10-30 | 7과제 일괄 스윕(결과만 말하던 연동 문구에 해법·끝 요약에 빨간 단계 진단 줄): 6/7 초록(probe 12·syncboard 19·agent-tool 31·agent-role 26·derived 64·vehicle 46분 — 차량이 절반으로), 하네스 편집 0. 원장 세션은 빨강: 자기가 만든 마이그레이션을 다시 쓰려는 write·`>` 를 추가 전용 가드가 막았고(이 두 분기만 HEAD 가 아니라 작업 파일 기준이었다), DB 이력을 `alembic stamp` 로 맞추다 꼬인 뒤 막힌 docker·eval 호출을 10·50·39회 연달아 보냈다 — 반복 가드는 결과 이벤트로 세는데 훅이 막은 호출은 결과가 없어 한 번도 발화하지 않았다. 이 구간 생성 속도 56 tok/s(평소 40)는 같은 글을 되풀이해 MTP 추측이 맞은 퇴화 신호였다. |
+| 2026-10-30 | 사건별 덧대기를 멈추고 세션 32개(r2b~r6)를 세 관점으로 전수 진단: 정체 구간 147개가 wall 의 62%, 가장 큰 손실은 리셋(317회·평균 4.4분 간격·생성의 21%) — 리셋 직후가 이미 28k 인데 압축 임계가 53k 였다. 범주별 원칙으로 한 번에 고쳤다: (1) 뜻이 정해지는 명령은 고쳐 실행 — pytest·ruff·pyright·alembic·npx 를 make 타깃으로, 다른 Makefile 에만 있는 타깃은 그쪽에서, `make … \| head` 는 출력을 모은 뒤 걸러 종료코드 보존(141 오탐 42건), 막을 때는 실재 출구(`make db-init`·`db-query`) (2) 가드는 HEAD 에 있던 코드만 지킨다(write·`>`·eval open, import 목록 확장, 테스트의 try) (3) 위반 문구 40여 개가 고칠 곳·정확한 이름을 말하고, 하네스 소유 목록은 "사용자에게 물어라" (4) 반복 가드는 호출 시점에 세어 막힌 호출도 센다 (5) 이음매 권유는 리셋 직후 사용률 +15점, 리셋 요약에 마지막 check-changed 판정 (6) migrate-gen 이 먼저 head 로 올리고 빈 리비전을 스키마/시드로 구분, 슬러그를 자르지 않는다 (7) 커버리지 미달 줄을 원문·감싼 함수와 함께, 아무도 안 부르는 함수는 지우라고. RULES.md 에 명령 표. 이어서 r7 일괄 스윕(압축 임계 40→55%, 러너 환경). |

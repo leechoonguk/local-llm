@@ -334,12 +334,17 @@ function checkBanners(label: string, source: string): string[] {
     if (before.length === 0) continue;
     let blanks = 0;
     for (let index = before.length - 1; index >= 0 && before[index] === ""; index--) blanks++;
+    // 두 문구는 더하거나 지울 줄 수를 말한다 — 규칙만 말하던 문구에 세션이 고칠 형태를 찾지 못했다.
     if (blanks === before.length) {
-      issues.push(`${label}:${line}: ${blanks} blank line(s) before the first banner — a file opens with it`);
+      issues.push(
+        `${label}:${line}: ${blanks} blank line(s) before the first banner — a file opens with it; ` +
+          `delete those ${blanks} line(s) so the banner is line 1`,
+      );
     } else if (blanks !== 2) {
       issues.push(
         `${label}:${line}: ${blanks} blank line(s) before banner "${banner[2].trim()}" — ` +
-          "every section is separated by exactly two",
+          `every section is separated by exactly two; ${blanks < 2 ? "add" : "delete"} ` +
+          `${Math.abs(2 - blanks)} blank line(s) directly above that banner`,
       );
     }
   }
@@ -347,9 +352,12 @@ function checkBanners(label: string, source: string): string[] {
   for (const { construct, titles: expected, what } of BANNER_FOR_CONSTRUCT) {
     if (!construct.test(source)) continue;
     if (expected.some((title) => titles.includes(title))) continue;
+    // 그릴 배너를 그대로 말한다 — 결과만 말하던 문구에 세션이 고칠 형태를 찾지 못했다.
     issues.push(
       `${label}: the file defines ${what} but has no ${expected.map((t) => `"${t}"`).join(" / ")} ` +
-        `banner — the section a construct lives in is part of finding it`,
+        `banner — the section a construct lives in is part of finding it; put the three lines ` +
+        `"${BANNER_RULE}" / "# ${expected[0]}" / "${BANNER_RULE}" directly above it, two blank ` +
+        `lines below the previous section, keeping the order ${BANNER_ORDER.join(" → ")}`,
     );
   }
   if (titles.length === 0) {
@@ -434,10 +442,13 @@ function checkClassMemberOrder(label: string, source: string): string[] {
     if (publicMethods.length === 0 || privateMethods.length === 0) continue;
     const lastPublic = publicMethods[publicMethods.length - 1];
     const firstPrivate = privateMethods[0];
+    // 옮길 자리를 말한다 — 규칙만 말하던 문구에 세션이 고칠 형태를 찾지 못했다.
     if (firstPrivate.index < lastPublic.index) {
       issues.push(
         `${label}:${block.name}: private ${firstPrivate.name}() precedes public ` +
-          `${lastPublic.name}() — helpers belong below the public surface`,
+          `${lastPublic.name}() — helpers belong below the public surface; move ` +
+          `${firstPrivate.name}() (and every other _private method) below ${lastPublic.name}(), ` +
+          "so all public methods come first",
       );
     }
   }
@@ -500,7 +511,8 @@ function checkScriptClassOrder(label: string, source: string): string[] {
       issues.push(
         `${label}:${block.line + firstPrivate.line}: ${block.name}.${firstPrivate.name}() is ` +
           `private but precedes public ${lastPublic.name}() — helpers belong below the ` +
-          "public surface",
+          `public surface; move ${firstPrivate.name}() (and every other private method) below ` +
+          `${lastPublic.name}(), so all public methods come first`,
       );
     }
   }

@@ -157,14 +157,36 @@ check("33 읽을 수 없는 경로는 여전히 fail-open(던지지 않는다)",
 
 // 34-35: write 경로에도 내용 태그가 붙어 올 수 있다. 벗기지 않으면 확장자 판정이 빗나가
 // 통째 덮어쓰기가 조용히 통과한다(가드가 있는데 아무 일도 안 하는 그 상태).
+// 2026-10-30 기대 변경: write·`>` 도 HEAD 에 있던 줄만 지킨다 — 그래서 big.py 를 HEAD 에 커밋해 둔다(예전에는 작업 파일 기준).
 writeFileSync(FIX + "/backend/app/services/big.py",
   Array.from({ length: 20 }, (_, i) => `line_${i} = compute_${i}()`).join("\n") + "\n");
+process.chdir(GREPO); // HEAD 판정은 git 저장소 안에서만 된다 — 35h 뒤에 FIX 로 돌아간다
+commitHead("backend/app/services/big.py", Array.from({ length: 20 }, (_, i) => `line_${i} = compute_${i}()`).join("\n"));
 const pwrite = (path, content) => handlers.tool_call({ toolName: "write", input: { path, content } }, {});
 check("34 태그 붙은 write 경로도 통째 덮어쓰기 BLOCK",
   pwrite("backend/app/services/big.py#0D77", "x = 1\n")?.block === true);
 check("35 기존 내용을 유지한 write 는 통과",
   pwrite("backend/app/services/big.py#0D77",
     Array.from({ length: 20 }, (_, i) => `line_${i} = compute_${i}()`).join("\n") + "\nline_20 = compute_20()\n") === undefined);
+
+// 35b-35g (2026-10-30, 셀 32개 진단): 세션이 만든 파일은 자기 작업이다 — write·`>` 차단 7건이 전부 그런 파일이었다.
+// 반대로 eval 의 open(…, "w") 는 이 가드가 보지 않아 HEAD 파일 덮어쓰기가 두 번 새었다.
+writeFileSync(join(GREPO, "backend/app/services/zz_new.py"), Array.from({ length: 20 }, (_, i) => `n_${i} = 1`).join("\n") + "\n");
+check("35b write over a file this session created (not at HEAD) passes",
+  pwrite("backend/app/services/zz_new.py", "x = 1\n") === undefined);
+const bash = (command) => handlers.tool_call({ toolName: "bash", input: { command } }, {});
+const evalc = (code) => handlers.tool_call({ toolName: "eval", input: { code } }, {});
+check("35c `>` over a session-created file passes", bash("cat > backend/app/services/zz_new.py <<'EOF'\nx = 1\nEOF") === undefined);
+check("35d `>` over a committed file BLOCK", bash("echo x > backend/app/services/big.py")?.block === true);
+check("35e eval open(path, 'w') over a committed file BLOCK and names the edit tool",
+  /edit tool/.test(evalc("open('backend/app/services/big.py', 'w').write('x')")?.reason ?? ""));
+check("35f eval write_text over a session-created file passes",
+  evalc("Path('backend/app/services/zz_new.py').write_text('x')") === undefined);
+check("35g extending a one-line import list (legacy edit) passes",
+  edit("from app.models.user import User, Role", "from app.models.user import User, Role, Group") === undefined);
+check("35h removing a debug try: wrapper in a test file passes",
+  edit("try:\n    assert run() == 1\nexcept Exception:\n    raise", "assert run() == 1", "backend/tests/test_zz.py") === undefined);
+process.chdir(FIX);
 
 // 37-43: 판정은 "같은가"가 아니라 "잃었는가"다. 한 줄짜리 import 목록에 이름을 더하려면 그 줄을
 // 고칠 수밖에 없으므로, 글자 동일성을 요구하면 정당한 배선이 통째로 막힌다 — 실측(2026-08-30)에서

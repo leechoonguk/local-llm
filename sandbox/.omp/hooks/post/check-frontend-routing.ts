@@ -80,16 +80,22 @@ export function checkFrontendRoutingSync(): string[] {
   // registry (`PATHS` -> anything) empties every side at once and the whole
   // contract passes vacuously. An existing file the parser reads as empty is
   // the parser's blindness, and that is the finding.
+  // 두 문구는 읽히는 형태를 말한다 — "파서가 못 읽는다" 만 말하던 문구는 검사를 고치라는 말로 읽혔다.
   if (registry.size === 0) {
     return [
       "frontend/src/routes/paths.ts: no PATHS leaves parsed — the registry exists but " +
-        "the check cannot read it, so every route/navigation comparison is vacuous",
+        "the check cannot read it, so every route/navigation comparison is vacuous; keep it " +
+        "in the form `export const PATHS = { <leaf>: '/path', <group>: { <leaf>: '/path' } } " +
+        "as const`, one entry per line, top-level keys indented two spaces (a group's `{` on " +
+        "its key's line and its `}` alone on a line), each value a quoted or template string",
     ];
   }
   if (routed.size === 0) {
     return [
       "frontend/src/App.tsx: no PATHS references parsed from the route table — either " +
-        "no route reads the registry or the parser was defeated; both retire this check",
+        "no route reads the registry or the parser was defeated; write each route as " +
+        "`<Route path={PATHS.<leaf>} element={…} />` (PATHS imported from '@/routes/paths'), " +
+        "never a path string",
     ];
   }
 

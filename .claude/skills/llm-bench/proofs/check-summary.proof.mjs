@@ -6,7 +6,7 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 const { SANDBOX_DIR } = await import(pathToFileURL(REPO + "/.claude/hooks/lib/sandbox.ts").href);
-const { diagnosticLines, compactChecks } = await import(pathToFileURL(`${REPO}/${SANDBOX_DIR}/.omp/hooks/lib/hook-changed-checks.ts`).href);
+const { diagnosticLines, compactChecks, coverageContext } = await import(pathToFileURL(`${REPO}/${SANDBOX_DIR}/.omp/hooks/lib/hook-changed-checks.ts`).href);
 
 let failures = 0;
 const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`); if (!cond) failures++; };
@@ -48,6 +48,23 @@ const compact = compactChecks([
 ].join("\n"));
 check("C1: green checks fold, the FAIL is kept and counted at the end",
   !compact.includes("PASS: fine") && compact.includes("FAIL: b.py: bad") && /check-changed: 1 FAIL/.test(compact));
+
+// 2026-10-30(셀 32개 진단): 커버리지 문턱 미달은 셀마다 ~20분 — 빠진 줄 번호만 보고 그 줄과 닿을 테스트를 추측했다.
+// 계약: 빠진 줄마다 원문과 감싼 함수를 붙이고, 그 함수를 아무도 부르지 않으면 지우라고 말한다.
+{
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const be = mkdtempSync(`${tmpdir()}/cov-proof-`);
+  mkdirSync(`${be}/app/services`, { recursive: true }); mkdirSync(`${be}/tests`, { recursive: true });
+  writeFileSync(`${be}/app/services/lot.py`, "def used(x):\n    return x\n\n\ndef dead(x):\n    if x:\n        return 1\n    return 2\n");
+  writeFileSync(`${be}/tests/test_lot.py`, "from app.services.lot import used\n\n\ndef test_used():\n    assert used(1) == 1\n");
+  const ctx = coverageContext(["app/services/lot.py       8      2    75%   6-7"], be);
+  check("V1: each uncovered line is shown with its source and enclosing function",
+    ctx.length === 2 && ctx[0].startsWith("app/services/lot.py:6: if x:") && ctx[0].includes("dead()"));
+  check("V2: a function nothing calls is named as code to delete", ctx[0].includes("nothing calls: delete it"));
+  check("V3: rows without missing lines and non-coverage lines add nothing",
+    coverageContext(["TOTAL  10  0  100%", "FAILED tests/x.py::t - assert 1"], be).length === 0);
+}
 
 console.log(failures ? `\n${failures} FAILED` : "\nall green");
 process.exit(failures ? 1 : 0);

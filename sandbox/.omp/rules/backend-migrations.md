@@ -79,14 +79,21 @@ migration file for `op.create_table(...)`.
 ## Generate
 
 ```bash
-make migrate-gen m="add <name> table"
+make -C backend migrate-gen m="add <name> table"
 ```
 
-- Revision ID is auto-incremented (numeric).
+- Revision ID is auto-incremented (numeric). The target applies pending revisions first —
+  autogenerate compares the models with the database, so an unapplied revision would be generated again.
 - `m` must be non-empty — the message becomes the filename slug; `make migrate-gen`
   refuses an empty one, and `NN_.py`-style empty-slug files fail `make check-backend-migrations`.
-- A generated file whose `upgrade()` is only `pass` means nothing changed — delete
-  the revision; an empty upgrade fails the check too.
+- A generated file whose `upgrade()` is only `pass` means autogenerate saw no model change. Two cases:
+  for a **schema** change, the model is not written or not registered yet — delete the revision, fix the
+  model, generate again; for a **data seed** (rows, no schema), an empty revision is the starting point —
+  fill `upgrade()` with `op.bulk_insert(sa.table("<table>", …), [...])` over one table and `downgrade()`
+  with the matching delete. An empty upgrade left as is fails the check.
+- **You edited a revision you had already applied** (the ORM/DB sync check now disagrees):
+  `make -C backend migrate-down` until the database is below it, then `make -C backend migrate`.
+  If the chain will not step down, `make db-init` (root) rebuilds the database from the files.
 - Message should be short, imperative: `"add todo table"`, not `"created the todo table for storing todos"`.
 - **Always inspect** the generated file in `alembic/versions/` before applying.
 

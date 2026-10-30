@@ -184,7 +184,8 @@ export function checkAgentContract(): string[] {
       const block = ERRORS_BLOCK.exec(readFileSync(join(LOCALES_DIR, file), "utf-8"))?.[1] ?? "";
       for (const code of registered) {
         if (!new RegExp(`^\\s+${code}:`, "m").test(block)) {
-          issues.push(`frontend/src/locales/${file}: no errors.${code} — a registered refusal has no sentence on the screen`);
+          // 고칠 자리를 말한다 — 결과만 말하던 문구에 세션이 고칠 곳을 찾지 못했다.
+          issues.push(`frontend/src/locales/${file}: no errors.${code} — a registered refusal has no sentence on the screen; add \`${code}: '<sentence>'\` inside the common.errors block of that file`);
         }
       }
     }

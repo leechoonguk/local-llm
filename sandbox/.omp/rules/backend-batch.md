@@ -273,8 +273,8 @@ async def purge_expired_refreshes(days: int = 30) -> int:
 2. Register it in `BATCH_JOBS` (`app/core/scheduler.py`) under that same string,
    **alongside** the existing entries — registries accumulate
    (rule://backend-domain).
-3. Seed its `batch` row in a migration, one table per revision
-   (`80_seed_purge_expired_refreshes_batch_job.py` is the model): a job that
+3. Seed its `batch_schedule` row in a new migration, one table per revision
+   (`backend/alembic/versions/3_seed_batch_schedules.py` is the model): a job that
    exists in Python but in no environment's database never runs.
 4. Prove the run path with a targeted test (`make -C backend test-fast t="tests/batch/..."`)
    — the scheduler is disabled under `settings.env == "test"`, so the test calls the

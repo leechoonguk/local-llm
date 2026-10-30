@@ -191,10 +191,12 @@ function checkDomainFields(domain: string, shared: Map<string, { fields: string[
 
   const expected = resolveFields(readModel, pydantic);
   const interfaces = parseTsInterfaces(frontendSource);
+  // 문구가 고칠 형태를 말한다 — 결과만 말하던 문구에 세션들이 고칠 곳을 찾지 못했다.
   if (!interfaces.has(name)) {
     return [
       `frontend/src/types/${domain}.ts: no interface ${name} — ${readModel} has no ` +
-        "TypeScript counterpart",
+        `TypeScript counterpart; add \`export interface ${name} {\` there with one field per ` +
+        `${readModel} field (or \`extends\` the shared base it builds on)`,
     ];
   }
 
@@ -209,11 +211,13 @@ function checkDomainFields(domain: string, shared: Map<string, { fields: string[
       );
     }
   }
+  // 고칠 두 길(인터페이스에서 빼기, 응답 스키마에 더하기)을 말한다 — 문제만 말하던 문구에 세션이 고칠 곳을 몰랐다.
   for (const field of actual) {
     if (!expected.has(field)) {
       issues.push(
         `frontend/src/types/${domain}.ts: interface ${name} declares ${field}, which ` +
-          `${readModel} never sends`,
+          `${readModel} never sends — delete ${field} from ${name}, or add it to ${readModel} ` +
+          "(backend/app/schemas/) if the screen needs it from the server",
       );
     }
   }
@@ -253,6 +257,8 @@ function agentToolEndpoints(): Set<string> {
 
 // 메시지는 정당한 출구 셋을 다 말한다 — 화면, 챗 툴의 endpoint=, 사용자의 면제. 예전 문구가 화면과 면제 둘만 말하자
 // 에이전트 라우트를 더한 세션 2개가 쓰지 않을 프런트 전송 함수를 만들고, 이어서 이 파일의 면제 목록을 직접 고쳤다.
+// 셋을 대등하게 적으면 어느 쪽이 기본인지 말하지 않으므로 순서를 정한다 — 기본은 화면(서비스 함수 → 쿼리 훅 →
+// 섹션)이고, 챗 툴은 그 작업이 챗 툴을 더할 때만 출구이며, 면제는 사용자 몫이다.
 function checkRouteCoverage(): string[] {
   const issues: string[] = [];
   const endpointsSource = readIfPresent(join(SRC_DIRECTORIES.lib, "endpoints.ts"));
@@ -269,18 +275,23 @@ function checkRouteCoverage(): string[] {
     usage.reachable,
   );
 
+  // 두 문구는 결과만 말하고 고치는 길을 말하지 않아 세션마다 같은 위반이 되풀이됐다 — 무엇을 어디에 쓰면
+  // 풀리는지(사용 그래프가 세는 바로 그 호출)를 적는다.
   for (const [symbol, users] of usage.serviceUsers) {
     if (users.length > 0) continue;
     issues.push(
       `frontend/src/lib/api/services/: ${symbol} is used by nothing — a transport function no ` +
-        "hook calls cannot reach a screen",
+        `hook calls cannot reach a screen; call ${symbol}(…) from an exported query/mutation hook ` +
+        "in frontend/src/lib/api/hooks/ (only hook files count as its callers) and render that " +
+        "hook in a section, or delete the function if no screen needs it",
     );
   }
   for (const [hook, users] of usage.hookUsers) {
     if (users.length > 0) continue;
     issues.push(
       `frontend/src/lib/api/hooks/: ${hook} is rendered by nothing — a hook no screen uses is ` +
-        "a feature that was never built",
+        `a feature that was never built; call ${hook}(…) from the section or page that shows ` +
+        "its data (a file under frontend/src/ outside lib/api/), or delete the hook",
     );
   }
 
@@ -289,11 +300,13 @@ function checkRouteCoverage(): string[] {
   for (const route of routes) {
     if (calls.has(route.signature) || exempt.has(route.signature) || agentReads.has(route.signature)) continue;
     issues.push(
-      `${route.source}: ${route.signature} has no caller — a screen reaches it through a ` +
-        "service function and a query hook, or a chat tool reads it (declare the tool with " +
-        "endpoint=\"<VERB> <path>\" in backend/app/agent/tools/, rule://backend-agent). Exempting " +
-        "a route no browser should call (NOT_FROM_BROWSER) belongs to the user — that list is " +
-        "harness code: ask, do not edit it",
+      `${route.source}: ${route.signature} has no caller — build the screen that calls it: a ` +
+        "function in frontend/src/lib/api/services/ that requests it through an endpoints.ts " +
+        "constant, a query hook in frontend/src/lib/api/hooks/ that calls that function, and a " +
+        "section that renders the hook. Only when this work adds a chat tool is the tool its " +
+        "caller instead (declare it with endpoint=\"<VERB> <path>\" in backend/app/agent/tools/, " +
+        "rule://backend-agent). Exempting a route no browser should call (NOT_FROM_BROWSER) " +
+        "belongs to the user — that list is harness code: ask, do not edit it",
     );
   }
 
@@ -303,11 +316,14 @@ function checkRouteCoverage(): string[] {
     issues.push(`${source}: calls ${signature}, which no router serves — 404 or 405 at runtime`);
   }
 
+  // 예전 문구("remove the exemption")는 하네스 목록을 고치라고 했다 — 프로젝트 쪽 출구만 말하고 목록은 사용자에게 넘긴다.
   for (const signature of exempt) {
     if (!served.has(signature)) {
       issues.push(
         `.omp/hooks/post/check-frontend-contract.ts: NOT_FROM_BROWSER lists ${signature}, ` +
-          "which no router serves — remove the exemption with the route",
+          "which no router serves — if this work renamed or removed that route, keep its " +
+          "original method and path in the router; otherwise the stale entry belongs to the " +
+          "user — that list is harness code: ask, do not edit it",
       );
     }
   }

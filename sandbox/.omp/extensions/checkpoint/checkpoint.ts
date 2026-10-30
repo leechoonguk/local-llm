@@ -16,6 +16,9 @@ import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 
 const NUDGE_AT = 0.35;      // todo 항목을 끝낸 자리에서 이 비율을 넘었으면 checkpoint 를 권한다
+// 리셋 직후 컨텍스트(시스템 프롬프트·툴·작업 원문·메모)가 이미 ~22–30% 다. 절대 비율만 보면 리셋 바로 다음 이음매에서 또 권해
+// 리셋이 4분 간격으로 돌았고(세션 32개: 317회, 생성 시간의 21% 가 리셋 뒤 다시 읽기), 그래서 리셋 직후 사용률에 이만큼을 더한다.
+const NUDGE_GAIN = 0.15;
 const HOLD_CEILING = 0.8;   // 메모 없이 압축을 미루는 상한 — 넘으면 omp 기본 압축
 const NUDGE_MAX = 3;        // 연속으로 무시된 권유의 상한 — 메모를 쓰면 다시 센다(권유는 턴 하나를 쓴다)
 const HOLD_STEP = 0.1;      // 압축을 미루는 중 권유를 다시 보내는 사용률 간격 — todo 를 안 쓰는 세션의 길
@@ -53,6 +56,11 @@ export function registerCheckpoint(pi: any): void {
   let todoDoneAt = 0, nudgedAt = 0, nudges = 0;
   let holdWants = 0, holdNudgedAt = 0;      // 미루는 중의 권유: 요청된 사용률, 마지막으로 권한 사용률
   let noteItemDoneAt = 0, noteAt = 0;       // 심어 둔 메모 항목을 끝냈다고 표시한 시각, 마지막 메모 시각
+  let base = -1;                             // 마지막 리셋(또는 시작) 직후의 사용률 — 첫 turn_end 에서 잰다
+  // 리셋을 넘어 이어 줄 마지막 검증 결과 — 메모는 모델이 쓰지만, 무엇이 빨간지는 도구 결과가 안다(압축 직후 "초록이었다"는
+  // 기억으로 마감을 주장한 세션이 있었다).
+  let lastGate: { command: string; ok: boolean; lines: string[]; at: number } | null = null;
+  let lastUnit: { command: string; ok: boolean; at: number } | null = null;
 
   pi.registerTool({
     // 이름은 OMP 내장 탐색 checkpoint/rewind 와 겹치면 안 된다 — 겹치면 OMP 가 이 툴 호출을 탐색 checkpoint 로 읽고
@@ -136,14 +144,23 @@ export function registerCheckpoint(pi: any): void {
     } catch (e) { log(`tool_call ERR ${String(e)}`); return undefined; }
   });
 
+  const recordVerification = (command: string, text: string, ok: boolean): void => {
+    if (/\bcheck-changed\b/.test(command)) {
+      lastGate = { command, ok, at: tick(), lines: [...new Set(text.split("\n").map((l) => l.trim()).filter((l) => /^FAIL\b|^FAILED\s|^check-changed: (?:RED|\d+ FAIL)/.test(l)))].slice(0, 12) };
+    } else if (/\btest-fast\b|\bpytest\b|\bmake\b[^|;&]*\b(?:lint|typecheck)\b/.test(command)) {
+      lastUnit = { command: command.slice(0, 200), ok, at: tick() };
+    }
+  };
+
   pi.on("tool_result", (event: any) => {
     try {
-      if (event.isError) return;
       const name = String(event.toolName ?? "");
+      if (event.isError) { if (name === "bash") recordVerification(String(event.input?.command ?? ""), contentText(event.content), false); return; }
       if (name === "todo" && String(event.input?.op ?? "") === "done") {
         todoDoneAt = tick();
         if (String(event.input?.task ?? "").includes("progress_note")) noteItemDoneAt = todoDoneAt;
       }
+      if (name === "bash") recordVerification(String(event.input?.command ?? ""), contentText(event.content), !event.isError);
       if (name === "write" || name === "edit") {
         const path = String(event.input?.path ?? "").replace(/#[0-9A-Fa-f]{4}$/, "");
         const raw = path || (/^\[([^\]#]+)#/.exec(String(event.input?.input ?? ""))?.[1] ?? "");
@@ -155,12 +172,13 @@ export function registerCheckpoint(pi: any): void {
   pi.on("turn_end", (_e: any, ctx: any) => {
     try {
       // 첫 쓰기 전(읽기 단계)에는 권유하지 않는다 — 메모에 남길 진척이 없고, 그 자리의 리셋은 같은 읽기를 되풀이하게 했다.
-      if (fresh || nudges >= NUDGE_MAX || written.size === 0) return;
       const u = usage(ctx);
+      if (base < 0 && u > 0) { base = u; log(`baseline ${Math.round(u * 100)}%`); }
+      if (fresh || nudges >= NUDGE_MAX || written.size === 0) return;
       // 두 길: todo 항목을 끝낸 자리(이음매), 또는 압축이 메모를 기다리며 미뤄지는 중(todo 를 안 쓰는 세션).
       // 심어 둔 메모 항목을 끝냈다고 표시했는데 메모가 없으면 사용률과 무관하게 바로 짚는다.
       const skippedNote = noteItemDoneAt > noteAt && noteItemDoneAt > nudgedAt;
-      const atSeam = skippedNote || (todoDoneAt > nudgedAt && u >= NUDGE_AT);
+      const atSeam = skippedNote || (todoDoneAt > nudgedAt && u >= Math.max(NUDGE_AT, base + NUDGE_GAIN));
       const holding = holdWants > 0 && holdWants >= holdNudgedAt + HOLD_STEP;
       if (!atSeam && !holding) return;
       nudgedAt = tick(); nudges++;
@@ -183,8 +201,8 @@ export function registerCheckpoint(pi: any): void {
         log(`no note — omp default compaction at ${Math.round(u * 100)}%`);
         return undefined;
       }
-      const summary = renderSummary(taskText(event.branchEntries), notes, [...written], [...writtenSinceNote]);
-      fresh = false; holdWants = 0; holdNudgedAt = 0;
+      const summary = renderSummary(taskText(event.branchEntries), notes, [...written], [...writtenSinceNote], verificationState(lastGate, lastUnit, clock));
+      fresh = false; holdWants = 0; holdNudgedAt = 0; base = -1;
       log(`COMPACT from note #${notes.length} (${prep.tokensBefore} tokens before)`);
       return { compaction: { summary, firstKeptEntryId: prep.firstKeptEntryId, tokensBefore: prep.tokensBefore } };
     } catch (e) { log(`before_compact ERR ${String(e)}`); return undefined; }
@@ -196,6 +214,11 @@ export function registerCheckpoint(pi: any): void {
 // ---- helpers (details after the entry point — check-code-layout) ----
 function reply(text: string, isError: boolean) {
   return { content: [{ type: "text", text }], isError, details: {} };
+}
+
+function contentText(content: unknown): string {
+  if (!Array.isArray(content)) return String(content ?? "");
+  return content.map((c: any) => (typeof c?.text === "string" ? c.text : "")).join("\n");
 }
 
 function usage(ctx: any): number {
@@ -229,7 +252,23 @@ function renderNote(n: Note): string {
     .filter(Boolean).join("\n");
 }
 
-function renderSummary(task: string, notes: Note[], written: string[], since: string[]): string {
+/** 리셋 요약에 넣을 마지막 검증 상태 — 무엇을 돌렸고 무엇이 빨갰는지, 그 뒤 도구 호출이 몇 번 있었는지. */
+export function verificationState(
+  gate: { command: string; ok: boolean; lines: string[]; at: number } | null,
+  unit: { command: string; ok: boolean; at: number } | null,
+  now: number,
+): string {
+  const parts: string[] = [];
+  if (gate) {
+    parts.push(`- \`make check-changed\` ${gate.ok ? "was green" : "was RED"} (${now - gate.at} tool events ago)` +
+      (gate.lines.length ? `:\n${gate.lines.map((l) => `    ${l}`).join("\n")}` : ""));
+  } else parts.push("- `make check-changed` has not run yet this session.");
+  if (unit) parts.push(`- last unit verification \`${unit.command}\` ${unit.ok ? "passed" : "failed"} (${now - unit.at} tool events ago)`);
+  parts.push("Anything changed since then is unverified — rerun before relying on it.");
+  return `## Last verification (tool log)\n${parts.join("\n")}`;
+}
+
+function renderSummary(task: string, notes: Note[], written: string[], since: string[], verification = ""): string {
   const last = notes[notes.length - 1];
   const doneAll = [...new Set(notes.flatMap((n) => n.done))];
   return [
@@ -238,6 +277,7 @@ function renderSummary(task: string, notes: Note[], written: string[], since: st
     `## Your checkpoint\n${renderNote({ ...last, done: doneAll })}`,
     `## Files changed this session (tool log)\n${written.map((f) => `- ${f}`).join("\n") || "- (none)"}`,
     since.length ? `## Changed after the checkpoint was written\n${since.map((f) => `- ${f}`).join("\n")}` : "",
+    verification,
     "Earlier reads are gone. Re-read a file only by the range you need; a rulebook only by section.",
   ].filter(Boolean).join("\n\n");
 }
