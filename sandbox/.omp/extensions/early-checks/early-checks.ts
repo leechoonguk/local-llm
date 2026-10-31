@@ -20,7 +20,7 @@ import { spawn, spawnSync } from "node:child_process";
 // @ts-expect-error — Node builtin, not project-compiled
 import { appendFileSync } from "node:fs";
 import { FILE_EDIT_TOOLS } from "../../hooks/lib/hook-mutating-tools.ts";
-import { resolveProjectRoot } from "../../hooks/lib/hook-project-root.ts";
+import { hostEnv, resolveProjectRoot } from "../../hooks/lib/hook-project-root.ts";
 
 // 뒤 실행 사이 최소 간격. 환경변수는 실 런타임 확인용(짧게 줄여 한 세션 안에서 발화를 본다).
 const INTERVAL_MS = Number(process.env.EARLY_CHECKS_INTERVAL_MS ?? "") >= 0 && process.env.EARLY_CHECKS_INTERVAL_MS
@@ -120,6 +120,9 @@ export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChe
         }).catch((e) => log(`run ERR ${String(e)}`)).finally(() => { state.running = false; });
       }
       if (!pending && !loop) return undefined;
+      // progress_note 의 결과는 곧 리셋이 지운다 — 거기 붙인 FAIL 은 모델이 못 보고, 이미 본 것으로 쳐져 다시 오지도 않았다
+      // (실측: 세션 6개, 8회, FAIL 66줄). 리셋 뒤 첫 결과까지 들고 간다.
+      if (name === "progress_note") return undefined;
       const extra = [loop, pending ? noticeText(pending.fails, pending.total) : null].filter(Boolean) as string[];
       if (pending) log(`notice: ${pending.fails.length} new FAIL appended to ${name}`);
       pending = null;
@@ -135,7 +138,7 @@ export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChe
 function runChecks(): Promise<string> {
   return new Promise((resolve) => {
     const p = spawn("node", [".omp/hooks/lib/hook-changed-checks.ts", "--checks-only"], {
-      cwd: resolveProjectRoot(), stdio: ["ignore", "pipe", "pipe"],
+      cwd: resolveProjectRoot(), env: hostEnv(), stdio: ["ignore", "pipe", "pipe"],
     });
     let out = "";
     p.stdout.on("data", (d: unknown) => { out += String(d); });

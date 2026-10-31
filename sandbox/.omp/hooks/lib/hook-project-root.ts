@@ -35,6 +35,22 @@ export function rootEnvValue(key: string, root: string = resolveProjectRoot()): 
   return null;
 }
 
+/**
+ * 호스트 쪽 도구(make·alembic·pytest)에 물려줄 env — 루트 `.env` 가 선언한 키를 걷어 낸다.
+ *
+ * omp 는 bun 바이너리라 cwd(프로젝트 루트)의 `.env` 를 자기 env 로 읽어 들인다. 그 파일은 compose 가 컨테이너에 넣는 값이라
+ * `DATABASE_URL` 이 컨테이너 호스트(`postgres`)를 가리키고, 물려받은 backend 도구는 backend/.env 대신 그 값을 쓴다.
+ * 실측(세션 5개): omp 안에서 뒤로 도는 이른 검사의 리비전 사슬 replay 가 11/11 `socket.gaierror` 로 FAIL 을 냈고,
+ * 같은 env 의 `alembic check` 는 비교 없이 잠들었다. 모델의 bash 는 셸 env 라 같은 명령이 초록이었다.
+ */
+export function hostEnv(root: string = resolveProjectRoot()): Record<string, string | undefined> {
+  const env: Record<string, string | undefined> = { ...process.env };
+  const path = join(root, ".env");
+  if (!existsSync(path)) return env;
+  for (const m of readFileSync(path, "utf-8").matchAll(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/gm)) delete env[m[1]];
+  return env;
+}
+
 /** 루트 env 가 선언한 호스트 포트(`*_PORT = <숫자>`) — 키 → 값. `.env` 의 값이 `.env.example` 보다 앞선다. */
 export function rootHostPorts(root: string = resolveProjectRoot()): Map<string, string> {
   const ports = new Map<string, string>();

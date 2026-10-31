@@ -13,7 +13,7 @@ import { buildSafeWarning, resetSuppression, wrapWarning } from "../lib/hook-saf
 import { guarded } from "../lib/hook-visibility.ts";
 import { printRuleHint } from "../lib/hook-rule-hint.ts";
 import { MUTATING_TOOLS } from "../lib/hook-mutating-tools.ts";
-import { resolveProjectRoot } from "../lib/hook-project-root.ts";
+import { hostEnv, resolveProjectRoot } from "../lib/hook-project-root.ts";
 
 /**
  * Check-Backend-Migrations Post Hook
@@ -94,12 +94,16 @@ const REPLAY = [
   "sys.exit(code)",
 ].join("\n");
 
+const UNREACHABLE = /gaierror|Connection refused|could not connect|password authentication|ConnectionRefusedError|timeout/i;
+export let chainSkipReason: string | null = null;
+
 export function checkRevisionChain(root: string = resolveProjectRoot()): string[] {
   const versions = "backend/alembic/versions";
   const git = (args: string[]) => {
     const r = spawnSync("git", args, { cwd: root, encoding: "utf-8" });
     return r.status === 0 ? String(r.stdout).split("\n").filter((l: string) => l.endsWith(".py")) : null;
   };
+  chainSkipReason = null;
   const changed = git(["diff", "--name-only", "--relative", "HEAD", "--", versions]);
   const added = git(["ls-files", "--others", "--exclude-standard", "--", versions]);
   if (changed === null || added === null) return [];
@@ -109,11 +113,16 @@ export function checkRevisionChain(root: string = resolveProjectRoot()): string[
       "(`make -C backend migrate-gen m=\"…\"`); if your database applied the edited file, `make db-init` (root) rebuilds it");
   const python = join(root, "backend", ".venv", "bin", "python");
   if ((changed.length || added.length) && existsSync(python)) {
-    const r = spawnSync(python, ["-c", REPLAY], { cwd: join(root, "backend"), encoding: "utf-8", env: { ...process.env, PYTHONPATH: "." } });
+    const r = spawnSync(python, ["-c", REPLAY], { cwd: join(root, "backend"), encoding: "utf-8", env: { ...hostEnv(root), PYTHONPATH: "." } });
     if (r.status !== 0) {
       const out = `${r.stdout ?? ""}${r.stderr ?? ""}`.split("\n").filter((l: string) => l.trim());
       const cause = [...out].reverse().find((l: string) => /Error|error:|FAILED/.test(l)) ?? out.at(-1) ?? "";
       const at = [...out].reverse().find((l: string) => /Running upgrade/.test(l)) ?? "";
+      // 서버에 닿지 못한 것은 사슬의 결함이 아니다 — 비교하지 못한 것으로 남긴다(잠듦). 사슬이 한 단계라도 돈 뒤의 오류는 사슬 탓이다.
+      if (!at && UNREACHABLE.test(cause)) {
+        chainSkipReason = `the revision chain was not replayed: the database is unreachable (${cause.trim().slice(0, 90)})`;
+        return issues;
+      }
       issues.push(`the revision chain does not build on an empty database (\`alembic upgrade head\` on a fresh copy): ` +
         `${cause.trim().slice(0, 300)}${at ? ` — last step: ${at.replace(/^.*Running upgrade/, "upgrade").trim()}` : ""}. ` +
         "A fresh clone starts from empty: each table, constraint and seed must be created by exactly one revision, in order");
@@ -131,6 +140,7 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("check-backend-m
     // say which comparison is missing — a green line here once hid a real added
     // column because DATABASE_URL pointed at an unresolvable host.
     if (lastSkipReason !== null) dormant("check-backend-migrations", lastSkipReason);
+    if (chainSkipReason !== null) dormant("check-backend-migrations", chainSkipReason);
     console.log(passLine("check-backend-migrations", "ORM/DB in sync"));
     process.exit(0);
   }

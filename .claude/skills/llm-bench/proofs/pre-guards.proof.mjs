@@ -127,7 +127,8 @@ check("R19 read-only alembic subcommands run", /\.venv\/bin\/alembic current$/.t
 check("R20 docker/psql are refused with the db exits named", ["docker compose exec postgres psql", "psql -U app"].every((c) => /make db-query.*make db-init/.test(routeCommand(c, SB)?.block ?? "")));
 check("R21 eval running docker names the db exits; eval running pytest names test-fast",
   /make db-init/.test(evalBypass("import subprocess\nsubprocess.run(['docker','compose','ps'])") ?? "") && /test-fast/.test(evalBypass("subprocess.run(['pytest'])") ?? ""));
-check("R22 bare python becomes the backend venv python", routeCommand("python3 -c 'print(1)'", SB)?.command === `${SB}/backend/.venv/bin/python -c 'print(1)'`);
+// 2026-10-31 기대 변경(R22·R27·R28): 루트의 -c/-m 은 backend 로 들어가 돈다 — `import app` 이 풀리게(R32).
+check("R22 bare python becomes the backend venv python", routeCommand("python3 -c 'print(1)'", SB)?.command === `(cd ${SB}/backend && .venv/bin/python -c 'print(1)')`);
 check("R23 a heredoc body is not rewritten", routeCommand("cat > x.py <<'EOF'\npytest\nEOF", SB) === null);
 check("R24 ruff/pyright/npx tsc become their make targets", routeCommand("ruff check app --fix", SB)?.command === `make -C ${SB}/backend fix` &&
   routeCommand("npx tsc --noEmit", SB)?.command === `make -C ${SB}/frontend typecheck`);
@@ -135,8 +136,9 @@ check("R24 ruff/pyright/npx tsc become their make targets", routeCommand("ruff c
 check("R25 pytest with --cov goes to test-cov with the module", routeCommand("cd backend && .venv/bin/pytest tests/x.py --cov=app/services/a.py --cov-report=term-missing -q", SB)?.command ===
   `cd backend && make -C ${SB}/backend test-cov t="tests/x.py -q" m="app/services/a.py"`);
 check("R26 make test-fast with --cov in t= goes to test-cov", routeCommand('make -C backend test-fast t="tests/x.py --cov=app.a"', SB)?.command === `make -C ${SB}/backend test-cov t="tests/x.py" m="app.a"`);
-check("R27 a multi-line python -c becomes the venv python", routeCommand('python -c "\nimport a\nprint(a)"', SB)?.command?.startsWith(`${SB}/backend/.venv/bin/python -c`));
-check("R28 relative .venv/bin/python from the root uses the backend venv", routeCommand(".venv/bin/python -c 'print(1)'", SB)?.command === `${SB}/backend/.venv/bin/python -c 'print(1)'`);
+check("R27 a multi-line python -c becomes the venv python", routeCommand('python -c "\nimport a\nprint(a)"', SB)?.command?.startsWith(`(cd ${SB}/backend && .venv/bin/python -c`));
+check("R28 relative .venv/bin/python from the root uses the backend venv", routeCommand(".venv/bin/python -c 'print(1)'", SB)?.command === `(cd ${SB}/backend && .venv/bin/python -c 'print(1)')`);
+check("R32 a script path keeps the caller's cwd", routeCommand("python backend/x.py", SB)?.command === `${SB}/backend/.venv/bin/python backend/x.py`);
 check("R29 a t= path written from the root loses its backend/ prefix", routeCommand('make -C backend test-fast t="backend/tests/x.py"', SB)?.command === `make -C ${SB}/backend test-fast t="tests/x.py"`);
 check("R30 a target no Makefile has is refused with make help and check-changed named", /make help.*make check-changed/.test(routeCommand("make check-backend", SB)?.block ?? ""));
 check("R31 a target in the cwd's Makefile passes unchanged", routeCommand("make -C backend test-fast t=tests/x.py", SB) === null && routeCommand("make check-changed", SB) === null);

@@ -24,6 +24,7 @@ function harness(outputs) {
     edit: (isError = false) => result({ toolName: "edit", input: {}, isError, content: [{ type: "text", text: "ok" }] }),
     read: () => result({ toolName: "read", input: {}, isError: false, content: [{ type: "text", text: "body" }] }),
     bash: (command, out) => result({ toolName: "bash", input: { command }, isError: false, content: [{ type: "text", text: out }] }),
+    note: () => result({ toolName: "progress_note", input: {}, isError: false, content: [{ type: "text", text: "saved" }] }),
     runs: () => runs,
   };
 }
@@ -91,6 +92,15 @@ check("E1: FAIL lines are extracted, trimmed and de-duplicated; FAILED (pytest) 
   // 2026-10-31(r7): 75분 동안 lint 를 한 번도 안 돌린 세션 — 이른 검사가 ruff 를 넣어 테스트 파일의 E501 을 알린다.
   const { lintLines } = await import(pathToFileURL(`${REPO}/${SANDBOX_DIR}/.omp/hooks/lib/hook-changed-checks.ts`).href);
   check("E16: lint lines cover only changed backend python files that exist", lintLines(["frontend/a.ts", "backend/app/missing.py"], `${REPO}/${SANDBOX_DIR}`).length === 0);
+}
+
+{
+  // 2026-10-31(r8, 세션 6개): progress_note 결과에 붙은 알림은 곧 리셋이 지웠고, 이미 본 것으로 쳐져 다시 오지 않았다.
+  // 계약: progress_note 결과에는 붙이지 않고 다음 툴 결과까지 들고 간다.
+  const t = harness([RED]);
+  t.edit(); t.advance(5); t.read(); await settle();
+  const r = t.note();
+  check("E17: a pending notice skips the progress_note result and lands on the next one", r === "saved" && t.read().includes("[early check]"));
 }
 
 console.log(failures ? `\n${failures} FAILED` : "\nall green");

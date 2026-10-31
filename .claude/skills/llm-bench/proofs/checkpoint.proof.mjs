@@ -175,5 +175,18 @@ function harness() {
   check("C28c: after a command the next note is fresh again", !!compact()?.compaction);
 }
 
+{
+  // 2026-10-31(r8, 세션 14개): 요약의 done 이 메모마다 말을 바꾼 같은 항목의 합집합으로 불었다(마지막 요약 177항목).
+  // 계약: 마지막 메모의 done 은 다 싣고, 거기 없는 앞 메모 항목은 최근 8개만 표시를 달아 싣고 나머지는 개수로 말한다.
+  const t = harness();
+  for (let i = 0; i < 12; i++) { t.result("write", { path: `backend/app/m${i}.py` }); await t.note({ done: [`step ${i}`], changed_files: [] }); }
+  t.result("edit", { path: "backend/app/x.py" });
+  const s = t.compact(52)?.compaction?.summary ?? "";
+  check("C29a: the last note's done items are carried in full", /- step 11\n/.test(s));
+  check("C29b: earlier items are capped and marked, the rest counted",
+    s.includes("(earlier note) step 10") && s.includes("(earlier note) step 3") && !s.includes("step 2\n") && /3 older done items/.test(s));
+  check("C29c: changed files appear once, in the tool-log section", (s.match(/backend\/app\/m5\.py/g) ?? []).length === 1);
+}
+
 console.log(failures ? `\n${failures} FAILED` : "\nall green");
 process.exit(failures ? 1 : 0);

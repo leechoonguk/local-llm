@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 // @ts-expect-error — Node builtin, not project-compiled
 import { spawnSync } from "node:child_process";
-import { resolveProjectRoot } from "./hook-project-root.ts";
+import { hostEnv, resolveProjectRoot } from "./hook-project-root.ts";
 
 /**
  * ORM ↔ DB sync check — alembic check (backend-migrations.md).
@@ -60,7 +60,7 @@ function runAlembicCheck(alembicBin: string, backendDir: string): string[] {
   try {
     const result = spawnSync(alembicBin, ["check"], {
       cwd: backendDir,
-      env: process.env,
+      env: hostEnv(projectRoot),
       encoding: "utf-8",
       timeout: 30_000,
     });

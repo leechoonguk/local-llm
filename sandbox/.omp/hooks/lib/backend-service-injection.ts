@@ -29,6 +29,11 @@ const SERVICES_DIR = join(projectRoot, "backend", "app", "services");
 
 const SERVICE_IMPORT = /^\s*(?:from\s+app\.services(?:\.\w+)?\s+import\s+\w|import\s+app\.services\b)/m;
 
+// 쿼리는 리포지토리가 짓는다 — 서비스는 세션을 트랜잭션 경계(`session.begin()`)로만 쓴다. 실측(r8, 세션 2개): 리포지토리
+// 규칙에 막힌 존재 확인 select 를 서비스로 옮겨 초록이 됐다(스펙은 "서비스가 세션에 직접 쿼리를 쓰지 않는다"). 기준선 0건.
+const SERVICE_QUERY_IMPORT = /^\s*from\s+sqlalchemy(?:\.(?:sql|future)[\w.]*)?\s+import\s+(?:\(?[^)\n]*\b(?:select|delete|update|insert|text|exists)\b)/m;
+const SERVICE_SESSION_QUERY = /\bsession\.(execute|scalar|scalars|add|add_all|delete)\(/;
+
 export function checkServiceInjectionSync(): string[] {
   if (!existsSync(SERVICES_DIR)) return [];
   const issues: string[] = [];
@@ -43,6 +48,14 @@ export function checkServiceInjectionSync(): string[] {
       issues.push(
         `services/${file}: imports from app.services (${match[0].trim()}) — a service ` +
           "composes repositories, never another service (backend-service-injection.md)",
+      );
+    }
+    const query = SERVICE_QUERY_IMPORT.exec(content) ?? SERVICE_SESSION_QUERY.exec(content);
+    if (query !== null) {
+      issues.push(
+        `services/${file}: builds a query (${query[0].trim().slice(0, 80)}) — queries live in the repository: add a method ` +
+          "to the domain's repository (e.g. `async def find_by_id(...)`) and call it from the service through " +
+          "`self.<name>_repository` (backend-service-injection.md)",
       );
     }
   }

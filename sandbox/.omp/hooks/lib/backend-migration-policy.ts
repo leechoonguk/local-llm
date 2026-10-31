@@ -307,9 +307,7 @@ export function listMisnamedSeedFiles(): string[] {
     // 문구는 바꿀 파일명을 말한다 — 결과만 말하던 문구에 세션이 고칠 형태를 찾지 못했다.
     const INTEGRATION_TABLES = new Set(["provider", "secret", "operation", "field"]);
     const content = readFileSync(join(versionsDir, filename), "utf-8");
-    // 본문이 integration 테이블에 쓰지 않으면 파일명의 `integration` 은 주제어일 뿐이다(예: 오래된 호출 기록을 지우는 잡의
-    // 스케줄 시드) — 실측(r7): 그런 파일을 integration 시드로 읽고 이름을 바꾸라 해서 세션이 이름을 비틀어 피했다.
-    if (!/\bintegration_(?:provider|secret|operation|field)\b/.test(content)) continue;
+    if (!namesIntegrationTable(content)) continue;
     if (!INTEGRATION_TABLES.has(table)) {
       const singular = table.replace(/s$/, "");
       const target = INTEGRATION_TABLES.has(singular) ? singular : "<provider|secret|operation|field>";
@@ -1235,6 +1233,15 @@ function checkChangedVocabulariesAreMigrated(upstream: string | null): string[] 
     );
 }
 
+/**
+ * 본문이 integration 테이블 이름을 한 번이라도 드는가. 안 들면 파일명의 `integration` 은 주제어일 뿐이다(예: 오래된 호출 기록을
+ * 지우는 잡의 스케줄 시드) — 실측(r7·r8, 두 검사): 그런 파일을 integration 시드로 읽고 이름을 바꾸라거나 integration 테이블을
+ * 묶으라 해서 세션이 파일명을 비틀어 피했다. 이름을 변수에 담은 진짜 integration 시드는 문자열로 이름을 드니 여전히 걸린다.
+ */
+function namesIntegrationTable(content: string): boolean {
+  return /\bintegration_(?:provider|secret|operation|field)\b/.test(content);
+}
+
 export function checkMigrationPolicy(): string[] {
   if (!existsSync(versionsDir)) return [];
 
@@ -1257,7 +1264,7 @@ export function checkMigrationPolicy(): string[] {
     if (touchesIntegrationTable && !declaresIntegrationMigration) {
       issues.push(`${filename}: integration-table migration filename must include _integration_`);
     }
-    if (declaresIntegrationMigration && !touchesIntegrationTable) {
+    if (declaresIntegrationMigration && !touchesIntegrationTable && namesIntegrationTable(content)) {
       issues.push(`${filename}: no integration_* table is resolvable in this file — bind the target as ` +
           "`x = table(\"integration_operation\")` (lower-case sa.table); the filename says _integration_ " +
           "but nothing in the body reads as an integration table");

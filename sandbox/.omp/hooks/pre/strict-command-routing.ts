@@ -112,7 +112,12 @@ function routeHead(head: string, cwd: string, root: string): Routed {
   m = /^npx\s+(tsc|eslint|vite\s+build)\b/.exec(h);
   if (m) return { command: `make -C ${fe} ${m[1] === "tsc" ? "typecheck" : m[1] === "eslint" ? "lint" : "build"}${redir}` };
   m = /^python3?(\s[\s\S]*)?$/.exec(h) ?? (cwd === "" ? /^(?:\.\/)?\.venv\/bin\/python3?(\s[\s\S]*)?$/.exec(h) : null);
-  if (m) return { command: `${be}/.venv/bin/python${m[1] ?? ""}${redir}` };
+  if (m) {
+    // -c/-m 은 backend 에서 돈다 — `import app` 은 backend 가 cwd 일 때만 풀린다. 실측(r8, 세션 3개): 루트에서 고친 python -c 가
+    // ModuleNotFoundError 를 내고 모델이 sys.path 를 손으로 고쳤다. 스크립트 경로 인자는 cwd 를 바꾸면 깨지므로 그대로 둔다.
+    if (cwd !== "backend" && /^\s+-[cm]\b/.test(m[1] ?? "")) return { command: `(cd ${be} && .venv/bin/python${m[1]})${redir}` };
+    return { command: `${be}/.venv/bin/python${m[1] ?? ""}${redir}` };
+  }
   if (/^(?:docker(?:\s+compose|-compose)|docker\s+exec|psql)\b/.test(h)) {
     return { block: `Containers and the database are reached through make, not docker/psql. ${DB_EXITS}` };
   }

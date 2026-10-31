@@ -77,7 +77,7 @@ export function registerCheckpoint(pi: any): void {
       "files changed, the decisions and contracts you learned (from rules, checks, sibling code), what remains, the single " +
       "next step, and which verifications are still red. A later note replaces this one; carry forward anything still relevant.",
     parameters: T.Object({
-      done: T.Array(T.String(), { description: "Todo items finished so far" }),
+      done: T.Array(T.String(), { description: "Every todo item finished so far, one line each, worded as in your earlier notes" }),
       changed_files: T.Optional(T.Array(T.String(), { description: "Files you created or edited (the harness adds any you leave out)" })),
       decisions: T.Optional(T.Array(T.String(), { description: "Design decisions you made that later steps must keep" })),
       contracts: T.Optional(T.Array(T.String(), { description: "Rules/check requirements you learned that still apply (e.g. 'every agent route needs CurrentUserDep')" })),
@@ -290,13 +290,22 @@ export function verificationState(
   return `## Last verification (tool log)\n${parts.join("\n")}`;
 }
 
+const EARLIER_DONE = 8;
+
 function renderSummary(task: string, notes: Note[], written: string[], since: string[], verification = ""): string {
   const last = notes[notes.length - 1];
-  const doneAll = [...new Set(notes.flatMap((n) => n.done))];
+  // 지난 메모의 done 은 그대로 다 잇지 않는다 — 모델이 같은 항목을 메모마다 말을 바꿔 다시 적어, 합집합이 리셋마다 불었다
+  // (실측: 세션 14개, 마지막 요약 done 177항목, 첫 요약 대비 초과분 스윕당 ~41k 토큰). 마지막 메모의 done 이 정본이고,
+  // 거기 없는 앞 메모 항목은 최근 것 EARLIER_DONE 개만 붙인다. 바뀐 파일은 아래 도구 기록 절이 이미 다 보인다.
+  const earlier = [...new Set(notes.slice(0, -1).flatMap((n) => n.done))].filter((d) => !last.done.includes(d));
+  const carried = earlier.slice(-EARLIER_DONE);
+  const done = [...last.done, ...carried.map((d) => `(earlier note) ${d}`)];
+  const dropped = earlier.length - carried.length;
   return [
     "The context was reset at a checkpoint you wrote. What follows is everything that survived.",
     `## Task (verbatim)\n${task}`,
-    `## Your checkpoint\n${renderNote({ ...last, done: doneAll })}`,
+    `## Your checkpoint\n${renderNote({ ...last, done, changed_files: last.changed_files.filter((f) => !written.includes(f)) })}` +
+      (dropped > 0 ? `\n(${dropped} older done items from earlier notes omitted)` : ""),
     `## Files changed this session (tool log)\n${written.map((f) => `- ${f}`).join("\n") || "- (none)"}`,
     since.length ? `## Changed after the checkpoint was written\n${since.map((f) => `- ${f}`).join("\n")}` : "",
     verification,

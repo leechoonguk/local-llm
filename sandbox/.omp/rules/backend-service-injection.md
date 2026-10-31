@@ -46,9 +46,17 @@ parameter (`user_service: UserService`) and an untyped construction
 (`self.user_service = UserService(session)`) — because neither is possible without
 importing the class first.
 
+It also refuses **a query built in a service**: importing `select`/`delete`/
+`update`/`insert`/`text`/`exists` from `sqlalchemy`, or calling
+`session.execute`/`scalar`/`scalars`/`add`/`add_all`/`delete`. The session in a
+service is its transaction boundary, nothing more — the query is a repository
+method the service calls (`await self.call_repository.find_by_id(call_id)`).
+
 ## Never Do These
 
 - Import a class from `app.services.<anything>` inside `app/services/`.
 - Type-hint or construct another service inside a service's `__init__`.
+- Build a query in a service because a repository rule refused it there — fix
+  the repository method instead.
 - Give a service a use case it does not have a repository for — inject the
   repository the use case needs, not a service that already has one.

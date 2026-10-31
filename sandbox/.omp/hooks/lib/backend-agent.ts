@@ -100,7 +100,7 @@ import { isPushedMigration } from "./backend-migration-policy.ts";
 import { APP_LAYERS, layerFiles } from "./backend-layout.ts";
 import { dormant } from "./hook-dormancy.ts";
 import { queryDatabase } from "./hook-postgres.ts";
-import { resolveProjectRoot } from "./hook-project-root.ts";
+import { hostEnv, resolveProjectRoot } from "./hook-project-root.ts";
 
 const APP_DIR = join(resolveProjectRoot(), "backend", "app");
 
@@ -521,7 +521,7 @@ export function llmSeedIssues(): string[] {
     cwd: BACKEND_DIR,
     encoding: "utf-8",
     input: JSON.stringify(seeds),
-    env: { ...exampleSettings(), ...process.env, PYTHONPATH: BACKEND_DIR },
+    env: { ...exampleSettings(), ...hostEnv(), PYTHONPATH: BACKEND_DIR },
     timeout: 120_000,
   });
   if (run.status !== 0) {
@@ -803,7 +803,7 @@ function readAgentApiManifest(domain: string): AgentApiManifest | string {
   const run = spawnSync(PYTHON, ["-c", script], {
     cwd: BACKEND_DIR,
     encoding: "utf-8",
-    env: { ...exampleSettings(), ...process.env, PYTHONPATH: BACKEND_DIR },
+    env: { ...exampleSettings(), ...hostEnv(), PYTHONPATH: BACKEND_DIR },
     timeout: 120_000,
     maxBuffer: 16 * 1024 * 1024,
   });

@@ -59,9 +59,12 @@ check("C1: green checks fold, the FAIL is kept and counted at the end",
   writeFileSync(`${be}/app/services/lot.py`, "def used(x):\n    return x\n\n\ndef dead(x):\n    if x:\n        return 1\n    return 2\n");
   writeFileSync(`${be}/tests/test_lot.py`, "from app.services.lot import used\n\n\ndef test_used():\n    assert used(1) == 1\n");
   const ctx = coverageContext(["app/services/lot.py       8      2    75%   6-7"], be);
+  // 2026-10-31 기대 변경: 빠진 줄 2개 뒤에 test-cov 안내 한 줄이 붙어 길이가 3 이다(V4).
   check("V1: each uncovered line is shown with its source and enclosing function",
-    ctx.length === 2 && ctx[0].startsWith("app/services/lot.py:6: if x:") && ctx[0].includes("dead()"));
+    ctx.length === 3 && ctx[0].startsWith("app/services/lot.py:6: if x:") && ctx[0].includes("dead()"));
   check("V2: a function nothing calls is named as code to delete", ctx[0].includes("nothing calls: delete it"));
+  check("V4: the uncovered file is named in a test-cov command to iterate on it alone",
+    ctx[2] === "iterate on one module: make -C backend test-cov t=<the test file> m=app/services/lot.py (shows its missing lines, no threshold)");
   check("V3: rows without missing lines and non-coverage lines add nothing",
     coverageContext(["TOTAL  10  0  100%", "FAILED tests/x.py::t - assert 1"], be).length === 0);
 }

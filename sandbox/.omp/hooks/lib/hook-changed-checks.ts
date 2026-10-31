@@ -199,6 +199,10 @@ export function coverageContext(diagnostics: string[], backendDir: string, maxLi
       out.push(`${m[1]}:${n}: ${(src[n - 1] ?? "").trim()}${note}`);
     }
   }
+  // 스위트를 다시 돌리지 않고 한 모듈의 커버리지를 보는 길 — 실측(r8): 첫 커버리지 빨강부터 test-cov 를 찾기까지 27분 걸린 세션이
+  // 그동안 스위트 전체를 거듭 돌렸다.
+  const first = diagnostics.map((r) => /^(\S+\.py)\s+\d+\s+[1-9]\d*\s+\d+%/.exec(r)?.[1]).find(Boolean);
+  if (first) out.push(`iterate on one module: make -C backend test-cov t=<the test file> m=${first} (shows its missing lines, no threshold)`);
   return out;
 }
 

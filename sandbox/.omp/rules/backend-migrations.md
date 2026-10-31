@@ -10,29 +10,7 @@ alwaysApply: false
 
 # Migration Rules
 
-## TTSR Activation
-
-This rule is TTSR-triggered: it activates only while a **bash command** matches
-`alembic|migrat|downgrade|revision` (`make migrate-gen`, `make migrate`,
-`make migrate-down`, `alembic revision …`). It stays dormant otherwise — read it
-on demand via `rule://backend-migrations`.
-
-`scope: "tool:bash"` states one stream instead of inheriting prose and every
-tool argument. Measured before narrowing: all 17 injections across 87 sessions
-fired on descriptive text (`alembic/ # DB migrations`, `check-backend-migrations`)
-or on editing a generated revision file, and none on migration work — the
-workflow is only actionable at the command, so the command is the only stream
-watched. `interruptMode: never` is stated for the same reason (the machine-global
-default must not decide), and it is `never` rather than `always` because an
-interrupt ends a headless session: an aborted `make migrate-gen` in `omp -p`
-closed the session outright in 3 of 15 cells that hit this rule, and a broken
-prefix cache stalled the rest past the stream timeout. The rule is guidance for
-a command that already ran, so it is injected after the command completes.
-
-**No `globs` here on purpose**: on a TTSR rule, `globs` is a runtime path gate
-that requires file paths in the match context. `bash` tool calls never carry
-file paths, so a globbed TTSR rule would never trigger on `make migrate` etc.
-See `omp-conventions.md` "TTSR globs trap".
+## When A Migration Fails
 
 **A run is atomic per migration.** `alembic/env.py` sets
 `transaction_per_migration=True`, so a multi-step run that fails stops at the last
