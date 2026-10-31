@@ -429,7 +429,7 @@ function readEnvValue(content: string, key: string): string | null {
 // Parsing
 // ============================================================
 
-function parseRequests(http: string): HttpRequest[] {
+export function parseRequests(http: string): HttpRequest[] {
   return [...http.matchAll(/^(GET|POST|PUT|PATCH|DELETE)\s+(\S+)/gm)].map((m) => ({
     method: m[1],
     target: m[2],
@@ -438,7 +438,7 @@ function parseRequests(http: string): HttpRequest[] {
   }));
 }
 
-function parseSections(http: string): HttpSection[] {
+export function parseSections(http: string): HttpSection[] {
   return [...http.matchAll(/^###\s+(\d+)\.\s*(.*)$/gm)].map((m) => ({
     number: Number(m[1]),
     title: m[2],
@@ -605,7 +605,7 @@ function checkVariablePlacement(name: string, http: string): string[] {
 // Checks
 // ============================================================
 
-function checkStructure(
+export function checkStructure(
   name: string,
   http: string,
   requests: HttpRequest[],
@@ -669,23 +669,21 @@ function checkStructure(
     // Duplicated blocks come first (measured: after a stale full
     // rewrite plus partial edits, the same section run appeared twice; the
     // out-of-sequence cascade below then reads as "fix the numbers" and drove
-    // a renumbering loop). A number or title seen twice means a repeated
-    // block, not a numbering mistake — say so, and silence the cascade.
-    const seenNumbers = new Set<number>();
+    // a renumbering loop). A title seen twice means a repeated block — say so,
+    // and silence the cascade. A number seen twice under a new title is not a
+    // copy: 4 agent-tool sessions inserted a new section mid-file reusing the
+    // next number, and "delete the duplicate" would have deleted their block.
     const seenTitles = new Set<string>();
     const duplicated: string[] = [];
     for (const section of sections) {
       const titleKey = section.title.trim();
-      if (seenNumbers.has(section.number) || seenTitles.has(titleKey)) {
-        duplicated.push(`"${section.number}. ${section.title}"`);
-      }
-      seenNumbers.add(section.number);
+      if (seenTitles.has(titleKey)) duplicated.push(`"${section.number}. ${section.title}"`);
       seenTitles.add(titleKey);
     }
     if (duplicated.length > 0) {
       issues.push(
         `${name}.http: duplicated section block(s): ${duplicated.join(", ")} — ` +
-          "the file contains a repeated run of sections (typically a full rewrite " +
+          "the same section title appears twice (typically a full rewrite " +
           "followed by stale partial edits). Delete the duplicate block(s); do NOT renumber",
       );
     }

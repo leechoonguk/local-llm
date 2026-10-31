@@ -190,6 +190,10 @@ Deriving the names from the model means a new field cannot reintroduce the leak.
 - Leave `find_expired`/`get_by_username` untested because "HTTP doesn't call them"
 - Assert on settings defaults without the autouse env-isolation fixture — the
   process environment decides the result, not the code
+- Assert the position of rows a query returned without an `ORDER BY` the test
+  controls — primary keys are `uuid4`, so creation order is not row order and
+  the test passes or fails by chance (a self-written list test went red only in
+  the grading run, twice). Order by a column the test sets, or compare as sets
 - Add a router endpoint without a test hitting that path — `check-backend-tests`
   flags any `@router.<method>` without a matching path reference in the api test
 - Add a batch job function without a test in `tests/batch/test_<module>.py` — the

@@ -204,24 +204,9 @@ export default function strictAdditiveWrites(pi: any) {
               "an additive task must not strip existing context/transaction wrappers from surviving code.",
           };
         }
-        // (c) Egregious deletion: a large block mostly vanishes.
-        const oldLines = meaningfulLines(oldStr).filter((l: string) => head.has(l));
-        if (oldLines.length >= 8) {
-          const newLines = meaningfulLines(newStr);
-          const newSet = new Set(newLines);
-          const retained = oldLines.filter((l: string) => newSet.has(l)).length / oldLines.length;
-          // A wholesale MODIFICATION keeps the block's size (every line changed,
-          // e.g. a rename sweep) — that is not a deletion. Only a block that
-          // actually SHRINKS below half its size counts as a wipe.
-          if (retained < 0.3 && newLines.length < oldLines.length * 0.5) {
-            return {
-              block: true,
-              reason:
-                `this edit deletes ~${Math.round((1 - retained) * 100)}% of a ${oldLines.length}-line block — ` +
-                "an additive task must not wipe existing code; make a narrower edit that keeps unrelated lines.",
-            };
-          }
-        }
+        // 블록 삭제 판정((c) 줄 집합의 30% 미만 생존)은 걷어냈다(r11): r6~r11 셀 42개에서 21회 발화, 21회 모두 오탐 —
+        // 모델이 HEAD 블록을 본떠 넣은 자기 중복 블록을 지우는데, 흔한 줄(`connection.execute(` 등)이 HEAD 에도 있어 HEAD 코드로
+        // 세였다. 막힌 세션은 eval·git 복원으로 우회하다 ~8분을 썼다. 통째 덮어쓰기는 아래 write 분기가 계속 막는다.
       }
       return;
     }

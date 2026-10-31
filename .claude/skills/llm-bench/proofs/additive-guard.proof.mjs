@@ -40,8 +40,9 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
 check("1 import swap BLOCK", edit("from app.models.user import User", "from app.models.notice import Notice")?.block === true);
 // 2. import added alongside -> pass
 check("2 add alongside pass", edit("from app.models.user import User", "from app.models.user import User\nfrom app.models.notice import Notice") === undefined);
-// 3. shrinking bulk delete (10 -> 1 lines) -> BLOCK
-check("3 shrink delete BLOCK", edit(Array.from({length:10},(_,i)=>`line_${i} = compute_${i}()`).join("\n"), "line_0 = compute_0()")?.block === true);
+// 3. shrinking bulk delete (10 -> 1 lines)
+// 2026-10-31 기대 변경(BLOCK → pass): 블록 삭제 판정 (c) 를 걷어냈다 — r6~r11 셀 42개 21회 발화가 전부 자기 중복 블록 삭제 오탐.
+check("3 shrink delete pass", edit(Array.from({length:10},(_,i)=>`line_${i} = compute_${i}()`).join("\n"), "line_0 = compute_0()") === undefined);
 // 4. same-size wholesale modification (rename sweep) -> pass
 check("4 rename sweep pass", edit(Array.from({length:10},(_,i)=>`old_${i} = calc_${i}()`).join("\n"), Array.from({length:10},(_,i)=>`new_${i} = calc_${i}()`).join("\n")) === undefined);
 // 5. pure import removal (no new import) -> pass

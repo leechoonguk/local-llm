@@ -71,7 +71,7 @@ style: |
 <!-- sync: backend-service-injection.md=97e365c376f7b69d -->
 <!-- sync: backend-sse.md=69de863a0eaf5e50 -->
 <!-- sync: backend-table-design.md=2d7264f59164c7b6 -->
-<!-- sync: backend-testing.md=a01ec058418b2655 -->
+<!-- sync: backend-testing.md=7d08a248bd3aa4fc -->
 <!-- sync: backend-transaction.md=ecfed3a3678228f9 -->
 <!-- sync: code-layout.md=8c1eaf01a499e622 -->
 <!-- sync: decks-sync.md=e003ffe7cce93087 -->
@@ -98,7 +98,7 @@ style: |
 <!-- sync: root-git-workflow.md=f0426b4545558ce8 -->
 <!-- sync: root-makefile.md=c572dfa2d9086d41 -->
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
-<!-- sync: strict-additive-writes.ts=6d50a4ead8cfffc0 -->
+<!-- sync: strict-additive-writes.ts=ca6fff1602b51d23 -->
 <!-- sync: strict-backend-app-structure.ts=78a545055f47d91c -->
 <!-- sync: strict-backend-migrations.ts=7500a9a131c153ac -->
 <!-- sync: strict-command-routing.ts=1b79c997ef89feec -->
@@ -168,7 +168,7 @@ style: |
 <!-- sync: lib/backend-agent-trace.ts=79823bf6a7eeb24c -->
 <!-- sync: lib/backend-agent.ts=eccae1a8c9a87101 -->
 <!-- sync: lib/backend-api-flow.ts=a46af7c94155916f -->
-<!-- sync: lib/backend-api-http.ts=6c6e8164135acf4a -->
+<!-- sync: lib/backend-api-http.ts=dce7d2b64936eaad -->
 <!-- sync: lib/backend-auth.ts=37171f1e127f8dfb -->
 <!-- sync: lib/backend-closed-vocab.ts=d51f7d4da416232b -->
 <!-- sync: lib/backend-derivations.ts=1bd767e5d98e1526 -->
@@ -414,3 +414,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-10-31 | 사이클1 수정 뒤 7과제 일괄 스윕: **처음으로 7/7 초록**(probe 15·syncboard 16·agent-tool 21·agent-role 21·derived 71·vehicle 42·원장 57분, 합 243 — 앞 판 347), 하네스 편집 0. 4관점 진단(시간·장치·정답·생성 경제): wall 의 89% 가 생성이고 턴마다 프리필 고정비 ~2초라 턴 수가 레버, 100줄 넘는 파일이 요약으로 와 같은 파일을 범위로 다시 읽은 턴이 7/7 세션 21분, 이른 검사의 사슬 replay 가 11/11 `socket.gaierror`(omp 가 루트 `.env` 를 읽어 컨테이너 호스트를 물려줌 — 같은 env 의 alembic check 는 잠듦), 이른 검사 알림이 progress_note 결과에 붙어 리셋에 지워짐(6세션), 리셋 요약 done 이 메모마다 합집합으로 불음(177항목), 커버리지 빨강에서 test-cov 까지 27분, 루트 python -c 가 `import app` 을 못 풂(3세션), 연동 파일명 오탐이 형제 검사에 남음, 리포지토리 규칙에 막힌 쿼리를 서비스로 옮겨 초록(2세션) | 훅이 띄우는 호스트 도구 env 에서 루트 `.env` 키를 걷는다(`hostEnv`), replay 는 DB 에 못 닿으면 잠듦 · read 요약 문턱 200줄 · 이른 검사 알림은 progress_note 결과를 건너뛴다 · 리셋 요약 done = 마지막 메모 + 앞 메모 최근 8개, 바뀐 파일은 도구 기록 절 한 번 · 커버리지 빠진 줄 뒤에 그 모듈의 test-cov 명령 · 루트 python -c/-m 은 backend 에서 돈다 · 연동 파일명 예외를 두 검사가 한 판정으로 · 서비스에서 쿼리를 짓는 import·session 호출을 막고 리포지토리 메서드를 말한다 · pytest 서드파티 폐기 경고 거름 · 주입되는 마이그레이션 규칙에서 하네스 저자용 근거 절을 omp-hooks 로 옮김 |
 | 2026-10-31 | 사이클2 수정 뒤 7과제 일괄 스윕: **두 판 연속 7/7 초록**(probe 11·syncboard 11·agent-tool 22·agent-role 26·derived 29·vehicle 38·원장 71분, 합 207 — 앞 판 243), 하네스 편집 0. 줄어든 몫은 턴 수(1855→1374). 장치 감사: 사슬 replay·alembic check 가 실제로 비교해 진짜 결함 2건(다중 head·리비전 순환)을 1분 안에 고치게 했고, 요약 읽기 240→70·범위 재읽기 125→30회, 서비스 쿼리 차단 2회 모두 정탐. 듣지 않은 것: 리셋 요약 done 상한(모델이 목록을 문자열 하나로 넘겨 메모 하나가 항목 하나 — Done 150줄), test-cov 안내(마지막 줄이라 상한에 잘림). 새 결함: 알림 줄의 최대 30% 가 검사 시작 뒤 고친 파일을 가리킴, `[test loop]` 6회 발화에 행동 변화 0, 의도 필드 `i` 200자 초과로 메모 호출 5연속 거절, 정답 감사: 편집 퍼지 매치가 모델이 적지 않은 줄을 바꿔 납품 결함 3건(두 판), 아무도 부르지 않는 `get_by_…` 를 템플릿으로 보고 지나침, 산출물 수가 빠진 경로를 가림(r8 3셀·r9 5셀) | 편집 퍼지 매치 끔 · 툴 의도 필드 끔 · 메모 목록은 줄 단위로 나누고 요약 done 은 전 메모 합집합의 최근 30개(메모엔 새 항목만) · test-cov 안내는 진단 상한 밖 · 이른 검사는 시작 뒤 고친 파일을 지목한 줄을 버리고 다음 검사에 다시 · `[test loop]` 는 노드당 한 번 · 템플릿 메서드 면제는 동사+그 모듈의 명사만 · 연동 스킬: 시드는 migrate-gen 으로 시작 · RULES 의 지켜지지 않은 "규칙서 먼저 읽기" 문단을 실패 시 읽기로 줄임 · 러너 행에 레퍼런스 경로 대조(ref_missing/ref_extra)와 세션 기록에서 센 압축·턴 |
 | 2026-10-31 | 사이클3 수정 뒤 7과제 일괄 스윕: **6/7 초록**(probe 7·syncboard 14·agent-role 18·derived 38·vehicle 28·원장 53분, agent-tool 60분 시간 초과 — 앞 판 207), 하네스 편집 0. 시간 초과한 세션은 직접 쓴 채팅 테스트 하나가 빨개진 뒤 라이브러리 소스를 훑었는데, 같은 `python -c` 를 44턴 잇달아 보내 같은 출력(소요 시간 줄만 다름)을 받으며 11분을 썼다 — 반복 가드는 실패만 세서 성공한 반복을 못 봤다. 셀 28개(r7~r10)에서 같은 호출·같은 출력 3회 이상 연속 구간 6번, 전부 헛돈 구간. 사이클3 장치: 퍼지 끔 뒤 편집 not-found 18회(앞 판 12) — 늘었지만 납품 결함 없음, 의도 필드 0, done 상한 발화(원장), test-cov 안내 노출(derived), 미사용 메서드 검사 오탐 0 | 반복 가드: 직전 결과와 같은 호출이 같은 출력(소요 시간·시각 제외)을 2턴 잇달아 받았으면 다음 같은 호출을 막고 "출력은 위에 있다"고 말한다. 다른 호출이 끝나면 다시 센다 |
+| 2026-10-31 | 반복 가드 수정 뒤 7과제 일괄 스윕: 6/7(agent-tool 24·probe 25·syncboard 14·agent-role 16·derived 47·vehicle 60분 초록, 원장 75분 자체 종료 후 채점 빨강 — 자기 목록 테스트가 uuid4 PK 순서를 생성 순서로 가정), 합 260(앞 판 217), 하네스 편집 0. 4관점 진단(시간·장치·정답·검증 경제), r10·r11 은 같은 하네스의 n=2: 턴당 비용은 그대로이고 늘어난 시간은 전부 턴 수(1340→1830) — 대부분 자기 버그 수정(모델 분산). 하네스 몫: omp shellMinimizer 가 50줄 넘는 make 출력을 머리 50줄만 남겨 판정 줄(check-changed RED·pytest FAILED 요약)이 빨간 cc 19회(8세션)·빨간 테스트 39회(7세션)에서 안 보임(재현 확인), additive 블록 삭제 판정 (c) 가 42셀 21발화 전부 오탐(자기 중복 블록 삭제 — 우회·복원 시도로 ~8분), .http 검사가 번호만 겹친 새 절을 "중복 블록, 지워라"로 오진(agent-tool 4세션), t 없는 test-cov 가 직렬(회당 37초, 4세션), 테스트 규칙에 결정성 문장 없음(정렬 가정 4세션). 같은-출력 차단은 syncboard 에서 5회 정탐(9초) | shellMinimizer 에서 make 제외(꼬리의 판정이 남는다) · additive (c) 제거 · .http 중복은 같은 제목일 때만, 번호만 겹치면 순서 어긋남으로 · 테스트 규칙: ORDER BY 없는 행 위치 단언 금지 · t 없는 test-cov 는 병렬 |

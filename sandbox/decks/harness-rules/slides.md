@@ -88,7 +88,7 @@ style: |
 <!-- sync: backend-service-injection.md=97e365c376f7b69d -->
 <!-- sync: backend-sse.md=69de863a0eaf5e50 -->
 <!-- sync: backend-table-design.md=2d7264f59164c7b6 -->
-<!-- sync: backend-testing.md=a01ec058418b2655 -->
+<!-- sync: backend-testing.md=7d08a248bd3aa4fc -->
 <!-- sync: backend-transaction.md=ecfed3a3678228f9 -->
 <!-- sync: code-layout.md=8c1eaf01a499e622 -->
 <!-- sync: decks-sync.md=e003ffe7cce93087 -->
@@ -115,7 +115,7 @@ style: |
 <!-- sync: root-git-workflow.md=f0426b4545558ce8 -->
 <!-- sync: root-makefile.md=c572dfa2d9086d41 -->
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
-<!-- sync: strict-additive-writes.ts=6d50a4ead8cfffc0 -->
+<!-- sync: strict-additive-writes.ts=ca6fff1602b51d23 -->
 <!-- sync: strict-backend-app-structure.ts=78a545055f47d91c -->
 <!-- sync: strict-backend-migrations.ts=7500a9a131c153ac -->
 <!-- sync: strict-command-routing.ts=1b79c997ef89feec -->
@@ -185,7 +185,7 @@ style: |
 <!-- sync: lib/backend-agent-trace.ts=79823bf6a7eeb24c -->
 <!-- sync: lib/backend-agent.ts=eccae1a8c9a87101 -->
 <!-- sync: lib/backend-api-flow.ts=a46af7c94155916f -->
-<!-- sync: lib/backend-api-http.ts=6c6e8164135acf4a -->
+<!-- sync: lib/backend-api-http.ts=dce7d2b64936eaad -->
 <!-- sync: lib/backend-auth.ts=37171f1e127f8dfb -->
 <!-- sync: lib/backend-closed-vocab.ts=d51f7d4da416232b -->
 <!-- sync: lib/backend-derivations.ts=1bd767e5d98e1526 -->
