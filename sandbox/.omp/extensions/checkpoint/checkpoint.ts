@@ -75,9 +75,9 @@ export function registerCheckpoint(pi: any): void {
       "Save a handoff note after finishing a todo item. The next context reset replaces your history with the task, " +
       "this note and the list of files changed — so write what you would need to continue cold: what is done, which " +
       "files changed, the decisions and contracts you learned (from rules, checks, sibling code), what remains, the single " +
-      "next step, and which verifications are still red. A later note replaces this one; carry forward anything still relevant.",
+      "next step, and which verifications are still red. Done items add up across notes (list only the new ones); every other field of a later note replaces this one's.",
     parameters: T.Object({
-      done: T.Array(T.String(), { description: "Every todo item finished so far, one line each, worded as in your earlier notes" }),
+      done: T.Array(T.String(), { description: "Items finished since your last note, one per entry — earlier notes' items are carried for you" }),
       changed_files: T.Optional(T.Array(T.String(), { description: "Files you created or edited (the harness adds any you leave out)" })),
       decisions: T.Optional(T.Array(T.String(), { description: "Design decisions you made that later steps must keep" })),
       contracts: T.Optional(T.Array(T.String(), { description: "Rules/check requirements you learned that still apply (e.g. 'every agent route needs CurrentUserDep')" })),
@@ -89,11 +89,11 @@ export function registerCheckpoint(pi: any): void {
       // 빠진 목록은 거절하지 않고 채운다 — 바뀐 파일은 하네스가 도구 결과로 이미 안다. 실측(세션 58개): 메모 633회 중
       // 45% 가 거절됐고 그중 237회가 "changed_files 에 빠진 파일", 나머지 다수가 빈 목록 필드 누락이었다 — 거절마다
       // 메모 전체(가장 비싼 턴)를 다시 썼다.
-      const given = (raw.changed_files ?? []).map((c) => norm(cwd, c));
+      const given = lines(raw.changed_files).map((c) => norm(cwd, c));
       const params: Omit<Note, "at"> = {
-        done: raw.done ?? [], next: raw.next ?? "",
+        done: lines(raw.done), next: String(raw.next ?? ""),
         changed_files: [...new Set([...given, ...written])],
-        decisions: raw.decisions ?? [], contracts: raw.contracts ?? [], remaining: raw.remaining ?? [], red: raw.red ?? [],
+        decisions: lines(raw.decisions), contracts: lines(raw.contracts), remaining: lines(raw.remaining), red: lines(raw.red),
       };
       if (!params.next.trim() || params.done.length === 0) {
         return reply("A checkpoint needs at least one finished item in `done` and a concrete `next`.", true);
@@ -290,22 +290,33 @@ export function verificationState(
   return `## Last verification (tool log)\n${parts.join("\n")}`;
 }
 
-const EARLIER_DONE = 8;
+const DONE_CAP = 30;
+
+/**
+ * 목록 필드를 한 줄 한 항목으로 — 모델은 배열 대신 `- a\n- b` 꼴의 문자열 하나를 자주 넘긴다(실측 r9 ledger: 메모 14개 전부).
+ * 그러면 메모 하나가 항목 하나라 중복 제거·상한이 메모 단위로 돌아, 요약 Done 이 앞 메모 8개를 통째로 다시 실었다(150줄).
+ * 글머리표·번호와 요약이 붙인 `(earlier note)` 표시도 뗀다 — 모델이 요약의 표시를 다음 메모에 그대로 베낀다.
+ */
+function lines(x: unknown): string[] {
+  const items = Array.isArray(x) ? x : x === undefined || x === null ? [] : [x];
+  const out = items.flatMap((v) => String(v).split("\n"))
+    .map((v) => v.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, "").replace(/^\(earlier note\)\s*/, "").trim()).filter(Boolean);
+  return [...new Set(out)];
+}
 
 function renderSummary(task: string, notes: Note[], written: string[], since: string[], verification = ""): string {
   const last = notes[notes.length - 1];
-  // 지난 메모의 done 은 그대로 다 잇지 않는다 — 모델이 같은 항목을 메모마다 말을 바꿔 다시 적어, 합집합이 리셋마다 불었다
-  // (실측: 세션 14개, 마지막 요약 done 177항목, 첫 요약 대비 초과분 스윕당 ~41k 토큰). 마지막 메모의 done 이 정본이고,
-  // 거기 없는 앞 메모 항목은 최근 것 EARLIER_DONE 개만 붙인다. 바뀐 파일은 아래 도구 기록 절이 이미 다 보인다.
-  const earlier = [...new Set(notes.slice(0, -1).flatMap((n) => n.done))].filter((d) => !last.done.includes(d));
-  const carried = earlier.slice(-EARLIER_DONE);
-  const done = [...last.done, ...carried.map((d) => `(earlier note) ${d}`)];
-  const dropped = earlier.length - carried.length;
+  // done 은 모든 메모의 항목을 줄 단위로 합쳐(lines() 가 중복을 지운다) 최근 DONE_CAP 개만 싣는다. 모델이 메모마다 지금까지의
+  // 전부를 다시 적어 요약이 리셋마다 불었다(실측 r8·r9: 마지막 요약 done 147~177항목) — 메모에는 지난 메모 이후 것만 적게 하고,
+  // 앞의 것은 여기서 잇는다. 바뀐 파일은 아래 도구 기록 절이 이미 다 보인다.
+  const all = lines(notes.flatMap((n) => n.done));
+  const done = all.slice(-DONE_CAP);
+  const dropped = all.length - done.length;
   return [
     "The context was reset at a checkpoint you wrote. What follows is everything that survived.",
     `## Task (verbatim)\n${task}`,
     `## Your checkpoint\n${renderNote({ ...last, done, changed_files: last.changed_files.filter((f) => !written.includes(f)) })}` +
-      (dropped > 0 ? `\n(${dropped} older done items from earlier notes omitted)` : ""),
+      (dropped > 0 ? `\n(${dropped} older done items omitted)` : ""),
     `## Files changed this session (tool log)\n${written.map((f) => `- ${f}`).join("\n") || "- (none)"}`,
     since.length ? `## Changed after the checkpoint was written\n${since.map((f) => `- ${f}`).join("\n")}` : "",
     verification,

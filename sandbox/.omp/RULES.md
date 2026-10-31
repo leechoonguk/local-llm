@@ -11,11 +11,9 @@ When modifying the harness (`.omp/` files, hooks, rules, MCP/LSP config), always
 
 ## Workflow
 
-Before creating or editing files in an area, read that area's rulebook entries
-via `rule://<name>` — they are listed in the system prompt with their globs.
-Discovering requirements up front is faster than rediscovering them one verify
-failure at a time. When a verify failure names a rule area, read that rule
-before retrying.
+When a check failure names a rule area, read that rule's section via
+`rule://<name>` before retrying — the rules are listed in the system prompt
+with their globs.
 
 Keep the todo list stateful while debugging: after each verification run, record
 which check is failing and the next single step — it is the task's memory across

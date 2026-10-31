@@ -29,7 +29,21 @@ const CALLABLE_LAYERS = ["services", "repositories"] as const;
  * explained by the template and this check leaves them alone. Anything beyond
  * them was written for a reason, and an unreachable reason never landed.
  */
-const TEMPLATE_METHOD = /^(get|list|create|update|delete)(_\w+)?$/;
+const TEMPLATE_VERB = /^(get|list|create|update|delete)(?:_(\w+))?$/;
+
+/**
+ * 템플릿 메서드인가 — 동사만이거나, 동사 뒤 명사가 그 모듈의 명사(`step.py` 의 `get_step`·`list_steps`)일 때만.
+ * 예전엔 동사로 시작하면 다 면제였다. 실측(r8·r9, 세션 3개): 아무도 부르지 않는 `list_groups`·`get_by_pklt_cd` 를
+ * 원장 리포지토리에 더하고 커버리지 테스트에 10분 넘게 썼는데, 이 검사는 둘 다 템플릿으로 보고 지나쳤다.
+ */
+function isTemplateMethod(method: string, path: string): boolean {
+  const m = TEMPLATE_VERB.exec(method);
+  if (m === null) return false;
+  if (m[2] === undefined) return true;
+  const noun = m[2].replace(/ies$/, "y").replace(/(?:ches|shes|sses|xes)$/, (x) => x.slice(0, -2)).replace(/(?<!s)s$/, "");
+  const stem = (path.split("/").pop() ?? "").replace(/\.py$/, "");
+  return stem === noun || stem.endsWith(`_${noun}`) || noun.endsWith(`_${stem}`);
+}
 
 export interface DeadSurface {
   label: string;
@@ -90,7 +104,7 @@ function checkDeadMethods(sources: Map<string, string>): DeadSurface[] {
     if (!CALLABLE_LAYERS.some((layer) => path.startsWith(`${layer}/`))) continue;
     for (const match of content.matchAll(/^ {4}(?:async )?def ([a-z]\w*)\(/gm)) {
       const method = match[1];
-      if (method.startsWith("_") || TEMPLATE_METHOD.test(method)) continue;
+      if (method.startsWith("_") || isTemplateMethod(method, path)) continue;
       const used = [...sources].some(
         ([other, source]) => other !== path && new RegExp(`\\.${method}\\b`).test(source),
       );

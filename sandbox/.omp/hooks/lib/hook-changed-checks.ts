@@ -179,6 +179,8 @@ export function diagnosticLines(output: string): string[] {
  * 다시 읽고 어떤 테스트가 닿을지 추측했다(세션마다 ~20분, 진단 이후에도 그대로). 줄마다 원문과 감싼 함수를 붙이고, 그 함수를
  * 프로젝트 어디서도 부르지 않으면 지울 코드라고 말한다 — 아무도 부르지 않는 분기를 테스트로 덮는 것은 헛일이다.
  */
+const ITERATE_HINT = "iterate on one module:";
+
 export function coverageContext(diagnostics: string[], backendDir: string, maxLines = 8): string[] {
   const out: string[] = [];
   for (const row of diagnostics) {
@@ -202,7 +204,7 @@ export function coverageContext(diagnostics: string[], backendDir: string, maxLi
   // 스위트를 다시 돌리지 않고 한 모듈의 커버리지를 보는 길 — 실측(r8): 첫 커버리지 빨강부터 test-cov 를 찾기까지 27분 걸린 세션이
   // 그동안 스위트 전체를 거듭 돌렸다.
   const first = diagnostics.map((r) => /^(\S+\.py)\s+\d+\s+[1-9]\d*\s+\d+%/.exec(r)?.[1]).find(Boolean);
-  if (first) out.push(`iterate on one module: make -C backend test-cov t=<the test file> m=${first} (shows its missing lines, no threshold)`);
+  if (first) out.push(`${ITERATE_HINT} make -C backend test-cov t=<the test file> m=${first} (shows its missing lines, no threshold)`);
   return out;
 }
 
@@ -282,8 +284,11 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
     for (const red of stageReds) writeSync(1, `check-changed: RED — ${red} (see its output above)\n`);
     // 빨간 단계의 진단 줄(실패한 테스트·타입 오류·커버리지 빠진 줄)을 끝에 다시 — 스위트 출력은 길어서 가운데가
     // 생략되고, 실패 테스트 하나가 "커버리지 99%" 로만 보여 50분을 커버리지 탓으로 쓴 세션이 있었다.
-    const shown = [...new Set(stageDiagnostics)];
-    for (const line of shown.slice(0, MAX_DIAGNOSTICS)) writeSync(1, `  ${line}\n`);
+    // 다음 동작 안내(test-cov 명령)는 상한 밖에 둔다 — 마지막 줄이라 상한·생략에 잘려 커버리지 빨강 4회 중 1회만 보였다(r9).
+    const all = [...new Set(stageDiagnostics)];
+    const hints = all.filter((l) => l.startsWith(ITERATE_HINT));
+    const shown = all.filter((l) => !l.startsWith(ITERATE_HINT));
+    for (const line of [...hints, ...shown.slice(0, MAX_DIAGNOSTICS)]) writeSync(1, `  ${line}\n`);
     if (shown.length > MAX_DIAGNOSTICS) writeSync(1, `  … and ${shown.length - MAX_DIAGNOSTICS} more above\n`);
   }
   process.exit(status);

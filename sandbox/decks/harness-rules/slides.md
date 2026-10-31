@@ -200,7 +200,7 @@ style: |
 <!-- sync: lib/backend-model-files.ts=850424f4ca8939b5 -->
 <!-- sync: lib/backend-naming.ts=a0ba5f5b09d8d733 -->
 <!-- sync: lib/backend-orm-sync.ts=5413d3f4944c9192 -->
-<!-- sync: lib/backend-reachability.ts=8f38a071ae945088 -->
+<!-- sync: lib/backend-reachability.ts=a9fad4bedcf8b7a0 -->
 <!-- sync: lib/backend-relations.ts=d3039d56b241ab22 -->
 <!-- sync: lib/backend-repository-files.ts=3b8f01867ced3273 -->
 <!-- sync: lib/backend-service-injection.ts=0e1da6ba8c23de8e -->
@@ -217,7 +217,7 @@ style: |
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
-<!-- sync: lib/hook-changed-checks.ts=66bed85c3f2ffe1c -->
+<!-- sync: lib/hook-changed-checks.ts=12024a817270e7c2 -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
 <!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->
@@ -259,9 +259,9 @@ style: |
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=d55da74f5b7d3829 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/checkpoint/=d8ba24de778cd6c7 -->
+<!-- sync: extensions/checkpoint/=407116a84a0f4b18 -->
 <!-- sync: extensions/continuity/=340cb1c10fe0e92b -->
-<!-- sync: extensions/early-checks/=b1df4cbdc0b2da6c -->
+<!-- sync: extensions/early-checks/=2ac27eeaebe8a233 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=3146d5a4e382c1f4 -->
 

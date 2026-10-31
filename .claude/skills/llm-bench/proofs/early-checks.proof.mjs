@@ -21,7 +21,7 @@ function harness(outputs) {
   const result = (ev) => { const r = h.tool_result(ev); return (r?.content ?? ev.content).map((c) => c.text).join(""); };
   return {
     advance: (m) => { now += m * MIN; },
-    edit: (isError = false) => result({ toolName: "edit", input: {}, isError, content: [{ type: "text", text: "ok" }] }),
+    edit: (isError = false, path = "") => result({ toolName: "edit", input: path ? { path } : {}, isError, content: [{ type: "text", text: "ok" }] }),
     read: () => result({ toolName: "read", input: {}, isError: false, content: [{ type: "text", text: "body" }] }),
     bash: (command, out) => result({ toolName: "bash", input: { command }, isError: false, content: [{ type: "text", text: out }] }),
     note: () => result({ toolName: "progress_note", input: {}, isError: false, content: [{ type: "text", text: "saved" }] }),
@@ -101,6 +101,19 @@ check("E1: FAIL lines are extracted, trimmed and de-duplicated; FAILED (pytest) 
   t.edit(); t.advance(5); t.read(); await settle();
   const r = t.note();
   check("E17: a pending notice skips the progress_note result and lands on the next one", r === "saved" && t.read().includes("[early check]"));
+}
+
+{
+  // 2026-10-31(r9, 세션 6개): 알림 줄의 최대 30% 가 검사 시작 뒤 고친 파일을 가리켰다(방금 채운 리비전에 "비었다, 지워라").
+  // 계약: 검사가 시작된 뒤 고친 파일을 지목한 줄은 버리고, 다음 검사에 여전히 빨가면 새 위반으로 다시 온다.
+  const t = harness([RED, RED]);
+  t.edit(); t.advance(5); t.read();
+  t.edit(false, "backend/alembic/versions/15_x.py");
+  await settle();
+  const n = t.read();
+  check("E18: a line about a file edited after the run started is dropped", n.includes("raw session usage") && !n.includes("15_x.py"));
+  t.advance(5); t.read(); await settle();
+  check("E19: still red at the next run, it comes back as new", t.read().includes("15_x.py"));
 }
 
 console.log(failures ? `\n${failures} FAILED` : "\nall green");

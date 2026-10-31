@@ -269,6 +269,10 @@ operation replace cascades its fields:
   → integration_operation → integration_field
 ```
 
+Each seed starts as `make -C backend migrate-gen m="seed <provider> integration <table>"`
+(an empty revision with the next number), then you fill its `upgrade()` — writing a new
+revision file by hand is refused, and the refusal comes after the whole file is generated.
+
 Filenames include `_integration_<table>`; the seed must stay **readable without
 running it**:
 

@@ -26,7 +26,9 @@ import { hostEnv, resolveProjectRoot } from "../../hooks/lib/hook-project-root.t
 const INTERVAL_MS = Number(process.env.EARLY_CHECKS_INTERVAL_MS ?? "") >= 0 && process.env.EARLY_CHECKS_INTERVAL_MS
   ? Number(process.env.EARLY_CHECKS_INTERVAL_MS) : 4 * 60_000;
 const MAX_LINES = 12;            // 한 번에 붙이는 FAIL 줄 수
-const TEST_LOOP_AT = 3;          // 고친 테스트의 같은 노드가 이만큼 실패하면 diff 를 붙인다(그 뒤로는 이 간격마다)
+// 고친 테스트의 같은 노드가 이만큼 실패하면 diff 를 한 번 붙인다. 되풀이는 하지 않는다 — 실측(r8·r9): 같은 노드에 3회마다
+// 다시 붙인 같은 diff 5회가 행동을 한 번도 바꾸지 못했고 컨텍스트만 썼다.
+const TEST_LOOP_AT = 3;
 const DIFF_LINES = 60;
 
 /** 검사 출력에서 FAIL 줄(앞뒤 공백 제거, 중복 제거, 순서 유지). */
@@ -71,6 +73,12 @@ export function testLoopText(node: string, times: number, diff: string): string 
     `git diff HEAD -- ${node.split("::")[0]}:\n${shown}\n`;
 }
 
+/** FAIL 줄이 지목한 파일의 이름 — 줄 머리의 `경로: …`(없으면 빈 문자열). */
+export function failFile(line: string): string {
+  const m = /^([\w./@-]+\.\w+):/.exec(line.trim());
+  return m ? (m[1].split("/").pop() as string) : "";
+}
+
 /** 검사 실행 시점인가 — 진행 중이 아니고, 간격이 지났고, 그 사이 파일 편집이 있었으면. */
 export function due(state: { running: boolean; lastRun: number; editsSince: number }, now: number): boolean {
   return !state.running && state.editsSince > 0 && now - state.lastRun >= INTERVAL_MS;
@@ -84,11 +92,18 @@ export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChe
   let seen = new Set<string>();
   let pending: { fails: string[]; total: number } | null = null;
   const nodeFails = new Map<string, number>();
+  // 검사가 시작된 뒤 고친 파일(이름) — 그 파일을 지목한 FAIL 줄은 이미 낡았을 수 있다. 실측(r9, 세션 6개): 알림 줄의 최대 30% 가
+  // 전달 직전에 고친 파일을 가리켰고, 둘은 방금 채운 리비전에 "upgrade() 가 비었다, 지워라" 를 말했다.
+  const touched = new Set<string>();
 
   pi.on("tool_result", (event: any) => {
     try {
       const name = String(event.toolName ?? "");
-      if (edits.has(name) && !event.isError) state.editsSince++;
+      if (edits.has(name) && !event.isError) {
+        state.editsSince++;
+        const path = String(event.input?.path ?? event.input?.file_path ?? "").replace(/#.*$/, "");
+        if (path) touched.add(path.split("/").pop() as string);
+      }
       // 모델이 직접 돌린 check-changed 는 그 출력이 곧 최신 상태다 — 이미 본 위반으로 센다.
       if (name === "bash" && /\bcheck-changed\b/.test(String(event.input?.command ?? ""))) {
         seen = new Set(failLines(textOf(event.content)));
@@ -101,7 +116,7 @@ export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChe
         for (const node of failedNodes(textOf(event.content))) {
           const n = (nodeFails.get(node) ?? 0) + 1;
           nodeFails.set(node, n);
-          if (!loop && n >= TEST_LOOP_AT && (n - TEST_LOOP_AT) % TEST_LOOP_AT === 0 && existedAtHead(node)) {
+          if (!loop && n === TEST_LOOP_AT && existedAtHead(node)) {
             loop = testLoopText(node, n, diffVsHead(`backend/${node.split("::")[0]}`));
           }
         }
@@ -111,6 +126,7 @@ export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChe
         state.running = true;
         state.lastRun = clock();
         state.editsSince = 0;
+        touched.clear();
         run().then((out) => {
           const now = failLines(out);
           const fresh = unseen(now, seen);
@@ -118,6 +134,13 @@ export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChe
           pending = fresh.length ? { fails: fresh, total: now.length } : null;
           log(`run: ${now.length} FAIL, ${fresh.length} new`);
         }).catch((e) => log(`run ERR ${String(e)}`)).finally(() => { state.running = false; });
+      }
+      if (pending) {
+        const stale = pending.fails.filter((l) => touched.has(failFile(l)));
+        // 낡았을 수 있는 줄은 버리고 본 것에서도 지운다 — 다음 검사에 여전히 빨가면 그때 새 위반으로 온다.
+        for (const l of stale) seen.delete(l);
+        const fresh = pending.fails.filter((l) => !stale.includes(l));
+        pending = fresh.length ? { ...pending, fails: fresh } : null;
       }
       if (!pending && !loop) return undefined;
       // progress_note 의 결과는 곧 리셋이 지운다 — 거기 붙인 FAIL 은 모델이 못 보고, 이미 본 것으로 쳐져 다시 오지도 않았다

@@ -177,15 +177,30 @@ function harness() {
 
 {
   // 2026-10-31(r8, 세션 14개): 요약의 done 이 메모마다 말을 바꾼 같은 항목의 합집합으로 불었다(마지막 요약 177항목).
-  // 계약: 마지막 메모의 done 은 다 싣고, 거기 없는 앞 메모 항목은 최근 8개만 표시를 달아 싣고 나머지는 개수로 말한다.
+  // 2026-10-31 기대 변경(r9: 모델이 마지막 메모에 지금까지 전부를 다시 적어 "앞 메모 8개" 상한이 0회 발화): 메모에는 새 항목만
+  // 적고, 요약은 모든 메모의 항목을 줄 단위로 합쳐 최근 30개를 싣고 나머지는 개수로 말한다.
   const t = harness();
-  for (let i = 0; i < 12; i++) { t.result("write", { path: `backend/app/m${i}.py` }); await t.note({ done: [`step ${i}`], changed_files: [] }); }
+  for (let i = 0; i < 35; i++) { t.result("write", { path: `backend/app/m${i}.py` }); await t.note({ done: [`step ${i}`], changed_files: [] }); }
   t.result("edit", { path: "backend/app/x.py" });
   const s = t.compact(52)?.compaction?.summary ?? "";
-  check("C29a: the last note's done items are carried in full", /- step 11\n/.test(s));
-  check("C29b: earlier items are capped and marked, the rest counted",
-    s.includes("(earlier note) step 10") && s.includes("(earlier note) step 3") && !s.includes("step 2\n") && /3 older done items/.test(s));
+  check("C29a: the newest done items are carried", /- step 34\n/.test(s) && /- step 5\n/.test(s));
+  check("C29b: past the cap the oldest are counted, not shown", !/- step 4\n/.test(s) && /5 older done items omitted/.test(s));
   check("C29c: changed files appear once, in the tool-log section", (s.match(/backend\/app\/m5\.py/g) ?? []).length === 1);
+}
+
+{
+  // 2026-10-31(r9 ledger, 메모 14개): 모델이 목록을 `- a\n- b` 문자열 하나로 넘겨 메모 하나가 항목 하나가 됐고, 요약이 앞 메모
+  // 8개를 통째로 다시 실었다(Done 150줄). 계약: 줄마다 한 항목, 글머리표와 요약이 붙인 `(earlier note)` 표시는 떼고 중복을 지운다.
+  const t = harness();
+  t.result("write", { path: "backend/app/a.py" });
+  await t.note({ done: "- read the skill\n- migration 15", changed_files: [] });
+  t.result("write", { path: "backend/app/b.py" });
+  await t.note({ done: "- read the skill\n- (earlier note) migration 15\n- migration 16", changed_files: [] });
+  t.result("edit", { path: "backend/app/b.py" });
+  const s = t.compact(52)?.compaction?.summary ?? "";
+  const done = (s.split("### Done\n")[1] ?? "").split("\n###")[0];
+  check("C30: a list passed as one string is split into items and repeats collapse",
+    done.trim().split("\n").join("|") === "- read the skill|- migration 15|- migration 16");
 }
 
 console.log(failures ? `\n${failures} FAILED` : "\nall green");

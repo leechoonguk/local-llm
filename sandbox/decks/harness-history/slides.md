@@ -183,7 +183,7 @@ style: |
 <!-- sync: lib/backend-model-files.ts=850424f4ca8939b5 -->
 <!-- sync: lib/backend-naming.ts=a0ba5f5b09d8d733 -->
 <!-- sync: lib/backend-orm-sync.ts=5413d3f4944c9192 -->
-<!-- sync: lib/backend-reachability.ts=8f38a071ae945088 -->
+<!-- sync: lib/backend-reachability.ts=a9fad4bedcf8b7a0 -->
 <!-- sync: lib/backend-relations.ts=d3039d56b241ab22 -->
 <!-- sync: lib/backend-repository-files.ts=3b8f01867ced3273 -->
 <!-- sync: lib/backend-service-injection.ts=0e1da6ba8c23de8e -->
@@ -200,7 +200,7 @@ style: |
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
-<!-- sync: lib/hook-changed-checks.ts=66bed85c3f2ffe1c -->
+<!-- sync: lib/hook-changed-checks.ts=12024a817270e7c2 -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
 <!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->
@@ -242,9 +242,9 @@ style: |
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=d55da74f5b7d3829 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/checkpoint/=d8ba24de778cd6c7 -->
+<!-- sync: extensions/checkpoint/=407116a84a0f4b18 -->
 <!-- sync: extensions/continuity/=340cb1c10fe0e92b -->
-<!-- sync: extensions/early-checks/=b1df4cbdc0b2da6c -->
+<!-- sync: extensions/early-checks/=2ac27eeaebe8a233 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=3146d5a4e382c1f4 -->
 
@@ -412,3 +412,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-10-30 | 사건별 덧대기를 멈추고 세션 32개(r2b~r6)를 세 관점으로 전수 진단: 정체 구간 147개가 wall 의 62%, 가장 큰 손실은 리셋(317회·평균 4.4분 간격·생성의 21%) — 리셋 직후가 이미 28k 인데 압축 임계가 53k 였다. 범주별 원칙으로 한 번에 고쳤다: (1) 뜻이 정해지는 명령은 고쳐 실행 — pytest·ruff·pyright·alembic·npx 를 make 타깃으로, 다른 Makefile 에만 있는 타깃은 그쪽에서, `make … \| head` 는 출력을 모은 뒤 걸러 종료코드 보존(141 오탐 42건), 막을 때는 실재 출구(`make db-init`·`db-query`) (2) 가드는 HEAD 에 있던 코드만 지킨다(write·`>`·eval open, import 목록 확장, 테스트의 try) (3) 위반 문구 40여 개가 고칠 곳·정확한 이름을 말하고, 하네스 소유 목록은 "사용자에게 물어라" (4) 반복 가드는 호출 시점에 세어 막힌 호출도 센다 (5) 이음매 권유는 리셋 직후 사용률 +15점, 리셋 요약에 마지막 check-changed 판정 (6) migrate-gen 이 먼저 head 로 올리고 빈 리비전을 스키마/시드로 구분, 슬러그를 자르지 않는다 (7) 커버리지 미달 줄을 원문·감싼 함수와 함께, 아무도 안 부르는 함수는 지우라고. RULES.md 에 명령 표. 이어서 r7 일괄 스윕(압축 임계 40→55%, 러너 환경). |
 | 2026-10-31 | 범주 수정 뒤 7과제 일괄 스윕(압축 임계 55%): 6/7 초록(probe 11·syncboard 16·agent-tool 28·derived 53·vehicle 40·원장 125분 — 원장이 처음 일괄 초록, 나머지 5과제 합 −15%), 하네스 편집 0, exit 141 0건·"No rule" 1건·pytest/ruff 거절 0건. agent-role 75분 TO: 기존 흐름 테스트에 단계 하나를 끼워 넣어 같은 노드가 12회 빨갰고, 그 기대에 맞춰 제품 코드를 고쳐 테스트 둘을 더 깼다(75분 동안 check-changed·lint 0회). 4관점 진단(원인·시간·장치·정답): `--cov` 를 `test-fast`(`--no-cov`)로 보내 커버리지 표가 사라져 두 세션이 25분, 빈 리비전을 적용한 뒤 지워 DB 가 없는 리비전을 가리킨 15분, `make logs` 가 따라가기라 5분, 한 배치의 같은 read 를 반복 가드가 막음, 리셋 요약의 검증 줄이 래퍼째 잘림, derived 는 기준 리비전에 테이블을 덧붙이고도 초록(빈 DB 에선 서지 않는다) | 커버리지는 `test-cov`(문턱 없는 표, m= 모듈)로 보낸다 · migrate·migrate-gen 이 DB 이력 어긋남에 `make db-init` 을 말하고, 적용 안 한 빈 리비전이 있으면 생성을 멈추고, 빈 upgrade 를 세 경우로 안내, 잠금으로 한 번에 하나 · `make logs` 는 끝나는 200줄 · check-backend-migrations 가 바뀐 리비전이 있으면 빈 임시 DB 에 사슬을 올려 보고 HEAD 리비전 수정을 말한다 · 이른 검사에 바뀐 파이썬 파일 ruff · 이 세션이 고친 기존 테스트의 같은 노드가 3회 빨가면 HEAD 대비 diff 와 "HEAD 에선 통과했다" · 반복 가드는 같은 턴의 진행 중 호출을 세지 않는다 · 리셋 요약에 뜻한 명령과 실패 노드, 리셋 뒤 일 없이 쓴 메모는 새 메모가 아니다 · 라우팅 누락(여러 줄 python, 루트 기준 t= 접두, 어디에도 없는 타깃) · 결과만 말하던 문구 셋에 고칠 동작, 연동 파일명 오탐·여러 줄 import 오탐·대문자 키 문구 |
 | 2026-10-31 | 사이클1 수정 뒤 7과제 일괄 스윕: **처음으로 7/7 초록**(probe 15·syncboard 16·agent-tool 21·agent-role 21·derived 71·vehicle 42·원장 57분, 합 243 — 앞 판 347), 하네스 편집 0. 4관점 진단(시간·장치·정답·생성 경제): wall 의 89% 가 생성이고 턴마다 프리필 고정비 ~2초라 턴 수가 레버, 100줄 넘는 파일이 요약으로 와 같은 파일을 범위로 다시 읽은 턴이 7/7 세션 21분, 이른 검사의 사슬 replay 가 11/11 `socket.gaierror`(omp 가 루트 `.env` 를 읽어 컨테이너 호스트를 물려줌 — 같은 env 의 alembic check 는 잠듦), 이른 검사 알림이 progress_note 결과에 붙어 리셋에 지워짐(6세션), 리셋 요약 done 이 메모마다 합집합으로 불음(177항목), 커버리지 빨강에서 test-cov 까지 27분, 루트 python -c 가 `import app` 을 못 풂(3세션), 연동 파일명 오탐이 형제 검사에 남음, 리포지토리 규칙에 막힌 쿼리를 서비스로 옮겨 초록(2세션) | 훅이 띄우는 호스트 도구 env 에서 루트 `.env` 키를 걷는다(`hostEnv`), replay 는 DB 에 못 닿으면 잠듦 · read 요약 문턱 200줄 · 이른 검사 알림은 progress_note 결과를 건너뛴다 · 리셋 요약 done = 마지막 메모 + 앞 메모 최근 8개, 바뀐 파일은 도구 기록 절 한 번 · 커버리지 빠진 줄 뒤에 그 모듈의 test-cov 명령 · 루트 python -c/-m 은 backend 에서 돈다 · 연동 파일명 예외를 두 검사가 한 판정으로 · 서비스에서 쿼리를 짓는 import·session 호출을 막고 리포지토리 메서드를 말한다 · pytest 서드파티 폐기 경고 거름 · 주입되는 마이그레이션 규칙에서 하네스 저자용 근거 절을 omp-hooks 로 옮김 |
+| 2026-10-31 | 사이클2 수정 뒤 7과제 일괄 스윕: **두 판 연속 7/7 초록**(probe 11·syncboard 11·agent-tool 22·agent-role 26·derived 29·vehicle 38·원장 71분, 합 207 — 앞 판 243), 하네스 편집 0. 줄어든 몫은 턴 수(1855→1374). 장치 감사: 사슬 replay·alembic check 가 실제로 비교해 진짜 결함 2건(다중 head·리비전 순환)을 1분 안에 고치게 했고, 요약 읽기 240→70·범위 재읽기 125→30회, 서비스 쿼리 차단 2회 모두 정탐. 듣지 않은 것: 리셋 요약 done 상한(모델이 목록을 문자열 하나로 넘겨 메모 하나가 항목 하나 — Done 150줄), test-cov 안내(마지막 줄이라 상한에 잘림). 새 결함: 알림 줄의 최대 30% 가 검사 시작 뒤 고친 파일을 가리킴, `[test loop]` 6회 발화에 행동 변화 0, 의도 필드 `i` 200자 초과로 메모 호출 5연속 거절, 정답 감사: 편집 퍼지 매치가 모델이 적지 않은 줄을 바꿔 납품 결함 3건(두 판), 아무도 부르지 않는 `get_by_…` 를 템플릿으로 보고 지나침, 산출물 수가 빠진 경로를 가림(r8 3셀·r9 5셀) | 편집 퍼지 매치 끔 · 툴 의도 필드 끔 · 메모 목록은 줄 단위로 나누고 요약 done 은 전 메모 합집합의 최근 30개(메모엔 새 항목만) · test-cov 안내는 진단 상한 밖 · 이른 검사는 시작 뒤 고친 파일을 지목한 줄을 버리고 다음 검사에 다시 · `[test loop]` 는 노드당 한 번 · 템플릿 메서드 면제는 동사+그 모듈의 명사만 · 연동 스킬: 시드는 migrate-gen 으로 시작 · RULES 의 지켜지지 않은 "규칙서 먼저 읽기" 문단을 실패 시 읽기로 줄임 · 러너 행에 레퍼런스 경로 대조(ref_missing/ref_extra)와 세션 기록에서 센 압축·턴 |
