@@ -669,12 +669,8 @@ function sessionsAfter(afterMs: number): string[] {
 
 /** 체인 셀의 지표: 단계별 세션 지표(`steps`) + 횟수 지표의 합. peak·loops 는 단계별로만 의미가 있다. */
 function chainMetrics(started: number, walls: number[]): Record<string, unknown> {
-  // continuity 스냅샷이 없는 세션이 있어(2026-10-25 체인 1셀: 단계 둘 다 null) 압축은 세션의 compaction 항목을 직접 센다.
-  const per = sessionsAfter(started).map((p) => {
-    const m = sessionMetrics(p);
-    m.compactions ??= (readFileSync(p, "utf-8").match(/^\{"type":"compaction"/gm) ?? []).length;
-    return m;
-  });
+  // 스냅샷 없는 세션의 압축·턴은 sessionMetrics 가 세션 기록에서 직접 센다(2026-10-25 체인 1셀: 단계 둘 다 null).
+  const per = sessionsAfter(started).map((p) => sessionMetrics(p));
   const sum = (k: string): number => per.reduce((acc, m) => acc + ((m[k] as number | null) ?? 0), 0);
   const tools: Record<string, number> = {};
   for (const m of per) for (const [k, v] of Object.entries(m.tools as Record<string, number>)) tools[k] = (tools[k] ?? 0) + v;
@@ -748,6 +744,13 @@ function sessionMetrics(path: string | null): Record<string, unknown> {
   m.gate_runs = gateCallIds.size;            // 계수만 하고 되쓰기를 빠뜨렸던 버그(refrozen 블록 실측) 수정
   m.first_full_gate_s = firstGateS;
   m.first_green_s = firstGreenS;
+  // continuity 스냅샷이 없으면(지금 하네스의 continuity 확장은 스냅샷을 남기지 않는다) 세션 기록에서 직접 센다 — r8·r9 행이
+  // 전부 compactions·turns null 이었다. 압축은 compaction 항목, 턴은 assistant 메시지 수다.
+  if (m.compactions === null || m.turns === null) {
+    const text = readFileSync(path, "utf-8");
+    m.compactions ??= (text.match(/^\{"type":"compaction"/gm) ?? []).length;
+    m.turns ??= (text.match(/^\{"type":"message"[^\n]*?"message":\{"role":"assistant"/gm) ?? []).length;
+  }
   return m;
 }
 
@@ -775,6 +778,21 @@ function classifyFailures(out: string, models: Set<string>, sources: Set<string>
     else incomplete.push(line);
   }
   return { regressions, incomplete };
+}
+
+/**
+ * 레퍼런스 매니페스트 대비 경로 대조 — 지표일 뿐 판정이 아니다. 개수(artifacts/expected)는 빠진 파일을 다른 파일이 메워
+ * 가렸다(r8 3셀·r9 5셀: 13개 중 12개인데 엉뚱한 파일에 적은 주석, 리비전 이름 차이). 리비전은 이름이 세션마다 달라 번호만 본다.
+ */
+function referencePaths(task: Task, files: string[]): Record<string, string[]> {
+  const path = task.reference ? join(HERE, "reference", `${task.reference}.manifest.json`) : "";
+  if (!path || !existsSync(path)) return {};
+  const manifest = JSON.parse(readFileSync(path, "utf-8")) as { added?: string[]; modified?: string[] };
+  const key = (p: string) => p.replace(/^(backend\/alembic\/versions\/\d+)_.*\.py$/, "$1_*.py");
+  const want = new Set([...(manifest.added ?? []), ...(manifest.modified ?? [])].map(key));
+  const prefix = `${SANDBOX_DIR}/`;
+  const got = new Set(files.map((l) => l.replace(/^\s*\S{1,2}\s+/, "").replace(/^.* -> /, "").replace(/^"|"$/g, "")).map((p) => key(p.startsWith(prefix) ? p.slice(prefix.length) : p)));
+  return { ref_missing: [...want].filter((p) => !got.has(p)).sort(), ref_extra: [...got].filter((p) => !want.has(p)).sort() };
 }
 
 function grade(task: Task, models: Set<string>, snapshot: string): Record<string, unknown> {
@@ -809,6 +827,7 @@ function grade(task: Task, models: Set<string>, snapshot: string): Record<string
   return {
     artifacts,
     expected: task.expect,
+    ...referencePaths(task, files),
     files,
     gate_exit: code,
     gate_failures: (out.match(/^\s*FAIL:/gm) ?? []).length,
