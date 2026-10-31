@@ -103,5 +103,32 @@ const W = { path: "a.py", i: "service" };
      h.tool_call({ toolName: "bash", toolCallId: "q3", input: { command: "x" } }))?.block === true);
 }
 
+{
+  // 2026-10-31(r10): 같은 python -c 를 44턴 잇달아 보내 같은 출력(소요 시간 줄만 다름)을 받으며 11분을 썼다.
+  // 계약: 직전 결과와 같은 호출이 같은 출력을 2턴 잇달아 받았으면 다음 같은 호출을 막는다. 사이에 다른 호출이 끝나면 다시 센다.
+  const h = {};
+  mod.registerRepeatGuard({ on: (e, f) => { h[e] = f; } });
+  const P = { command: "python -c 'print(src)'" };
+  const run = (id, wall) => { const r = h.tool_call({ toolName: "bash", toolCallId: id, input: P });
+    if (!r) h.tool_result({ toolName: "bash", toolCallId: id, input: P, isError: false, content: [{ type: "text", text: `27: def f()\nWall time: ${wall} seconds` }] });
+    h.turn_end(); return r; };
+  check("R17: the first two identical successful calls run", run("s1", "1.17") === undefined && run("s2", "1.15") === undefined);
+  const r = run("s3", "1.16");
+  check("R18: the third identical call after two identical outputs is blocked, timings aside", r?.block === true && /same output 2 times/.test(r.reason));
+  h.tool_call({ toolName: "read", toolCallId: "o1", input: { path: "b.py" } });
+  h.tool_result({ toolName: "read", toolCallId: "o1", input: { path: "b.py" }, isError: false, content: [] }); h.turn_end();
+  check("R19: another finished call in between clears it", run("s4", "1.2") === undefined);
+  const T = { command: "make test" };
+  const test = (id, text) => { const r = h.tool_call({ toolName: "bash", toolCallId: id, input: T });
+    if (!r) h.tool_result({ toolName: "bash", toolCallId: id, input: T, isError: false, content: [{ type: "text", text }] }); h.turn_end(); return r; };
+  test("t1", "1 failed"); test("t2", "2 failed");
+  check("R20: a changed output is not a repeat", test("t3", "2 failed") === undefined);
+  const B = { path: "c.py" };
+  for (const id of ["m1", "m2", "m3"]) h.tool_call({ toolName: "read", toolCallId: id, input: B });
+  for (const id of ["m1", "m2", "m3"]) h.tool_result({ toolName: "read", toolCallId: id, input: B, isError: false, content: [{ type: "text", text: "x" }] });
+  h.turn_end();
+  check("R21: identical calls of one parallel batch count once", h.tool_call({ toolName: "read", toolCallId: "m4", input: B }) === undefined);
+}
+
 console.log(failures ? `\n${failures} FAILED` : "\nall green");
 process.exit(failures ? 1 : 0);

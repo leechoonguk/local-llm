@@ -263,7 +263,7 @@ style: |
 <!-- sync: extensions/continuity/=340cb1c10fe0e92b -->
 <!-- sync: extensions/early-checks/=2ac27eeaebe8a233 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
-<!-- sync: extensions/repeat-guard/=3146d5a4e382c1f4 -->
+<!-- sync: extensions/repeat-guard/=71ff1384b8d9fe83 -->
 
 # 하네스 룰 & 훅 아키텍처
 

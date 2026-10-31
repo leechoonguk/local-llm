@@ -14,6 +14,11 @@
  * 결과를 아직 기다리는 호출은 "실패"가 아니다. 한 턴의 병렬 호출은 결과보다 호출이 먼저 다 오므로, 같은 턴에 보낸 같은 호출은
  * 세지 않는다 — 실측(r7): 한 배치의 같은 read 다섯 개 중 앞 둘이 성공했는데 셋이 "already failed 2 times" 로 막혔다.
  * 결과 없이 턴을 넘긴 호출은 훅이 막은 것이므로 그때부터 실패로 센다.
+ *
+ * 성공해도 새 사실이 없는 반복이 있다 — 실측(r10): 한 세션이 같은 `python -c inspect.getsource(...)` 를 44턴 잇달아 보내
+ * 같은 출력(소요 시간 줄만 다름)을 받으며 11분을 썼고 시간 초과로 끝났다. 셀 28개를 훑으면 이런 구간(같은 호출·같은 출력 3회 이상
+ * 연속)은 6번이었고 전부 헛돈 구간이었다. 그래서 직전 결과와 같은 호출이 같은 출력을 REPEAT_LIMIT 번 잇달아 받았으면 다음
+ * 같은 호출도 막는다. 사이에 다른 호출이 하나라도 끝나면 다시 센다. 출력 비교에서 소요 시간·시각 숫자는 뺀다.
  */
 // @ts-expect-error — Node builtin, not project-compiled
 import { appendFileSync } from "node:fs";
@@ -34,6 +39,12 @@ export function blockReason(toolName: string, failures: number, error: string): 
     "or reach the same goal another way (read the current state first, or split a large change into smaller calls).";
 }
 
+export function sameOutputReason(toolName: string, times: number): string {
+  return `Not run: this exact \`${toolName}\` call already returned the same output ${times} times in a row — that output is above. ` +
+    "Running it again shows nothing new. Act on what it showed, or ask a different question " +
+    "(another command, another file, or a narrower search).";
+}
+
 export function registerRepeatGuard(pi: any): void {
   const logPath = process.env.STUCK_RESET_LOG || "";
   const log = (s: string) => { if (logPath) { try { appendFileSync(logPath, `[repeat-guard] ${s}\n`); } catch {} } };
@@ -45,12 +56,19 @@ export function registerRepeatGuard(pi: any): void {
   // 결과 쪽에서 다시 만들면 두 키가 어긋난다. 호출 id 로 이어 준다.
   const keys = new Map<string, string>();
   const pending = new Map<string, number[]>(); // 결과를 기다리는 호출 — 보낸 턴 번호
+  const sentAt = new Map<string, number>();     // 호출 id → 보낸 턴
+  let same = { key: "", out: "", turn: -1, times: 0 }; // 마지막으로 끝난 성공 호출과 같은 출력이 잇단 횟수
 
   pi.on("tool_call", (event: { toolName?: string; toolCallId?: string; input?: unknown }) => {
     try {
       const name = String(event.toolName ?? "");
       const key = callKey(name, event.input);
-      if (event.toolCallId) keys.set(event.toolCallId, key);
+      if (event.toolCallId) { keys.set(event.toolCallId, key); sentAt.set(event.toolCallId, turn); }
+      if (key === same.key && same.times >= REPEAT_LIMIT) {
+        blocked++;
+        log(`BLOCK #${blocked} ${name} after ${same.times} identical outputs`);
+        return { block: true, reason: sameOutputReason(name, same.times) };
+      }
       const waiting = pending.get(key) ?? [];
       const n = (failed.get(key) ?? 0) + waiting.filter((t) => t < turn).length;
       if (n < REPEAT_LIMIT) { pending.set(key, [...waiting, turn]); return undefined; }
@@ -65,9 +83,19 @@ export function registerRepeatGuard(pi: any): void {
       const id = String(event.toolCallId ?? "");
       const key = keys.get(id) ?? callKey(String(event.toolName ?? ""), event.input);
       keys.delete(id);
+      const at = sentAt.get(id) ?? turn;
+      sentAt.delete(id);
       const waiting = pending.get(key) ?? [];
       if (waiting.length > 1) pending.set(key, waiting.slice(1)); else pending.delete(key);
-      if (!event.isError) { failed.clear(); lastError.clear(); pending.clear(); return; }
+      if (!event.isError) {
+        failed.clear(); lastError.clear(); pending.clear();
+        const out = withoutTimings(textOf(event.content));
+        // 한 턴의 병렬 호출은 같은 출력이어도 한 번으로 센다
+        if (key === same.key && out === same.out) { if (at > same.turn) same = { ...same, turn: at, times: same.times + 1 }; }
+        else same = { key, out, turn: at, times: 1 };
+        return;
+      }
+      same = { key: "", out: "", turn: -1, times: 0 };
       failed.set(key, (failed.get(key) ?? 0) + 1);
       lastError.set(key, textOf(event.content));
     } catch (e) { log(`tool_result ERR ${String(e)}`); }
@@ -82,6 +110,13 @@ export function registerRepeatGuard(pi: any): void {
 function textOf(content: unknown): string {
   if (!Array.isArray(content)) return String(content ?? "");
   return content.map((c: any) => (typeof c?.text === "string" ? c.text : "")).join("\n").trim();
+}
+
+function withoutTimings(text: string): string {
+  return text
+    .replace(/\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?Z?/g, "<time>")
+    .replace(/\b\d{1,2}:\d{2}:\d{2}\b/g, "<time>")
+    .replace(/\d+(\.\d+)?\s*(ms|s|sec|secs|seconds?)\b/g, "<dur>");
 }
 
 function stableJson(v: unknown): string {
