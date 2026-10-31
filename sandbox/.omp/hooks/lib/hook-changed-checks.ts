@@ -12,7 +12,7 @@
  * `// hook-scope: global` 훅도 돈다 — 단 `check-verify` 는 뺀다: 백엔드·프런트 전체 스위트이고,
  * 테스트는 피험자가 바뀐 단위로 이미 돌린다. 범위를 읽지 못한 훅은 보수적으로 넣는다.
  *
- * 바뀐 서브트리(backend/·frontend/)의 `lint`·`typecheck` 도 뒤이어 돈다. 실측: 마감 두 조건(바뀐 pytest 초록 +
+ * 바뀐 서브트리(backend/·frontend/)의 `lint`·`typecheck` 도 함께 돈다. 실측: 마감 두 조건(바뀐 pytest 초록 +
  * check-changed 초록)을 채우고 스스로 끝낸 세션이 루트 게이트에서 lint 12건으로 빨갰다 — 세션에서 `make lint` 는
  * 0회였다. 마감 조건 2 가 lint·typecheck 까지 덮어야 "둘 다 초록" 이 게이트의 초록과 같은 뜻이 된다.
  *
@@ -31,7 +31,7 @@
  */
 
 // @ts-expect-error — Node builtin, not project-compiled
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 // @ts-expect-error — Node builtin, not project-compiled
 import { createHash } from "node:crypto";
 // @ts-expect-error — Node builtin, not project-compiled
@@ -69,7 +69,8 @@ export function lintLines(files: string[] | null, root: string): string[] {
 
 /** 훅 하나의 선언 범위. 전역이면 "global", 읽지 못하면 null. */
 export function hookScope(source: string): string[] | "global" | null {
-  if (/\/\/\s*hook-scope:\s*global\b/.test(source)) return "global";
+  // 줄 머리의 주석만 표식이다 — 문자열 안의 같은 글자(check-omp-hooks 의 오류 문구)에 걸려 4.2초짜리 검사가 매번 끼어 돌았다(diag12 E).
+  if (/^\s*\/\/\s*hook-scope:\s*global\b/m.test(source)) return "global";
   const prefixes: string[] = [];
   for (const m of source.matchAll(SCOPE_RE)) {
     for (const lit of m[1].matchAll(/["']([^"']+)["']/g)) prefixes.push(lit[1]);
@@ -214,12 +215,22 @@ function referencesOf(name: string, backendDir: string): number {
   return (r.stdout ?? "").split("\n").filter((l: string) => l && !new RegExp(`def\\s+${name}\\b`).test(l)).length;
 }
 
-/** make 단계를 돌려 출력을 그대로 흘리고(동기), 끝에 다시 보일 진단 줄을 남긴다. */
-function runStage(args: string[]): { ok: boolean; diagnostics: string[] } {
-  const r = spawnSync("make", args, { cwd: projectRoot, encoding: "utf-8", maxBuffer: 1 << 28 });
-  const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
+/** make 를 뒤에서 돌려 출력(stdout·stderr 섞인 순서 그대로)과 종료코드를 모은다. */
+function runMake(args: string[]): Promise<{ status: number; out: string }> {
+  return new Promise((done) => {
+    const p = spawn("make", args, { cwd: projectRoot });
+    let out = "";
+    p.stdout.on("data", (b: unknown) => { out += String(b); });
+    p.stderr.on("data", (b: unknown) => { out += String(b); });
+    p.on("close", (code: number | null) => done({ status: code ?? 1, out }));
+  });
+}
+
+/** 끝난 make 단계의 출력을 흘리고(동기), 끝에 다시 보일 진단 줄을 남긴다. */
+function stageResult(r: { status: number; out: string }): { ok: boolean; diagnostics: string[] } {
+  const out = r.out;
   writeSync(1, out);
-  if ((r.status ?? 1) === 0) return { ok: true, diagnostics: [] };
+  if (r.status === 0) return { ok: true, diagnostics: [] };
   const diagnostics = diagnosticLines(out);
   return { ok: false, diagnostics: [...diagnostics, ...coverageContext(diagnostics, join(projectRoot, "backend"))] };
 }
@@ -239,38 +250,52 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
   // -j: 검사들은 서로 독립이라 나란히 돈다 — 실측(백엔드 변경, 검사 38개): 직렬 10.5s → -j8 5.0s.
   // 세션마다 10~15회 불리니 세션당 1~2분이다. 검사가 각자 `==> 이름` 머리글을 찍어 섞여도 읽힌다.
   const jobs = Math.max(2, Math.min(8, availableParallelism()));
-  const r = spawnSync("make", [`-j${jobs}`, "-k", "--no-print-directory", ...checks], { cwd: projectRoot, encoding: "utf-8", maxBuffer: 1 << 26 });
-  let status = r.status ?? 1;
-  const compact = compactChecks(`${r.stdout ?? ""}${r.stderr ?? ""}`);
-  writeSync(1, compact); // 동기 — 뒤이은 단계(stdio inherit) 출력과 순서가 섞이지 않게
-  const checksSummary = compact.slice(compact.lastIndexOf("check-changed: ")).trimEnd();
-  const stageReds: string[] = [];
-  const stageDiagnostics: string[] = [];
+  const checksRun = runMake([`-j${jobs}`, "-k", "--no-print-directory", ...checks]);
   // --checks-only: 검사 + 바뀐 파이썬 파일의 ruff(1초 안팎, typecheck·스위트 제외) — 작업 중 뒤에서 도는 이른 검사
   // (extensions/early-checks)용. ruff 를 넣은 근거(r7): 75분 동안 check-changed·lint 를 한 번도 안 돌린 세션이 테스트 파일의
   // E501 을 끝까지 몰랐고, 이른 검사는 "0 FAIL" 이라 했다.
   if (process.argv.includes("--checks-only")) {
+    const r = await checksRun;
+    let status = r.status;
+    writeSync(1, compactChecks(r.out));
     const lint = lintLines(files, projectRoot);
     if (lint.length) { writeSync(1, lint.map((l) => `    FAIL: lint: ${l}\n`).join("")); status = status || 1; }
     process.exit(status);
   }
-  // 바뀐 서브트리의 lint·typecheck(-k: lint 가 빨개도 typecheck 까지), 백엔드는 이어서 스위트 전체 + 커버리지 문턱 —
+  // 바뀐 서브트리의 lint·typecheck(-k: lint 가 빨개도 typecheck 까지), 백엔드는 스위트 전체 + 커버리지 문턱 —
   // 채점 게이트가 보는 그대로. 빠진 줄은 term-missing 이 파일·줄 번호로 찍는다. 지문이 마지막 초록과 같으면 건너뛴다.
+  // 검사·lint+typecheck·스위트는 서로의 결과를 읽지 않으므로 함께 띄우고, 출력은 끝난 뒤 이 순서대로 낸다.
+  // 실측(diag12 E, 백엔드 변경 2회): 직렬 39.5초 → 동시 23.4초. check-changed 가 bash 실행 시간의 53% 였다.
   const green = loadGreen();
-  for (const d of SUBTREES.filter((d) => files === null || files.some((p) => p.startsWith(`${d}/`)))) {
+  const stages = SUBTREES.filter((d) => files === null || files.some((p) => p.startsWith(`${d}/`))).map((d) => {
     const suite = d === "backend" && runsBackendSuite(files);
     const what = suite ? "lint + typecheck + test suite with the coverage gate" : "lint + typecheck";
     const key = subtreeKey(projectRoot, d);
-    if (key !== null && green[d] === key) {
+    if (key !== null && green[d] === key) return { d, what, key, suite, lint: null, test: null };
+    return {
+      d, what, key, suite,
+      lint: runMake(["-k", "--no-print-directory", "-C", d, "lint", "typecheck"]),
+      test: suite ? runMake(["--no-print-directory", "-C", d, "test"]) : null,
+    };
+  });
+  const r = await checksRun;
+  let status = r.status;
+  const compact = compactChecks(r.out);
+  writeSync(1, compact);
+  const checksSummary = compact.slice(compact.lastIndexOf("check-changed: ")).trimEnd();
+  const stageReds: string[] = [];
+  const stageDiagnostics: string[] = [];
+  for (const { d, what, key, suite, lint, test } of stages) {
+    if (!lint) {
       say(`check-changed: ${d} ${what} — green, and nothing it reads has changed since that run (skipped)`);
       continue;
     }
     say(`check-changed: ${d} ${what}${suite ? " (uncovered lines are listed by file and line)" : ""}`);
-    const s = runStage(["-k", "--no-print-directory", "-C", d, "lint", "typecheck"]);
+    const s = stageResult(await lint);
     let ok = s.ok;
     let diagnostics = s.diagnostics;
-    if (suite) {
-      const t = runStage(["--no-print-directory", "-C", d, "test"]);
+    if (test) {
+      const t = stageResult(await test);
       ok = ok && t.ok;
       diagnostics = [...diagnostics, ...t.diagnostics];
     }

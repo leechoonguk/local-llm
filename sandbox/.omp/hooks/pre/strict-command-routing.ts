@@ -95,6 +95,10 @@ function routeHead(head: string, cwd: string, root: string): Routed {
   let h = head.replace(/^sudo\s+/, "");
   const redir = /(\s+\d?>&?\d?\S*)+$/.exec(h)?.[0] ?? "";
   h = h.slice(0, h.length - redir.length).trim().replace(/^uv\s+run\s+/, "");
+  // 앞에 붙은 환경 변수(`PYTHONPATH=. pytest …`)를 넘어 판정한다 — 접두 하나로 라우팅을 벗어나 직렬·커버리지 스위트가
+  // 세션 하나에서 13회(7.6분) 돌았다(diag12). 고친 make 타깃은 제 환경을 스스로 맞추고, python 은 접두를 그대로 둔다.
+  const env = /^(?:[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\S*)\s+)+/.exec(h)?.[0] ?? "";
+  h = h.slice(env.length);
   const be = `${root}/backend`;
   const fe = `${root}/frontend`;
   const strip = (args: string) => (cwd === "backend" ? args : args.replace(/(^|\s)backend\//g, "$1"));
@@ -115,8 +119,8 @@ function routeHead(head: string, cwd: string, root: string): Routed {
   if (m) {
     // -c/-m 은 backend 에서 돈다 — `import app` 은 backend 가 cwd 일 때만 풀린다. 실측(r8, 세션 3개): 루트에서 고친 python -c 가
     // ModuleNotFoundError 를 내고 모델이 sys.path 를 손으로 고쳤다. 스크립트 경로 인자는 cwd 를 바꾸면 깨지므로 그대로 둔다.
-    if (cwd !== "backend" && /^\s+-[cm]\b/.test(m[1] ?? "")) return { command: `(cd ${be} && .venv/bin/python${m[1]})${redir}` };
-    return { command: `${be}/.venv/bin/python${m[1] ?? ""}${redir}` };
+    if (cwd !== "backend" && /^\s+-[cm]\b/.test(m[1] ?? "")) return { command: `(cd ${be} && ${env}.venv/bin/python${m[1]})${redir}` };
+    return { command: `${env}${be}/.venv/bin/python${m[1] ?? ""}${redir}` };
   }
   if (/^(?:docker(?:\s+compose|-compose)|docker\s+exec|psql)\b/.test(h)) {
     return { block: `Containers and the database are reached through make, not docker/psql. ${DB_EXITS}` };

@@ -101,7 +101,7 @@ style: |
 <!-- sync: strict-additive-writes.ts=ca6fff1602b51d23 -->
 <!-- sync: strict-backend-app-structure.ts=78a545055f47d91c -->
 <!-- sync: strict-backend-migrations.ts=7500a9a131c153ac -->
-<!-- sync: strict-command-routing.ts=1b79c997ef89feec -->
+<!-- sync: strict-command-routing.ts=a5e86e8ff227aaf5 -->
 <!-- sync: strict-frontend-app-structure.ts=ff3bfbaaae973a76 -->
 <!-- sync: strict-no-subagents.ts=442ea25cec44fa09 -->
 <!-- sync: strict-no-vcs-publish.ts=9f077dd08efaba70 -->
@@ -138,7 +138,7 @@ style: |
 <!-- sync: check-backend-service-injection.ts=3ab6ab63323b8bf6 -->
 <!-- sync: check-backend-sse.ts=f3cc51a43e2638dd -->
 <!-- sync: check-backend-table-design.ts=33d1c4503283acbf -->
-<!-- sync: check-backend-tests.ts=a2aa0952f97d6fc3 -->
+<!-- sync: check-backend-tests.ts=4809e14164dac88c -->
 <!-- sync: check-backend-transaction.ts=57525f4c9b807d16 -->
 <!-- sync: check-code-layout.ts=2e54c6de0a73f5a7 -->
 <!-- sync: check-decks-sync.ts=3aa02d4778e4b828 -->
@@ -183,7 +183,7 @@ style: |
 <!-- sync: lib/backend-model-files.ts=850424f4ca8939b5 -->
 <!-- sync: lib/backend-naming.ts=a0ba5f5b09d8d733 -->
 <!-- sync: lib/backend-orm-sync.ts=5413d3f4944c9192 -->
-<!-- sync: lib/backend-reachability.ts=a9fad4bedcf8b7a0 -->
+<!-- sync: lib/backend-reachability.ts=94a14d9b538d3f67 -->
 <!-- sync: lib/backend-relations.ts=d3039d56b241ab22 -->
 <!-- sync: lib/backend-repository-files.ts=3b8f01867ced3273 -->
 <!-- sync: lib/backend-service-injection.ts=0e1da6ba8c23de8e -->
@@ -200,7 +200,7 @@ style: |
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
-<!-- sync: lib/hook-changed-checks.ts=12024a817270e7c2 -->
+<!-- sync: lib/hook-changed-checks.ts=4a01f57ac6f3d8c0 -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
 <!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->
@@ -243,7 +243,7 @@ style: |
 <!-- sync: ast-grep/rules/transaction-manual/=d55da74f5b7d3829 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
 <!-- sync: extensions/checkpoint/=407116a84a0f4b18 -->
-<!-- sync: extensions/continuity/=340cb1c10fe0e92b -->
+<!-- sync: extensions/continuity/=8d826beb7cf44f67 -->
 <!-- sync: extensions/early-checks/=2ac27eeaebe8a233 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=71ff1384b8d9fe83 -->
@@ -415,3 +415,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-10-31 | 사이클2 수정 뒤 7과제 일괄 스윕: **두 판 연속 7/7 초록**(probe 11·syncboard 11·agent-tool 22·agent-role 26·derived 29·vehicle 38·원장 71분, 합 207 — 앞 판 243), 하네스 편집 0. 줄어든 몫은 턴 수(1855→1374). 장치 감사: 사슬 replay·alembic check 가 실제로 비교해 진짜 결함 2건(다중 head·리비전 순환)을 1분 안에 고치게 했고, 요약 읽기 240→70·범위 재읽기 125→30회, 서비스 쿼리 차단 2회 모두 정탐. 듣지 않은 것: 리셋 요약 done 상한(모델이 목록을 문자열 하나로 넘겨 메모 하나가 항목 하나 — Done 150줄), test-cov 안내(마지막 줄이라 상한에 잘림). 새 결함: 알림 줄의 최대 30% 가 검사 시작 뒤 고친 파일을 가리킴, `[test loop]` 6회 발화에 행동 변화 0, 의도 필드 `i` 200자 초과로 메모 호출 5연속 거절, 정답 감사: 편집 퍼지 매치가 모델이 적지 않은 줄을 바꿔 납품 결함 3건(두 판), 아무도 부르지 않는 `get_by_…` 를 템플릿으로 보고 지나침, 산출물 수가 빠진 경로를 가림(r8 3셀·r9 5셀) | 편집 퍼지 매치 끔 · 툴 의도 필드 끔 · 메모 목록은 줄 단위로 나누고 요약 done 은 전 메모 합집합의 최근 30개(메모엔 새 항목만) · test-cov 안내는 진단 상한 밖 · 이른 검사는 시작 뒤 고친 파일을 지목한 줄을 버리고 다음 검사에 다시 · `[test loop]` 는 노드당 한 번 · 템플릿 메서드 면제는 동사+그 모듈의 명사만 · 연동 스킬: 시드는 migrate-gen 으로 시작 · RULES 의 지켜지지 않은 "규칙서 먼저 읽기" 문단을 실패 시 읽기로 줄임 · 러너 행에 레퍼런스 경로 대조(ref_missing/ref_extra)와 세션 기록에서 센 압축·턴 |
 | 2026-10-31 | 사이클3 수정 뒤 7과제 일괄 스윕: **6/7 초록**(probe 7·syncboard 14·agent-role 18·derived 38·vehicle 28·원장 53분, agent-tool 60분 시간 초과 — 앞 판 207), 하네스 편집 0. 시간 초과한 세션은 직접 쓴 채팅 테스트 하나가 빨개진 뒤 라이브러리 소스를 훑었는데, 같은 `python -c` 를 44턴 잇달아 보내 같은 출력(소요 시간 줄만 다름)을 받으며 11분을 썼다 — 반복 가드는 실패만 세서 성공한 반복을 못 봤다. 셀 28개(r7~r10)에서 같은 호출·같은 출력 3회 이상 연속 구간 6번, 전부 헛돈 구간. 사이클3 장치: 퍼지 끔 뒤 편집 not-found 18회(앞 판 12) — 늘었지만 납품 결함 없음, 의도 필드 0, done 상한 발화(원장), test-cov 안내 노출(derived), 미사용 메서드 검사 오탐 0 | 반복 가드: 직전 결과와 같은 호출이 같은 출력(소요 시간·시각 제외)을 2턴 잇달아 받았으면 다음 같은 호출을 막고 "출력은 위에 있다"고 말한다. 다른 호출이 끝나면 다시 센다 |
 | 2026-10-31 | 반복 가드 수정 뒤 7과제 일괄 스윕: 6/7(agent-tool 24·probe 25·syncboard 14·agent-role 16·derived 47·vehicle 60분 초록, 원장 75분 자체 종료 후 채점 빨강 — 자기 목록 테스트가 uuid4 PK 순서를 생성 순서로 가정), 합 260(앞 판 217), 하네스 편집 0. 4관점 진단(시간·장치·정답·검증 경제), r10·r11 은 같은 하네스의 n=2: 턴당 비용은 그대로이고 늘어난 시간은 전부 턴 수(1340→1830) — 대부분 자기 버그 수정(모델 분산). 하네스 몫: omp shellMinimizer 가 50줄 넘는 make 출력을 머리 50줄만 남겨 판정 줄(check-changed RED·pytest FAILED 요약)이 빨간 cc 19회(8세션)·빨간 테스트 39회(7세션)에서 안 보임(재현 확인), additive 블록 삭제 판정 (c) 가 42셀 21발화 전부 오탐(자기 중복 블록 삭제 — 우회·복원 시도로 ~8분), .http 검사가 번호만 겹친 새 절을 "중복 블록, 지워라"로 오진(agent-tool 4세션), t 없는 test-cov 가 직렬(회당 37초, 4세션), 테스트 규칙에 결정성 문장 없음(정렬 가정 4세션). 같은-출력 차단은 syncboard 에서 5회 정탐(9초) | shellMinimizer 에서 make 제외(꼬리의 판정이 남는다) · additive (c) 제거 · .http 중복은 같은 제목일 때만, 번호만 겹치면 순서 어긋남으로 · 테스트 규칙: ORDER BY 없는 행 위치 단언 금지 · t 없는 test-cov 는 병렬 |
+| 2026-11-01 | 사이클4 수정 뒤 7과제 일괄 스윕: **7/7 초록**(probe 12·syncboard 13·agent-tool 16·agent-role 18·derived 39·vehicle 38·원장 93분), 합 228(앞 판 260), 하네스 편집 0. 5관점 진단(시간·장치·정답·검증 경제·실행 시간): 머리만 남은 make 출력 30→0회, 빨강→초록 회복 중앙 5.4→2.5분, additive 차단 0. 실행 시간: 도구 실행은 벽시계의 11~14%, 그 53% 가 check-changed(검사·lint+typecheck·스위트 직렬, 중앙 35초). 하네스 몫: 앞에 `PYTHONPATH=` 를 붙인 pytest 가 라우팅을 벗어나 직렬·커버리지 스위트 13회(7.6분), 다음 줄에서 시작한 docstring 요약을 빈 요약으로 읽어 "restates the name" 오진 6건, 미주입 DI 별칭 처방이 "엔드포인트에 붙여라"를 먼저 말해 요청에 없던 라우터·프런트를 만들었다 지움(~12분), "_x 로 개명" 처방이 테스트만 부르는 메서드를 살림(3세션 5건), hook-scope 표식이 문자열 안 글자에 걸려 4초 검사가 매번 끼어 돎, 러너가 thinking 산문을 게이트 실행으로 셈(7셀 중 5셀) | check-changed 세 단계 동시 실행(39.5→21초) · 스위트 xdist 는 성능 코어 수 + worksteal(25.5→18.3초), t 없는 test-fast 도 병렬 · 라우팅은 앞 환경 변수를 넘어 판정 · docstring 요약은 `"""` 뒤 줄바꿈을 건너 읽음 · DI 별칭은 "지워라"를 먼저, 개명은 제 클래스가 부를 때만 · hook-scope 표식은 줄 머리 주석만 · 러너는 bash toolCall 명령만 센다 |

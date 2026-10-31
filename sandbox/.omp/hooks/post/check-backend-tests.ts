@@ -137,7 +137,9 @@ function checkDocstringSubstance(testsDir: string): string[] {
   for (const file of walkPython(testsDir)) {
     const source = readFileSync(file, "utf-8");
     const label = relative(file);
-    for (const match of source.matchAll(/^def (\w+)\([^)]*\)[^\n]*:\n\s+"""([^"\n]*)/gm)) {
+    // `"""` 뒤 공백·줄바꿈을 건너 요약을 읽는다 — 다음 줄에서 시작한 요약을 `""` 로 읽어 "restates the name" 으로 오진했다
+    // (diag12, 원장 과제 6건). 여는 줄 위치는 ruff D212 가 잡는다.
+    for (const match of source.matchAll(/^def (\w+)\([^)]*\)[^\n]*:\n\s+"""\s*([^"\n]*)/gm)) {
       const [, name, summary] = match;
       const nameWords = new Set<string>(
         name.replace(/^test_/, "").split("_").filter((word: string) => word.length > 2),

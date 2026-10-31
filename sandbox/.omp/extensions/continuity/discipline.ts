@@ -241,7 +241,7 @@ export function registerDiscipline(pi: any): void {
           const why = noticeStanding
             ? "a harness check notice was raised after your last successful verification"
             : unitMissing ? "nothing has verified your last change"
-            : "your tests passed, but no harness check has covered your last change";
+            : "your tests passed, yet no harness check has covered your last change";
           let bmsg = unitMissing || noticeStanding
             ? `You are finishing, but ${why}. Run the tests, lint or typecheck that cover what you changed (e.g. \`make lint\`, \`make typecheck\`, the affected pytest files, and \`make check-changed\` for the harness checks that cover your changed files), address what they or a standing system-notice report, and only then finish. The full root \`make verify\` runs once after you hand the work off — do not run it here.`
             : `You are finishing, but ${why}. Run \`make check-changed\` — it runs exactly the check-* rules whose scope covers the files you changed (contracts, naming, wiring, orphaned code); tests, lint and typecheck alone do not finish. Address what it reports, and only then finish. Do not run the full root \`make verify\` here — it runs once after you hand the work off.`;
