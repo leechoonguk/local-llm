@@ -709,7 +709,8 @@ function sessionMetrics(path: string | null): Record<string, unknown> {
   const FULL_GATE = /make(?:\\?["'\s][^"]{0,40})?\s*(?:-C\s+\S+\s+)?(?:verify|test)(?!-fast)\b/;
   // 단위 검증(2026-10-22 정책): 마감은 변경을 덮는 검증이 풀고, 루트 전수 게이트는 셀 종료 채점이 한 번 돈다.
   // 판정식은 sandbox 마감 게이트(`.omp/extensions/continuity/discipline.ts` VERIFY_RE)와 같은 모양이다.
-  const UNIT_VERIFY = /make\b[^"|;&]*\b(?:(?:verify|test)\b(?!-fast)|lint\b|typecheck\b|check-[a-z-]+)|\bpytest\b|\bvitest\b|\bnpm\s+(?:run\s+)?(?:test|lint|typecheck|build)\b/;
+  // 2026-11-01(diag13): test-fast 도 단위 검증이다 — 빠져 있어 r13 test-fast 102회가 0 으로 잡혔다(판끼리 비교가 계수 효과가 됐다).
+  const UNIT_VERIFY = /make\b[^"|;&]*\b(?:(?:verify|test(?:-fast|-cov)?)\b|lint\b|typecheck\b|check-[a-z-]+)|\bpytest\b|\bvitest\b|\bnpm\s+(?:run\s+)?(?:test|lint|typecheck|build)\b/;
   // gate_runs 는 피험자가 루트 게이트를 돌린 횟수다(정책상 0 이 정상 — 참고 지표). 하위 디렉터리로 좁힌 실행은 세지 않는다.
   // 실측 2026-08-29: 피험자가 `cd …/sandbox/backend && make verify` 만 11회 돌린 셀이 있었고,
   // 그걸 풀 게이트로 세면 "게이트 11회 초록"처럼 보이지만 루트 게이트는 exit 2 였다.
