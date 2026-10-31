@@ -71,7 +71,7 @@ style: |
 <!-- sync: backend-service-injection.md=97e365c376f7b69d -->
 <!-- sync: backend-sse.md=69de863a0eaf5e50 -->
 <!-- sync: backend-table-design.md=2d7264f59164c7b6 -->
-<!-- sync: backend-testing.md=7d08a248bd3aa4fc -->
+<!-- sync: backend-testing.md=5ccc5e32aaebedc3 -->
 <!-- sync: backend-transaction.md=ecfed3a3678228f9 -->
 <!-- sync: code-layout.md=8c1eaf01a499e622 -->
 <!-- sync: decks-sync.md=e003ffe7cce93087 -->
@@ -101,10 +101,10 @@ style: |
 <!-- sync: strict-additive-writes.ts=ca6fff1602b51d23 -->
 <!-- sync: strict-backend-app-structure.ts=78a545055f47d91c -->
 <!-- sync: strict-backend-migrations.ts=7500a9a131c153ac -->
-<!-- sync: strict-command-routing.ts=a5e86e8ff227aaf5 -->
+<!-- sync: strict-command-routing.ts=42a9e35917ad2597 -->
 <!-- sync: strict-frontend-app-structure.ts=ff3bfbaaae973a76 -->
 <!-- sync: strict-no-subagents.ts=442ea25cec44fa09 -->
-<!-- sync: strict-no-vcs-publish.ts=9f077dd08efaba70 -->
+<!-- sync: strict-no-vcs-publish.ts=a85549e0cefa1a48 -->
 <!-- sync: strict-rule-sections.ts=041a27349ec185e8 -->
 <!-- sync: strict-tooling.ts=f7d4539448fee996 -->
 <!-- sync: check-ast-rules.ts=02939fa97e028c08 -->
@@ -134,7 +134,7 @@ style: |
 <!-- sync: check-backend-redis-cache.ts=e6d84753c9616e41 -->
 <!-- sync: check-backend-relations.ts=5839cc44e1cd71cb -->
 <!-- sync: check-backend-repository-files.ts=1e0f1787cf35cc59 -->
-<!-- sync: check-backend-router-params.ts=fe487b87c488d46d -->
+<!-- sync: check-backend-router-params.ts=6d4ba04c9124285a -->
 <!-- sync: check-backend-service-injection.ts=3ab6ab63323b8bf6 -->
 <!-- sync: check-backend-sse.ts=f3cc51a43e2638dd -->
 <!-- sync: check-backend-table-design.ts=33d1c4503283acbf -->
@@ -168,7 +168,7 @@ style: |
 <!-- sync: lib/backend-agent-trace.ts=79823bf6a7eeb24c -->
 <!-- sync: lib/backend-agent.ts=eccae1a8c9a87101 -->
 <!-- sync: lib/backend-api-flow.ts=a46af7c94155916f -->
-<!-- sync: lib/backend-api-http.ts=dce7d2b64936eaad -->
+<!-- sync: lib/backend-api-http.ts=530f1ce764a13bd7 -->
 <!-- sync: lib/backend-auth.ts=37171f1e127f8dfb -->
 <!-- sync: lib/backend-closed-vocab.ts=d51f7d4da416232b -->
 <!-- sync: lib/backend-derivations.ts=1bd767e5d98e1526 -->
@@ -200,7 +200,7 @@ style: |
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
-<!-- sync: lib/hook-changed-checks.ts=4a01f57ac6f3d8c0 -->
+<!-- sync: lib/hook-changed-checks.ts=ab9cd4c46cb36e96 -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
 <!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->
@@ -242,7 +242,7 @@ style: |
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=d55da74f5b7d3829 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/checkpoint/=407116a84a0f4b18 -->
+<!-- sync: extensions/checkpoint/=48d8ce80f7d8cd2f -->
 <!-- sync: extensions/continuity/=8d826beb7cf44f67 -->
 <!-- sync: extensions/early-checks/=2ac27eeaebe8a233 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
@@ -416,3 +416,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-10-31 | 사이클3 수정 뒤 7과제 일괄 스윕: **6/7 초록**(probe 7·syncboard 14·agent-role 18·derived 38·vehicle 28·원장 53분, agent-tool 60분 시간 초과 — 앞 판 207), 하네스 편집 0. 시간 초과한 세션은 직접 쓴 채팅 테스트 하나가 빨개진 뒤 라이브러리 소스를 훑었는데, 같은 `python -c` 를 44턴 잇달아 보내 같은 출력(소요 시간 줄만 다름)을 받으며 11분을 썼다 — 반복 가드는 실패만 세서 성공한 반복을 못 봤다. 셀 28개(r7~r10)에서 같은 호출·같은 출력 3회 이상 연속 구간 6번, 전부 헛돈 구간. 사이클3 장치: 퍼지 끔 뒤 편집 not-found 18회(앞 판 12) — 늘었지만 납품 결함 없음, 의도 필드 0, done 상한 발화(원장), test-cov 안내 노출(derived), 미사용 메서드 검사 오탐 0 | 반복 가드: 직전 결과와 같은 호출이 같은 출력(소요 시간·시각 제외)을 2턴 잇달아 받았으면 다음 같은 호출을 막고 "출력은 위에 있다"고 말한다. 다른 호출이 끝나면 다시 센다 |
 | 2026-10-31 | 반복 가드 수정 뒤 7과제 일괄 스윕: 6/7(agent-tool 24·probe 25·syncboard 14·agent-role 16·derived 47·vehicle 60분 초록, 원장 75분 자체 종료 후 채점 빨강 — 자기 목록 테스트가 uuid4 PK 순서를 생성 순서로 가정), 합 260(앞 판 217), 하네스 편집 0. 4관점 진단(시간·장치·정답·검증 경제), r10·r11 은 같은 하네스의 n=2: 턴당 비용은 그대로이고 늘어난 시간은 전부 턴 수(1340→1830) — 대부분 자기 버그 수정(모델 분산). 하네스 몫: omp shellMinimizer 가 50줄 넘는 make 출력을 머리 50줄만 남겨 판정 줄(check-changed RED·pytest FAILED 요약)이 빨간 cc 19회(8세션)·빨간 테스트 39회(7세션)에서 안 보임(재현 확인), additive 블록 삭제 판정 (c) 가 42셀 21발화 전부 오탐(자기 중복 블록 삭제 — 우회·복원 시도로 ~8분), .http 검사가 번호만 겹친 새 절을 "중복 블록, 지워라"로 오진(agent-tool 4세션), t 없는 test-cov 가 직렬(회당 37초, 4세션), 테스트 규칙에 결정성 문장 없음(정렬 가정 4세션). 같은-출력 차단은 syncboard 에서 5회 정탐(9초) | shellMinimizer 에서 make 제외(꼬리의 판정이 남는다) · additive (c) 제거 · .http 중복은 같은 제목일 때만, 번호만 겹치면 순서 어긋남으로 · 테스트 규칙: ORDER BY 없는 행 위치 단언 금지 · t 없는 test-cov 는 병렬 |
 | 2026-11-01 | 사이클4 수정 뒤 7과제 일괄 스윕: **7/7 초록**(probe 12·syncboard 13·agent-tool 16·agent-role 18·derived 39·vehicle 38·원장 93분), 합 228(앞 판 260), 하네스 편집 0. 5관점 진단(시간·장치·정답·검증 경제·실행 시간): 머리만 남은 make 출력 30→0회, 빨강→초록 회복 중앙 5.4→2.5분, additive 차단 0. 실행 시간: 도구 실행은 벽시계의 11~14%, 그 53% 가 check-changed(검사·lint+typecheck·스위트 직렬, 중앙 35초). 하네스 몫: 앞에 `PYTHONPATH=` 를 붙인 pytest 가 라우팅을 벗어나 직렬·커버리지 스위트 13회(7.6분), 다음 줄에서 시작한 docstring 요약을 빈 요약으로 읽어 "restates the name" 오진 6건, 미주입 DI 별칭 처방이 "엔드포인트에 붙여라"를 먼저 말해 요청에 없던 라우터·프런트를 만들었다 지움(~12분), "_x 로 개명" 처방이 테스트만 부르는 메서드를 살림(3세션 5건), hook-scope 표식이 문자열 안 글자에 걸려 4초 검사가 매번 끼어 돎, 러너가 thinking 산문을 게이트 실행으로 셈(7셀 중 5셀) | check-changed 세 단계 동시 실행(39.5→21초) · 스위트 xdist 는 성능 코어 수 + worksteal(25.5→18.3초), t 없는 test-fast 도 병렬 · 라우팅은 앞 환경 변수를 넘어 판정 · docstring 요약은 `"""` 뒤 줄바꿈을 건너 읽음 · DI 별칭은 "지워라"를 먼저, 개명은 제 클래스가 부를 때만 · hook-scope 표식은 줄 머리 주석만 · 러너는 bash toolCall 명령만 센다 |
+| 2026-11-01 | 사이클5 수정 뒤 7과제 일괄 스윕: **7/7 초록**(probe 9·syncboard 10·agent-tool 14·agent-role 17·derived 67·vehicle 49·원장 59분), 합 223(앞 판 228), 하네스 편집 0. 도구 실행 32→19분(벽시계 14→9%), check-changed 회당 35→20초, 검증 비중 13→8%. 정답 검토로는 결함 없는 셀 1/7 — 같은 자리 결함(r12)은 고쳐졌지만 같은 부류가 새 자리에서: 상수·봉투 경로·열 타입을 스펙 대신 형제 파일에서 가져옴, 스펙의 테스트 파일 누락, 테스트 기대값을 방금 쓴 코드에서 가져옴. 원인 셋: 첫 리셋이 스펙을 읽은 직후에 오는데 요약 끝줄이 "다시 읽지 말라"뿐(5세션), remaining 이 메모마다 통째로 갈려 앞 메모의 스펙 항목이 사라짐(4세션), 기대값 출처 규칙 없음(4세션). 하네스 몫: router-params 가 줄 끝 `# noqa` 주석을 다음 파라미터 머리에 붙여 `offset` 거짓 FAIL 30분, check-changed 첫 줄 검사 이름 49개가 768B 에서 잘리고 `| head` 로 받으면 판정이 사라짐, lint 만 빨간데 단계 구분이 없어 전체 재실행 19회, ruff 전체 형식이 위반당 15~23줄, 라우팅된 `pytest tests/ -q` 가 직렬, VCS 복원 차단 문구에 출구 없음(3세션) | 리셋 요약 끝줄: 요구 문서의 해당 부분을 다시 읽고 값은 거기서 · 앞 메모의 남은 항목을 `(earlier note)` 로 이음 · 테스트 규칙: 기대값은 요구 문서에서, 조건마다 값이 다른 행 · router-params 는 주석을 지우고 자른다 · check-changed: 첫 줄은 개수만, 판정을 앞에도, lint·typecheck·스위트 따로 + lint 만 빨가면 그 타깃 안내 · `make lint` concise + m= · 스위트 전체 pytest 는 t 없이(병렬) · VCS 차단에 `git show HEAD:` 출구 · placeholder 처방: 템플릿은 문서대로 |

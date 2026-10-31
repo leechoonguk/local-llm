@@ -184,7 +184,11 @@ function routeMake(h: string, cwd: string, root: string, redir: string): Routed 
 function testTarget(args: string, be: string, redir: string): Routed {
   const cov = [...args.matchAll(/--cov=(\S+)/g)].map((c) => c[1]);
   const wantsCov = /--cov\b/.test(args);
-  const rest = wantsCov ? args.replace(/\s*--(?:no-)?cov(?:-[a-z-]+)?(?:=\S+)?/g, "").trim() : args;
+  let rest = wantsCov ? args.replace(/\s*--(?:no-)?cov(?:-[a-z-]+)?(?:=\S+)?/g, "").trim() : args;
+  // 스위트 전체(`tests/`, `-q` 뿐)는 t 없이 보낸다 — Makefile 은 t 가 비어야 병렬로 돈다. 실측(diag13): 라우팅된
+  // `pytest tests/ -q` 가 `t="tests/ -q"` 로 넘어가 직렬(~37초)로 돌았다.
+  if (/^(?:(?:\.\/)?tests\/?|-q)(?:\s+(?:(?:\.\/)?tests\/?|-q))*$/.test(rest)) rest = "";
+  if (rest === "") return { command: `make -C ${be} ${wantsCov ? "test-cov" : "test-fast"}${cov.length ? ` m="${cov.join(" ")}"` : ""}${redir}` };
   const q = quote(rest);
   if (q === null) return { block: `The pytest arguments mix both quote kinds and cannot be passed through. Run \`make -C backend test-fast t="<test paths and -k/-x flags>"\` with one kind of quotes.` };
   if (!wantsCov) return { command: `make -C ${be} test-fast t=${q}${redir}` };

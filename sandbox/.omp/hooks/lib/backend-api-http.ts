@@ -1071,7 +1071,8 @@ function checkPagingContract(
         `${file}: operation '${code}' seeds path_template placeholder(s) ${unfilled.join(", ")} ` +
           "that no PATH field fills — the request path cannot be resolved, so every call answers 502. " +
           "Seed a field row named after each placeholder with location PATH (source SECRET for a " +
-          "credential, LITERAL for a fixed segment, CALLER for a value the caller sends)",
+          "credential, LITERAL for a fixed segment, CALLER for a value the caller sends). Keep path_template " +
+          "as the provider's document writes it — the missing piece is the field row, not the template",
       );
     }
   }

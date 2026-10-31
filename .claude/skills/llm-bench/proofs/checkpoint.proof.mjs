@@ -203,5 +203,22 @@ function harness() {
     done.trim().split("\n").join("|") === "- read the skill|- migration 15|- migration 16");
 }
 
+{
+  // 2026-11-01(diag13, 4세션): remaining 이 메모마다 통째로 갈려 앞 메모에만 적힌 스펙 항목(빠진 테스트 파일 등)이 리셋을 넘으며 사라졌다.
+  // 계약: 앞 메모의 남은 항목 중 마지막 메모에 없고 done 에도 없는 것은 `(earlier note)` 를 달고 잇는다. 끝낸 것은 잇지 않는다.
+  // 요약 끝줄은 요구 문서를 다시 읽으라고 말한다(다시 읽지 말라로만 끝나지 않는다).
+  const t = harness();
+  t.result("write", { path: "backend/app/a.py" });
+  await t.note({ done: ["model"], remaining: ["tests/test_report.py", "flow test", "types mirror"], changed_files: [] });
+  t.result("write", { path: "backend/app/b.py" });
+  await t.note({ done: ["types mirror"], remaining: ["runner wiring"], changed_files: [] });
+  t.result("edit", { path: "backend/app/b.py" });
+  const s = t.compact(52)?.compaction?.summary ?? "";
+  const rem = (s.split("### Remaining\n")[1] ?? "").split("\n###")[0].trim().split("\n");
+  check("C31: open items of earlier notes are carried, finished ones are not",
+    rem.join("|") === "- runner wiring|- (earlier note) tests/test_report.py|- (earlier note) flow test");
+  check("C31b: the summary sends the model back to the requirement documents", /re-read the part of those documents/.test(s));
+}
+
 console.log(failures ? `\n${failures} FAILED` : "\nall green");
 process.exit(failures ? 1 : 0);

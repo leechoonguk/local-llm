@@ -90,7 +90,9 @@ check("F7 플러그인 편집 툴(replace)의 평문 path 도 같은 경계",
 const routing = await load("strict-command-routing.ts");
 // 2026-10-29 계약 변경: 의미가 하나로 정해지는 명령은 막지 않고 같은 뜻으로 고쳐 실행한다(거절 턴 = 재전송 한 턴).
 const rewritten = (r) => r?.input?.command ?? null;
-check("R1 bare pytest is rewritten to backend test-fast", !blocked(routing("bash", { command: "pytest -q" })) && /^make -C \S+\/backend test-fast t="-q"$/.test(rewritten(routing("bash", { command: "pytest -q" })) ?? ""));
+// 2026-11-01 기대 변경(t="-q" → t 없음): 스위트 전체(`tests/`·`-q` 뿐)는 t 없이 보내야 Makefile 이 병렬로 돈다 — t 가 있으면 직렬(~37초).
+check("R1 bare pytest is rewritten to backend test-fast", !blocked(routing("bash", { command: "pytest -q" })) && /^make -C \S+\/backend test-fast$/.test(rewritten(routing("bash", { command: "pytest -q" })) ?? ""));
+check("R1b a leading env assignment does not hide pytest from routing", /^make -C \S+\/backend test-fast t="tests\/x\.py"$/.test(rewritten(routing("bash", { command: "PYTHONPATH=. .venv/bin/python -m pytest tests/x.py" })) ?? ""));
 check("R2 make 는 통과", !blocked(routing("bash", { command: "make test" })));
 check("R3 eval 본문의 subprocess 실행도 같은 우회다",
   blocked(routing("eval", { code: 'subprocess.run(["pytest", "-q"], check=True)' })));

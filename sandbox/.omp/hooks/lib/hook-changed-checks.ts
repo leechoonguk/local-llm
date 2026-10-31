@@ -166,7 +166,7 @@ const DIAGNOSTIC = [
   /Coverage failure|Required test coverage of \d+% not reached/,
   /^\S+\.py\s+\d+\s+[1-9]\d*\s+\d+%\s+\S/,
   /\s- error: /,
-  /^[A-Z]+\d+ (?:\[\*\] )?\S/,
+  /^(?:\S+\.py:\d+:\d+: )?[A-Z]+\d+ (?:\[\*\] )?\S/, // ruff 전체 형식의 머리줄, 또는 concise 한 줄(`make lint`)
   /^\s*--> \S+:\d+:\d+/,
   /^\S+:\d+:\d+ - error TS\d+/,
   /^\s+\d+:\d+\s+error\s/,
@@ -242,10 +242,9 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
     process.exit(0);
   }
   const checks = selectChecks(files);
-  say(
-    `check-changed: ${files === null ? "git 없음 — 전부" : `바뀐 파일 ${files.length}개`} → ${checks.length}개 검사` +
-      ` (${checks.join(" ")})`,
-  );
+  // 검사 이름은 세지 않고 개수만 — 49개 이름이 첫 줄을 768B 상한에 걸어 잘렸고(diag13, 23회), `| head` 예산도 먹었다.
+  // 이름은 각 검사의 `==> 이름` 머리글과 FAIL 줄이 이미 말한다.
+  say(`check-changed: ${files === null ? "git 없음 — 전부" : `바뀐 파일 ${files.length}개`} → ${checks.length}개 검사`);
   // -k: 하나가 빨개도 나머지를 돌려 한 번에 전부 보여 준다. 출력은 그대로 흘린다.
   // -j: 검사들은 서로 독립이라 나란히 돈다 — 실측(백엔드 변경, 검사 38개): 직렬 10.5s → -j8 5.0s.
   // 세션마다 10~15회 불리니 세션당 1~2분이다. 검사가 각자 `==> 이름` 머리글을 찍어 섞여도 읽힌다.
@@ -271,35 +270,45 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
     const suite = d === "backend" && runsBackendSuite(files);
     const what = suite ? "lint + typecheck + test suite with the coverage gate" : "lint + typecheck";
     const key = subtreeKey(projectRoot, d);
-    if (key !== null && green[d] === key) return { d, what, key, suite, lint: null, test: null };
-    return {
-      d, what, key, suite,
-      lint: runMake(["-k", "--no-print-directory", "-C", d, "lint", "typecheck"]),
-      test: suite ? runMake(["--no-print-directory", "-C", d, "test"]) : null,
-    };
+    if (key !== null && green[d] === key) return { d, what, key, suite, parts: null };
+    // lint 와 typecheck 도 따로 띄운다 — 어느 쪽이 빨간지 판정 줄이 말해야 한다. 실측(diag13, r11~r13 19회): 스위트는 초록이고
+    // lint 만 빨간 실행 뒤 모델은 매번 check-changed 전체를 다시 돌렸다.
+    const parts: Array<[string, Promise<{ status: number; out: string }>]> = [
+      ["lint", runMake(["--no-print-directory", "-C", d, "lint"])],
+      ["typecheck", runMake(["--no-print-directory", "-C", d, "typecheck"])],
+    ];
+    if (suite) parts.push(["test suite", runMake(["--no-print-directory", "-C", d, "test"])]);
+    return { d, what, key, suite, parts };
   });
   const r = await checksRun;
   let status = r.status;
   const compact = compactChecks(r.out);
-  writeSync(1, compact);
   const checksSummary = compact.slice(compact.lastIndexOf("check-changed: ")).trimEnd();
+  const finished = [];
+  for (const st of stages) finished.push({ ...st, results: st.parts ? await Promise.all(st.parts.map(([, p]) => p)) : null });
   const stageReds: string[] = [];
+  for (const st of finished) {
+    const reds = (st.results ?? []).flatMap((res, i) => (res.status === 0 ? [] : [st.parts![i][0]]));
+    if (reds.length) stageReds.push(`${st.d} ${reds.join(" + ")}`);
+  }
+  // 판정을 맨 앞에도 — 모델이 `| head` 로 받으면 끝의 판정이 잘렸다(diag13, 4셀 6회). 모든 단계가 끝난 뒤 내므로 앞에 쓸 수 있다.
+  if (status !== 0 || stageReds.length) writeSync(1, `check-changed: RED — ${[...(status !== 0 ? [checksSummary.split("\n")[0].replace(/^check-changed: /, "checks: ")] : []), ...stageReds].join("; ")}\n`);
+  else writeSync(1, "check-changed: green\n");
+  writeSync(1, compact);
   const stageDiagnostics: string[] = [];
-  for (const { d, what, key, suite, lint, test } of stages) {
-    if (!lint) {
+  for (const { d, what, key, suite, results } of finished) {
+    if (!results) {
       say(`check-changed: ${d} ${what} — green, and nothing it reads has changed since that run (skipped)`);
       continue;
     }
     say(`check-changed: ${d} ${what}${suite ? " (uncovered lines are listed by file and line)" : ""}`);
-    const s = stageResult(await lint);
-    let ok = s.ok;
-    let diagnostics = s.diagnostics;
-    if (test) {
-      const t = stageResult(await test);
-      ok = ok && t.ok;
-      diagnostics = [...diagnostics, ...t.diagnostics];
+    let ok = true;
+    for (const res of results) {
+      const st = stageResult(res);
+      ok &&= st.ok;
+      stageDiagnostics.push(...st.diagnostics);
     }
-    if (!ok) { status = 2; delete green[d]; stageReds.push(`${d} ${what}`); stageDiagnostics.push(...diagnostics); }
+    if (!ok) { status = 2; delete green[d]; }
     else if (key !== null) green[d] = key;
   }
   saveGreen(green);
@@ -307,6 +316,12 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
   if (status !== 0) {
     writeSync(1, `\n${checksSummary}\n`);
     for (const red of stageReds) writeSync(1, `check-changed: RED — ${red} (see its output above)\n`);
+    // 스위트만 초록이고 lint·typecheck 만 빨가면 그 타깃만 돌려 고친다 — 스위트를 다시 돌릴 필요가 없다.
+    for (const red of stageReds) {
+      const [d, ...rest] = red.split(" ");
+      const names = rest.join(" ").split(" + ");
+      if (!names.includes("test suite")) writeSync(1, `  iterate: ${names.map((n) => `make -C ${d} ${n}`).join(" && ")} (then check-changed once more)\n`);
+    }
     // 빨간 단계의 진단 줄(실패한 테스트·타입 오류·커버리지 빠진 줄)을 끝에 다시 — 스위트 출력은 길어서 가운데가
     // 생략되고, 실패 테스트 하나가 "커버리지 99%" 로만 보여 50분을 커버리지 탓으로 쓴 세션이 있었다.
     // 다음 동작 안내(test-cov 명령)는 상한 밖에 둔다 — 마지막 줄이라 상한·생략에 잘려 커버리지 빨강 4회 중 1회만 보였다(r9).
