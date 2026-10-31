@@ -68,16 +68,20 @@ migrate-gen: ## Generate a new migration from model changes (usage: make migrate
 
 verify: lint typecheck test ## Run lint, typecheck, and test (fail-fast)
 
+# 스위트 전체의 xdist 설정 — 워커는 성능 코어 수(macOS, 없으면 auto), 분배는 worksteal. 실측(diag12 E·재측정 각 2~3회):
+# `-n auto`(효율 코어까지 12워커, load 분배) 25.5초 → 18.3초 — 느린 테스트 몇 개가 한 워커에 몰리던 꼬리가 사라진다.
+XDIST := -n $(or $(shell sysctl -n hw.perflevel0.physicalcpu 2>/dev/null),auto) --dist worksteal
+
 test: ## Run tests (pytest, xdist 워커 병렬 — 스위트 전체는 병렬이 모두 이득이다)
-	.venv/bin/pytest -q -n auto
+	.venv/bin/pytest -q $(XDIST)
 
 test-fast: ## Run tests without the coverage gate (usage: make test-fast t="tests/api/test_x.py")
-	.venv/bin/pytest -q --no-cov $(t)
+	.venv/bin/pytest -q --no-cov $(if $(t),,$(XDIST)) $(t)
 
 # 몇 파일만 돌리고 커버리지 표를 본다 — 문턱 없이, m= 모듈(기본 app)의 빠진 줄을 보여 준다. 경로·점 표기 모두 받는다.
-# t 가 비면 스위트 전체라 test 처럼 병렬로 돈다 — 실측(세션 4개, 12회): 직렬 회당 ~37초, 병렬 test 는 ~24초.
+# t 가 비면 스위트 전체라 test 처럼 병렬로 돈다(test-fast 도 같다) — 실측(세션 4개, 12회): 직렬 회당 ~37초, 병렬 test 는 ~24초.
 test-cov: ## Run some tests and print the coverage table (usage: make test-cov t="tests/x.py" m="app/services/x.py")
-	.venv/bin/pytest -q -o addopts= $(if $(t),,-n auto) $(foreach c,$(or $(m),app),--cov=$(subst /,.,$(patsubst %.py,%,$(patsubst %/,%,$(c))))) --cov-report=term-missing:skip-covered $(t)
+	.venv/bin/pytest -q -o addopts= $(if $(t),,$(XDIST)) $(foreach c,$(or $(m),app),--cov=$(subst /,.,$(patsubst %.py,%,$(patsubst %/,%,$(c))))) --cov-report=term-missing:skip-covered $(t)
 
 fix: ## Auto-fix lint and formatting (ruff --fix + format; alembic 제외 — 마이그레이션은 불변 산출물)
 	.venv/bin/ruff check --fix app tests
