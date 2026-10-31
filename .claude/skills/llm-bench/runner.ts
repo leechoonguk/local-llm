@@ -682,6 +682,18 @@ function chainMetrics(started: number, walls: number[]): Record<string, unknown>
   };
 }
 
+/** 세션 로그 한 줄에서 assistant 메시지의 bash toolCall(id·명령). 다른 레코드·잘린 줄은 빈 목록. */
+function bashCalls(line: string): { id: string; command: string }[] {
+  if (!line.includes('"toolCall"') || !line.includes('"bash"')) return [];
+  try {
+    const msg = (JSON.parse(line).message ?? {}) as { role?: string; content?: unknown };
+    if (msg.role !== "assistant" || !Array.isArray(msg.content)) return [];
+    return msg.content
+      .filter((c: Record<string, unknown>) => c?.type === "toolCall" && c.name === "bash" && typeof c.id === "string")
+      .map((c: Record<string, unknown>) => ({ id: String(c.id), command: String((c.arguments as Record<string, unknown> | undefined)?.command ?? "") }));
+  } catch { return []; }
+}
+
 /** 세션 로그의 turns/toolCalls/loops/compactions/peak, 그리고 툴 종류별 횟수(write/edit 포함). */
 function sessionMetrics(path: string | null): Record<string, unknown> {
   const m: Record<string, unknown> = { session: path, turns: null, toolCalls: null, loops: null, compactions: null, peak: null, writes: 0, tools: {}, gate_runs: 0, verify_runs: 0, first_full_gate_s: null, advisory_skips: 0, piped_gates: 0 };
@@ -705,21 +717,16 @@ function sessionMetrics(path: string | null): Record<string, unknown> {
   for (const line of readFileSync(path, "utf-8").split("\n")) {
     const ts = line.match(/"timestamp"\s*:\s*"([^"]+)"/)?.[1];
     if (ts && t0 === null) t0 = Date.parse(ts);
-    // dedupe(2026-08-28 정정): **명령 문자열은 toolCall 레코드에만 있다** — toolResult 는
-    // 출력만 담는다. 그래서 결과 라인에서 게이트를 세면 0 이 나오고(베이크 셀 실측),
-    // 반대로 필터 없이 세면 assistant echo·continuity 스냅샷 재포함으로 부풀었다.
-    // 고유 toolCallId 로 센다.
-    if (/"name"\s*:\s*"bash"/.test(line) && UNIT_VERIFY.test(line) && !line.includes('"continuity')) {
-      const id = (line.match(/"toolCallId"\s*:\s*"([^"]+)"/) ?? line.match(/"id"\s*:\s*"([^"]+)"/))?.[1];
-      if (id) verifyCallIds.add(id);
-    }
-    if (/"name"\s*:\s*"bash"/.test(line) && FULL_GATE.test(line) && !SUBDIR_GATE.test(line) && !line.includes('"continuity')) {
-      const id = (line.match(/"toolCallId"\s*:\s*"([^"]+)"/) ?? line.match(/"id"\s*:\s*"([^"]+)"/))?.[1];
-      if (id && !gateCallIds.has(id)) {
-        gateCallIds.add(id);
+    // dedupe(2026-08-28 정정): **명령 문자열은 toolCall 레코드에만 있다** — toolResult 는 출력만 담는다.
+    // 2026-11-01 정정(diag12): 줄 전체에 정규식을 걸면 thinking 산문의 "make verify" 와 메시지 id 가 세어져 7셀 중 5셀에
+    // 가짜 gate_runs=1 이 찍혔다. 그래서 assistant 메시지의 bash toolCall 인자 `command` 만 보고 그 호출 id 로 센다.
+    for (const call of bashCalls(line)) {
+      if (UNIT_VERIFY.test(call.command)) verifyCallIds.add(call.id);
+      if (FULL_GATE.test(call.command) && !SUBDIR_GATE.test(call.command) && !gateCallIds.has(call.id)) {
+        gateCallIds.add(call.id);
         // 파이프로 자른 게이트는 파이프의 종료코드를 돌려준다 — 빨간 게이트가 초록으로 읽힌다.
         // 실측 2026-08-29: 기록된 게이트 호출 765건 중 407건(53%)이 head/tail/grep 로 잘려 있었다.
-        if (/\|\s*(head|tail|grep|sed|awk|wc)\b/.test(line)) m.piped_gates = (m.piped_gates as number) + 1;
+        if (/\|\s*(head|tail|grep|sed|awk|wc)\b/.test(call.command)) m.piped_gates = (m.piped_gates as number) + 1;
         if (firstGateS === null && ts && t0 !== null) firstGateS = Math.round((Date.parse(ts) - t0) / 1000);
       }
     }
