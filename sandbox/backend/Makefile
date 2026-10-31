@@ -75,8 +75,9 @@ test-fast: ## Run tests without the coverage gate (usage: make test-fast t="test
 	.venv/bin/pytest -q --no-cov $(t)
 
 # 몇 파일만 돌리고 커버리지 표를 본다 — 문턱 없이, m= 모듈(기본 app)의 빠진 줄을 보여 준다. 경로·점 표기 모두 받는다.
+# t 가 비면 스위트 전체라 test 처럼 병렬로 돈다 — 실측(세션 4개, 12회): 직렬 회당 ~37초, 병렬 test 는 ~24초.
 test-cov: ## Run some tests and print the coverage table (usage: make test-cov t="tests/x.py" m="app/services/x.py")
-	.venv/bin/pytest -q -o addopts= $(foreach c,$(or $(m),app),--cov=$(subst /,.,$(patsubst %.py,%,$(patsubst %/,%,$(c))))) --cov-report=term-missing:skip-covered $(t)
+	.venv/bin/pytest -q -o addopts= $(if $(t),,-n auto) $(foreach c,$(or $(m),app),--cov=$(subst /,.,$(patsubst %.py,%,$(patsubst %/,%,$(c))))) --cov-report=term-missing:skip-covered $(t)
 
 fix: ## Auto-fix lint and formatting (ruff --fix + format; alembic 제외 — 마이그레이션은 불변 산출물)
 	.venv/bin/ruff check --fix app tests
