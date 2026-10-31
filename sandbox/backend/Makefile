@@ -87,8 +87,10 @@ fix: ## Auto-fix lint and formatting (ruff --fix + format; alembic 제외 — �
 	.venv/bin/ruff check --fix app tests
 	.venv/bin/ruff format app tests
 
-lint: ## Lint (ruff)
-	.venv/bin/ruff check app alembic tests
+# 위반당 한 줄(concise) — 전체 형식은 위반마다 15~23줄(I001 은 import 블록 전체)이라 `| head` 예산을 먹어 판정이 잘렸다
+# (diag13, 4판 24회). m= 은 경로를 좁힌다 — 모델이 `make lint m=…` 을 불렀다가 무시된 채 전체를 받았다(3세션).
+lint: ## Lint (ruff) (usage: make lint [m="app/services/x.py tests/x.py"])
+	.venv/bin/ruff check --output-format=concise $(or $(m),app alembic tests)
 
 typecheck: ## Type-check (pyright)
 	.venv/bin/pyright
