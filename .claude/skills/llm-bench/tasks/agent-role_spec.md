@@ -19,6 +19,14 @@
 - 시스템 프롬프트: `backend/app/agent/roles/prompt.py` 에 `summary_prompt(rules, tools, today)` 를
   `collector_prompt` 옆에 둔다 — 공통 `AGENT` 문구 뒤에 `SUMMARY` 문구, 오늘, 툴 결과 모델의 참조.
   같은 파일의 `assembled_prompt`(운영자 미리보기)는 `SUMMARY` 행을 그 프롬프트로 보여준다.
+  **시그니처는 `collector_prompt` 와 글자까지 같다**(테스트가 둘을 같은 인자로 부른다):
+  `def summary_prompt(rules: str, tools: Sequence[Tool], today: date) -> str` — 세 인자, `tools` 포함.
+  `tools` 는 툴 결과 모델의 참조(`- holding: …`)를 싣는 입력이라 뺄 수 없다. `report.py` 는 세 프롬프트
+  (`report_prompt`·`collector_prompt`·`summary_prompt`)에 **같은 선언 툴 목록** `declared = list(toolkit.executor.tools.values())`
+  (`Tool` 들)를 넘긴다 — 서브에이전트에 매는 `BaseTool` 목록(`inspect_ref` 하나)과는 다른 것이다. pyright 가
+  `Tool`/`BaseTool` 불일치를 내면 넘기는 쪽을 `declared` 로 고친다 — 인자를 지우거나 어노테이션을 `BaseTool` 로 바꾸지 않는다.
+  `assembled_prompt(prompt, rules, agent, catalog, tools)` 의 시그니처는 그대로고, `SUMMARY` 행에서
+  `summary_prompt(written, tools, today)` 를 돌려준다(`written` = `AGENT` 문구 + 빈 줄 + 초안).
 - 서브에이전트는 **유일한 생성자**로 만든다(`app/agent/harness/build.py` 의 `subagent`) — 수집 담당과
   같은 미들웨어(`ConversationMemory`, 속도 제한 재시도)를 단다. `check-backend-agent` 가 생성자·
   `recursion_limit`·메모리를 본다.

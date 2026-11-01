@@ -35,6 +35,18 @@
   타입·길이는 **원장의 같은 열을 그대로 따른다**(파생이 원장보다 좁으면 다시 만들다 잘린다).
   수치 두 열은 NOT NULL, 기본 0(NULL 을 0 으로 읽은 뒤의 값이다).
 
+  | 열 | SQLAlchemy 타입 | 출처(원장의 같은 열) |
+  |---|---|---|
+  | `isbn` | `String(CODE_LENGTH)`, NOT NULL, `unique=True`, `index=True` (`CODE_LENGTH = 32`) | `library_ledger_title.isbn` |
+  | `title` | `Text`, nullable | `library_ledger_title.title` |
+  | `author` | `Text`, nullable | `library_ledger_title.author` |
+  | `period` | `String(PERIOD_LENGTH)`, NOT NULL (`PERIOD_LENGTH = 8`) | `library_ledger_loan_stat.period` |
+  | `loan_count` | `Integer`, NOT NULL, `default=0`, `server_default="0"` | `library_ledger_loan_stat.loan_count`(원장은 nullable, 파생은 아니다) |
+  | `reservation_count` | `Integer`, NOT NULL, `default=0`, `server_default="0"` | `library_ledger_loan_stat.reservation_count`(같음) |
+
+  테스트는 `LibraryTitleShortage(isbn="2", author="한서윤", period="202609")` 처럼 수치 열을 비워 행을 만들고
+  `loan_count == 0` 을 읽는다 — `default=0` 이 없으면 NOT NULL 에서 죽는다.
+
 ## 규약 (the harness enforces these — read the rules it names)
 
 - `.omp/skills/ledger/SKILL.md` 의 *Derived tables* 절과 `.omp/rules/backend-ledger.md` 를 읽고 따른다.
@@ -77,6 +89,20 @@
   `count_title_shortage_groups`)와 패싯 읽기(`list_title_shortage_facets` → `LibraryTitleShortageFacets`)를 더한다.
   시그니처는 형제 `LibraryHoldingService` 의 같은 자리 메서드(`list_holdings`·`count_holdings`·`list_holding_groups`·
   `count_holding_groups`·`list_holding_facets`)와 같다. `rebuild_title_shortage(synced_by: str) -> int` 는 쓴 행 수를 돌려준다.
+  **다섯은 전부 공개 메서드다**(테스트가 서비스 인스턴스에서 이 이름으로 직접 부른다) — 이름 그대로, 밑줄 접두 없이,
+  별칭·사본(`*_query_facets`, `*_rows` 류) 없이. 라우터·툴·`ENTITY_READS` 가 부르는 것도 이 다섯이다 — 공개 이름이
+  "자기 클래스만 부른다"거나 "아무도 안 부른다"고 나오면 호출자를 이 이름에 배선하는 것이 답이고 이름을 바꾸는 것이 아니다.
+  형제 `title.py` 에는 패싯 메서드가 둘(`list_title_facets`·`list_title_query_facets`) 있지만 그건 서지의 사정이다 — 이 표의
+  형제는 `holding.py`(패싯 하나)다.
+
+  | `LibraryTitleShortageService(session)` 메서드 | 시그니처(형제 `holding.py` 와 같은 자리) |
+  |---|---|
+  | `list_title_shortages` | `(offset: int = 0, limit: int = 100, filters: BaseModel \| None = None, sort: str \| None = None, order: str = "asc") -> Sequence[LibraryTitleShortage]` — 테스트는 `filters=` 키워드로 부른다 |
+  | `count_title_shortages` | `(filters: BaseModel \| None = None) -> int` |
+  | `list_title_shortage_groups` | `(offset: int, limit: int, filters: BaseModel, sort: str \| None = None, order: str = "asc") -> list[RankRow]` — 테스트는 `(0, 10, ranked, "row_count", "desc")` 로 위치 인자 다섯을 넘긴다 |
+  | `count_title_shortage_groups` | `(filters: BaseModel) -> int` |
+  | `list_title_shortage_facets` | `() -> LibraryTitleShortageFacets` — `facets.period == ["202609"]` 를 읽는다 |
+  | `rebuild_title_shortage` | `(synced_by: str) -> int` |
 - 배선: `dependencies/entity.py` 의 `ENTITY_READS["title_shortage"]`, `services/library/relation.py` 의 `QUERIES`,
   `dependencies/query.py` 의 쿼리 의존성 셋, `dependencies/services.py` 의 `LibraryTitleShortageServiceDep`.
 - 라우트(`routers/agent_library.py`): `GET /agent/library/title-shortage/`, `/title-shortage/facets`,

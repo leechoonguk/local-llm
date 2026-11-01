@@ -33,11 +33,13 @@ read-only*). 서지 행의 최근 달(`latest_period`, `latest_loan_count`)은 �
 - 응답 스키마: `LibraryTitleAvailabilityReadResponse(LibraryTitleReadResponse)` —
   `backend/app/schemas/library/title.py`, 형제 `LibraryTitleDetailReadResponse` 옆. `holdings` 의 원소는 기존
   `LibraryHoldingReadResponse` 다(새 중첩 클래스를 만들지 않는다).
-- 서비스: 새 모듈 `backend/app/services/library/availability.py` 의 `LibraryAvailabilityService`, 메서드
-  `get_title_availability(library_title_id) -> LibraryTitleAvailabilityReadResponse`. 이 서비스는 **리포지토리
+- 서비스: 새 모듈 `backend/app/services/library/availability.py` 의 `LibraryAvailabilityService(session)`, 메서드
+  `get_title_availability(library_title_id: UUID) -> LibraryTitleAvailabilityReadResponse`(응답 스키마 인스턴스를 돌려준다 —
+  ORM 행이 아니다. 테스트가 `read.holdings[i].branch_code`·`read.available_branch_count` 를 읽는다). 이 서비스는 **리포지토리
   둘**(서지·소장)을 조합한다 — 서비스는 다른 서비스를 조합하지 않는다(`.omp/rules/backend-service-injection.md`).
   없는 id 는 `NotFoundError` 다.
-- 리포지토리: `LibraryHoldingRepository.list_by_isbn(isbn)` — 위의 순서로 한 판의 소장 행을 읽는다.
+- 리포지토리: `LibraryHoldingRepository.list_by_isbn(isbn: str) -> Sequence[LibraryHolding]` — 위의 순서로 한 판의
+  소장 행을 읽는다(`available_count` 내림차순, `branch_code` 오름차순).
 - 의존성: `LibraryAvailabilityServiceDep` (`backend/app/dependencies/services.py`).
 - 라우트: `routers/agent_library.py` 의 `GET /title/{library_title_id}` 핸들러 `agent_get_title` —
   반환 주석이 `LibraryTitleAvailabilityReadResponse` 다(툴 = 라우트: `check-backend-agent` 가 툴의 입력·응답과

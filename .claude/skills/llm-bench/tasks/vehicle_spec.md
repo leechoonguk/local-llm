@@ -11,12 +11,16 @@ decide how it is built; read `.omp/rules/backend-domain.md` and copy the sibling
 A vehicle is an operations car the team books for site visits. It is owned by the
 organisation, not by an end user, so there is no per-user scoping.
 
-| Field | Type | Rules |
-|---|---|---|
-| `plate` | string | required, 1–40 characters, searchable (wider than a real plate on purpose — see below) |
-| `note` | string | required, long text, no length cap |
-| `grounded` | boolean | required, defaults to `false` — grounded vehicles sort first, because they are the ones needing action |
-| `inspected_at` | timestamp with timezone | optional; `null` means never inspected |
+| Field | Type | SQLAlchemy column | Rules |
+|---|---|---|---|
+| `plate` | string | `String(PLATE_LENGTH)`, NOT NULL, `unique=True`, `index=True` (`PLATE_LENGTH = 40`) | required, 1–40 characters, searchable (wider than a real plate on purpose — see below) |
+| `note` | string | `Text`, NOT NULL | required, long text, no length cap |
+| `grounded` | boolean | `Boolean`, NOT NULL, `default=False`, `server_default=false()` | required, defaults to `false` — grounded vehicles sort first, because they are the ones needing action |
+| `inspected_at` | timestamp with timezone | `DateTime(timezone=True)`, nullable, `default=None` | optional; `null` means never inspected |
+
+The "SQLAlchemy column" column is fixed too — it is the model's `mapped_column(...)`.
+`VehicleBase` carries the same defaults (`grounded: bool = False`, `inspected_at: datetime | None = None`),
+so `VehicleCreateInternal(plate=..., note=..., created_by=...)` is a complete row.
 
 Identity, auditing and optimistic locking follow whatever the existing domains
 already use — do not invent a second convention for them.
@@ -46,8 +50,8 @@ import and call them by name.
 | route | `/api/v1/vehicle/` (list, create), `/api/v1/vehicle/{id}` (read, `PATCH` update, delete); list query `plate` (substring filter), `sort`, `order`, paging as the siblings |
 | `app.models.vehicle` | `Vehicle` |
 | `app.schemas.vehicle` | `VehicleCreateRequest`, `VehicleUpdateRequest` (every field optional — a PATCH names only what it changes), `VehicleCreateInternal` (`+ created_by`), `VehicleUpdateInternal` (`+ updated_by`), `VehicleReadResponse` |
-| `app.repositories.vehicle.VehicleRepository` | `get(id) -> Vehicle \| None`, `get_by_plate(plate) -> Vehicle \| None`, `list(offset, limit, plate, sort, order)`, `count(plate)`, `create(internal)`, `update(id, internal) -> Vehicle \| None`, `delete(id) -> bool` |
-| `app.services.vehicle.VehicleService` | `get_vehicle(id)`, `list_vehicles(...)`, `count_vehicles(plate)`, `create_vehicle(request, created_by)`, `update_vehicle(id, request, updated_by)`, `delete_vehicle(id)` — a missing id is `NotFoundError`, a taken plate (on create, and on update to another vehicle's plate) is `ConflictError` |
+| `app.repositories.vehicle.VehicleRepository` | `VehicleRepository(session)` — `get(id) -> Vehicle \| None`, `get_by_plate(plate: str) -> Vehicle \| None`, `list(offset=0, limit=100, plate=None, sort=None, order="asc") -> list[Vehicle]`, `count(plate=None) -> int`, `create(internal: VehicleCreateInternal) -> Vehicle`, `update(id, internal: VehicleUpdateInternal) -> Vehicle \| None`, `delete(id) -> bool`. **`create`/`update` take the Internal schema instance — not a `dict`, not a `Vehicle`**: the tests call `repo.create(VehicleCreateInternal(plate=..., note=..., created_by=...))` and `repo.update(id, VehicleUpdateInternal(grounded=True, updated_by=...))`; the row is built as `Vehicle(**internal.model_dump())` (`.omp/rules/backend-domain.md`, `create(data: <Name>CreateInternal)`, the shape of `repositories/batch/schedule.py`) |
+| `app.services.vehicle.VehicleService` | `VehicleService(session)` — `get_vehicle(id) -> Vehicle`, `list_vehicles(offset=0, limit=100, plate=None, sort=None, order="asc")`, `count_vehicles(plate=None) -> int`, `create_vehicle(request: VehicleCreateRequest, created_by: str) -> Vehicle`, `update_vehicle(id, request: VehicleUpdateRequest, updated_by: str) -> Vehicle`, `delete_vehicle(id) -> None` — a missing id is `NotFoundError`, a taken plate (on create, and on update to another vehicle's plate) is `ConflictError`. The service turns the Request into the Internal (`+ created_by`/`+ updated_by`) and hands that to the repository |
 | `app.services.vehicle` | module constant `PLATE_TAKEN_CODE = "plate_taken"` — the `ConflictError`'s code |
 
 `created_by`/`updated_by` carry the caller's **username** (the siblings' audit

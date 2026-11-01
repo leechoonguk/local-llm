@@ -52,20 +52,24 @@
 
 전량(4,820행)을 걸어 잰 값이다. 첫 페이지가 아니라 전량이다.
 
-| wire path | 필드 키 = 원장 열 | 항목 | 실측 최대 길이 | 비고 |
-|---|---|---|---|---|
-| `PKLT_CD` | `parking_lot_code` | 주차장코드 | 14 | **자연키**. 전량에서 중복 없음(4,820 고유) |
-| `PKLT_NM` | `parking_lot_name` | 주차장명 | 97 | |
-| `ADDR` | `address` | 소재지 주소 | 184 | |
-| `PKLT_KND` | `parking_kind` | 주차장 종류 | 12 | 닫힌 어휘: `공영`, `민영`, `부설` |
-| `TOT_PKLT_CNT` | `total_slot_count` | 총 주차면수 | — | 정수. 빈 문자열이 오면 미기재다(0 이 아니다) |
-| `CHRGE_INFO` | `charge_info` | 요금 안내 | 1,517 | 포털이 여러 항목을 한 문자열로 이어 붙인다 |
-| `OPER_INSTT_NM` | `operator_name` | 운영기관명 | 96 | |
-| `LAST_UPDT_DT` | `last_updated_date` | 최종 갱신일 | 8 | `YYYYMMDD` 문자열 |
+| wire path | 필드 키 = 원장 열 | 항목 | 실측 최대 길이 | SQLAlchemy 타입 | 비고 |
+|---|---|---|---|---|---|
+| `PKLT_CD` | `parking_lot_code` | 주차장코드 | 14 | `String(CODE_LENGTH)`, NOT NULL (`CODE_LENGTH = 14`) | **자연키**. 전량에서 중복 없음(4,820 고유) |
+| `PKLT_NM` | `parking_lot_name` | 주차장명 | 97 | `Text`, nullable | |
+| `ADDR` | `address` | 소재지 주소 | 184 | `Text`, nullable | |
+| `PKLT_KND` | `parking_kind` | 주차장 종류 | 12 | `String(KIND_LENGTH)`, nullable (`KIND_LENGTH = 12`) | 닫힌 어휘: `공영`, `민영`, `부설` |
+| `TOT_PKLT_CNT` | `total_slot_count` | 총 주차면수 | — | `Integer`, nullable — `Mapped[int \| None]` | 정수. 빈 문자열이 오면 미기재다(0 이 아니다) — 열에는 NULL 이 들어간다. `String` 이 아니다: 테스트는 `"120"` 을 넣고 `== 120` 을 읽는다 |
+| `CHRGE_INFO` | `charge_info` | 요금 안내 | 1,517 | `Text`, nullable | 포털이 여러 항목을 한 문자열로 이어 붙인다 |
+| `OPER_INSTT_NM` | `operator_name` | 운영기관명 | 96 | `Text`, nullable | |
+| `LAST_UPDT_DT` | `last_updated_date` | 최종 갱신일 | 8 | `String(DATE_LENGTH)`, nullable (`DATE_LENGTH = 8`) | `YYYYMMDD` 문자열 |
 
 - "필드 키 = 원장 열" 은 고정이다: RESPONSE 필드 시드의 키, 레코드(`record.get("<key>")`)의 키, 원장 모델의
   열·스키마 필드 이름이 모두 이 이름이다 — 테스트가 이 키로 레코드를 만들고 이 열을 읽는다. wire 이름을
   줄인 `pklt_*` 같은 다른 이름을 쓰지 않는다.
+- "SQLAlchemy 타입" 열도 고정이다 — 모델의 `mapped_column(...)` 이 이 타입이다. 형제 원장 `library_ledger_title`
+  은 열이 전부 문자열이라 수치 열의 본보기가 아니다; 수치 열의 형제는 `library_ledger_loan_stat` 의
+  `loan_count`(`Integer`) 다. 스키마 쪽은 `CityMobilityPortalCount`(`int | None`) 로 파싱한다 — 모델 열이 `String`
+  이면 SQLite 가 정수를 TEXT 로 저장해 `'120' == 120` 에서 깨진다.
 
 - 목록을 이어 붙인 열(`CHRGE_INFO`)의 길이는 포털이 공표하지 않는 편집상의 값이다 —
   `.omp/skills/ledger/SKILL.md` 3절이 그 경우 어떤 타입을 쓰라고 하는지 그대로 따른다.
@@ -92,6 +96,14 @@ fleet 이 주차장마다 맺는 월정기 주차 계약이다. 원장은 포털
   `batch` 의 **schedule** 하위 도메인이다.
 - 열: `parking_lot_code`(원장의 주차장코드), `holder_name`(계약 명의, 80자), `monthly_fee`(월 요금, 정수,
   음수 불가), `active`(사용 여부, 기본 true).
+
+  | 열 | SQLAlchemy 타입 | 비고 |
+  |---|---|---|
+  | `parking_lot_code` | `String(CODE_LENGTH)`, NOT NULL, index | 원장 모델의 `CODE_LENGTH` 를 import 한다 |
+  | `holder_name` | `String(HOLDER_LENGTH)`, NOT NULL (`HOLDER_LENGTH = 80`) | |
+  | `monthly_fee` | `Integer`, NOT NULL | `CheckConstraint("monthly_fee >= 0")`; 요청 스키마도 `ge=0` |
+  | `active` | `Boolean`, NOT NULL, `default=True`, `server_default=true()` | |
+
 - `parking_lot_code` 는 원장을 **외래키로 잡지 않는다** — 원장은 매일 밤 통째로 갈리고, 포털이 뺀
   주차장이 서명된 계약을 지우면 안 된다. 그 이유를 모델 docstring 에 남긴다. 폭은 원장의 같은 열을
   그대로 따른다(상수를 import 한다 — 두 번 적으면 언젠가 어긋난다).
@@ -129,12 +141,12 @@ fleet 이 주차장마다 맺는 월정기 주차 계약이다. 원장은 포털
 |---|---|
 | `app.schemas.city_mobility_portal` | `CityMobilityPortalRecord`(정적 메서드 `key_text(value) -> str \| None` — 자연키 조각, 빈 값은 None), 필드 타입 `CityMobilityPortalText`(앞뒤 공백을 걷고 빈·비문자열은 None)·`CityMobilityPortalCount`(`"1,024"` → 1024, 빈 문자열·글은 None, 정수는 그대로) |
 | `app.models.fleet.ledger_parking_lot` | `FleetLedgerParkingLot` |
-| `app.services.fleet.ledger_parking_lot` | `FleetLedgerParkingLotService.replace_parking_lot_ledger(pages, synced_by, *, floor=…) -> (읽은 레코드 수, 쓴 행 수)` |
+| `app.services.fleet.ledger_parking_lot` | `FleetLedgerParkingLotService(session).replace_parking_lot_ledger(pages: AsyncIterable[Sequence[object]], synced_by: str, *, floor: float = DEFAULT_FLOOR) -> tuple[int, int]`(읽은 레코드 수, 쓴 행 수 — 테스트는 `floor=0` 도 넘긴다) |
 | `app.batch.sync_fleet_ledger_parking_lot` | `async def sync_fleet_ledger_parking_lot() -> int`, 모듈 상수 `FEED`(`Feed("search-parking-lot", …)` — 헬퍼는 `FEED.operation_code` 를 읽는다)·`PAGE_SIZE`·`SYNCED_BY` — 형제 잡의 모양이고 공용 테스트 헬퍼 `tests.batch.ledger_job.assert_job_fills_its_ledger` 가 이 셋을 읽는다 |
 | `app.models.fleet.parking_contract` | `FleetParkingContract` |
 | `app.schemas.fleet.parking_contract` | `FleetParkingContractCreateRequest`, `FleetParkingContractUpdateRequest`(전 필드 선택), `FleetParkingContractCreateInternal`(`+ created_by`), `FleetParkingContractUpdateInternal`(`+ updated_by`), `FleetParkingContractReadResponse`, 함수 `to_read`·`to_read_list` |
-| `app.repositories.fleet.parking_contract` | `FleetParkingContractRepository` — `get`·`list`·`create`·`update`(없으면 None)·`delete`(없으면 False) |
-| `app.services.fleet.parking_contract` | `FleetParkingContractService` — `get_contract`·`list_contracts`·`create_contract(request, created_by)`·`update_contract(id, request, updated_by)`·`delete_contract(id)`, 없는 id 는 `NotFoundError` |
+| `app.repositories.fleet.parking_contract` | `FleetParkingContractRepository(session)` — `get(id) -> FleetParkingContract \| None`·`list(offset=0, limit=100) -> list[FleetParkingContract]`·`create(internal: FleetParkingContractCreateInternal) -> FleetParkingContract`·`update(id, internal: FleetParkingContractUpdateInternal) -> FleetParkingContract \| None`(없으면 None)·`delete(id) -> bool`(없으면 False). **인자는 Internal 스키마 인스턴스다, dict 가 아니다** — 테스트가 `repo.create(FleetParkingContractCreateInternal(...))` 로 부른다(규칙서 `backend-domain.md` 의 `create(data: <Name>CreateInternal)`, 형제 `repositories/batch/schedule.py` 와 같은 모양). 모델은 `FleetParkingContract(**internal.model_dump())` 로 만든다 |
+| `app.services.fleet.parking_contract` | `FleetParkingContractService(session)` — `get_contract(id)`·`list_contracts(offset=0, limit=100)`·`create_contract(request: FleetParkingContractCreateRequest, created_by: str)`·`update_contract(id, request: FleetParkingContractUpdateRequest, updated_by: str)`·`delete_contract(id) -> None`, 없는 id 는 `NotFoundError`. 서비스가 Request 를 Internal 로 바꿔(`+ created_by`/`+ updated_by`) 리포지토리에 넘긴다 |
 
 기존 테스트 헬퍼(`tests.services.ledger_helpers` 의 `pages`·`ledger_rows`, `tests/services/conftest.py` 의 `pinned`,
 `tests.batch.ledger_job`)는 이름·시그니처를 그대로 쓴다.
