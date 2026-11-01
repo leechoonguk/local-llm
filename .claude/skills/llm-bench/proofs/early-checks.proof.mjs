@@ -131,7 +131,9 @@ check("E1: FAIL lines are extracted, trimmed and de-duplicated; FAILED (pytest) 
 
 {
   // 빨강 나이(decks/harness-history): 시간 초과 넷이 같은 부류 — 자기 대본 테스트의 빨강을 45~56분 쫓으며 check-changed 0회.
-  // 계약: 같은 실패가 검증 실행 3회 이상·8분 이상 이어지면 그 실패마다 한 번, 턴 끝에 사용자 역할 메시지로 낸다.
+  // 계약: 같은 실패가 검증 실행 3회 이상·RED_AGE_MS 이상 이어지면 그 실패마다 한 번, 턴 끝에 사용자 역할 메시지로 낸다.
+  // 기대 변경: 문턱 8분→5분 — 막힌 세션이 같은 실패를 12분 쫓는 동안 신호가 0회였다(decks/harness-history). 아래 시각(4+5분)은
+  // 두 문턱 모두에서 같은 결과라 그대로 둔다; 5분 경계는 E31 이 본다.
   const red = "FAILED tests/agent/test_report.py::test_flow - AssertionError: 3 != 2\n1 failed";
   const t = harness([]);
   t.bash("make test-fast t=tests/agent/test_report.py", red); t.advance(4);
@@ -173,6 +175,11 @@ check("E1: FAIL lines are extracted, trimmed and de-duplicated; FAILED (pytest) 
   t.turnEnd();
   check("E28: the same check-changed FAIL line across three runs and ten minutes is told",
     t.sent.length === 1 && t.sent[0].includes("report.py: offered tools empty"));
+  // 문구 두 갈래(decks/harness-history): 발화 넷 중 셋이 검사 FAIL 줄이었고, 한 세션은 검사의 "자기 클래스만 부른다 — `_` 를 붙여라"
+  // 처방을 따라 요구 문서가 고정한 메서드를 개명했다. 계약: 검사 FAIL 줄이면 그 규칙 절을 열어 처방대로 고치되 문서가 이름을
+  // 고정했으면 문서가 이긴다고(호출자를 배선, 개명·삭제 금지) 말한다 — 테스트 노드 문구(기대값·실패 메시지·diff)와 다르다.
+  check("E28b: a check FAIL line gets the rule-section wording and 'the document wins', not the test wording",
+    /rule section/.test(t.sent[0]) && /the document wins/.test(t.sent[0]) && /instead of renaming or deleting/.test(t.sent[0]) && !/recount the expected value/.test(t.sent[0]));
   t.bash("make check-changed", "check-changed: GREEN\n");
   for (let i = 0; i < 3; i++) { t.bash("make check-changed", cc); t.advance(5); }
   t.turnEnd();
@@ -183,6 +190,28 @@ check("E1: FAIL lines are extracted, trimmed and de-duplicated; FAILED (pytest) 
   for (let i = 0; i < 4; i++) { t.bash("ls tests", "FAILED tests/a.py::test_x"); t.advance(5); }
   t.turnEnd();
   check("E30: a non-verification command never ages a failure", t.sent.length === 0);
+}
+{
+  // clears() 를 좁힌다(decks/harness-history): 막힌 세션의 핵심 노드가 12분 동안 11회 빨갰는데, 같은 파일의 *다른* 노드만 고른 초록
+  // 실행 둘이 시계를 되돌려 신호가 0회였다. 계약: 그 노드를 고른 실행·파일 전체·스위트 전체의 초록만 지운다. 5분 경계도 여기서 본다.
+  const red = "FAILED tests/agent/test_report.py::test_flow - AssertionError\n1 failed";
+  const t = harness([]);
+  t.bash("make test-fast t=tests/agent/test_report.py::test_flow", red); t.advance(2);
+  t.bash("make test-fast t=tests/agent/test_report.py::test_other", "1 passed");       // 같은 파일, 다른 노드 — 지우지 않는다
+  t.bash("make test-fast t=tests/agent/test_report.py::test_flow", red); t.advance(2);
+  t.bash("pytest tests/agent/test_report.py -k test_other", "1 passed");                // -k 로 좁힌 초록 — 지우지 않는다
+  t.bash("make test-fast t=tests/agent/test_report.py::test_flow", red); t.turnEnd();
+  check("E31: another node's green in the same file does not reset the age; at 4 minutes it is still young", t.sent.length === 0);
+  t.advance(1); t.bash("make test-fast t=tests/agent/test_report.py::test_flow", red); t.turnEnd();
+  check("E31b: at five minutes and four runs the failure is told", t.sent.length === 1 && /failing for 5 minutes, across 4/.test(t.sent[0]));
+  check("E32: a green run that selects the node itself, the whole file, or the suite clears it; a prefix-sharing node does not",
+    mod.clears("tests/agent/test_report.py::test_flow[1]", "make test-fast t=tests/agent/test_report.py::test_flow")
+    && mod.clears("tests/agent/test_report.py::test_flow", "make test-fast t=tests/agent/test_report.py")
+    && mod.clears("tests/agent/test_report.py::test_flow", "make -C backend test")
+    && !mod.clears("tests/agent/test_report.py::test_flow", "make test-fast t=tests/agent/test_report.py::test_flow_other")
+    && !mod.clears("tests/agent/test_report.py::test_flow", "make test-fast t=tests/agent/test_report.py::test_flow_other tests/agent/test_report.py"));
+  check("E33: a check FAIL line is cleared only by check-changed",
+    mod.clears("report.py: offered tools empty", "make check-changed") && !mod.clears("report.py: offered tools empty", "make test-fast t=tests/agent/test_report.py"));
 }
 
 console.log(failures ? `\n${failures} FAILED` : "\nall green");

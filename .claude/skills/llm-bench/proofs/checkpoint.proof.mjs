@@ -290,5 +290,95 @@ function harness() {
   process.chdir(prev);
 }
 
+{
+  // 이름 대조(decks/harness-history): 정답을 놓친 세션들의 결함은 전부 문서가 고정한 이름·시그니처·타입이었고, 문서가 요약에 원문으로
+  // 실려 있어도 형제 파일·자기 테스트·검사 처방이 이겼다(고정 메서드를 `_` 로 개명, 고정 인자 삭제). 계약: 이름을 고정하는 절의 백틱에서
+  // 호출 꼴·CamelCase·밑줄 든 snake_case 를 뽑고, 트리가 정의·import·문자열로 쓰지 않는 이름만 리셋 요약에 한 줄로 싣는다.
+  const spec = [
+    "# Spec", "## Behaviour", "- `ignored_call(x)` is prose outside a fixed section",
+    "## Names (fixed — the tests call these)",
+    "| Where | Name |", "|---|---|",
+    "| `app.models.vehicle` | `Vehicle` |",
+    "| `app.repositories.vehicle.VehicleRepository` | `get(id) -> Vehicle \\| None`, `create(internal)` |",
+    "| `app.agent.roles.prompt` | `summary_prompt(rules, tools, today)`, `async def sync_ledger() -> int`, `Feed(\"x\")` |",
+    "| `app.services.vehicle` | module constant `PLATE_TAKEN_CODE = \"plate_taken\"`, query `plate`, `list_vehicles`·`count_vehicles`, `_private_helper` |",
+    "## 역할 (fixed — do not invent)", "- the screen name is `Summarizer`; the tool is `library_get_title`; type `None`",
+    "## Out of scope", "- `OutOfScopeThing`",
+  ].join("\n");
+  const names = mod.fixedNames(spec);
+  check("C42: fixed names are the call forms (last dotted piece, def prefix stripped), CamelCase and underscored snake_case from fixed sections only",
+    JSON.stringify(names) === JSON.stringify(["Vehicle", "VehicleRepository", "get", "create", "summary_prompt", "sync_ledger", "Feed",
+      "list_vehicles", "count_vehicles", "Summarizer", "library_get_title"]));
+  check("C42b: constants, bare lowercase words, module paths, private names, builtin types and other sections are left out",
+    !names.some((n) => ["PLATE_TAKEN_CODE", "plate", "vehicle", "_private_helper", "None", "ignored_call", "OutOfScopeThing"].includes(n)));
+  const { writeFileSync: wf, mkdirSync: md } = await import("node:fs");
+  const d = mkdtempSync(join(tmpdir(), "names-"));
+  md(join(d, "backend", "app", "x"), { recursive: true }); md(join(d, "frontend", "src"), { recursive: true });
+  wf(join(d, "backend", "app", "x", "a.py"), "from langchain_core.tools import (\n    BaseTool,\n    Feed,\n)\n\nclass Vehicle:\n    plate: str = \"\"\n\n    def get(self, id):\n        return None\n\nVehicleRepository = Vehicle\nTOOL = StructuredTool(name=\"library_get_title\")\n");
+  wf(join(d, "frontend", "src", "t.ts"), "import { x } from './y';\nexport interface Summarizer { a: 1 }\nconst count_vehicles = 1;\n");
+  const known = mod.definedNames(d);
+  check("C43: definitions, multi-line imports, string literals and TypeScript declarations count as known",
+    ["Vehicle", "get", "VehicleRepository", "BaseTool", "Feed", "library_get_title", "Summarizer", "count_vehicles", "x", "plate"].every((n) => known.has(n)));
+  const line = mod.namesState(names, known);
+  check("C44: the summary line names only the fixed names nothing defines yet, in document order",
+    /^## Names vs\. definitions/.test(line) && /nothing in the tree defines yet: `create`, `summary_prompt`, `sync_ledger`, `list_vehicles` — define them under exactly these names/.test(line)
+    && !/Vehicle`/.test(line) && /does not override them/.test(line));
+  check("C44b: all names defined -> no section; more than fifteen are counted",
+    mod.namesState(["Vehicle", "get"], known) === "" && /\(\+5 more\)/.test(mod.namesState(Array.from({ length: 20 }, (_, i) => `missing_${i}`), known)));
+}
+
+{
+  // 산출물 대조를 도구 로그에서 작업 트리(HEAD diff + 미추적)로(decks/harness-history): `make migrate-gen` 이 만든 리비전은 도구 로그 밖이라
+  // 두 과제에서 리셋마다 "안 바뀜" 오탐이 났고, 지운 뒤 HEAD 와 같아진 테스트 파일은 도구 로그에 남아 산출물 누락이 두 리셋 동안
+  // 보이지 않았다. 리비전 파일 이름은 번호만 맞춘다 — 슬러그는 migrate-gen 이 메시지에서 짓고 채점도 번호로 맞춘다.
+  const { spawnSync } = await import("node:child_process");
+  const { writeFileSync: wf, mkdirSync: md, rmSync } = await import("node:fs");
+  const d = mkdtempSync(join(tmpdir(), "gitdeliv-"));
+  const git = (...a) => spawnSync("git", ["-c", "user.name=p", "-c", "user.email=p@x", ...a], { cwd: d, encoding: "utf-8" });
+  for (const sub of ["backend/app/core", "backend/app/models/fleet", "backend/alembic/versions"]) md(join(d, sub), { recursive: true });
+  const spec = [
+    "# Spec", "## Names (fixed)", "- `Lot`, `list_lots(offset)`, `LotService`",
+    "## Deliverables", "| File | New/Modified |", "|---|---|",
+    "| `backend/app/models/fleet/lot.py` | new |",
+    "| `backend/alembic/versions/<n>_add_lot_table.py` | new |",
+    "| `backend/alembic/versions/16_seed_lot_rows.py` | new |",
+    "| `backend/app/core/scheduler.py` | modified |",
+  ].join("\n");
+  wf(join(d, "spec.md"), spec);
+  wf(join(d, "backend", "app", "core", "scheduler.py"), "class Lot:\n    pass\n");
+  wf(join(d, "backend", "app", "models", "domain.py"), "d = 1\n");
+  git("init", "-q"); git("add", "-A"); git("commit", "-q", "-m", "base");
+  const prev = process.cwd(); process.chdir(d);
+  const h = {}; let tool = null;
+  mod.registerCheckpoint({ typebox: { Type }, registerTool: (x) => { tool = x; }, on: (e, f) => { h[e] = f; }, sendUserMessage: () => {} });
+  const task = "Do the task. Read `spec.md` first.";
+  h.before_agent_start?.({ prompt: task });
+  const edit = (path) => h.tool_result({ toolName: "edit", input: { path }, isError: false, content: [{ type: "text", text: "ok" }] }, {});
+  const compact = () => h.session_before_compact({ preparation: { firstKeptEntryId: "k", tokensBefore: 1 },
+    branchEntries: [{ type: "message", message: { role: "user", content: [{ type: "text", text: task }] } }] },
+    { getContextUsage: () => ({ tokens: 50000, contextWindow: 131072 }) })?.compaction?.summary ?? "";
+  edit("backend/app/models/fleet/lot.py");                                                   // 도구 로그에만 — 파일은 되돌려져 디스크에 없다
+  wf(join(d, "backend", "alembic", "versions", "15_add_lot_table_auto_slug.py"), "");          // migrate-gen 이 만든 리비전 — 도구 사건 없음
+  wf(join(d, "backend", "alembic", "versions", "16_seed_lot_rows_with_longer_slug.py"), "");  // 번호만 같은 리비전
+  wf(join(d, "backend", "app", "models", "domain.py"), "d = 2\n");                             // 범위 밖 수정 — 도구 사건 없음
+  await tool.execute("id", { done: ["lot"], next: "scheduler" });
+  const s1 = compact();
+  check("C45: deliverables are compared against the working tree — a reverted file is 'not changed yet', a generated revision is not",
+    /## Deliverables vs\. changes \(requirement document, working tree\)/.test(s1) && /not changed yet: backend\/app\/models\/fleet\/lot\.py, backend\/app\/core\/scheduler\.py$/m.test(s1));
+  check("C45b: a file changed on disk without a tool event shows among the changes outside the deliverables", /outside the deliverables: backend\/app\/models\/domain\.py$/m.test(s1));
+  check("C45c: revision deliverables match by number, whatever slug the generator chose",
+    mod.matchesDeliverable("backend/alembic/versions/16_seed_lot_rows_with_longer_slug.py", ["backend/alembic/versions/16_seed_lot_rows.py"])
+    && !mod.matchesDeliverable("backend/alembic/versions/17_seed_lot_rows.py", ["backend/alembic/versions/16_seed_lot_rows.py"]));
+  check("C46: the reset summary carries the names line for fixed names the tree does not define, and not for ones it does",
+    /Names the requirement fixes that nothing in the tree defines yet: `list_lots`, `LotService`/.test(s1) && !/yet: [^\n]*`Lot`/.test(s1));
+  wf(join(d, "backend", "app", "core", "scheduler.py"), "class Lot:\n    pass\n\n\ndef list_lots(offset):\n    return []\n\n\nLotService = Lot\n");
+  h.tool_result({ toolName: "bash", input: { command: "make lint" }, isError: false, content: [] });
+  await tool.execute("id", { done: ["names"], next: "tests" });
+  const s2 = compact();
+  check("C46b: once the names are defined the section disappears", !/Names vs\. definitions/.test(s2) && /## Deliverables vs\. changes/.test(s2));
+  process.chdir(prev);
+  rmSync(d, { recursive: true, force: true });
+}
+
 console.log(failures ? `\n${failures} FAILED` : "\nall green");
 process.exit(failures ? 1 : 0);

@@ -13,14 +13,22 @@
  * 산출물 대조: 과제가 가리키는 요구 문서의 Deliverables(산출물) 절에서 백틱 경로를 뽑아, 리셋 요약에 "아직 안 바뀐 산출물"과
  * "산출물 밖에서 바뀐 app/·src/ 파일"을 싣고, 산출물 밖의 기존(HEAD 추적) app/ 파일을 처음 고칠 때 그 툴 결과에 한 줄을 붙인다.
  * 측정(decks/harness-history): 범위 밖 제품 파일 편집이 열 판 중 일곱 판에서 아무 신호 없이 납품됐고, 범위를 넓혀 금지 산출물에
- * 시간을 쓴 세션도 있었다. 요구 문서나 그 절이 없으면 침묵한다.
+ * 시간을 쓴 세션도 있었다. 요구 문서나 그 절이 없으면 침묵한다. 요약의 두 줄은 리셋 시점의 작업 트리 변경(HEAD 와의 diff +
+ * 추적 안 된 파일)으로 대조한다 — 도구 로그는 `make migrate-gen` 이 만든 리비전을 모르고(리셋마다 "안 바뀜" 오탐), 되돌린
+ * 파일을 잊지 않는다(지운 테스트가 "바뀜" 으로 남아 산출물 누락을 두 리셋 동안 못 봤다). 편집 시점의 `[scope]` 알림은 그대로다.
+ *
+ * 이름 대조: 요구 문서가 글자로 고정한 함수·메서드·클래스 이름을 뽑아 트리가 아는 이름(`def`/`class`/할당·import·문자열)과 대조하고,
+ * 어디에도 없는 이름만 리셋 요약에 한 줄로 싣는다. 측정(decks/harness-history): 정답을 놓친 세션들의 결함은 전부 문서가 고정한 이름·
+ * 시그니처·타입이었고, 문서가 요약에 원문으로 실려 있어도 형제 파일·자기 테스트·검사 처방이 이겼다(고정 이름의 메서드를 `_` 로
+ * 개명, 고정 인자를 삭제). 사람 말("문서가 이긴다")로는 안 닿는 부류라 기계 대조로 돌려준다. 정의가 있으면 침묵한다.
  */
 // @ts-expect-error — Node builtin, not project-compiled
 import { spawnSync } from "node:child_process";
 // @ts-expect-error — Node builtin, not project-compiled
-import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 // @ts-expect-error — Node builtin, not project-compiled
 import { relative, resolve } from "node:path";
+import { changedFiles } from "../../hooks/lib/hook-changed-checks.ts";
 
 const NUDGE_AT = 0.35;      // todo 항목을 끝낸 자리에서 이 비율을 넘었으면 checkpoint 를 권한다
 // 리셋 직후 컨텍스트(시스템 프롬프트·툴·작업 원문·메모)가 이미 ~22–30% 다. 절대 비율만 보면 리셋 바로 다음 이음매에서 또 권해
@@ -198,8 +206,10 @@ export function registerCheckpoint(pi: any, tracked: (rel: string) => boolean = 
       }
       const taskNow = taskText(event.branchEntries);
       const docs = requirementDocFiles(taskNow, cwd);
+      // 산출물·이름 대조는 리셋 시점의 실제 변경으로 — git 이 없을 때만 도구 로그로 물러난다.
+      const changed = changedFiles(cwd) ?? [...written];
       const summary = renderSummary(taskNow, notes, [...written], [...writtenSinceNote], verificationState(lastGate, lastUnit, clock),
-        renderDocs(docs), deliverableState(deliverablesOf(docs), [...written]));
+        renderDocs(docs), deliverableState(deliverablesOf(docs), changed), namesState(fixedNamesOf(docs), definedNames(cwd)));
       fresh = false; holdWants = 0; holdNudgedAt = 0; base = -1; resets++; workSinceReset = false;
       log(`COMPACT from note #${notes.length} (${prep.tokensBefore} tokens before)`);
       return { compaction: { summary, firstKeptEntryId: prep.firstKeptEntryId, tokensBefore: prep.tokensBefore } };
@@ -328,6 +338,22 @@ export function requirementDocs(task: string, cwd: string): string {
   return renderDocs(requirementDocFiles(task, cwd));
 }
 
+/** 머리글이 `heading` 에 맞는 절들의 본문 줄(하위 절 포함, 같은 깊이 이하의 다음 머리글에서 끝난다). */
+function sectionLines(doc: string, heading: RegExp): string[] {
+  const out: string[] = [];
+  let level = 0;
+  for (const line of doc.split("\n")) {
+    const h = /^(#{1,6})\s+(.*)$/.exec(line);
+    if (h) {
+      if (level && h[1].length <= level) level = 0;
+      if (!level && heading.test(h[2].trim())) level = h[1].length;
+      continue;
+    }
+    if (level) out.push(line);
+  }
+  return out;
+}
+
 /**
  * 요구 문서의 Deliverables(산출물) 절에서 표·목록 줄의 백틱 경로. `{a,b}` 는 펼치고 `<n>`·`*` 는 경로 조각 하나로 읽는다.
  * 파일 확장자가 없는 백틱(이름·상수)과 절 밖·산문 줄의 경로는 뺀다.
@@ -335,20 +361,81 @@ export function requirementDocs(task: string, cwd: string): string {
 const DELIVERABLE_EXT = /\.(?:py|tsx?|jsx?|json|http|md|svg|ya?ml|css|sql|html|toml)$/;
 export function deliverablePatterns(doc: string): string[] {
   const out: string[] = [];
-  let level = 0;
-  for (const line of doc.split("\n")) {
-    const h = /^(#{1,6})\s+(.*)$/.exec(line);
-    if (h) {
-      if (level && h[1].length <= level) level = 0;
-      if (!level && /^(?:deliverables|산출물)(?![A-Za-z])/i.test(h[2].trim())) level = h[1].length;
-      continue;
-    }
-    if (!level || !/^\s*(?:\||[-*]\s)/.test(line)) continue;
+  for (const line of sectionLines(doc, /^(?:deliverables|산출물)(?![A-Za-z])/i)) {
+    if (!/^\s*(?:\||[-*]\s)/.test(line)) continue;
     for (const m of line.matchAll(/`([^`\s]+)`/g)) {
       for (const p of expandBraces(m[1])) if (DELIVERABLE_EXT.test(p)) out.push(p.replace(/^\.\//, ""));
     }
   }
   return [...new Set(out)];
+}
+
+/**
+ * 요구 문서가 글자로 고정한 함수·메서드·클래스 이름. 이름을 고정하는 절(머리글이 Names/이름/계약/Contract/Deliverables/산출물 로
+ * 시작하거나 "fixed"/"고정" 을 단 절)의 백틱 안에서 호출 꼴 `name(`(점 경로는 마지막 조각, `def ` 접두는 벗긴다), `CamelCase`
+ * 식별자, 밑줄이 든 홀 `snake_case`(메서드 목록·표·툴 이름 — 밑줄 없는 홀 소문자는 매개변수·낱말이라 뺀다)를 뽑는다. 상수(ALL_CAPS)·
+ * 경로·점 경로의 모듈 이름·언어 내장 타입은 뺀다 — 정의·import·문자열로 대조할 수 있는 것만.
+ */
+const FIXED_HEADING = /^(?:names|이름|계약|contract|deliverables|산출물)(?![A-Za-z])|\bfixed\b|고정/i;
+const CALL_RE = /^(?:async\s+def\s+|def\s+)?([A-Za-z_][\w.]*)\s*\(/;
+const CAMEL_RE = /^[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*$/;
+const SNAKE_RE = /^[a-z_][a-z0-9_]*$/;
+const BUILTIN_NAME = /^(?:None|True|False|Any|Optional|Literal|Annotated|Sequence|Mapped|Integer|String|DateTime|Boolean|Text|Date|Decimal|Record|Promise|Array)$/;
+export function fixedNames(doc: string): string[] {
+  const out: string[] = [];
+  for (const line of sectionLines(doc, FIXED_HEADING)) {
+    for (const m of line.matchAll(/`([^`]+)`/g)) {
+      const span = m[1].trim();
+      const call = CALL_RE.exec(span);
+      const ident = call ? call[1] : /^[A-Za-z_][\w.]*$/.test(span) ? span : "";
+      if (!ident) continue;
+      const name = ident.split(".").pop() as string;
+      if (BUILTIN_NAME.test(name) || name.startsWith("_")) continue;
+      const snake = SNAKE_RE.test(name) && (call !== null || (!ident.includes(".") && name.includes("_")));
+      if (CAMEL_RE.test(name) || snake) out.push(name);
+    }
+  }
+  return [...new Set(out)];
+}
+function fixedNamesOf(docs: { text: string }[]): string[] {
+  return [...new Set(docs.flatMap((d) => fixedNames(d.text)))];
+}
+/**
+ * 트리가 정의하거나 들여오거나 문자열로 쓰는 이름 — 파이썬 `def`/`class`/할당·import, 타입스크립트 선언·import, 따옴표 안의 식별자
+ * (표·툴·엔티티 이름은 `__tablename__`·`name=` 의 문자열로만 존재한다). 바뀌지 않은 파일의 정의는 과제 전부터 있던 이름이고, 어디선가
+ * import 하는 이름은 라이브러리의 것이다(문서가 "이 타입으로 바꾸지 말라" 고 든 외부 타입이 "정의 없음" 으로 실리면 거꾸로 읽힌다).
+ * 파일 512개 ~4MB 를 읽는 데 수십 ms — 리셋마다 한 번이다.
+ */
+const DEF_DIRS = ["backend/app", "backend/tests", "frontend/src"];
+const DEF_PY = /^\s*(?:async\s+def|def|class)\s+([A-Za-z_]\w*)|^\s*([A-Za-z_]\w*)\s*(?::[^=\n]*)?=(?!=)/gm;
+const DEF_TS = /^\s*(?:export\s+)?(?:default\s+)?(?:abstract\s+)?(?:class|interface|type|function|const|let|enum)\s+([A-Za-z_]\w*)/gm;
+const IMPORT_RE = /^\s*(?:from\s+\S+\s+)?import\s+(?:type\s+)?(\([^)]*\)|\{[^}]*\}|[^\n;]*)/gm;
+const STRING_NAME_RE = /["']([A-Za-z_]\w*)["']/g;
+export function definedNames(cwd: string): Set<string> {
+  const out = new Set<string>();
+  for (const dir of DEF_DIRS) {
+    const base = resolve(cwd, dir);
+    if (!existsSync(base)) continue;
+    for (const rel of readdirSync(base, { recursive: true }) as string[]) {
+      if (!/\.(?:py|tsx?)$/.test(rel) || /(^|\/)node_modules\//.test(rel)) continue;
+      let src = "";
+      try { src = readFileSync(resolve(base, rel), "utf-8"); } catch { continue; }
+      for (const m of src.matchAll(rel.endsWith(".py") ? DEF_PY : DEF_TS)) out.add(m[1] ?? m[2]);
+      for (const m of src.matchAll(IMPORT_RE)) for (const w of m[1].matchAll(/[A-Za-z_]\w*/g)) out.add(w[0]);
+      for (const m of src.matchAll(STRING_NAME_RE)) out.add(m[1]);
+    }
+  }
+  return out;
+}
+const NAMES_CAP = 15;
+/** 리셋 요약의 이름 대조 한 줄 — 문서가 고정했는데 트리 어디에도 정의·import·문자열이 없는 이름만. 전부 있으면 빈 문자열. */
+export function namesState(names: string[], known: Set<string>): string {
+  const missing = names.filter((n) => !known.has(n));
+  if (!missing.length) return "";
+  const shown = missing.slice(0, NAMES_CAP).map((n) => `\`${n}\``).join(", ") + (missing.length > NAMES_CAP ? ` (+${missing.length - NAMES_CAP} more)` : "");
+  return "## Names vs. definitions (requirement document, working tree)\n" +
+    `- Names the requirement fixes that nothing in the tree defines yet: ${shown} — define them under exactly these names and signatures; ` +
+    "a sibling's shape, your own test, or a check's rename/delete prescription does not override them.";
 }
 function deliverablesOf(docs: { text: string }[]): string[] {
   return [...new Set(docs.flatMap((d) => deliverablePatterns(d.text)))];
@@ -362,18 +449,21 @@ function expandBraces(p: string): string[] {
 export function matchesDeliverable(file: string, patterns: string[]): boolean {
   return patterns.some((p) => patternRe(p).test(file));
 }
+// 리비전 파일은 번호만 맞춘다 — 슬러그는 `make migrate-gen` 이 메시지에서 짓고 손으로 쓴 파일은 가드가 거절하므로, 문서가 적은
+// 파일명과 실제 이름은 늘 다르다. 채점도 번호로 맞춘다.
+const REVISION_RE = /^(.*alembic\/versions\/(?:\d+|<[^>]*>))_[^/]*\.py$/;
 function patternRe(p: string): RegExp {
-  const body = p.split(/(<[^>]*>|\*\*|\*)/).map((t) =>
+  const body = p.replace(REVISION_RE, "$1_*.py").split(/(<[^>]*>|\*\*|\*)/).map((t) =>
     t === "**" ? ".*" : t === "*" || /^<[^>]*>$/.test(t) ? "[^/]+" : t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("");
   return new RegExp(`(?:^|/)${body}$`);
 }
-/** 리셋 요약의 산출물 대조 두 줄 — 산출물이 없으면 빈 문자열. */
-export function deliverableState(patterns: string[], written: string[]): string {
+/** 리셋 요약의 산출물 대조 두 줄 — `changed` 는 리셋 시점의 작업 트리 변경. 산출물이 없으면 빈 문자열. */
+export function deliverableState(patterns: string[], changed: string[]): string {
   if (!patterns.length) return "";
   const cap = (xs: string[]) => (xs.length ? xs.slice(0, 20).join(", ") + (xs.length > 20 ? ` (+${xs.length - 20} more)` : "") : "(none)");
-  const untouched = patterns.filter((p) => !written.some((f) => patternRe(p).test(f)));
-  const outside = written.filter((f) => /(^|\/)(?:app|src)\//.test(f) && !matchesDeliverable(f, patterns));
-  return "## Deliverables vs. changes (requirement document, tool log)\n" +
+  const untouched = patterns.filter((p) => !changed.some((f) => patternRe(p).test(f)));
+  const outside = changed.filter((f) => /(^|\/)(?:app|src)\//.test(f) && !matchesDeliverable(f, patterns));
+  return "## Deliverables vs. changes (requirement document, working tree)\n" +
     `- Deliverables not changed yet: ${cap(untouched)}\n` +
     `- Changed app/ or src/ files outside the deliverables: ${cap(outside)}`;
 }
@@ -390,7 +480,7 @@ function trackedAtHead(rel: string): boolean {
   } catch { return false; }
 }
 
-function renderSummary(task: string, notes: Note[], written: string[], since: string[], verification = "", docs = "", deliverables = ""): string {
+function renderSummary(task: string, notes: Note[], written: string[], since: string[], verification = "", docs = "", deliverables = "", names = ""): string {
   const last = notes[notes.length - 1];
   // done 은 모든 메모의 항목을 줄 단위로 합쳐(lines() 가 중복을 지운다) 최근 DONE_CAP 개만 싣는다. 모델이 메모마다 지금까지의
   // 전부를 다시 적어 요약이 리셋마다 불었다(실측 r8·r9: 마지막 요약 done 147~177항목) — 메모에는 지난 메모 이후 것만 적게 하고,
@@ -408,6 +498,7 @@ function renderSummary(task: string, notes: Note[], written: string[], since: st
     since.length ? `## Changed after the checkpoint was written\n${since.map((f) => `- ${f}`).join("\n")}` : "",
     verification,
     deliverables,
+    names,
     // 되돌림: 요구 문서를 다시 읽으라던 끝줄은 리셋 직후 재독을 늘리지 못했고(18회 중 2회), 한 세션은
     // 읽기 단계를 통째로 되풀이해 리셋이 한 번 더 왔다. 앞 메모 remaining 잇기도 문구가 조금만 달라도 끝난 항목을 되살려
     // 유령 항목이 22개까지 쌓였고 살린 산출물은 0이었다 — 둘 다 걷어낸다.

@@ -16,7 +16,9 @@
  * (decks/harness-history): 시간 초과 넷이 같은 부류였다 — 자기가 대본을 쓴 테스트의 빨강을 45~56분 쫓으며 check-changed 를
  * 한 번도 돌리지 않았다. 툴 결과 꼬리에 붙이던 `[test loop]` diff 알림은 발화 열네 번에 행동 변화가 없어 걷어냈고, 사용자
  * 역할 메시지는 따름률이 82~92% 였다. 메시지는 checkpoint 권유와 같은 경로(`pi.sendUserMessage`, 턴 끝)로 낸다 — 턴 안의
- * 남은 툴 호출을 끊지 않는다.
+ * 남은 툴 호출을 끊지 않는다. 문구는 두 갈래다 — 테스트 노드면 기대값·실패 메시지·diff 를, 검사 FAIL 줄이면 그 검사의 규칙
+ * 절과 "요구 문서가 이름을 고정했으면 문서가 이긴다" 를 말한다(발화 넷 중 셋이 검사 FAIL 이었고, 한 세션은 검사 처방을 따라
+ * 문서가 고정한 메서드를 `_` 로 개명했다).
  */
 // @ts-expect-error — Node builtin, not project-compiled
 import { spawn } from "node:child_process";
@@ -31,9 +33,10 @@ const INTERVAL_MS = Number(process.env.EARLY_CHECKS_INTERVAL_MS ?? "") >= 0 && p
 const MAX_LINES = 12;            // 한 번에 붙이는 FAIL 줄 수
 // `[test loop]` diff 길이 — 함수(`testLoopText`)는 남기고 배선은 끊었다(행동 변화 0, 근거: decks/harness-history).
 const DIFF_LINES = 60;
-// 빨강 나이 문턱: 같은 실패가 이만큼의 검증 실행과 이만큼의 시간을 넘겨 이어지면 한 번 말한다.
+// 빨강 나이 문턱: 같은 실패가 이만큼의 검증 실행과 이만큼의 시간을 넘겨 이어지면 한 번 말한다. 5분 — 막힌 세션은 같은 실패를
+// 12분 쫓았고 그 사이 이 신호가 없었다. 신호는 막힘 판정보다 먼저 닿아야 한다(decks/harness-history).
 const RED_AGE_RUNS = 3;
-const RED_AGE_MS = 8 * 60_000;
+const RED_AGE_MS = 5 * 60_000;
 // 모델이 돌린 검증 명령 — 테스트(make test·test-fast·test-cov·pytest·vitest)와 check-changed.
 const VERIFY_CMD_RE = /\b(?:test-fast|test-cov|pytest|vitest|check-changed)\b|\bmake\b[^|;&]*\btest\b/;
 
@@ -80,22 +83,37 @@ export function testLoopText(node: string, times: number, diff: string): string 
 }
 
 /**
- * 같은 실패가 오래 이어질 때의 사용자 역할 메시지. 증상(빨간 줄)을 다시 고치기 전에 원인에 가까운 사실 — 요구 문서의 기대값,
- * 실패 메시지 전문, 이 세션의 diff — 을 먼저 보고, 범위 밖 계층을 파기 전에 check-changed 로 전체 그림을 보게 한다.
+ * 같은 실패가 오래 이어질 때의 사용자 역할 메시지. 테스트 노드면 증상(빨간 줄)을 다시 고치기 전에 원인에 가까운 사실 — 요구
+ * 문서의 기대값, 실패 메시지 전문, 이 세션의 diff — 을 먼저 보고, 범위 밖 계층을 파기 전에 check-changed 로 전체 그림을 보게
+ * 한다. 검사 FAIL 줄이면 그 문장이 가리키는 파일·규칙 절을 열어 처방대로 고치되, 요구 문서가 그 이름·시그니처를 고정했으면
+ * 문서가 이긴다고 말한다 — 검사의 "아무도 부르지 않는다/자기 클래스만 부른다" 처방이 문서가 고정한 이름을 개명시킨 세션이 있었다.
  */
 export function redAgeText(failure: string, runs: number, minutes: number): string {
-  return `\`${failure.slice(0, 200)}\` has been failing for ${minutes} minutes, across ${runs} of your verification runs. ` +
-    "Work from the facts closest to the cause, not the symptom: recount the expected value from the requirement document, " +
+  const head = `\`${failure.slice(0, 200)}\` has been failing for ${minutes} minutes, across ${runs} of your verification runs. `;
+  if (!failure.includes("::")) {
+    return head + "The same check FAIL has persisted: open the file and the rule section the FAIL sentence points at, and fix it the way " +
+      "that prescription says — but where the requirement document fixes that name or signature, the document wins: wire the callers " +
+      "to the fixed name and remove the duplicate you made, instead of renaming or deleting it.";
+  }
+  return head + "Work from the facts closest to the cause, not the symptom: recount the expected value from the requirement document, " +
     "read the full failure message (including the inputs the test helpers recorded), and look at the diff of the files this " +
     "session changed. Before digging into layers outside your scope or library source, run `make check-changed`.";
 }
 
-/** 이번 검증 실행에 실패가 없을 때 그 실패를 지울 수 있는가 — 같은 범위를 다시 돌렸을 때만(다른 파일만 돌린 실행은 아니다). */
+/**
+ * 이번 검증 실행에 실패가 없을 때 그 실패를 지울 수 있는가 — 그 실패 자체를 다시 돌린 실행만 지운다. 검사 FAIL 줄은 check-changed 가,
+ * 테스트 노드는 그 노드를 고른 실행·그 파일 전체·스위트 전체가 지운다. 같은 파일의 다른 노드만 고른 실행(`t=tests/x.py::other`)이나
+ * `-k` 로 좁힌 실행은 지우지 않는다 — 막힌 세션에서 그런 초록이 시계를 두 번 되돌려 신호가 한 번도 나가지 않았다(decks/harness-history).
+ */
 export function clears(failure: string, command: string): boolean {
   if (/\bcheck-changed\b/.test(command)) return true;
-  const file = failure.includes("::") ? (failure.split("::")[0].split("/").pop() as string) : "";
-  if (file) return command.includes(file) || (/\bmake\b[^|;&]*\btest(?:-cov)?\b/.test(command) && !/\bt=/.test(command));
-  return false;
+  if (!failure.includes("::")) return false;
+  const [path, ...rest] = failure.split("::");
+  const file = path.split("/").pop() as string;
+  const node = `${file}::${rest.join("::").replace(/\[.*$/, "")}`;
+  if (new RegExp(`${node.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\w)`).test(command)) return true;
+  if (/::|(?:^|\s)-k(?:\s|=)/.test(command)) return false;
+  return command.includes(file) || (/\bmake\b[^|;&]*\btest(?:-cov)?\b/.test(command) && !/\bt=/.test(command));
 }
 
 /** FAIL 줄이 지목한 파일의 이름 — 줄 머리의 `경로: …`(없으면 빈 문자열). */
