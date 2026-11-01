@@ -5,6 +5,21 @@ else; scripting that seam keeps the graph, the tools, the stream and the
 repairs under test without a network. Each `Reply` is one model call: its
 text streamed in the pieces given, then its tool calls, then - when set - the
 error the provider raised mid-answer.
+
+How a script is consumed - the facts a failing scripted test turns on:
+
+- One list serves the whole run. Every agent the run builds (the planner and
+  each subagent it delegates to) takes the next `Reply` from the same list, in
+  the order the calls happen, so a test counts the calls of all of them.
+- A tool call the graph refuses (an argument the tool does not take, a value
+  its schema rejects) still used its `Reply`; the refusal reaches the next call
+  as an error `ToolMessage`, and the run goes on.
+- When the list runs out, every further call answers an empty `Reply()` - a
+  run that ends with no answer has usually run past its script.
+
+So when a scripted run fails, read `model.seen` first - the messages each call
+was sent, refusals verbatim - and count the script against it before changing
+the code under test.
 """
 
 from __future__ import annotations
