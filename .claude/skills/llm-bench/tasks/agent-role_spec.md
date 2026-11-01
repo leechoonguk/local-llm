@@ -25,6 +25,11 @@
 - 실행기(`backend/app/agent/roles/runner.py`)는 보고서를 시작할 때 `SUMMARY` 의 활성 문구를 다른 셋과
   함께 읽어 `report_agent` 에 넘긴다(`summarizer=` 키워드). 활성 문구가 없으면 다른 역할과 같은 방식으로
   실패한다.
+- 이름 고정(테스트가 이 이름으로 부른다): `app.agent.roles.report` 의 `SUMMARIZER`·`COLLECTOR`·`report_agent`.
+  `report_agent` 는 키워드 전용 `model`·`toolkit`·`desk`·`catalog`·`agent_prompt`·`planner`·`collector`·`summarizer`
+  (각 역할의 `AgentPrompt` 행)를 받고, 같은 모듈 이름 `deep_agent(..., subagents=[수집 담당, 요약 담당])` 로 짓는다 —
+  순서는 수집 담당이 먼저다. 요약 담당 서브에이전트의 `system_prompt` 는 `AGENT` 문구 → 빈 줄 → `SUMMARY` 문구로
+  시작하고, `tools` 의 이름은 `["inspect_ref"]` 뿐이다.
 
 ## 어휘가 바뀐다 (the harness enforces these — read the rules it names)
 
@@ -49,13 +54,21 @@
 
 ## 테스트
 
-- `backend/tests/agent/roles/test_runner.py`: 보고서 실행 하나를 `ScriptedModel`(`backend/tests/agent/scripted.py`)
-  로 돌려, 작성자가 수집 담당에게 맡긴 뒤 **요약 담당에게 `task`(`subagent_type` = `SUMMARIZER`)로 ref 를
-  넘기고** 그 말을 받아 제출하는 흐름을 확인한다. 기존 테스트가 시드하는 문구 행에 `SUMMARY` 를 더한다 —
-  안 더하면 실행이 활성 문구를 못 찾는다.
-- `backend/tests/agent/roles/test_prompt.py`: 역할 문구 목록에 `SUMMARY` 가 들고, 미리보기가 요약 담당의
-  프롬프트(공통 문구 + 역할 문구)를 낸다.
-- `backend/tests/agent/roles/test_report.py`: `report_agent` 가 두 서브에이전트를 단다.
+- `backend/tests/agent/roles/test_runner.py` — **요약 담당 흐름 테스트(새 테스트 함수, 산출물이다)**: 보고서 실행
+  하나를 `ScriptedModel`(`backend/tests/agent/scripted.py`)로 돌려, 작성자가 수집 담당에게 맡긴 뒤 **요약 담당에게
+  `task`(`subagent_type` = `SUMMARIZER`)로 ref 를 넘기고** 그 말을 받아 제출하는 흐름을 확인한다. 단언은 다음이다:
+  실행이 `SUCCEEDED` 로 끝나고, 요약 담당의 모델 호출은 `inspect_ref` 하나만 제안받고(`model.offers`) 시스템
+  프롬프트가 공통 문구 → `SUMMARY` 문구로 시작하며, 그 `inspect_ref` 가 수집 담당이 묶은 ref 를 연다(`status: ok`).
+  작성자는 요약 담당의 말을 그 `task` 결과의 `note` 로 받아 보고서의 텍스트 요소로 넣고, 실행 단계에는
+  `TASK`(`summarizer`) 단계가 하나 더 생긴다(`inspect_ref` 는 TOOL 단계를 더하지 않는다).
+  기존 테스트가 시드하는 문구 행에 `SUMMARY` 를 더한다 — 안 더하면 실행이 활성 문구를 못 찾는다. `SUMMARY` 행이
+  없으면 실행이 다른 역할이 빠진 경우와 같은 `service_unavailable` 로 실패하는 테스트도 하나 둔다.
+- `backend/tests/agent/roles/test_prompt.py`: 역할 문구 목록에 `SUMMARY` 가 들고, `summary_prompt` 가 오늘을 말하고
+  역할 문구로 시작하며 컴포넌트 카탈로그를 싣지 않고 툴 결과 모델의 참조(`- holding: …`)를 싣는다. 미리보기
+  (`assembled_prompt`)의 `SUMMARY` 행은 `summary_prompt(공통 + 초안, tools, today)` 와 같다.
+- `backend/tests/agent/roles/test_report.py`: `report_agent` 가 두 서브에이전트를 `[COLLECTOR, SUMMARIZER]` 순서로
+  단다 — 수집 담당은 조회 툴(`query_entity`)을, 요약 담당은 `inspect_ref` 하나만 받고, 각자 공통 문구 → 자기 역할
+  문구로 시작한다.
 - backend 커버리지는 100% 여야 한다.
 
 ## Deliverables

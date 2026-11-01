@@ -74,7 +74,9 @@
   `LibraryTitleShortageRankFilter`, `LibraryTitleShortageFacets`(`period` 하나) — 형제 `schemas/library/holding.py`
   와 같은 모양. 리포지토리 `backend/app/repositories/library/title_shortage.py` 는 읽기만 한다.
 - 서비스에 엔티티의 네 읽기(`list_title_shortages`, `count_title_shortages`, `list_title_shortage_groups`,
-  `count_title_shortage_groups`)와 패싯 읽기(`list_title_shortage_facets`)를 더한다.
+  `count_title_shortage_groups`)와 패싯 읽기(`list_title_shortage_facets` → `LibraryTitleShortageFacets`)를 더한다.
+  시그니처는 형제 `LibraryHoldingService` 의 같은 자리 메서드(`list_holdings`·`count_holdings`·`list_holding_groups`·
+  `count_holding_groups`·`list_holding_facets`)와 같다. `rebuild_title_shortage(synced_by: str) -> int` 는 쓴 행 수를 돌려준다.
 - 배선: `dependencies/entity.py` 의 `ENTITY_READS["title_shortage"]`, `services/library/relation.py` 의 `QUERIES`,
   `dependencies/query.py` 의 쿼리 의존성 셋, `dependencies/services.py` 의 `LibraryTitleShortageServiceDep`.
 - 라우트(`routers/agent_library.py`): `GET /agent/library/title-shortage/`, `/title-shortage/facets`,

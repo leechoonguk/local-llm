@@ -36,6 +36,23 @@ already use — do not invent a second convention for them.
 - The request file creates its vehicle with a `{{$guid}}` plate (36 characters) so a
   re-run never collides on the unique index — that is why the cap is 40, not 20.
 
+## Names (fixed — the tests call these)
+
+The shape follows the sibling domain; the names below are fixed because the tests
+import and call them by name.
+
+| Where | Name |
+|---|---|
+| route | `/api/v1/vehicle/` (list, create), `/api/v1/vehicle/{id}` (read, `PATCH` update, delete); list query `plate` (substring filter), `sort`, `order`, paging as the siblings |
+| `app.models.vehicle` | `Vehicle` |
+| `app.schemas.vehicle` | `VehicleCreateRequest`, `VehicleUpdateRequest` (every field optional — a PATCH names only what it changes), `VehicleCreateInternal` (`+ created_by`), `VehicleUpdateInternal` (`+ updated_by`), `VehicleReadResponse` |
+| `app.repositories.vehicle.VehicleRepository` | `get(id) -> Vehicle \| None`, `get_by_plate(plate) -> Vehicle \| None`, `list(offset, limit, plate, sort, order)`, `count(plate)`, `create(internal)`, `update(id, internal) -> Vehicle \| None`, `delete(id) -> bool` |
+| `app.services.vehicle.VehicleService` | `get_vehicle(id)`, `list_vehicles(...)`, `count_vehicles(plate)`, `create_vehicle(request, created_by)`, `update_vehicle(id, request, updated_by)`, `delete_vehicle(id)` — a missing id is `NotFoundError`, a taken plate (on create, and on update to another vehicle's plate) is `ConflictError` |
+| `app.services.vehicle` | module constant `PLATE_TAKEN_CODE = "plate_taken"` — the `ConflictError`'s code |
+
+`created_by`/`updated_by` carry the caller's **username** (the siblings' audit
+convention), not the user id.
+
 ## Out of scope
 
 - No external HTTP calls, no cache, no background job, no file upload.

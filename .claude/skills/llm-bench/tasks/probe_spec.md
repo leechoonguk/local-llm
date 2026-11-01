@@ -39,6 +39,18 @@
 - 서비스(`IntegrationCallService`)가 그 능력을 잡에게 노출한다. 잡은 서비스만 부른다.
 - 메서드는 **둘이면 족하다**: 기준 시각보다 오래된 행을 찾는 것과, id 로 지우는 것.
   형제 잡이 `BatchRunService.find_finished_before` + `delete_run` 으로 하는 모양 그대로다.
+- 이름은 고정이다(테스트가 이 이름으로 부른다):
+
+  | 층 | 조회 | 삭제 |
+  |---|---|---|
+  | `IntegrationCallRepository` | `find_created_before(older_than: datetime) -> list[IntegrationCall]` | `delete(call_id: UUID) -> bool` |
+  | `IntegrationCallService` | `find_created_before(older_than: datetime) -> list[IntegrationCall]` | `delete_call(call_id: UUID) -> None` — 없는 id 는 `NotFoundError` |
+
+- 잡은 `app.batch.purge_old_integration_calls` 모듈의 `async def purge_old_integration_calls(days: int = DEFAULT_RETENTION_DAYS) -> int`
+  이고, 형제처럼 모듈 수준 이름 `engine`(`from app.core.database import engine`)으로 세션을 연다 — 테스트는 그 모듈 속성을
+  인메모리 엔진으로 바꿔 끼운다.
+- 기존 테스트 헬퍼 `tests.services.integration.test_call.logged_call(provider_code, operation_code)` 는 이름·시그니처를
+  그대로 둔다 — 잡 테스트가 그것을 import 한다.
 
 ## Constraints (the harness enforces these — read the rules it names)
 
