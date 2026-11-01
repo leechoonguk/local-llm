@@ -96,7 +96,7 @@ function routeHead(head: string, cwd: string, root: string): Routed {
   const redir = /(\s+\d?>&?\d?\S*)+$/.exec(h)?.[0] ?? "";
   h = h.slice(0, h.length - redir.length).trim().replace(/^uv\s+run\s+/, "");
   // 앞에 붙은 환경 변수(`PYTHONPATH=. pytest …`)를 넘어 판정한다 — 접두 하나로 라우팅을 벗어나 직렬·커버리지 스위트가
-  // 세션 하나에서 13회(7.6분) 돌았다(diag12). 고친 make 타깃은 제 환경을 스스로 맞추고, python 은 접두를 그대로 둔다.
+  // 세션 하나에서 13회(7.6분) 돌았다(decks/harness-history). 고친 make 타깃은 제 환경을 스스로 맞추고, python 은 접두를 그대로 둔다.
   const env = /^(?:[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\S*)\s+)+/.exec(h)?.[0] ?? "";
   h = h.slice(env.length);
   const be = `${root}/backend`;
@@ -185,7 +185,7 @@ function testTarget(args: string, be: string, redir: string): Routed {
   const cov = [...args.matchAll(/--cov=(\S+)/g)].map((c) => c[1]);
   const wantsCov = /--cov\b/.test(args);
   let rest = wantsCov ? args.replace(/\s*--(?:no-)?cov(?:-[a-z-]+)?(?:=\S+)?/g, "").trim() : args;
-  // 스위트 전체(`tests/`, `-q` 뿐)는 t 없이 보낸다 — Makefile 은 t 가 비어야 병렬로 돈다. 실측(diag13): 라우팅된
+  // 스위트 전체(`tests/`, `-q` 뿐)는 t 없이 보낸다 — Makefile 은 t 가 비어야 병렬로 돈다. 실측(decks/harness-history): 라우팅된
   // `pytest tests/ -q` 가 `t="tests/ -q"` 로 넘어가 직렬(~37초)로 돌았다.
   if (/^(?:(?:\.\/)?tests\/?|-q)(?:\s+(?:(?:\.\/)?tests\/?|-q))*$/.test(rest)) rest = "";
   if (rest === "") return { command: `make -C ${be} ${wantsCov ? "test-cov" : "test-fast"}${cov.length ? ` m="${cov.join(" ")}"` : ""}${redir}` };

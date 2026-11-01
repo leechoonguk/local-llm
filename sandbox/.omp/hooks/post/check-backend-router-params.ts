@@ -727,7 +727,7 @@ function splitParameters(signature: string): Array<{ name: string; annotation: s
   let current = "";
   let depth = 0;
   // 줄 끝 주석을 먼저 지운다 — `x: int,  # noqa: ARG001 — …` 의 주석이 다음 조각 머리에 붙어 그 파라미터가 조용히 빠졌고,
-  // `offset` 이 없다는 거짓 FAIL 이 한 세션에서 30분 떴다(diag13, 모델은 훅 소스를 22번 읽었다).
+  // `offset` 이 없다는 거짓 FAIL 이 한 세션에서 30분 떴다(decks/harness-history, 모델은 훅 소스를 22번 읽었다).
   for (const character of `${signature.replace(/(^|\s)#[^\n]*/g, "$1")},`) {
     if ("([{".includes(character)) depth += 1;
     if (")]}".includes(character)) depth -= 1;

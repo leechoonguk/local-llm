@@ -63,7 +63,7 @@ export default function strictNoVcsPublish(pi: any) {
       return {
         block: true,
         // 출구를 댄다 — 결과만 말하던 문구에 HEAD 동작을 보려던 `git stash` 가 9회 연속 막혔고 모델은 셸 이상으로 여겼다
-        // (diag13, 같은 문구 발화 세션 3개).
+        // (decks/harness-history, 같은 문구 발화 세션 3개).
         reason:
           "이 세션에서는 VCS 로 파일을 되살리거나 변경을 치워 둘 수 없다(checkout·restore·stash·revert·reset) — " +
           "지워진 파일은 명세와 남아 있는 코드의 규약을 보고 직접 만들어야 한다. 기준선 원본은 `git show HEAD:sandbox/<경로>`, " +

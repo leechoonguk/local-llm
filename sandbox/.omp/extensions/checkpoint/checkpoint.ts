@@ -312,22 +312,17 @@ function renderSummary(task: string, notes: Note[], written: string[], since: st
   const all = lines(notes.flatMap((n) => n.done));
   const done = all.slice(-DONE_CAP);
   const dropped = all.length - done.length;
-  // remaining 은 메모마다 통째로 갈려, 앞 메모에만 적힌 스펙 항목이 리셋을 넘으며 사라졌다(diag13, 4세션: 빠진 테스트 파일·
-  // 타입 미러·흐름 테스트). 앞 메모의 남은 항목 중 끝냈다고 적지 않은 것은 표시를 붙여 잇는다 — 끝났으면 모델이 지운다.
-  const carried = lines(notes.slice(0, -1).flatMap((n) => n.remaining))
-    .filter((r) => !last.remaining.includes(r) && !all.includes(r)).map((r) => `(earlier note) ${r}`);
   return [
     "The context was reset at a checkpoint you wrote. What follows is everything that survived.",
     `## Task (verbatim)\n${task}`,
-    `## Your checkpoint\n${renderNote({ ...last, done, remaining: [...last.remaining, ...carried], changed_files: last.changed_files.filter((f) => !written.includes(f)) })}` +
+    `## Your checkpoint\n${renderNote({ ...last, done, changed_files: last.changed_files.filter((f) => !written.includes(f)) })}` +
       (dropped > 0 ? `\n(${dropped} older done items omitted)` : ""),
     `## Files changed this session (tool log)\n${written.map((f) => `- ${f}`).join("\n") || "- (none)"}`,
     since.length ? `## Changed after the checkpoint was written\n${since.map((f) => `- ${f}`).join("\n")}` : "",
     verification,
-    // 요구 문서도 사라진다 — 실측(diag13, 5세션): 첫 리셋이 스펙을 읽은 직후에 오고, 그 뒤 0.5~3분에 쓴 층의 값(상수·경로·
-    // 열 이름·타입)이 스펙 대신 열어 둔 형제 파일에서 왔다. "다시 읽지 말라" 로만 끝나던 줄이 그 길을 막고 있었다.
-    "Earlier reads are gone — the requirement documents the task names too. Before writing the next layer, re-read the " +
-      "part of those documents that defines it (names, paths, constants, column types, expected values) and take them from " +
-      "there, not from a sibling file. Other files: re-read only the range you need; a rulebook only by section.",
+    // 되돌림: 요구 문서를 다시 읽으라던 끝줄은 리셋 직후 재독을 늘리지 못했고(18회 중 2회), 한 세션은
+    // 읽기 단계를 통째로 되풀이해 리셋이 한 번 더 왔다. 앞 메모 remaining 잇기도 문구가 조금만 달라도 끝난 항목을 되살려
+    // 유령 항목이 22개까지 쌓였고 살린 산출물은 0이었다 — 둘 다 걷어낸다.
+    "Earlier reads are gone. Re-read a file only by the range you need; a rulebook only by section.",
   ].filter(Boolean).join("\n\n");
 }

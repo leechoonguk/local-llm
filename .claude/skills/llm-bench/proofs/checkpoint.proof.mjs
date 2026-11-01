@@ -215,9 +215,11 @@ function harness() {
   t.result("edit", { path: "backend/app/b.py" });
   const s = t.compact(52)?.compaction?.summary ?? "";
   const rem = (s.split("### Remaining\n")[1] ?? "").split("\n###")[0].trim().split("\n");
-  check("C31: open items of earlier notes are carried, finished ones are not",
-    rem.join("|") === "- runner wiring|- (earlier note) tests/test_report.py|- (earlier note) flow test");
-  check("C31b: the summary sends the model back to the requirement documents", /re-read the part of those documents/.test(s));
+  // 2026-11-01 기대 변경(되돌림, diag14): 잇기는 문구가 조금만 달라도 끝난 항목을 되살려 유령 항목이 22개까지 쌓였고 살린 산출물은
+  // 0이었다. 요구 문서 재독 끝줄도 재독을 늘리지 못했다. 계약은 다시 "마지막 메모의 remaining 만, 끝줄은 범위 재독"이다.
+  check("C31: only the last note's open items are shown — earlier notes are not carried",
+    rem.join("|") === "- runner wiring");
+  check("C31b: the summary ends with the ranged re-read line, not a document re-read", /Re-read a file only by the range you need/.test(s) && !/re-read the part of those documents/.test(s));
 }
 
 console.log(failures ? `\n${failures} FAILED` : "\nall green");

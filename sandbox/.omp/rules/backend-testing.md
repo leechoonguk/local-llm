@@ -194,12 +194,6 @@ Deriving the names from the model means a new field cannot reintroduce the leak.
   controls — primary keys are `uuid4`, so creation order is not row order and
   the test passes or fails by chance (a self-written list test went red only in
   the grading run, twice). Order by a column the test sets, or compare as sets
-- Take an expected value from the output of the code you just wrote — expected
-  values come from the requirement document (names, constants, counts, types).
-  A test copied from the output pins the bug it should catch (4 sessions shipped
-  a wrong constant, a dropped condition or a global value with green tests). Seed
-  rows whose values differ for each condition, so a constant or a missing branch
-  fails
 - Add a router endpoint without a test hitting that path — `check-backend-tests`
   flags any `@router.<method>` without a matching path reference in the api test
 - Add a batch job function without a test in `tests/batch/test_<module>.py` — the

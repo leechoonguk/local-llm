@@ -69,7 +69,7 @@ export function lintLines(files: string[] | null, root: string): string[] {
 
 /** 훅 하나의 선언 범위. 전역이면 "global", 읽지 못하면 null. */
 export function hookScope(source: string): string[] | "global" | null {
-  // 줄 머리의 주석만 표식이다 — 문자열 안의 같은 글자(check-omp-hooks 의 오류 문구)에 걸려 4.2초짜리 검사가 매번 끼어 돌았다(diag12 E).
+  // 줄 머리의 주석만 표식이다 — 문자열 안의 같은 글자(check-omp-hooks 의 오류 문구)에 걸려 4.2초짜리 검사가 매번 끼어 돌았다(decks/harness-history).
   if (/^\s*\/\/\s*hook-scope:\s*global\b/m.test(source)) return "global";
   const prefixes: string[] = [];
   for (const m of source.matchAll(SCOPE_RE)) {
@@ -107,10 +107,11 @@ export function compactChecks(output: string): string {
   const kept: string[] = [];
   const fails: string[] = [];
   let passed = 0;
+  let red = 0;
   let block: string[] = [];
   const flush = () => {
     if (block.length && block.slice(1).every((l) => /^\s*PASS\b/.test(l) || !l.trim())) passed++;
-    else kept.push(...block);
+    else { kept.push(...block); if (block.some((l) => /^\s*FAIL\b/.test(l))) red++; }
     block = [];
   };
   for (const line of output.split("\n")) {
@@ -122,7 +123,8 @@ export function compactChecks(output: string): string {
   flush();
   const body = kept.join("\n").replace(/\n{3,}/g, "\n\n").trim();
   const summary = fails.length
-    ? `check-changed: ${fails.length} FAIL (${passed} checks green)\n${fails.map((f) => `  ${f}`).join("\n")}`
+    // FAIL 줄 수와 빨간 검사 수를 따로 — 줄 수만 세면 54개 검사에서 "7 FAIL (52 checks green)" 처럼 합이 안 맞았다(decks/harness-history).
+    ? `check-changed: ${fails.length} FAIL in ${red || 1} check${red === 1 ? "" : "s"} (${passed} checks green)\n${fails.map((f) => `  ${f}`).join("\n")}`
     : `check-changed: all ${passed} checks green`;
   return `${body ? `${body}\n` : ""}${summary}\n`;
 }
@@ -242,7 +244,7 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
     process.exit(0);
   }
   const checks = selectChecks(files);
-  // 검사 이름은 세지 않고 개수만 — 49개 이름이 첫 줄을 768B 상한에 걸어 잘렸고(diag13, 23회), `| head` 예산도 먹었다.
+  // 검사 이름은 세지 않고 개수만 — 49개 이름이 첫 줄을 768B 상한에 걸어 잘렸고(decks/harness-history, 23회), `| head` 예산도 먹었다.
   // 이름은 각 검사의 `==> 이름` 머리글과 FAIL 줄이 이미 말한다.
   say(`check-changed: ${files === null ? "git 없음 — 전부" : `바뀐 파일 ${files.length}개`} → ${checks.length}개 검사`);
   // -k: 하나가 빨개도 나머지를 돌려 한 번에 전부 보여 준다. 출력은 그대로 흘린다.
@@ -264,14 +266,14 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
   // 바뀐 서브트리의 lint·typecheck(-k: lint 가 빨개도 typecheck 까지), 백엔드는 스위트 전체 + 커버리지 문턱 —
   // 채점 게이트가 보는 그대로. 빠진 줄은 term-missing 이 파일·줄 번호로 찍는다. 지문이 마지막 초록과 같으면 건너뛴다.
   // 검사·lint+typecheck·스위트는 서로의 결과를 읽지 않으므로 함께 띄우고, 출력은 끝난 뒤 이 순서대로 낸다.
-  // 실측(diag12 E, 백엔드 변경 2회): 직렬 39.5초 → 동시 23.4초. check-changed 가 bash 실행 시간의 53% 였다.
+  // 실측(decks/harness-history, 백엔드 변경 2회): 직렬 39.5초 → 동시 23.4초. check-changed 가 bash 실행 시간의 53% 였다.
   const green = loadGreen();
   const stages = SUBTREES.filter((d) => files === null || files.some((p) => p.startsWith(`${d}/`))).map((d) => {
     const suite = d === "backend" && runsBackendSuite(files);
     const what = suite ? "lint + typecheck + test suite with the coverage gate" : "lint + typecheck";
     const key = subtreeKey(projectRoot, d);
     if (key !== null && green[d] === key) return { d, what, key, suite, parts: null };
-    // lint 와 typecheck 도 따로 띄운다 — 어느 쪽이 빨간지 판정 줄이 말해야 한다. 실측(diag13, r11~r13 19회): 스위트는 초록이고
+    // lint 와 typecheck 도 따로 띄운다 — 어느 쪽이 빨간지 판정 줄이 말해야 한다. 실측(decks/harness-history, r11~r13 19회): 스위트는 초록이고
     // lint 만 빨간 실행 뒤 모델은 매번 check-changed 전체를 다시 돌렸다.
     const parts: Array<[string, Promise<{ status: number; out: string }>]> = [
       ["lint", runMake(["--no-print-directory", "-C", d, "lint"])],
@@ -291,8 +293,12 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
     const reds = (st.results ?? []).flatMap((res, i) => (res.status === 0 ? [] : [st.parts![i][0]]));
     if (reds.length) stageReds.push(`${st.d} ${reds.join(" + ")}`);
   }
-  // 판정을 맨 앞에도 — 모델이 `| head` 로 받으면 끝의 판정이 잘렸다(diag13, 4셀 6회). 모든 단계가 끝난 뒤 내므로 앞에 쓸 수 있다.
-  if (status !== 0 || stageReds.length) writeSync(1, `check-changed: RED — ${[...(status !== 0 ? [checksSummary.split("\n")[0].replace(/^check-changed: /, "checks: ")] : []), ...stageReds].join("; ")}\n`);
+  // 판정을 맨 앞에도 — 모델이 `| head` 로 받으면 끝의 판정이 잘렸다(decks/harness-history, 4셀 6회). 모든 단계가 끝난 뒤 내므로 앞에 쓸 수 있다.
+  // lint·typecheck 만 빨가면 그 타깃만 돌려 고치라고 같은 줄에 — 끝에 따로 둔 안내는 4회 중 0회 따랐다(decks/harness-history).
+  const iterate = stageReds.filter((red) => !red.includes("test suite"))
+    .map((red) => { const [d, ...rest] = red.split(" "); return rest.join(" ").split(" + ").map((n) => `make -C ${d} ${n}`).join(" && "); });
+  if (status !== 0 || stageReds.length) writeSync(1, `check-changed: RED — ${[...(status !== 0 ? [checksSummary.split("\n")[0].replace(/^check-changed: /, "checks: ")] : []), ...stageReds].join("; ")}` +
+    `${iterate.length ? ` — iterate with ${iterate.join(" and ")}, then check-changed once more` : ""}\n`);
   else writeSync(1, "check-changed: green\n");
   writeSync(1, compact);
   const stageDiagnostics: string[] = [];
@@ -316,12 +322,6 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
   if (status !== 0) {
     writeSync(1, `\n${checksSummary}\n`);
     for (const red of stageReds) writeSync(1, `check-changed: RED — ${red} (see its output above)\n`);
-    // 스위트만 초록이고 lint·typecheck 만 빨가면 그 타깃만 돌려 고친다 — 스위트를 다시 돌릴 필요가 없다.
-    for (const red of stageReds) {
-      const [d, ...rest] = red.split(" ");
-      const names = rest.join(" ").split(" + ");
-      if (!names.includes("test suite")) writeSync(1, `  iterate: ${names.map((n) => `make -C ${d} ${n}`).join(" && ")} (then check-changed once more)\n`);
-    }
     // 빨간 단계의 진단 줄(실패한 테스트·타입 오류·커버리지 빠진 줄)을 끝에 다시 — 스위트 출력은 길어서 가운데가
     // 생략되고, 실패 테스트 하나가 "커버리지 99%" 로만 보여 50분을 커버리지 탓으로 쓴 세션이 있었다.
     // 다음 동작 안내(test-cov 명령)는 상한 밖에 둔다 — 마지막 줄이라 상한·생략에 잘려 커버리지 빨강 4회 중 1회만 보였다(r9).

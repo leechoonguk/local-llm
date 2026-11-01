@@ -79,7 +79,7 @@ function checkDeadAliases(sources: Map<string, string>): DeadSurface[] {
     );
     if (used) continue;
     // 고치는 길을 말한다 — 결과만 말하던 문구에 세션이 고칠 곳을 찾지 못하고 같은 위반을 되풀이했다.
-    // 지우는 길을 먼저 댄다 — 실측(diag12, 원장 과제): "엔드포인트에 붙여라, 아니면 지워라" 순서에 세션이 형제 도메인을
+    // 지우는 길을 먼저 댄다 — 실측(원장 작업, decks/harness-history): "엔드포인트에 붙여라, 아니면 지워라" 순서에 세션이 형제 도메인을
     // 본뜬 별칭을 살리려고 요청에 없던 라우터·.http·프런트를 만들었다가 ~12분 뒤 전부 지웠다.
     dead.push({
       label: `app/${depsPath}`,
@@ -113,7 +113,7 @@ function checkDeadMethods(sources: Map<string, string>): DeadSurface[] {
       if (used) continue;
       // 고치는 길을 말한다 — 결과만 말하던 문구에 세션이 고칠 곳을 찾지 못하고 같은 위반을 되풀이했다.
       // 세는 것은 다른 app/ 모듈의 `.이름` 호출뿐이라 그 셋을 그대로 적는다.
-      // `_이름` 개명은 제 클래스가 실제로 부를 때만 댄다 — 실측(diag12, 세션 3개 5건): 테스트만 부르는 메서드를 개명으로
+      // `_이름` 개명은 제 클래스가 실제로 부를 때만 댄다 — 실측(decks/harness-history, 세션 3개 5건): 테스트만 부르는 메서드를 개명으로
       // 살려 두어 죽은 코드가 남았다.
       const selfCalled = new RegExp(`\\bself\\.${method}\\b`).test(content);
       dead.push({
