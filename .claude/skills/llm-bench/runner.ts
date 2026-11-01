@@ -811,7 +811,7 @@ function referencePaths(task: Task, files: string[]): Record<string, string[]> {
  * 과제와 무관해 분모만 부풀렸다. 수집 오류 하나가 세션을 끊지 않게 `--continue-on-collection-errors`, 요약 줄이 없으면
  * (conftest import 실패 등) 0 이 아니라 "돌지 못함" 으로 적는다.
  */
-function runReferenceTests(task: Task): { files: number; ran: boolean; passed: Set<string>; failing: string[]; tail: string[] } | null {
+function runReferenceTests(task: Task): { files: number; ran: boolean; passed: Set<string>; failing: string[]; tail: string[]; testsIn: Map<string, number> } | null {
   const src = task.reference ? join(HERE, "reference", "answers", task.reference, "backend", "tests") : "";
   if (!src || !existsSync(src)) return null;
   const tests = join(SANDBOX, "backend", "tests");
@@ -848,6 +848,8 @@ function runReferenceTests(task: Task): { files: number; ran: boolean; passed: S
       passed: new Set(lines.flatMap((l) => /^PASSED (\S+)/.exec(l)?.[1] ?? [])),
       failing: lines.filter((l) => /^(?:FAILED|ERROR) /.test(l)).map((l) => l.slice(0, 240)),
       tail: lines.filter((l) => l.trim()).slice(-6),
+      // 수집 오류는 모듈 한 줄로 나와 그 안의 테스트 수만큼을 가린다 — 1줄을 1개로 세면 분모가 줄었다(r16 원장: 11 → 실제 14).
+      testsIn: new Map(placed.map((p, i) => [rels[i], (readFileSync(p, "utf-8").match(/^\s*(?:async\s+)?def test_/gm) ?? []).length])),
     };
   } finally {
     for (const p of placed) rmSync(p, { force: true });
@@ -863,12 +865,16 @@ function referenceReplay(task: Task, baselinePassed: Set<string> | null): Record
     const base = baselinePassed ?? new Set<string>();
     const nodeOf = (l: string) => l.replace(/^(?:FAILED|ERROR) /, "").split(" - ")[0];
     const failingNew = r.failing.filter((l) => !base.has(nodeOf(l)));
+    // 모듈째 수집 오류(대개 레퍼런스와 이름이 다른 import — 대안 설계일 수 있다)는 그 파일의 테스트 수로 센다.
+    const collect = failingNew.filter((l) => !nodeOf(l).includes("::")).reduce((n, l) => n + Math.max(1, r.testsIn.get(nodeOf(l)) ?? 1), 0);
+    const taskPassed = [...r.passed].filter((id) => !base.has(id)).length;
     return {
       ref_tests: {
         files: r.files, ran: true,
         // 판별 단위: 기준선에서 통과하지 않던 테스트 중 이제 통과하는 것 / 그런 테스트 전부
-        task_passed: [...r.passed].filter((id) => !base.has(id)).length,
-        task_total: [...r.passed].filter((id) => !base.has(id)).length + failingNew.length,
+        task_passed: taskPassed,
+        task_total: taskPassed + failingNew.filter((l) => nodeOf(l).includes("::")).length + collect,
+        collect_lost: collect,
         // 기준선에서 통과하던 레퍼런스 테스트가 이제 실패 — 세션이 기존 동작을 깼다
         broke: r.failing.filter((l) => base.has(nodeOf(l))).length,
         failing: r.failing.slice(0, 15),
