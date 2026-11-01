@@ -808,6 +808,7 @@ const OMP_BIN = process.env.OMP_BIN || "omp";
 const CELL_TOOLS = "read,bash,edit,write,grep,glob,todo,progress_note";
 const STALL_WINDOW_MIN = 20;
 const STALL_HITS = 8;
+const STALL_GREEN_MIN = 10;
 /** 세션 로그에서 `since` 이후 thinking 상한(budget 2048)에 닿은 assistant 턴 수. */
 function budgetHitsSince(path: string | null, since: number): number {
   if (!path || !existsSync(path)) return 0;
@@ -819,6 +820,23 @@ function budgetHitsSince(path: string | null, since: number): number {
     if (ts >= since && r >= 2040) n++;
   }
   return n;
+}
+/**
+ * `since` 이후 전부 초록인 검증 결과(스위트 커버리지 통과 또는 check-changed 초록)가 있었나 — 막힘 판정의 두 번째 조건.
+ * 소급(decks/harness-history, 70세션): 상한 턴 8회/20분 하나로는 오탐 1(초록으로 끝난 셀이 17분에 걸림) — 그 창 안에
+ * 초록 검증이 있었다. 이 조건을 더하면 오탐 0, 역사상 시간 초과 4건은 그대로 잡힌다(r10 은 2분 늦게).
+ */
+function greenVerificationSince(path: string | null, since: number): boolean {
+  if (!path || !existsSync(path)) return false;
+  for (const line of readFileSync(path, "utf-8").split("\n")) {
+    if (line.includes('"continuity') || !/"toolResult"/.test(line)) continue;
+    // 단위 테스트의 초록(`N passed`, 실패·오류 없음)도 센다 — 소급에서 오탐 셀은 그 창 안에 초록 단위 테스트만 있었다.
+    if (!/\d+ passed|Required test coverage of \d+% reached|check-changed: (?:green|all \d+ checks green)/.test(line)) continue;
+    if (/\d+ (?:failed|errors?)|check-changed: RED|FAIL:|FAILED /.test(line)) continue;
+    const ts = Date.parse(line.match(/"timestamp"\s*:\s*"([^"]+)"/)?.[1] ?? "");
+    if (ts >= since) return true;
+  }
+  return false;
 }
 
 /**
@@ -1149,8 +1167,9 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
       // 8회/20분 규칙은 그 4셀을 21~42분에 잡았고 오발화는 초록 58셀 중 1. 하네스 개입이 아니라 판정이다(모델은 모른다).
       const stallTimer = setInterval(() => {
         if (stalled || timedOut) return;
-        const hits = budgetHitsSince(newestSessionAfter(started), Date.now() - STALL_WINDOW_MIN * 60_000);
-        if (hits < STALL_HITS) return;
+        const session = newestSessionAfter(started);
+        const hits = budgetHitsSince(session, Date.now() - STALL_WINDOW_MIN * 60_000);
+        if (hits < STALL_HITS || greenVerificationSince(session, Date.now() - STALL_GREEN_MIN * 60_000)) return;
         stalled = true;
         console.error(`  !! stalled: ${hits} thinking-budget turns in ${STALL_WINDOW_MIN} min — ending the cell`);
         killGroup("TERM");
