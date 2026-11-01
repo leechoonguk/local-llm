@@ -68,7 +68,7 @@ migrate-gen: ## Generate a new migration from model changes (usage: make migrate
 
 verify: lint typecheck test ## Run lint, typecheck, and test (fail-fast)
 
-# 스위트 전체의 xdist 설정 — 워커는 성능 코어 수(macOS, 없으면 auto), 분배는 worksteal. 실측(diag12 E·재측정 각 2~3회):
+# 스위트 전체의 xdist 설정 — 워커는 성능 코어 수(macOS, 없으면 auto), 분배는 worksteal. 실측(decks/harness-history·재측정 각 2~3회):
 # `-n auto`(효율 코어까지 12워커, load 분배) 25.5초 → 18.3초 — 느린 테스트 몇 개가 한 워커에 몰리던 꼬리가 사라진다.
 XDIST := -n $(or $(shell sysctl -n hw.perflevel0.physicalcpu 2>/dev/null),auto) --dist worksteal
 
@@ -88,7 +88,7 @@ fix: ## Auto-fix lint and formatting (ruff --fix + format; alembic 제외 — �
 	.venv/bin/ruff format app tests
 
 # 위반당 한 줄(concise) — 전체 형식은 위반마다 15~23줄(I001 은 import 블록 전체)이라 `| head` 예산을 먹어 판정이 잘렸다
-# (diag13, 4판 24회). m= 은 경로를 좁힌다 — 모델이 `make lint m=…` 을 불렀다가 무시된 채 전체를 받았다(3세션).
+# (decks/harness-history, 4판 24회). m= 은 경로를 좁힌다 — 모델이 `make lint m=…` 을 불렀다가 무시된 채 전체를 받았다(3세션).
 lint: ## Lint (ruff) (usage: make lint [m="app/services/x.py tests/x.py"])
 	.venv/bin/ruff check --output-format=concise $(or $(m),app alembic tests)
 
