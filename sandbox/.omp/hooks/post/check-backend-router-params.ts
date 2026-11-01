@@ -278,7 +278,8 @@ function checkFiltersAreApplied(): string[] {
     for (const [file, repo] of allRepos) {
       current = file;
       // Direct predicates: `.where(Model.col.ilike(f"%{name}%"))`.
-      for (const m of repo.matchAll(/\.ilike\(f"%\{(\w+)\}%"\)/g)) note(m[1], "contains");
+      // `{name}` 과 `{filters.name}` 둘 다 — 속성 꼴을 놓쳐 contains 필터가 "equals" 로 읽혔다(decks/harness-history, 원장 작업).
+      for (const m of repo.matchAll(/\.ilike\(f"%\{(?:\w+\.)?(\w+)\}%"\)/g)) note(m[1], "contains");
       // A narrowing that is neither equality nor a fragment - a bound, a
       // prefix, a computed column - is written one at a time rather than in
       // the pair loop, and it still reads the field: `if filters.<name> is not
@@ -287,7 +288,10 @@ function checkFiltersAreApplied(): string[] {
       for (const m of repo.matchAll(
         /if filters\.(\w+) is not None:\n(?:[\s\S]{0,400}?)query = query\.where\(/g,
       )) {
-        note(m[1], /ilike\(/.test(m[0]) ? "contains" : "equals");
+        // 판정은 `where(` 의 인자까지 본다 — ruff format 이 `query.where(\n    M.col.ilike(...)\n)` 로 감싸면 ilike 가 매치 밖에
+        // 놓여 "equals" 로 읽혔고, 세션이 이 검사의 정규식을 직접 고쳤다.
+        const after = repo.slice((m.index ?? 0) + m[0].length).split(/\n\s*(?:if filters\.|return\b)/)[0].slice(0, 400);
+        note(m[1], /ilike\(/.test(m[0] + after) ? "contains" : "equals");
       }
       // Loops: `for column, value in (...)` with a body that says ilike or ==.
       // The header may span lines; the body is every line indented deeper than

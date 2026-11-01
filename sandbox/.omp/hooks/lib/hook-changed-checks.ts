@@ -207,7 +207,9 @@ export function coverageContext(diagnostics: string[], backendDir: string, maxLi
   // 스위트를 다시 돌리지 않고 한 모듈의 커버리지를 보는 길 — 실측(r8): 첫 커버리지 빨강부터 test-cov 를 찾기까지 27분 걸린 세션이
   // 그동안 스위트 전체를 거듭 돌렸다.
   const first = diagnostics.map((r) => /^(\S+\.py)\s+\d+\s+[1-9]\d*\s+\d+%/.exec(r)?.[1]).find(Boolean);
-  if (first) out.push(`${ITERATE_HINT} make -C backend test-cov t=<the test file> m=${first} (shows its missing lines, no threshold)`);
+  // 그 층의 테스트로 덮으라고 말한다 — 실측(decks/harness-history, 4판): 스키마 변환 함수의 빠진 줄을 보고 "호출자가 없어서" 라며
+  // 요청에 없던 라우터를 만들었다. 레퍼런스는 그 함수를 서비스·스키마 테스트에서 직접 부른다.
+  if (first) out.push(`${ITERATE_HINT} make -C backend test-cov t=<the test file> m=${first} (shows its missing lines, no threshold). Cover them from a test of that layer that calls the function directly — do not add a router or a screen to reach them`);
   return out;
 }
 

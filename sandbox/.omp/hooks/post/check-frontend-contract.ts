@@ -300,7 +300,11 @@ function checkRouteCoverage(): string[] {
   for (const route of routes) {
     if (calls.has(route.signature) || exempt.has(route.signature) || agentReads.has(route.signature)) continue;
     issues.push(
-      `${route.source}: ${route.signature} has no caller — build the screen that calls it: a ` +
+      // 지우는 길을 먼저 — 실측(decks/harness-history, 원장 작업): 요청에 화면·라우트가 없던 세션이 "화면을 만들어라" 를 따라
+      // 금지된 라우터·프런트를 92분 만들다 시간 초과로 끝났다.
+      `${route.source}: ${route.signature} has no caller. If the work you were asked for adds no screen and no ` +
+        "route, the route itself is out of scope — delete it (and a router file you added for it). Otherwise " +
+        "build the screen that calls it: a " +
         "function in frontend/src/lib/api/services/ that requests it through an endpoints.ts " +
         "constant, a query hook in frontend/src/lib/api/hooks/ that calls that function, and a " +
         "section that renders the hook. Only when this work adds a chat tool is the tool its " +

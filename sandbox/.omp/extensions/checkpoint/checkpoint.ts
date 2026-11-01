@@ -11,7 +11,7 @@
  * HOLD_CEILING 을 넘으면 omp 의 기본 경로에 맡긴다 — 이 확장은 컨텍스트를 직접 자르지 않는다.
  */
 // @ts-expect-error — Node builtin, not project-compiled
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 // @ts-expect-error — Node builtin, not project-compiled
 import { relative, resolve } from "node:path";
 
@@ -205,7 +205,8 @@ export function registerCheckpoint(pi: any): void {
         log(`no note — omp default compaction at ${Math.round(u * 100)}%`);
         return undefined;
       }
-      const summary = renderSummary(taskText(event.branchEntries), notes, [...written], [...writtenSinceNote], verificationState(lastGate, lastUnit, clock));
+      const task = taskText(event.branchEntries);
+      const summary = renderSummary(task, notes, [...written], [...writtenSinceNote], verificationState(lastGate, lastUnit, clock), requirementDocs(task, cwd));
       fresh = false; holdWants = 0; holdNudgedAt = 0; base = -1; resets++; workSinceReset = false;
       log(`COMPACT from note #${notes.length} (${prep.tokensBefore} tokens before)`);
       return { compaction: { summary, firstKeptEntryId: prep.firstKeptEntryId, tokensBefore: prep.tokensBefore } };
@@ -304,7 +305,28 @@ function lines(x: unknown): string[] {
   return [...new Set(out)];
 }
 
-function renderSummary(task: string, notes: Note[], written: string[], since: string[], verification = ""): string {
+/**
+ * 과제 원문이 가리키는 요구 문서(`.md`) 원문 — 리셋을 넘어 남아야 하는 것은 과제 한 줄이 아니라 그것이 가리키는 문서다.
+ * 실측(decks/harness-history, 세션 10개): 첫 리셋이 요구 문서를 읽은 직후에 오고, 그 뒤 쓴 층의 값(이름·상수·기본값·기대값)이
+ * 문서 대신 열어 둔 형제 파일에서 왔다. "다시 읽어라" 끝줄로는 재독이 늘지 않았다(18회 중 2회). 한 세션은 문서의
+ * "라우터·프런트엔드 없음" 줄이 사라진 뒤 92분을 금지된 산출물에 썼다. 그래서 문서를 그대로 싣는다. 프로젝트 규칙·스킬
+ * (`.omp/`)은 절 단위로 다시 읽으면 되므로 싣지 않고, 한 문서는 상한까지만 싣는다.
+ */
+const DOC_CAP = 16_000;
+export function requirementDocs(task: string, cwd: string): string {
+  const out: string[] = [];
+  for (const m of task.matchAll(/(?:^|[\s`'"(])((?:\/|\.{1,2}\/)?[\w./-]+\.md)\b/g)) {
+    const path = resolve(cwd, m[1]);
+    if (/\/\.omp\//.test(path) || out.some((o) => o.startsWith(`### ${path}\n`))) continue;
+    try {
+      if (!existsSync(path) || statSync(path).size > DOC_CAP) continue;
+      out.push(`### ${path}\n${readFileSync(path, "utf-8").trim()}`);
+    } catch { /* 읽지 못한 문서는 원문 경로가 과제에 남아 있다 */ }
+  }
+  return out.length ? `## Requirement documents the task names (verbatim)\n${out.join("\n\n")}` : "";
+}
+
+function renderSummary(task: string, notes: Note[], written: string[], since: string[], verification = "", docs = ""): string {
   const last = notes[notes.length - 1];
   // done 은 모든 메모의 항목을 줄 단위로 합쳐(lines() 가 중복을 지운다) 최근 DONE_CAP 개만 싣는다. 모델이 메모마다 지금까지의
   // 전부를 다시 적어 요약이 리셋마다 불었다(실측 r8·r9: 마지막 요약 done 147~177항목) — 메모에는 지난 메모 이후 것만 적게 하고,
@@ -315,6 +337,7 @@ function renderSummary(task: string, notes: Note[], written: string[], since: st
   return [
     "The context was reset at a checkpoint you wrote. What follows is everything that survived.",
     `## Task (verbatim)\n${task}`,
+    docs,
     `## Your checkpoint\n${renderNote({ ...last, done, changed_files: last.changed_files.filter((f) => !written.includes(f)) })}` +
       (dropped > 0 ? `\n(${dropped} older done items omitted)` : ""),
     `## Files changed this session (tool log)\n${written.map((f) => `- ${f}`).join("\n") || "- (none)"}`,
@@ -323,6 +346,7 @@ function renderSummary(task: string, notes: Note[], written: string[], since: st
     // 되돌림: 요구 문서를 다시 읽으라던 끝줄은 리셋 직후 재독을 늘리지 못했고(18회 중 2회), 한 세션은
     // 읽기 단계를 통째로 되풀이해 리셋이 한 번 더 왔다. 앞 메모 remaining 잇기도 문구가 조금만 달라도 끝난 항목을 되살려
     // 유령 항목이 22개까지 쌓였고 살린 산출물은 0이었다 — 둘 다 걷어낸다.
-    "Earlier reads are gone. Re-read a file only by the range you need; a rulebook only by section.",
+    "Earlier reads are gone. Names, constants, defaults, scope and expected values come from the requirement documents " +
+      "above, not from a sibling file. Re-read other files only by the range you need; a rulebook only by section.",
   ].filter(Boolean).join("\n\n");
 }

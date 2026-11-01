@@ -167,7 +167,8 @@ function checkContentHashes(deckContent: string): string[] {
       continue;
     }
     if (liveHash !== recordedHash) {
-      issues.push(`artifact '${name}' changed since deck was synced (hash mismatch) — run 'make build' in decks/`);
+      // 하네스 파일을 바꿨다는 뜻이기도 하다 — 요청 없이 고친 세션이 "make build" 를 따라 편집을 굳혔다(RULES.md: 요청 없이 .omp/ 금지).
+      issues.push(`artifact '${name}' changed since deck was synced (hash mismatch) — if you edited this harness file without the user asking, revert your edit (the harness is not part of your work); only a requested harness change is followed by 'make build' in decks/`);
     }
   }
 

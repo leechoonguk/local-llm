@@ -134,21 +134,21 @@ style: |
 <!-- sync: check-backend-redis-cache.ts=e6d84753c9616e41 -->
 <!-- sync: check-backend-relations.ts=5839cc44e1cd71cb -->
 <!-- sync: check-backend-repository-files.ts=1e0f1787cf35cc59 -->
-<!-- sync: check-backend-router-params.ts=3e80907d7eba6628 -->
+<!-- sync: check-backend-router-params.ts=f58e6b697f2a0579 -->
 <!-- sync: check-backend-service-injection.ts=3ab6ab63323b8bf6 -->
 <!-- sync: check-backend-sse.ts=f3cc51a43e2638dd -->
 <!-- sync: check-backend-table-design.ts=33d1c4503283acbf -->
 <!-- sync: check-backend-tests.ts=c48600fdc9ed94c0 -->
 <!-- sync: check-backend-transaction.ts=57525f4c9b807d16 -->
 <!-- sync: check-code-layout.ts=2e54c6de0a73f5a7 -->
-<!-- sync: check-decks-sync.ts=3aa02d4778e4b828 -->
+<!-- sync: check-decks-sync.ts=4d36a61e7de72654 -->
 <!-- sync: check-duplicate-blocks.ts=4c03b54946771f2b -->
 <!-- sync: check-environment.ts=e5be35a0c4df4958 -->
 <!-- sync: check-frontend-agent-ui.ts=61b5a60bf0e61fdd -->
 <!-- sync: check-frontend-api-layer.ts=96222f7e6d362caa -->
 <!-- sync: check-frontend-code.ts=1bc3d307fdaef446 -->
 <!-- sync: check-frontend-components.ts=3785d33d702d0e62 -->
-<!-- sync: check-frontend-contract.ts=75c9f8e93b4b7daf -->
+<!-- sync: check-frontend-contract.ts=b712a0f341f21df7 -->
 <!-- sync: check-frontend-design.ts=cb84af61b54c16f5 -->
 <!-- sync: check-frontend-domain.ts=3e9989994bf92a42 -->
 <!-- sync: check-frontend-i18n.ts=ef33f6a408b05aba -->
@@ -200,7 +200,7 @@ style: |
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
-<!-- sync: lib/hook-changed-checks.ts=5cb168d0e69fbec7 -->
+<!-- sync: lib/hook-changed-checks.ts=e755d79693d88c89 -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
 <!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->
@@ -242,7 +242,7 @@ style: |
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=d55da74f5b7d3829 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/checkpoint/=90027cee399452e2 -->
+<!-- sync: extensions/checkpoint/=f8f4cc584ec0cd4e -->
 <!-- sync: extensions/continuity/=8d826beb7cf44f67 -->
 <!-- sync: extensions/early-checks/=2ac27eeaebe8a233 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
@@ -418,3 +418,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-11-01 | 사이클4 수정 뒤 7과제 일괄 스윕: **7/7 초록**(probe 12·syncboard 13·agent-tool 16·agent-role 18·derived 39·vehicle 38·원장 93분), 합 228(앞 판 260), 하네스 편집 0. 5관점 진단(시간·장치·정답·검증 경제·실행 시간): 머리만 남은 make 출력 30→0회, 빨강→초록 회복 중앙 5.4→2.5분, additive 차단 0. 실행 시간: 도구 실행은 벽시계의 11~14%, 그 53% 가 check-changed(검사·lint+typecheck·스위트 직렬, 중앙 35초). 하네스 몫: 앞에 `PYTHONPATH=` 를 붙인 pytest 가 라우팅을 벗어나 직렬·커버리지 스위트 13회(7.6분), 다음 줄에서 시작한 docstring 요약을 빈 요약으로 읽어 "restates the name" 오진 6건, 미주입 DI 별칭 처방이 "엔드포인트에 붙여라"를 먼저 말해 요청에 없던 라우터·프런트를 만들었다 지움(~12분), "_x 로 개명" 처방이 테스트만 부르는 메서드를 살림(3세션 5건), hook-scope 표식이 문자열 안 글자에 걸려 4초 검사가 매번 끼어 돎, 러너가 thinking 산문을 게이트 실행으로 셈(7셀 중 5셀) | check-changed 세 단계 동시 실행(39.5→21초) · 스위트 xdist 는 성능 코어 수 + worksteal(25.5→18.3초), t 없는 test-fast 도 병렬 · 라우팅은 앞 환경 변수를 넘어 판정 · docstring 요약은 `"""` 뒤 줄바꿈을 건너 읽음 · DI 별칭은 "지워라"를 먼저, 개명은 제 클래스가 부를 때만 · hook-scope 표식은 줄 머리 주석만 · 러너는 bash toolCall 명령만 센다 |
 | 2026-11-01 | 사이클5 수정 뒤 7과제 일괄 스윕: **7/7 초록**(probe 9·syncboard 10·agent-tool 14·agent-role 17·derived 67·vehicle 49·원장 59분), 합 223(앞 판 228), 하네스 편집 0. 도구 실행 32→19분(벽시계 14→9%), check-changed 회당 35→20초, 검증 비중 13→8%. 정답 검토로는 결함 없는 셀 1/7 — 같은 자리 결함(r12)은 고쳐졌지만 같은 부류가 새 자리에서: 상수·봉투 경로·열 타입을 스펙 대신 형제 파일에서 가져옴, 스펙의 테스트 파일 누락, 테스트 기대값을 방금 쓴 코드에서 가져옴. 원인 셋: 첫 리셋이 스펙을 읽은 직후에 오는데 요약 끝줄이 "다시 읽지 말라"뿐(5세션), remaining 이 메모마다 통째로 갈려 앞 메모의 스펙 항목이 사라짐(4세션), 기대값 출처 규칙 없음(4세션). 하네스 몫: router-params 가 줄 끝 `# noqa` 주석을 다음 파라미터 머리에 붙여 `offset` 거짓 FAIL 30분, check-changed 첫 줄 검사 이름 49개가 768B 에서 잘리고 `| head` 로 받으면 판정이 사라짐, lint 만 빨간데 단계 구분이 없어 전체 재실행 19회, ruff 전체 형식이 위반당 15~23줄, 라우팅된 `pytest tests/ -q` 가 직렬, VCS 복원 차단 문구에 출구 없음(3세션) | 리셋 요약 끝줄: 요구 문서의 해당 부분을 다시 읽고 값은 거기서 · 앞 메모의 남은 항목을 `(earlier note)` 로 이음 · 테스트 규칙: 기대값은 요구 문서에서, 조건마다 값이 다른 행 · router-params 는 주석을 지우고 자른다 · check-changed: 첫 줄은 개수만, 판정을 앞에도, lint·typecheck·스위트 따로 + lint 만 빨가면 그 타깃 안내 · `make lint` concise + m= · 스위트 전체 pytest 는 t 없이(병렬) · VCS 차단에 `git show HEAD:` 출구 · placeholder 처방: 템플릿은 문서대로 |
 | 2026-11-01 | 사이클6 수정 뒤 스윕을 첫 실패에서 멈춤: probe 9·syncboard 14·agent-tool 16분 초록(agent-tool 산출물 13/13 첫 완비), agent-role 75분 시간 초과(앞 판 16~26분) — 기존 흐름 테스트에 단계를 끼워 넣다 기대 호출 수를 6 으로 잘못 세고(실제 7), 55분 동안 제품 쪽 가설만 쫓았다(같은 함정을 다른 두 판은 8.5분·1분에 풀었다 — 모델 분산이 주원인). 사이클6 장치 판정: 리셋 끝줄의 요구 문서 재독 지시는 재독을 늘리지 못했고(18회 중 2회) 한 세션은 읽기 단계를 통째로 되풀이해 리셋이 한 번 더 옴, 앞 메모 remaining 잇기는 완전 일치 필터라 끝난 항목이 유령으로 쌓여(최대 22개) 살린 산출물 0, 기대값 규칙은 노출 0, check-changed 판정 앞줄은 잘림·`\| head` 판정 소실 0 으로 효과, 끝에 둔 iterate 안내는 0/4, FAIL 계수가 줄 수라 "7 FAIL (52 green)" 처럼 합이 안 맞음 | 되돌림: 리셋 끝줄 재독 지시, remaining 잇기, 기대값 규칙 문단 · check-changed: FAIL 줄 수와 빨간 검사 수를 따로, iterate 안내를 판정 앞줄로 |
+| 2026-11-01 | 사이클7 수정 뒤 스윕: 6/7 초록(agent-role 13·probe 15·syncboard 9·agent-tool 46·derived 39·vehicle 44분), 원장 150분 시간 초과 — 55.9분에 검사 49개가 초록이고 남은 것은 lint·typecheck 각 1줄·커버리지 99.86% 였는데, 커버리지 표의 스키마 변환 함수 빠진 줄을 "호출자가 없어서"로 읽고 요구 문서가 금지한 라우터·프런트를 만들기 시작해 끝까지 92분(문서를 마지막으로 읽은 것은 21분, 그 뒤 리셋 6회 — "라우터 없음" 줄이 컨텍스트에 없었다). 프런트 계약 검사의 "화면을 만들어라" 처방이 연쇄 FAIL 51~57건으로 키웠고, 세션은 여러 줄 `where(…ilike(f"%{filters.x}%"))` 를 equals 로 읽는 router-params 오탐을 고치려 그 검사의 정규식을 직접 고쳤다(decks-sync 의 "make build" 안내가 편집을 굳힘). 레퍼런스 테스트 재생(첫 판): derived 7건은 전부 진짜 결함(이름·패싯·NULL·최근 달 — 첫 리셋 직후 문서 재독 0회), vehicle 은 상수 이름 차이로 수집 오류 하나가 나머지를 끊음, probe 1건은 이름 차이 | 리셋 요약에 과제가 가리키는 요구 문서(.md, .omp/ 밖) 원문을 싣고 끝줄은 "이름·상수·기본값·범위·기대값은 위 문서에서" · 프런트 계약 "호출자 없음" 은 요청에 화면·라우트가 없으면 지우라를 먼저 · 커버리지 안내: 그 층의 테스트로 직접 부르고 라우터·화면을 만들지 말라 · router-params: `{filters.x}` 꼴과 감싼 where 인자까지 본다 · decks-sync: 요청 없이 고친 하네스는 되돌리라 |

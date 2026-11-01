@@ -219,7 +219,21 @@ function harness() {
   // 0이었다. 요구 문서 재독 끝줄도 재독을 늘리지 못했다. 계약은 다시 "마지막 메모의 remaining 만, 끝줄은 범위 재독"이다.
   check("C31: only the last note's open items are shown — earlier notes are not carried",
     rem.join("|") === "- runner wiring");
-  check("C31b: the summary ends with the ranged re-read line, not a document re-read", /Re-read a file only by the range you need/.test(s) && !/re-read the part of those documents/.test(s));
+  // 2026-11-01 기대 변경: 끝줄은 "값은 위 요구 문서에서" + 범위 재독(요구 문서가 요약에 원문으로 실린다 — C32).
+  check("C31b: the summary ends with the ranged re-read line, not a document re-read", /Re-read other files only by the range you need/.test(s) && !/re-read the part of those documents/.test(s));
+}
+
+{
+  // 2026-11-01(세션 10개): 첫 리셋 뒤 요구 문서의 값·범위("라우터 없음")가 사라져 형제 파일 값을 베끼거나 금지 산출물에 92분을 썼다.
+  // 계약: 과제 원문이 가리키는 .md 는 원문째 싣고, .omp/ 아래 규칙·스킬과 없는 파일은 싣지 않는다.
+  const { writeFileSync: wf, mkdirSync: md } = await import("node:fs");
+  const d = mkdtempSync(join(tmpdir(), "reqdoc-"));
+  md(join(d, ".omp", "skills", "x"), { recursive: true });
+  wf(join(d, "spec.md"), "# Spec\n## Out of scope\n- no router");
+  wf(join(d, ".omp", "skills", "x", "SKILL.md"), "skill body");
+  const docs = mod.requirementDocs(`1. Read .omp/skills/x/SKILL.md\n2. Read \`${join(d, "spec.md")}\` and ./missing.md`, d);
+  check("C32: the named requirement document is carried verbatim", docs.includes("## Out of scope\n- no router"));
+  check("C32b: project rulebooks and missing files are not", !docs.includes("skill body") && !docs.includes("missing.md"));
 }
 
 console.log(failures ? `\n${failures} FAILED` : "\nall green");

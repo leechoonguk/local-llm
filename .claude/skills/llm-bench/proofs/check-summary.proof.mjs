@@ -63,8 +63,10 @@ check("C1: green checks fold, the FAIL is kept and counted at the end",
   check("V1: each uncovered line is shown with its source and enclosing function",
     ctx.length === 3 && ctx[0].startsWith("app/services/lot.py:6: if x:") && ctx[0].includes("dead()"));
   check("V2: a function nothing calls is named as code to delete", ctx[0].includes("nothing calls: delete it"));
+  // 2026-11-01 기대 변경: 안내 끝에 "그 층의 테스트로 직접 부르고, 라우터·화면을 만들지 말라" 가 붙는다(빠진 줄을 보고 금지 라우터를 만든 판).
   check("V4: the uncovered file is named in a test-cov command to iterate on it alone",
-    ctx[2] === "iterate on one module: make -C backend test-cov t=<the test file> m=app/services/lot.py (shows its missing lines, no threshold)");
+    ctx[2].startsWith("iterate on one module: make -C backend test-cov t=<the test file> m=app/services/lot.py (shows its missing lines, no threshold).") &&
+    /do not add a router or a screen/.test(ctx[2]));
   check("V3: rows without missing lines and non-coverage lines add nothing",
     coverageContext(["TOTAL  10  0  100%", "FAILED tests/x.py::t - assert 1"], be).length === 0);
 }
