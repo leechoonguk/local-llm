@@ -803,6 +803,56 @@ function referencePaths(task: Task, files: string[]): Record<string, string[]> {
   return { ref_missing: [...want].filter((p) => !got.has(p)).sort(), ref_extra: [...got].filter((p) => !want.has(p)).sort() };
 }
 
+/**
+ * 레퍼런스 테스트 재생 — 지표일 뿐 판정이 아니다(게이트가 끝난 뒤 돌고, 파일은 돌린 즉시 지운다). 근거(diag12~14): 게이트
+ * 초록 7/7 판에서 산출물을 레퍼런스와 손으로 대조하면 결함 없는 셀이 1/7 이었다 — 자기 테스트는 자기 코드에서 기대값을 가져와
+ * 결함을 고정했다. 레퍼런스의 테스트 파일을 같은 디렉터리에 `_ref_` 이름으로 놓고 돌린다. 수집 오류(error)는 대개 이름이
+ * 다르다는 뜻(대안 설계)이고, 실패(failed)는 같은 이름에서 동작이 다르다는 뜻이다 — 둘을 따로 센다.
+ */
+function referenceReplay(task: Task): Record<string, unknown> {
+  const src = task.reference ? join(HERE, "reference", "answers", task.reference, "backend", "tests") : "";
+  if (!src || !existsSync(src)) return {};
+  const tests = join(SANDBOX, "backend", "tests");
+  const placed: string[] = [];
+  const madeDirs: string[] = [];
+  const walk = (dir: string, rel: string): void => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      if (e.isDirectory()) { walk(join(dir, e.name), join(rel, e.name)); continue; }
+      if (!/^test_.*\.py$/.test(e.name)) continue;
+      const destDir = join(tests, rel);
+      if (!existsSync(destDir)) {
+        // 세션이 만들지 않은 디렉터리는 패키지째 만들고(레퍼런스의 __init__.py 를 같이), 돌린 뒤 통째로 지운다.
+        const parts = rel.split("/");
+        const top = parts.map((_, i) => join(tests, ...parts.slice(0, i + 1))).find((d) => !existsSync(d));
+        mkdirSync(destDir, { recursive: true });
+        if (top) madeDirs.push(top);
+        if (existsSync(join(dir, "__init__.py"))) cpSync(join(dir, "__init__.py"), join(destDir, "__init__.py"));
+      }
+      const dest = join(destDir, `_ref_${e.name}`);
+      cpSync(join(dir, e.name), dest);
+      placed.push(dest);
+    }
+  };
+  try {
+    walk(src, "");
+    if (!placed.length) return {};
+    const rels = placed.map((p) => p.slice(join(SANDBOX, "backend").length + 1));
+    const r = sh(join(SANDBOX, "backend", ".venv", "bin", "pytest"), ["-q", "-o", "addopts=", "-p", "no:cacheprovider", ...rels], join(SANDBOX, "backend"), 600_000);
+    const count = (word: string) => Number(r.out.match(new RegExp(`(\\d+) ${word}`))?.[1] ?? 0);
+    return {
+      ref_tests: {
+        files: placed.length, passed: count("passed"), failed: count("failed"), errors: count("errors?"),
+        failing: r.out.split("\n").filter((l) => /^(?:FAILED|ERROR) /.test(l)).slice(0, 15).map((l) => l.slice(0, 240)),
+      },
+    };
+  } catch (e) {
+    return { ref_tests: { error: String(e).slice(0, 200) } };
+  } finally {
+    for (const p of placed) rmSync(p, { force: true });
+    for (const d of madeDirs) rmSync(d, { recursive: true, force: true });
+  }
+}
+
 function grade(task: Task, models: Set<string>, snapshot: string): Record<string, unknown> {
   // 풀스택 과제(notice)의 화면 산출물도 센다 — frontend/src 를 빼면 expect 21 은 도달 불능이다(2026-09-01).
   // frontend/public 도 센다 — 내비 아이콘(svg)은 거기 산다. 빼면 syncboard 가 10/10 을 9/10 으로 적었다(2026-10-23).
@@ -1057,6 +1107,7 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
     ...(phaseWalls.length > 1 ? { phase_walls: phaseWalls } : {}),
     residency: res,
     ...grade(task, models, snapshot),
+    ...referenceReplay(task),
     // 셀에 세션이 둘 이상이면(체인 단계, 또는 handoff 압축이 새 세션으로 이어 간 경우) 합산한다.
     ...(chain || sessionsAfter(started).length > 1 ? chainMetrics(started, phaseWalls) : sessionMetrics(newestSessionAfter(started))),
   };
