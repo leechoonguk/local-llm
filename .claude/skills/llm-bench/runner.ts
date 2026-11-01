@@ -101,7 +101,7 @@ const TASKS: Record<string, Task> = {
     reference: "derived",
     absent: ["backend/app/models/library/title_shortage.py", "backend/app/services/library/title_shortage.py"],
     expect: 23, // 실측(2026-10-23 레퍼런스, reference/derived.manifest.json): 신규 6 + 수정 17
-    capS: 5400, // 2026-10-23 레퍼런스: 파생 표에 조회 엔티티 층(23 산출물)이 붙어 90분. 첫 캠페인에서 재보정한다
+    capS: 4800, // 2026-11-01 재보정(초록 59셀 최대의 1.3~1.7배 — 역사상 잘렸을 초록은 r7 원장 124.7분 하나; 이전 값과 근거는 git 이력)
     prompt: (spec) => `Add the \`library_title_shortage\` derived table to this repository — it is not there yet.
 
 1. Read the ledger skill first: .omp/skills/ledger/SKILL.md — its "Derived tables" section, and rule://backend-ledger.
@@ -177,7 +177,7 @@ routes, tests) are in the tree. Finish the entity's agent surface.
     reference: "probe",
     absent: ["backend/app/batch/purge_old_integration_calls.py"],
     expect: 7, // 실측(2026-10-23 레퍼런스, reference/probe.manifest.json): 신규 3 + 수정 4
-    capS: 2400, // 옛 판 레퍼런스(클라우드 모델) 약 25분 — 로컬 코더는 3~10배라 40분으로 연다
+    capS: 1800, // 2026-11-01 재보정(초록 59셀 최대의 1.3~1.7배 — 역사상 잘렸을 초록은 r7 원장 124.7분 하나; 이전 값과 근거는 git 이력)
     prompt: (spec) => `Add the \`purge_old_integration_calls\` batch job to this repository — it is not there yet.
 
 1. Read the batch rule first: .omp/rules/backend-batch.md — the job/registry/seed-row chain it defines
@@ -201,7 +201,7 @@ routes, tests) are in the tree. Finish the entity's agent surface.
     reference: "syncboard",
     absent: ["frontend/src/pages/SyncBoardPage.tsx", "frontend/src/sections/batch/BatchSyncBoard.tsx"],
     expect: 10, // 실측(2026-10-23 레퍼런스, reference/syncboard.manifest.json): 신규 3 + 수정 7
-    capS: 2700, // 옛 판 레퍼런스 약 40분(프론트 계약 넷을 차례로 밟았다) — 45분으로 연다
+    capS: 1500, // 2026-11-01 재보정(초록 59셀 최대의 1.3~1.7배 — 역사상 잘렸을 초록은 r7 원장 124.7분 하나; 이전 값과 근거는 git 이력)
     prompt: (spec) => `Add a \`syncboard\` (원장 동기화 현황판) screen to this repository — it is not there yet.
 This task is frontend only: every API it needs is already published.
 
@@ -225,7 +225,7 @@ This task is frontend only: every API it needs is already published.
     reference: "ledger",
     absent: ["api/integration.search-parking-lot.http", "backend/app/models/fleet", "backend/app/batch/sync_fleet_ledger_parking_lot.py"],
     expect: 33, // 실측(2026-10-23 레퍼런스, reference/ledger.manifest.json): 신규 29 + 수정 4
-    capS: 9000, // 추정: 옛 판 35 산출물 150분 — 같은 밀도. 첫 캠페인에서 재보정한다
+    capS: 7200, // 2026-11-01 재보정(초록 59셀 최대의 1.3~1.7배 — 역사상 잘렸을 초록은 r7 원장 124.7분 하나; 이전 값과 근거는 git 이력)
     prompt: (spec) => `Add the 공영주차장 feed of the 도시 모빌리티 포털 (provider \`city-mobility-portal\`,
 operation \`search-parking-lot\`), the ledger it fills, and the new \`fleet\` domain that holds both
 that ledger and a hand-edited contract table to this repository — none of it is there yet.
@@ -265,7 +265,7 @@ that ledger and a hand-edited contract table to this repository — none of it i
     reference: "vehicle",
     absent: ["backend/app/models/vehicle.py", "frontend/src/pages/VehiclePage.tsx", "frontend/src/sections/vehicle"],
     expect: 31, // 실측(2026-10-23 레퍼런스, reference/vehicle.manifest.json): 신규 16 + 수정 15
-    capS: 6000, // 실측 재보정(2026-09-03): 확정 구성에서 90분 캡 TO 가 2연속 '한 줄짜리 잔여 빨강'(conftest import·커버리지 1줄)이었다 — 능력이 아니라 시간 부족. +10분
+    capS: 4500, // 2026-11-01 재보정(초록 59셀 최대의 1.3~1.7배 — 역사상 잘렸을 초록은 r7 원장 124.7분 하나; 이전 값과 근거는 git 이력)
     prompt: (spec) => `Add a \`vehicle\` (업무 차량) CRUD domain to this repository — backend AND the screen for it.
 
 1. Read the domain rule first: .omp/rules/backend-domain.md — follow it, including its
@@ -311,7 +311,7 @@ that ledger and a hand-edited contract table to this repository — none of it i
     reference: "agent-tool",
     absent: ["backend/app/services/library/availability.py", "backend/tests/services/library/test_availability.py"],
     expect: 13, // 실측(2026-10-23 레퍼런스, reference/agent-tool.manifest.json): 신규 2 + 수정 11
-    capS: 3600, // 추정: 13 산출물, 엔티티 층 없음(derived 의 절반 밀도) — 60분. 첫 캠페인에서 재보정한다
+    capS: 3300, // 2026-11-01 재보정(초록 59셀 최대의 1.3~1.7배 — 역사상 잘렸을 초록은 r7 원장 124.7분 하나; 이전 값과 근거는 git 이력)
     prompt: (spec) => `Add the chat agent's first \`detail\` tool, \`library_get_title\`: one title's lending state in one object
 the model reads directly — the title row, every branch holding it (lendable first), and two counts no single
 row holds. It is not there yet.
@@ -345,7 +345,7 @@ row holds. It is not there yet.
     reference: "agent-role",
     absent: ["backend/alembic/versions/15_add_summary_agent_prompt_code.py", "backend/alembic/versions/16_seed_summary_agent_prompt_rule.py"],
     expect: 14, // 실측(2026-10-23 레퍼런스, reference/agent-role.manifest.json): 신규 2 + 수정 12
-    capS: 4500, // 추정: 14 산출물이지만 ScriptedModel 흐름 테스트와 CHECK 리비전이 무겁다 — 75분. 첫 캠페인에서 재보정한다
+    capS: 2700, // 2026-11-01 재보정(초록 59셀 최대의 1.3~1.7배 — 역사상 잘렸을 초록은 r7 원장 124.7분 하나; 이전 값과 근거는 git 이력)
     prompt: (spec) => `Add a \`SUMMARY\` role to the background report: a \`summarizer\` subagent the report writer hands a bound
 result to, which reads it and answers with a short interpretation in words. It is not there yet.
 
@@ -803,6 +803,22 @@ function referencePaths(task: Task, files: string[]): Record<string, string[]> {
   return { ref_missing: [...want].filter((p) => !got.has(p)).sort(), ref_extra: [...got].filter((p) => !want.has(p)).sort() };
 }
 
+const CELL_TOOLS = "read,bash,edit,write,grep,glob,todo,progress_note";
+const STALL_WINDOW_MIN = 20;
+const STALL_HITS = 8;
+/** 세션 로그에서 `since` 이후 thinking 상한(budget 2048)에 닿은 assistant 턴 수. */
+function budgetHitsSince(path: string | null, since: number): number {
+  if (!path || !existsSync(path)) return 0;
+  let n = 0;
+  for (const line of readFileSync(path, "utf-8").split("\n")) {
+    if (!line.includes('"reasoningTokens"') || line.includes('"continuity')) continue;
+    const ts = Date.parse(line.match(/"timestamp"\s*:\s*"([^"]+)"/)?.[1] ?? "");
+    const r = Number(line.match(/"reasoningTokens"\s*:\s*(\d+)/)?.[1] ?? 0);
+    if (ts >= since && r >= 2040) n++;
+  }
+  return n;
+}
+
 /**
  * 레퍼런스 테스트 재생 — 지표일 뿐 판정이 아니다(게이트가 끝난 뒤 돌고, 파일은 돌린 즉시 지운다). 근거(decks/harness-history):
  * 게이트 초록 7/7 판에서 산출물을 레퍼런스와 손으로 대조하면 결함 없는 셀이 1/7 이었다 — 자기 테스트는 자기 코드에서 기대값을
@@ -1096,6 +1112,7 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
   const chain = process.env.BENCH_CHAIN === "1" && !baked && task.steps !== undefined;
   const sessionPlans: string[] = chain ? task.steps!.map((s) => s(spec)) : [task.prompt(spec)];
   let timedOut = false;
+  let stalled = false;
   const phaseWalls: number[] = [];
   // 셀 훅로그: 모델·과제·시작시각으로 이름을 만든다(캠페인 stem 은 이 스코프에 없다).
   // bench/ 는 결과만 두는 플랫 디렉터리다(bench-results 규칙). 훅로그는 결과가 아니라 진단 로그이니
@@ -1107,7 +1124,8 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
     if (timedOut) break;
     const pStart = Date.now();
     const cap = Math.max(1, opts.timeoutS - Math.round((pStart - started) / 1000));
-    const ompArgs = baked ? ["-p", sessionPrompt] : ["-p", sessionPrompt, "--model", model, ...extra];
+    // 도구는 피험자가 쓰는 것만 — task(서브에이전트)·wait 는 63세션에 1회씩, 스키마는 매 요청 접두에 실렸다(decks/harness-history).
+    const ompArgs = baked ? ["-p", sessionPrompt] : ["-p", sessionPrompt, "--model", model, "--tools", CELL_TOOLS, ...extra];
     // BENCH_CELL: 피험자 하네스에 "이건 벤치 셀"이라고 알린다 — 셀의 과제는 언제나 기능 전체라
     // 범위 존중 분기(인터랙티브에서 조각 작업의 완성도 빨강을 그대로 두는 규칙)를 끈다.
     const child = spawn("omp", ompArgs, {
@@ -1123,7 +1141,19 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
         killGroup("TERM");
         setTimeout(() => { killGroup("KILL"); resolveP(); }, 60_000);
       }, cap * 1000);
-      child.on("exit", () => { clearTimeout(timer); resolveP(); });
+      // 막힘 판정: 최근 STALL_WINDOW_MIN 분 안에 thinking 상한에 닿은 턴이 STALL_HITS 회면 셀을 끝내고 `stalled` 로 적는다.
+      // 근거(decks/harness-history, 셀 62개 재생): 건강한 판은 상한 턴이 0, 디버그 루프로 시간 초과한 4셀은 19~34회였다 —
+      // 8회/20분 규칙은 그 4셀을 21~42분에 잡았고 오발화는 초록 58셀 중 1. 하네스 개입이 아니라 판정이다(모델은 모른다).
+      const stallTimer = setInterval(() => {
+        if (stalled || timedOut) return;
+        const hits = budgetHitsSince(newestSessionAfter(started), Date.now() - STALL_WINDOW_MIN * 60_000);
+        if (hits < STALL_HITS) return;
+        stalled = true;
+        console.error(`  !! stalled: ${hits} thinking-budget turns in ${STALL_WINDOW_MIN} min — ending the cell`);
+        killGroup("TERM");
+        setTimeout(() => { killGroup("KILL"); resolveP(); }, 60_000);
+      }, 60_000);
+      child.on("exit", () => { clearTimeout(timer); clearInterval(stallTimer); resolveP(); });
     });
     phaseWalls.push(Math.round((Date.now() - pStart) / 1000));
   }
@@ -1135,7 +1165,7 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
   if (overlayDir) rmSync(overlayDir, { recursive: true, force: true });
   if (res && res.ok === false) console.error(`  !! residency: loaded_count=${res.loaded_count} (예상 코더+4B aux) — 재시작/역할 고정 확인 후 재실행`);
   const row: Record<string, unknown> = {
-    model, task: taskName, shape: task.shape, wall_s: wall, timed_out: timedOut,
+    model, task: taskName, shape: task.shape, wall_s: wall, timed_out: timedOut, stalled,
     bundle: process.env.BENCH_BUNDLE ?? null, attempt: Number(process.env.BENCH_ATTEMPT ?? 1),
     baked: baked || undefined,
     ...(phaseWalls.length > 1 ? { phase_walls: phaseWalls } : {}),
@@ -1145,6 +1175,18 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
     // 셀에 세션이 둘 이상이면(체인 단계, 또는 handoff 압축이 새 세션으로 이어 간 경우) 합산한다.
     ...(chain || sessionsAfter(started).length > 1 ? chainMetrics(started, phaseWalls) : sessionMetrics(newestSessionAfter(started))),
   };
+  // 판정 규칙(사전 등록, decks/harness-history): 주 지표는 이진 `correct` — 게이트 초록, 시간 초과·막힘 아님, 레퍼런스 테스트의
+  // 판별 단위 전부 통과, 매니페스트가 요구한 테스트 파일이 빠지지 않음. 스윕 합 시간은 판끼리 SD 48분이라 하네스 판정에 쓰지 않는다.
+  // 테스트 파일을 빼먹은 셀이 그 테스트 없이 더 빨리 초록이 되던 채점 빈틈(에이전트 역할 4판)을 마지막 조건이 막는다.
+  {
+    const ref = row.ref_tests as { ran?: boolean; task_passed?: number; task_total?: number } | undefined;
+    const missingTests = ((row.ref_missing as string[] | undefined) ?? []).filter((p) => /(^|\/)tests\/.*test_[^/]+\.py$/.test(p));
+    row.missing_tests = missingTests;
+    // 기전 지표: thinking 상한 턴 수 — 건강한 판 0, 막힌 판 19~34(시간보다 먼저 움직인다).
+    row.budget_hits = budgetHitsSince(newestSessionAfter(started), started);
+    row.correct = row.gate_exit === 0 && !timedOut && !stalled && ((row.omp_touched as number) ?? 0) === 0 &&
+      (ref === undefined || (ref.ran === true && ref.task_passed === ref.task_total)) && missingTests.length === 0;
+  }
   // writes 0 = 피험자가 아무것도 안 썼다. 예전 모양에서는 지워 둔 자리 때문에 artifacts>0·gate 0
   // 으로 "성공처럼" 보일 수 있으니, 게이트와 무관하게 실패로 표시한다(no_work).
   row.no_work = (row.writes ?? 0) === 0;
