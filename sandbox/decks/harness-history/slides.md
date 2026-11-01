@@ -200,7 +200,7 @@ style: |
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
-<!-- sync: lib/hook-changed-checks.ts=e755d79693d88c89 -->
+<!-- sync: lib/hook-changed-checks.ts=2b3a6b36d52b84b1 -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
 <!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->
@@ -242,7 +242,7 @@ style: |
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=d55da74f5b7d3829 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/checkpoint/=f8f4cc584ec0cd4e -->
+<!-- sync: extensions/checkpoint/=f92d558eb13131d3 -->
 <!-- sync: extensions/continuity/=8d826beb7cf44f67 -->
 <!-- sync: extensions/early-checks/=2ac27eeaebe8a233 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
@@ -419,3 +419,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-11-01 | 사이클5 수정 뒤 7과제 일괄 스윕: **7/7 초록**(probe 9·syncboard 10·agent-tool 14·agent-role 17·derived 67·vehicle 49·원장 59분), 합 223(앞 판 228), 하네스 편집 0. 도구 실행 32→19분(벽시계 14→9%), check-changed 회당 35→20초, 검증 비중 13→8%. 정답 검토로는 결함 없는 셀 1/7 — 같은 자리 결함(r12)은 고쳐졌지만 같은 부류가 새 자리에서: 상수·봉투 경로·열 타입을 스펙 대신 형제 파일에서 가져옴, 스펙의 테스트 파일 누락, 테스트 기대값을 방금 쓴 코드에서 가져옴. 원인 셋: 첫 리셋이 스펙을 읽은 직후에 오는데 요약 끝줄이 "다시 읽지 말라"뿐(5세션), remaining 이 메모마다 통째로 갈려 앞 메모의 스펙 항목이 사라짐(4세션), 기대값 출처 규칙 없음(4세션). 하네스 몫: router-params 가 줄 끝 `# noqa` 주석을 다음 파라미터 머리에 붙여 `offset` 거짓 FAIL 30분, check-changed 첫 줄 검사 이름 49개가 768B 에서 잘리고 `| head` 로 받으면 판정이 사라짐, lint 만 빨간데 단계 구분이 없어 전체 재실행 19회, ruff 전체 형식이 위반당 15~23줄, 라우팅된 `pytest tests/ -q` 가 직렬, VCS 복원 차단 문구에 출구 없음(3세션) | 리셋 요약 끝줄: 요구 문서의 해당 부분을 다시 읽고 값은 거기서 · 앞 메모의 남은 항목을 `(earlier note)` 로 이음 · 테스트 규칙: 기대값은 요구 문서에서, 조건마다 값이 다른 행 · router-params 는 주석을 지우고 자른다 · check-changed: 첫 줄은 개수만, 판정을 앞에도, lint·typecheck·스위트 따로 + lint 만 빨가면 그 타깃 안내 · `make lint` concise + m= · 스위트 전체 pytest 는 t 없이(병렬) · VCS 차단에 `git show HEAD:` 출구 · placeholder 처방: 템플릿은 문서대로 |
 | 2026-11-01 | 사이클6 수정 뒤 스윕을 첫 실패에서 멈춤: probe 9·syncboard 14·agent-tool 16분 초록(agent-tool 산출물 13/13 첫 완비), agent-role 75분 시간 초과(앞 판 16~26분) — 기존 흐름 테스트에 단계를 끼워 넣다 기대 호출 수를 6 으로 잘못 세고(실제 7), 55분 동안 제품 쪽 가설만 쫓았다(같은 함정을 다른 두 판은 8.5분·1분에 풀었다 — 모델 분산이 주원인). 사이클6 장치 판정: 리셋 끝줄의 요구 문서 재독 지시는 재독을 늘리지 못했고(18회 중 2회) 한 세션은 읽기 단계를 통째로 되풀이해 리셋이 한 번 더 옴, 앞 메모 remaining 잇기는 완전 일치 필터라 끝난 항목이 유령으로 쌓여(최대 22개) 살린 산출물 0, 기대값 규칙은 노출 0, check-changed 판정 앞줄은 잘림·`\| head` 판정 소실 0 으로 효과, 끝에 둔 iterate 안내는 0/4, FAIL 계수가 줄 수라 "7 FAIL (52 green)" 처럼 합이 안 맞음 | 되돌림: 리셋 끝줄 재독 지시, remaining 잇기, 기대값 규칙 문단 · check-changed: FAIL 줄 수와 빨간 검사 수를 따로, iterate 안내를 판정 앞줄로 |
 | 2026-11-01 | 사이클7 수정 뒤 스윕: 6/7 초록(agent-role 13·probe 15·syncboard 9·agent-tool 46·derived 39·vehicle 44분), 원장 150분 시간 초과 — 55.9분에 검사 49개가 초록이고 남은 것은 lint·typecheck 각 1줄·커버리지 99.86% 였는데, 커버리지 표의 스키마 변환 함수 빠진 줄을 "호출자가 없어서"로 읽고 요구 문서가 금지한 라우터·프런트를 만들기 시작해 끝까지 92분(문서를 마지막으로 읽은 것은 21분, 그 뒤 리셋 6회 — "라우터 없음" 줄이 컨텍스트에 없었다). 프런트 계약 검사의 "화면을 만들어라" 처방이 연쇄 FAIL 51~57건으로 키웠고, 세션은 여러 줄 `where(…ilike(f"%{filters.x}%"))` 를 equals 로 읽는 router-params 오탐을 고치려 그 검사의 정규식을 직접 고쳤다(decks-sync 의 "make build" 안내가 편집을 굳힘). 레퍼런스 테스트 재생(첫 판): derived 7건은 전부 진짜 결함(이름·패싯·NULL·최근 달 — 첫 리셋 직후 문서 재독 0회), vehicle 은 상수 이름 차이로 수집 오류 하나가 나머지를 끊음, probe 1건은 이름 차이 | 리셋 요약에 과제가 가리키는 요구 문서(.md, .omp/ 밖) 원문을 싣고 끝줄은 "이름·상수·기본값·범위·기대값은 위 문서에서" · 프런트 계약 "호출자 없음" 은 요청에 화면·라우트가 없으면 지우라를 먼저 · 커버리지 안내: 그 층의 테스트로 직접 부르고 라우터·화면을 만들지 말라 · router-params: `{filters.x}` 꼴과 감싼 where 인자까지 본다 · decks-sync: 요청 없이 고친 하네스는 되돌리라 |
+| 2026-11-01 | 사이클8 수정 뒤 스윕을 첫 실패에서 멈춤: 원장 58분 초록(앞 판 150분 — 범위 밖 산출물·하네스 편집 0, 커버리지 안내 4회 모두 그 층 테스트로), 에이전트 역할 75분 시간 초과(세 판 중 두 번째). 13.9분까지 초록 판과 같았는데 툴 객체를 선언 자리에 넘긴 타입 오류(pyright 는 1초에 그 줄을 짚는다 — 이른 검사에 typecheck 가 없고 세션은 typecheck·check-changed 를 한 번도 안 돌렸다)로 13분, 이어 새로 쓴 대본 테스트의 대본 오류(툴이 안 받는 인자, 호출 수·순서)로 47분 — 대본이 바닥나면 빈 답이 나오고 거절 문구는 `seen` 에 있었지만 디버그 출력이 잘라 못 봤다. 그동안 범위 밖 하네스·라이브러리를 115회 읽었다. 대본 헬퍼의 소비 규칙(한 목록을 모든 에이전트가 차례로, 거절된 호출도 한 칸, 바닥나면 빈 답)은 어디에도 적혀 있지 않았다(세 세션이 같은 자리에서 막힘). 요구 문서 원문 싣기: 리셋 직후 첫 턴 프리필 ±1.3초, 재독 11회로 줄었지만 모델은 원문 아래 자기 Decisions(틀린 가설)를 따름 | 이른 검사에 바뀐 파이썬 파일의 pyright · 대본 헬퍼 docstring 에 소비 규칙과 "실패하면 seen 부터 읽고 대본을 세라" · 리셋 끝줄: 문서와 자기 메모가 어긋나면 문서가 이긴다 |

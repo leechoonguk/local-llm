@@ -346,7 +346,9 @@ function renderSummary(task: string, notes: Note[], written: string[], since: st
     // 되돌림: 요구 문서를 다시 읽으라던 끝줄은 리셋 직후 재독을 늘리지 못했고(18회 중 2회), 한 세션은
     // 읽기 단계를 통째로 되풀이해 리셋이 한 번 더 왔다. 앞 메모 remaining 잇기도 문구가 조금만 달라도 끝난 항목을 되살려
     // 유령 항목이 22개까지 쌓였고 살린 산출물은 0이었다 — 둘 다 걷어낸다.
+    // 문서와 자기 메모가 어긋나면 문서가 이긴다 — 리셋 직후 모델은 원문 아래 실린 자기 Decisions·Done(틀린 가설 포함)을 따랐다.
     "Earlier reads are gone. Names, constants, defaults, scope and expected values come from the requirement documents " +
-      "above, not from a sibling file. Re-read other files only by the range you need; a rulebook only by section.",
+      "above, not from a sibling file — where your checkpoint's decisions disagree with them, the documents win. " +
+      "Re-read other files only by the range you need; a rulebook only by section.",
   ].filter(Boolean).join("\n\n");
 }

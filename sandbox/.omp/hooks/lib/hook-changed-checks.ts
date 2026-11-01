@@ -67,6 +67,20 @@ export function lintLines(files: string[] | null, root: string): string[] {
   return String(r.stdout ?? "").split("\n").filter((l) => /^\S+:\d+:\d+: /.test(l)).map((l) => `backend/${l.trim()}`);
 }
 
+/**
+ * 바뀐 백엔드 파이썬 파일의 pyright 오류(`backend/<path>:줄:열 - error: …`). 파일 몇 개면 1초 안팎이다.
+ * 실측(decks/harness-history, 에이전트 역할 작업): 툴 객체를 선언 자리에 넘긴 타입 오류를 pyright 는 1초 만에 그 줄로 짚는데,
+ * 이른 검사에 typecheck 가 없고 세션은 typecheck 를 한 번도 돌리지 않아 증상만 보고 13분을 쫓았다.
+ */
+export function typeLines(files: string[] | null, root: string): string[] {
+  const pyright = join(root, "backend", ".venv", "bin", "pyright");
+  const py = (files ?? []).filter((f) => /^backend\/(?:app|tests)\/.+\.py$/.test(f) && existsSync(join(root, f))).map((f) => f.slice(8));
+  if (!py.length || !existsSync(pyright)) return [];
+  const r = spawnSync(pyright, py, { cwd: join(root, "backend"), encoding: "utf-8" });
+  return String(r.stdout ?? "").split("\n").filter((l) => / - error: /.test(l))
+    .map((l) => `backend/${l.trim().replace(`${join(root, "backend")}/`, "")}`);
+}
+
 /** 훅 하나의 선언 범위. 전역이면 "global", 읽지 못하면 null. */
 export function hookScope(source: string): string[] | "global" | null {
   // 줄 머리의 주석만 표식이다 — 문자열 안의 같은 글자(check-omp-hooks 의 오류 문구)에 걸려 4.2초짜리 검사가 매번 끼어 돌았다(decks/harness-history).
@@ -254,7 +268,7 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
   // 세션마다 10~15회 불리니 세션당 1~2분이다. 검사가 각자 `==> 이름` 머리글을 찍어 섞여도 읽힌다.
   const jobs = Math.max(2, Math.min(8, availableParallelism()));
   const checksRun = runMake([`-j${jobs}`, "-k", "--no-print-directory", ...checks]);
-  // --checks-only: 검사 + 바뀐 파이썬 파일의 ruff(1초 안팎, typecheck·스위트 제외) — 작업 중 뒤에서 도는 이른 검사
+  // --checks-only: 검사 + 바뀐 파이썬 파일의 ruff·pyright(각 1초 안팎, 스위트 제외) — 작업 중 뒤에서 도는 이른 검사
   // (extensions/early-checks)용. ruff 를 넣은 근거(r7): 75분 동안 check-changed·lint 를 한 번도 안 돌린 세션이 테스트 파일의
   // E501 을 끝까지 몰랐고, 이른 검사는 "0 FAIL" 이라 했다.
   if (process.argv.includes("--checks-only")) {
@@ -263,6 +277,8 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
     writeSync(1, compactChecks(r.out));
     const lint = lintLines(files, projectRoot);
     if (lint.length) { writeSync(1, lint.map((l) => `    FAIL: lint: ${l}\n`).join("")); status = status || 1; }
+    const types = typeLines(files, projectRoot);
+    if (types.length) { writeSync(1, types.map((l) => `    FAIL: typecheck: ${l}\n`).join("")); status = status || 1; }
     process.exit(status);
   }
   // 바뀐 서브트리의 lint·typecheck(-k: lint 가 빨개도 typecheck 까지), 백엔드는 스위트 전체 + 커버리지 문턱 —
