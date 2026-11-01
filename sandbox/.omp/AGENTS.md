@@ -57,7 +57,3 @@ Naming: `<scope>-<name>.md` (e.g. `backend-domain.md`). Adding a rule = creating
 the file only; no `@rules/` entry here. A TTSR trigger additionally needs a row
 in the `omp-hooks.md` mapping table pointing at the hook that owns the invariant,
 and `omp ttsr test` proof that it fires on the construct and stays quiet on prose.
-
-## Development Workflow
-
-Before applying or modifying any code pattern for the first time, use **Context7** (`context7-mcp`) to look up relevant library/framework documentation. Query the library ID, fetch the current docs, and apply patterns based on verified content — not assumptions. This applies to backend (FastAPI, SQLAlchemy, Alembic, Pydantic, APScheduler) and frontend (Vite, React, TypeScript) libraries.

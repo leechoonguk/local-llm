@@ -9,7 +9,14 @@
  *
  * 압축 시점은 omp 의 임계(`compaction.thresholdPercent`)가 정한다. 그 임계에서 메모가 없으면 압축을 미루고,
  * HOLD_CEILING 을 넘으면 omp 의 기본 경로에 맡긴다 — 이 확장은 컨텍스트를 직접 자르지 않는다.
+ *
+ * 산출물 대조: 과제가 가리키는 요구 문서의 Deliverables(산출물) 절에서 백틱 경로를 뽑아, 리셋 요약에 "아직 안 바뀐 산출물"과
+ * "산출물 밖에서 바뀐 app/·src/ 파일"을 싣고, 산출물 밖의 기존(HEAD 추적) app/ 파일을 처음 고칠 때 그 툴 결과에 한 줄을 붙인다.
+ * 측정(decks/harness-history): 범위 밖 제품 파일 편집이 열 판 중 일곱 판에서 아무 신호 없이 납품됐고, 범위를 넓혀 금지 산출물에
+ * 시간을 쓴 세션도 있었다. 요구 문서나 그 절이 없으면 침묵한다.
  */
+// @ts-expect-error — Node builtin, not project-compiled
+import { spawnSync } from "node:child_process";
 // @ts-expect-error — Node builtin, not project-compiled
 import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 // @ts-expect-error — Node builtin, not project-compiled
@@ -22,10 +29,8 @@ const NUDGE_GAIN = 0.15;
 const HOLD_CEILING = 0.8;   // 메모 없이 압축을 미루는 상한 — 넘으면 omp 기본 압축
 const NUDGE_MAX = 3;        // 연속으로 무시된 권유의 상한 — 메모를 쓰면 다시 센다(권유는 턴 하나를 쓴다)
 const HOLD_STEP = 0.1;      // 압축을 미루는 중 권유를 다시 보내는 사용률 간격 — todo 를 안 쓰는 세션의 길
-// 계획에 심는 이음매 — 모델이 자기 todo 를 따라가다 메모를 쓴다. todo 는 목록 전체에서 항목 이름이 유일해야 해서
-// (같은 이름이 둘이면 init 전체가 거부된다) 단계 이름을 넣는다.
-const LIST_NOTE_ITEM = "Write a progress_note when the items above are done";
-const noteItem = (phase: string, index: number): string => `Write a progress_note after phase "${phase || index + 1}"`;
+// todo 에 메모 항목을 심던 장치는 걷어냈다 — 심은 항목을 거쳐 쓰인 메모가 363개 중 3개뿐이었다(decks/harness-history).
+// 이음매 권유와 압축 보류 중 권유는 그대로다. 모델이 스스로 만든 메모 항목을 끝냈다고 표시하면 여전히 바로 짚는다.
 const STATE_DIR = ".omp/state";
 const NOTE_FILE = `${STATE_DIR}/checkpoint.md`;
 
@@ -40,7 +45,7 @@ export interface Note {
   red: string[];
 }
 
-export function registerCheckpoint(pi: any): void {
+export function registerCheckpoint(pi: any, tracked: (rel: string) => boolean = trackedAtHead): void {
   const logPath = process.env.STUCK_RESET_LOG || "";
   const log = (s: string) => { if (logPath) { try { appendFileSync(logPath, `[checkpoint] ${s}\n`); } catch {} } };
   const T = pi.typebox.Type;
@@ -58,12 +63,16 @@ export function registerCheckpoint(pi: any): void {
   const tick = (): number => ++clock;
   let todoDoneAt = 0, nudgedAt = 0, nudges = 0;
   let holdWants = 0, holdNudgedAt = 0;      // 미루는 중의 권유: 요청된 사용률, 마지막으로 권한 사용률
-  let noteItemDoneAt = 0, noteAt = 0;       // 심어 둔 메모 항목을 끝냈다고 표시한 시각, 마지막 메모 시각
+  let noteItemDoneAt = 0, noteAt = 0;       // 메모 항목(모델이 만든 것)을 끝냈다고 표시한 시각, 마지막 메모 시각
   let base = -1;                             // 마지막 리셋(또는 시작) 직후의 사용률 — 첫 turn_end 에서 잰다
   // 리셋을 넘어 이어 줄 마지막 검증 결과 — 메모는 모델이 쓰지만, 무엇이 빨간지는 도구 결과가 안다(압축 직후 "초록이었다"는
   // 기억으로 마감을 주장한 세션이 있었다).
   let lastGate: { command: string; ok: boolean; lines: string[]; at: number } | null = null;
   let lastUnit: { command: string; ok: boolean; at: number; lines: string[] } | null = null;
+  // 과제 원문(첫 프롬프트)과 그 요구 문서의 산출물 패턴 — 첫 app/ 편집 때 한 번 푼다(null = 아직 안 풂, [] = 없음).
+  let task = "";
+  let scope: string[] | null = null;
+  const scopeWarned = new Set<string>();
 
   pi.registerTool({
     // 이름은 OMP 내장 탐색 checkpoint/rewind 와 겹치면 안 된다 — 겹치면 OMP 가 이 툴 호출을 탐색 checkpoint 로 읽고
@@ -110,41 +119,8 @@ export function registerCheckpoint(pi: any): void {
     },
   });
 
-  // todo 를 만들거나 늘릴 때 각 단계의 마지막 항목으로 메모를 심는다 — 외부 권유(턴 하나) 대신 모델 자신의 계획이 이음매가 된다.
-  // 입력은 세 모양으로 온다: `list: [{phase, items}]`, 맨 위 `phase` + `items`, 단계 없는 `items`. 이미 심은 단계에 다시
-  // append 하면 심지 않는다(같은 이름이 둘이면 todo 가 거부한다).
-  const planted = new Set<string>();
-  const plant = (phase: string, items: unknown[], index: number): unknown[] => {
-    const kept = items.filter((it) => !String(it).includes("progress_note"));
-    if (planted.has(phase)) return kept;
-    planted.add(phase);
-    return [...kept, noteItem(phase, index)];
-  };
-  pi.on("tool_call", (event: { toolName?: string; input?: Record<string, unknown> }) => {
-    try {
-      if (event.toolName !== "todo") return;
-      const input = event.input ?? {};
-      const op = String(input.op ?? "");
-      if (op !== "init" && op !== "append") return;
-      if (op === "init") planted.clear();
-      if (Array.isArray(input.list)) {
-        const list = input.list.map((phase: any, i: number) =>
-          phase && Array.isArray(phase.items) ? { ...phase, items: plant(String(phase.phase ?? i + 1), phase.items, i) } : phase);
-        log(`todo ${op}: planted note items (list, ${list.length} phase(s))`);
-        return { input: { ...input, list } };
-      }
-      if (typeof input.phase === "string" && Array.isArray(input.items)) {
-        log(`todo ${op}: planted note item (phase ${input.phase})`);
-        return { input: { ...input, items: plant(input.phase, input.items, 0) } };
-      }
-      // 단계 없는 init 은 OMP 가 기본 단계 하나에 담는다 — 그 목록 끝에 하나 심는다. 단계 없는 append 는 현재 단계로 가므로 두지 않는다.
-      if (op === "init" && Array.isArray(input.items)) {
-        const kept = input.items.filter((it: unknown) => !String(it).includes("progress_note"));
-        log(`todo init: planted note item (no phase)`);
-        return { input: { ...input, items: [...kept, LIST_NOTE_ITEM] } };
-      }
-      return undefined;
-    } catch (e) { log(`tool_call ERR ${String(e)}`); return undefined; }
+  pi.on("before_agent_start", (event: { prompt?: string }) => {
+    try { if (!task && String(event?.prompt ?? "").trim()) task = String(event.prompt).trim(); } catch { /* 던지지 않는다 */ }
   });
 
   const recordVerification = (command: string, text: string, ok: boolean): void => {
@@ -155,7 +131,7 @@ export function registerCheckpoint(pi: any): void {
     }
   };
 
-  pi.on("tool_result", (event: any) => {
+  pi.on("tool_result", (event: any, ctx: any) => {
     try {
       const name = String(event.toolName ?? "");
       if (name === "bash" || ((name === "write" || name === "edit") && !event.isError)) workSinceReset = true;
@@ -168,9 +144,24 @@ export function registerCheckpoint(pi: any): void {
       if (name === "write" || name === "edit") {
         const path = String(event.input?.path ?? "").replace(/#[0-9A-Fa-f]{4}$/, "");
         const raw = path || (/^\[([^\]#]+)#/.exec(String(event.input?.input ?? ""))?.[1] ?? "");
-        if (raw) { const f = norm(cwd, raw); written.add(f); writtenSinceNote.add(f); }
+        if (raw) {
+          const f = norm(cwd, raw);
+          const first = !written.has(f);
+          written.add(f); writtenSinceNote.add(f);
+          if (first && /(^|\/)app\//.test(f) && !scopeWarned.has(f)) {
+            if (!task) task = firstUserText(branchOf(ctx));
+            if (scope === null && task) scope = deliverablesOf(requirementDocFiles(task, cwd));
+            if (scope?.length && !matchesDeliverable(f, scope) && tracked(f)) {
+              scopeWarned.add(f);
+              log(`scope notice: ${f}`);
+              const content = Array.isArray(event.content) ? event.content : [];
+              return { content: [...content, { type: "text", text: scopeNotice(f) }] };
+            }
+          }
+        }
       }
-    } catch (e) { log(`tool_result ERR ${String(e)}`); }
+      return undefined;
+    } catch (e) { log(`tool_result ERR ${String(e)}`); return undefined; }
   });
 
   pi.on("turn_end", (_e: any, ctx: any) => {
@@ -205,8 +196,10 @@ export function registerCheckpoint(pi: any): void {
         log(`no note — omp default compaction at ${Math.round(u * 100)}%`);
         return undefined;
       }
-      const task = taskText(event.branchEntries);
-      const summary = renderSummary(task, notes, [...written], [...writtenSinceNote], verificationState(lastGate, lastUnit, clock), requirementDocs(task, cwd));
+      const taskNow = taskText(event.branchEntries);
+      const docs = requirementDocFiles(taskNow, cwd);
+      const summary = renderSummary(taskNow, notes, [...written], [...writtenSinceNote], verificationState(lastGate, lastUnit, clock),
+        renderDocs(docs), deliverableState(deliverablesOf(docs), [...written]));
       fresh = false; holdWants = 0; holdNudgedAt = 0; base = -1; resets++; workSinceReset = false;
       log(`COMPACT from note #${notes.length} (${prep.tokensBefore} tokens before)`);
       return { compaction: { summary, firstKeptEntryId: prep.firstKeptEntryId, tokensBefore: prep.tokensBefore } };
@@ -254,6 +247,9 @@ function norm(cwd: string, p: string): string {
 
 /** 세션 첫 사용자 메시지 = 과제 원문. 압축 뒤에도 원문이 남아야 이어 갈 수 있다. */
 function taskText(entries: any[]): string {
+  return firstUserText(entries) || "(task text not found — re-read the briefing named in your todo list)";
+}
+function firstUserText(entries: any[]): string {
   for (const e of entries ?? []) {
     const m = e?.message;
     if (e?.type === "message" && m?.role === "user") {
@@ -262,7 +258,7 @@ function taskText(entries: any[]): string {
       if (text.trim()) return text.trim();
     }
   }
-  return "(task text not found — re-read the briefing named in your todo list)";
+  return "";
 }
 
 function renderNote(n: Note): string {
@@ -313,20 +309,88 @@ function lines(x: unknown): string[] {
  * (`.omp/`)은 절 단위로 다시 읽으면 되므로 싣지 않고, 한 문서는 상한까지만 싣는다.
  */
 const DOC_CAP = 16_000;
-export function requirementDocs(task: string, cwd: string): string {
-  const out: string[] = [];
+export function requirementDocFiles(task: string, cwd: string): { path: string; text: string }[] {
+  const out: { path: string; text: string }[] = [];
   for (const m of task.matchAll(/(?:^|[\s`'"(])((?:\/|\.{1,2}\/)?[\w./-]+\.md)\b/g)) {
     const path = resolve(cwd, m[1]);
-    if (/\/\.omp\//.test(path) || out.some((o) => o.startsWith(`### ${path}\n`))) continue;
+    if (/\/\.omp\//.test(path) || out.some((o) => o.path === path)) continue;
     try {
       if (!existsSync(path) || statSync(path).size > DOC_CAP) continue;
-      out.push(`### ${path}\n${readFileSync(path, "utf-8").trim()}`);
+      out.push({ path, text: readFileSync(path, "utf-8").trim() });
     } catch { /* 읽지 못한 문서는 원문 경로가 과제에 남아 있다 */ }
   }
-  return out.length ? `## Requirement documents the task names (verbatim)\n${out.join("\n\n")}` : "";
+  return out;
+}
+function renderDocs(docs: { path: string; text: string }[]): string {
+  return docs.length ? `## Requirement documents the task names (verbatim)\n${docs.map((d) => `### ${d.path}\n${d.text}`).join("\n\n")}` : "";
+}
+export function requirementDocs(task: string, cwd: string): string {
+  return renderDocs(requirementDocFiles(task, cwd));
 }
 
-function renderSummary(task: string, notes: Note[], written: string[], since: string[], verification = "", docs = ""): string {
+/**
+ * 요구 문서의 Deliverables(산출물) 절에서 표·목록 줄의 백틱 경로. `{a,b}` 는 펼치고 `<n>`·`*` 는 경로 조각 하나로 읽는다.
+ * 파일 확장자가 없는 백틱(이름·상수)과 절 밖·산문 줄의 경로는 뺀다.
+ */
+const DELIVERABLE_EXT = /\.(?:py|tsx?|jsx?|json|http|md|svg|ya?ml|css|sql|html|toml)$/;
+export function deliverablePatterns(doc: string): string[] {
+  const out: string[] = [];
+  let level = 0;
+  for (const line of doc.split("\n")) {
+    const h = /^(#{1,6})\s+(.*)$/.exec(line);
+    if (h) {
+      if (level && h[1].length <= level) level = 0;
+      if (!level && /^(?:deliverables|산출물)(?![A-Za-z])/i.test(h[2].trim())) level = h[1].length;
+      continue;
+    }
+    if (!level || !/^\s*(?:\||[-*]\s)/.test(line)) continue;
+    for (const m of line.matchAll(/`([^`\s]+)`/g)) {
+      for (const p of expandBraces(m[1])) if (DELIVERABLE_EXT.test(p)) out.push(p.replace(/^\.\//, ""));
+    }
+  }
+  return [...new Set(out)];
+}
+function deliverablesOf(docs: { text: string }[]): string[] {
+  return [...new Set(docs.flatMap((d) => deliverablePatterns(d.text)))];
+}
+function expandBraces(p: string): string[] {
+  const m = /\{([^{}]*)\}/.exec(p);
+  if (!m) return [p];
+  return m[1].split(",").flatMap((alt) => expandBraces(p.slice(0, m.index) + alt + p.slice(m.index + m[0].length)));
+}
+/** 바뀐 파일이 산출물 패턴 하나와 맞는가 — 패턴은 경로 꼬리로 맞춘다(`models/x.py` 는 `backend/app/models/x.py`). */
+export function matchesDeliverable(file: string, patterns: string[]): boolean {
+  return patterns.some((p) => patternRe(p).test(file));
+}
+function patternRe(p: string): RegExp {
+  const body = p.split(/(<[^>]*>|\*\*|\*)/).map((t) =>
+    t === "**" ? ".*" : t === "*" || /^<[^>]*>$/.test(t) ? "[^/]+" : t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("");
+  return new RegExp(`(?:^|/)${body}$`);
+}
+/** 리셋 요약의 산출물 대조 두 줄 — 산출물이 없으면 빈 문자열. */
+export function deliverableState(patterns: string[], written: string[]): string {
+  if (!patterns.length) return "";
+  const cap = (xs: string[]) => (xs.length ? xs.slice(0, 20).join(", ") + (xs.length > 20 ? ` (+${xs.length - 20} more)` : "") : "(none)");
+  const untouched = patterns.filter((p) => !written.some((f) => patternRe(p).test(f)));
+  const outside = written.filter((f) => /(^|\/)(?:app|src)\//.test(f) && !matchesDeliverable(f, patterns));
+  return "## Deliverables vs. changes (requirement document, tool log)\n" +
+    `- Deliverables not changed yet: ${cap(untouched)}\n` +
+    `- Changed app/ or src/ files outside the deliverables: ${cap(outside)}`;
+}
+export function scopeNotice(file: string): string {
+  return `\n\n[scope] \`${file}\` is not among the deliverables in the requirement document — if this change is outside the task's scope, revert it.`;
+}
+function branchOf(ctx: any): any[] {
+  try { return ctx?.sessionManager?.getBranch?.() ?? []; } catch { return []; }
+}
+/** HEAD 가 추적하는 파일인가 — 새로 만든 파일은 범위 밖 편집이 아니라 새 산출물이다. */
+function trackedAtHead(rel: string): boolean {
+  try {
+    return spawnSync("git", ["cat-file", "-e", `HEAD:./${rel}`], { cwd: process.cwd(), stdio: "ignore" }).status === 0;
+  } catch { return false; }
+}
+
+function renderSummary(task: string, notes: Note[], written: string[], since: string[], verification = "", docs = "", deliverables = ""): string {
   const last = notes[notes.length - 1];
   // done 은 모든 메모의 항목을 줄 단위로 합쳐(lines() 가 중복을 지운다) 최근 DONE_CAP 개만 싣는다. 모델이 메모마다 지금까지의
   // 전부를 다시 적어 요약이 리셋마다 불었다(실측 r8·r9: 마지막 요약 done 147~177항목) — 메모에는 지난 메모 이후 것만 적게 하고,
@@ -343,6 +407,7 @@ function renderSummary(task: string, notes: Note[], written: string[], since: st
     `## Files changed this session (tool log)\n${written.map((f) => `- ${f}`).join("\n") || "- (none)"}`,
     since.length ? `## Changed after the checkpoint was written\n${since.map((f) => `- ${f}`).join("\n")}` : "",
     verification,
+    deliverables,
     // 되돌림: 요구 문서를 다시 읽으라던 끝줄은 리셋 직후 재독을 늘리지 못했고(18회 중 2회), 한 세션은
     // 읽기 단계를 통째로 되풀이해 리셋이 한 번 더 왔다. 앞 메모 remaining 잇기도 문구가 조금만 달라도 끝난 항목을 되살려
     // 유령 항목이 22개까지 쌓였고 살린 산출물은 0이었다 — 둘 다 걷어낸다.

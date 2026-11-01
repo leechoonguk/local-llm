@@ -1,12 +1,10 @@
 ---
 description: Backend Alembic migration workflow — generate, apply, verify, and model registration rules
-condition: "alembic|migrat|downgrade|revision"
-scope: "tool:bash"
-interruptMode: never
+globs:
+      - backend/alembic/**
+      - backend/app/models/**
 alwaysApply: false
 ---
-
-<!-- fires-on tool:bash: make migrate-gen m="add notice table" -->
 
 # Migration Rules
 

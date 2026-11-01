@@ -57,7 +57,7 @@ style: |
 <!-- sync: backend-ledger.md=6cd351e5450b8a94 -->
 <!-- sync: backend-makefile.md=2a05950ad8135fd3 -->
 <!-- sync: backend-middleware.md=fcadfdcdcc9ae677 -->
-<!-- sync: backend-migrations.md=b208fb16b5d0f00d -->
+<!-- sync: backend-migrations.md=5bdf998cc496742f -->
 <!-- sync: backend-model-files.md=b2c5f76dc38e3ed2 -->
 <!-- sync: backend-naming.md=03330c0adc5c321f -->
 <!-- sync: backend-ownership.md=9ca5c8030acd972c -->
@@ -89,9 +89,9 @@ style: |
 <!-- sync: frontend-routing.md=7a4605df9f4fb4c0 -->
 <!-- sync: frontend-screens.md=fa1107ff72dc13c2 -->
 <!-- sync: omp-ast-rules.md=0c012436afb7797a -->
-<!-- sync: omp-conventions.md=f8bded017ca6a46b -->
+<!-- sync: omp-conventions.md=25d7ccc117594f34 -->
 <!-- sync: omp-hook-crash-guard.md=a738e96b64572770 -->
-<!-- sync: omp-hooks.md=52af05ba56fa8f14 -->
+<!-- sync: omp-hooks.md=b8623d7afdc15426 -->
 <!-- sync: omp-naming-consistency.md=0517ece90d59ff30 -->
 <!-- sync: omp-skills.md=565606e45030ad9c -->
 <!-- sync: product-areas.md=daf6251211cf9e2a -->
@@ -242,9 +242,9 @@ style: |
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=d55da74f5b7d3829 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/checkpoint/=f92d558eb13131d3 -->
-<!-- sync: extensions/continuity/=8d826beb7cf44f67 -->
-<!-- sync: extensions/early-checks/=2ac27eeaebe8a233 -->
+<!-- sync: extensions/checkpoint/=8329a1df065a8824 -->
+<!-- sync: extensions/continuity/=2482e4479dfef0d9 -->
+<!-- sync: extensions/early-checks/=83a5f23757627ad3 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=71ff1384b8d9fe83 -->
 
@@ -420,3 +420,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-11-01 | 사이클6 수정 뒤 스윕을 첫 실패에서 멈춤: probe 9·syncboard 14·agent-tool 16분 초록(agent-tool 산출물 13/13 첫 완비), agent-role 75분 시간 초과(앞 판 16~26분) — 기존 흐름 테스트에 단계를 끼워 넣다 기대 호출 수를 6 으로 잘못 세고(실제 7), 55분 동안 제품 쪽 가설만 쫓았다(같은 함정을 다른 두 판은 8.5분·1분에 풀었다 — 모델 분산이 주원인). 사이클6 장치 판정: 리셋 끝줄의 요구 문서 재독 지시는 재독을 늘리지 못했고(18회 중 2회) 한 세션은 읽기 단계를 통째로 되풀이해 리셋이 한 번 더 옴, 앞 메모 remaining 잇기는 완전 일치 필터라 끝난 항목이 유령으로 쌓여(최대 22개) 살린 산출물 0, 기대값 규칙은 노출 0, check-changed 판정 앞줄은 잘림·`\| head` 판정 소실 0 으로 효과, 끝에 둔 iterate 안내는 0/4, FAIL 계수가 줄 수라 "7 FAIL (52 green)" 처럼 합이 안 맞음 | 되돌림: 리셋 끝줄 재독 지시, remaining 잇기, 기대값 규칙 문단 · check-changed: FAIL 줄 수와 빨간 검사 수를 따로, iterate 안내를 판정 앞줄로 |
 | 2026-11-01 | 사이클7 수정 뒤 스윕: 6/7 초록(agent-role 13·probe 15·syncboard 9·agent-tool 46·derived 39·vehicle 44분), 원장 150분 시간 초과 — 55.9분에 검사 49개가 초록이고 남은 것은 lint·typecheck 각 1줄·커버리지 99.86% 였는데, 커버리지 표의 스키마 변환 함수 빠진 줄을 "호출자가 없어서"로 읽고 요구 문서가 금지한 라우터·프런트를 만들기 시작해 끝까지 92분(문서를 마지막으로 읽은 것은 21분, 그 뒤 리셋 6회 — "라우터 없음" 줄이 컨텍스트에 없었다). 프런트 계약 검사의 "화면을 만들어라" 처방이 연쇄 FAIL 51~57건으로 키웠고, 세션은 여러 줄 `where(…ilike(f"%{filters.x}%"))` 를 equals 로 읽는 router-params 오탐을 고치려 그 검사의 정규식을 직접 고쳤다(decks-sync 의 "make build" 안내가 편집을 굳힘). 레퍼런스 테스트 재생(첫 판): derived 7건은 전부 진짜 결함(이름·패싯·NULL·최근 달 — 첫 리셋 직후 문서 재독 0회), vehicle 은 상수 이름 차이로 수집 오류 하나가 나머지를 끊음, probe 1건은 이름 차이 | 리셋 요약에 과제가 가리키는 요구 문서(.md, .omp/ 밖) 원문을 싣고 끝줄은 "이름·상수·기본값·범위·기대값은 위 문서에서" · 프런트 계약 "호출자 없음" 은 요청에 화면·라우트가 없으면 지우라를 먼저 · 커버리지 안내: 그 층의 테스트로 직접 부르고 라우터·화면을 만들지 말라 · router-params: `{filters.x}` 꼴과 감싼 where 인자까지 본다 · decks-sync: 요청 없이 고친 하네스는 되돌리라 |
 | 2026-11-01 | 사이클8 수정 뒤 스윕을 첫 실패에서 멈춤: 원장 58분 초록(앞 판 150분 — 범위 밖 산출물·하네스 편집 0, 커버리지 안내 4회 모두 그 층 테스트로), 에이전트 역할 75분 시간 초과(세 판 중 두 번째). 13.9분까지 초록 판과 같았는데 툴 객체를 선언 자리에 넘긴 타입 오류(pyright 는 1초에 그 줄을 짚는다 — 이른 검사에 typecheck 가 없고 세션은 typecheck·check-changed 를 한 번도 안 돌렸다)로 13분, 이어 새로 쓴 대본 테스트의 대본 오류(툴이 안 받는 인자, 호출 수·순서)로 47분 — 대본이 바닥나면 빈 답이 나오고 거절 문구는 `seen` 에 있었지만 디버그 출력이 잘라 못 봤다. 그동안 범위 밖 하네스·라이브러리를 115회 읽었다. 대본 헬퍼의 소비 규칙(한 목록을 모든 에이전트가 차례로, 거절된 호출도 한 칸, 바닥나면 빈 답)은 어디에도 적혀 있지 않았다(세 세션이 같은 자리에서 막힘). 요구 문서 원문 싣기: 리셋 직후 첫 턴 프리필 ±1.3초, 재독 11회로 줄었지만 모델은 원문 아래 자기 Decisions(틀린 가설)를 따름 | 이른 검사에 바뀐 파이썬 파일의 pyright · 대본 헬퍼 docstring 에 소비 규칙과 "실패하면 seen 부터 읽고 대본을 세라" · 리셋 끝줄: 문서와 자기 메모가 어긋나면 문서가 이긴다 |
+| 2026-11-01 | 10판(r7~r16, 63세션 2,300분) 종합 재검토 — 4관점(실패 분류·장치 전수·시간 구조·omp 자체). 시간 초과 5건 중 4건이 한 부류: 자기가 쓴 대본(ScriptedModel) 테스트의 빨강을 45~56분 쫓음, 넷 다 check-changed 0회(초록 셀은 전부 1회 이상). 벽시계의 89~95% 가 모델(디코드 44~51%·프리필 38~47%), 턴당 레버를 다 합쳐도 −10~20분인데 막힌 셀 하나가 60~75분. 건강한 판은 thinking 상한 턴 0, 시간 초과 셀은 19~34(8회/20분 규칙이 4/4 를 21~42분에 잡고 오발화 1/58). 장치 34개 중 63셀 발화 0 이 넷(REG-WATCH·edit-headers·도달 불가 분기·Context7), `[test loop]` 16회 발화 준수 0, todo 에 메모 항목 심기 363개 중 3개, omp todo 알림 345회 준수 12%, 반복 호출 가드 20회 전부 하네스 가드와 겹침, RULES.md 행동 지시 준수 4~5%(영·한 중복 6개). TTSR 마이그레이션 규칙 19.5k자가 44셀에 통째 주입되는데 손작성 시도는 주입 전 19 → 후 43. 접두 22.7k 토큰의 1/3(7.3k)이 바깥 저장소의 CLAUDE.md, 쓰지 않는 도구(task·wait·web_search·eval — eval 22회 중 여럿이 편집 가드 우회) 스키마 2.9k. read 300줄 잘림 25회 중 18회는 끝까지 안 읽음(원장 10세션 중 7이 연동 스킬 후반을 못 봄). 캠페인 합 SD 48분이라 n=1 시간 비교로는 판정 불가 | 제거: REG-WATCH·`[test loop]`·메모 항목 심기·strict-no-subagents(task 도구 제외)·Context7, omp todo 알림·도구 호출 반복 가드 끔 · 빨강 나이 신호(같은 실패 3회·8분 → user 역할 1회: 기대값을 문서에서 다시 세고 실패 전문·자기 diff 를 보고 범위 밖을 파기 전에 check-changed) · 리셋 요약에 산출물 대조 두 줄 + 산출물 밖 app/ 첫 편집에 `[scope]` 한 줄 · TTSR → 규칙서 · RULES.md 한 언어 한 목록(6.4k→4.2k자) · 바깥 CLAUDE.md 제외, --tools 로 8개만, web_search·eval 끔, read 기본 600줄 · 러너: 막힘 판정(상한 턴 8회/20분 → stalled), 캡 재보정(1.3~1.7×), 이진 `correct`(게이트·시간·레퍼런스 판별 전부·요구 테스트 파일) · 스펙: 레퍼런스가 쓰는 이름 고정, 에이전트 역할 흐름 테스트 산출물 명시 · omp 18.14.2 |

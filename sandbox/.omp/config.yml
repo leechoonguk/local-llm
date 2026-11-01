@@ -45,6 +45,28 @@ shellMinimizer:
 read:
   summarize:
     minTotalLines: 200
+  # 범위 없는 read 의 기본 줄 수(기본 300). 실측(decks/harness-history, 세션 63개): 300줄에서 끊긴 스킬 읽기 25회 중
+  # 18회는 세션 내내 뒷부분을 읽지 않았다 — 원장 작업 10세션 중 7세션이 연동 스킬 후반(요청 파일·픽스처·게이트 절)을
+  # 한 번도 보지 못했다. 300줄 넘는 요약 아닌 읽기는 63세션에 30회뿐이라 늘어나는 컨텍스트는 작다.
+  defaultLimit: 600
+
+# ── 쓰지 않는 도구와 겹치는 알림 끔 ─────────────────────────────────────────
+#
+# 도구 스키마·지시는 매 요청 접두에 실린다. 실측(세션 63개): web_search 호출 0, eval 22회 — 그중 여럿이 파이썬으로 파일을
+# 덮어써 pre 훅(편집 가드)을 비켜 갔다. 끄면 그 일은 bash 의 `python -c` 로 가고 라우팅 훅을 탄다.
+web_search:
+  enabled: false
+eval:
+  py: false
+  js: false
+# 실행 중 todo 알림: 345회 발화(55세션), 두 호출 안에 todo 를 부른 것은 12% — 인계 메모 권유(checkpoint 확장)가 같은
+# 이음매를 맡는다. 도구 호출 반복 가드: 20회 모두 하네스 repeat-guard 차단과 90초 안에 겹쳤다 — 사유 문구가 더 구체적인
+# 하네스 쪽 하나로 둔다. thinking 반복 가드(`model.loopGuard`)는 그대로다.
+todo:
+  reminders: false
+model:
+  toolCallLoopGuard:
+    enabled: false
 
 # ── Post hooks: disabled per tool call, run once as the closing gate ──────────
 #
@@ -122,3 +144,10 @@ disabledExtensions:
   - hook:post:check-omp-types:check-omp-types.ts
   - hook:post:check-tooling:check-tooling.ts
   - hook:post:check-verify:check-verify.ts
+  # 부모 저장소의 CLAUDE.md — omp 는 cwd 에서 git 루트까지 올라가며 CLAUDE.md 를 싣는다. 이 트리는 바깥 저장소가 추적하므로
+  # 바깥 작업 공간의 규칙서(7.3k 토큰, 접두의 1/3)가 매 요청에 실렸다. 이 프로젝트의 규칙은 .omp/ 와 AGENTS.md 가 맡는다.
+  - context-file:project:CLAUDE.md
+  # 서브에이전트 차단 pre 훅 — task 도구 자체를 셀 인자(--tools)로 빼므로 막을 대상이 없다. 파일·프루프는 남긴다.
+  - hook:pre:strict-no-subagents:strict-no-subagents.ts
+  # 라이브러리 문서 MCP — 63세션 호출 0.
+  - mcp:context7

@@ -14,9 +14,9 @@ const MIN = 60_000;
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
 function harness(outputs) {
-  const h = {};
+  const h = {}; const sent = [];
   let now = 0, runs = 0;
-  mod.registerEarlyChecks({ on: (e, f) => { h[e] = f; } }, async () => outputs[runs++] ?? "", () => now);
+  mod.registerEarlyChecks({ on: (e, f) => { h[e] = f; }, sendUserMessage: (m) => sent.push(m) }, async () => outputs[runs++] ?? "", () => now);
   // 핸들러가 undefined 를 돌려주면 결과는 원래 내용 그대로다.
   const result = (ev) => { const r = h.tool_result(ev); return (r?.content ?? ev.content).map((c) => c.text).join(""); };
   return {
@@ -26,6 +26,8 @@ function harness(outputs) {
     bash: (command, out) => result({ toolName: "bash", input: { command }, isError: false, content: [{ type: "text", text: out }] }),
     note: () => result({ toolName: "progress_note", input: {}, isError: false, content: [{ type: "text", text: "saved" }] }),
     runs: () => runs,
+    turnEnd: () => h.turn_end?.({}, {}),
+    sent,
   };
 }
 const RED = "==> check-backend-batch\n    FAIL: job.py: raw session usage forbidden\n==> check-backend-migrations\n    FAIL: 15_x.py: filename must name the table it seeds\n";
@@ -83,6 +85,8 @@ check("E1: FAIL lines are extracted, trimmed and de-duplicated; FAILED (pytest) 
   // 2026-10-31(r7, 세션 39개 중 8개): 이 세션이 고친 테스트의 같은 노드가 거듭 빨갰고, 모델은 제품 코드를 그 기대에 맞췄다.
   check("E13: failing node ids are read from FAILED and ERROR lines",
     JSON.stringify(mod.failedNodes("FAILED tests/a.py::test_x[1] - AssertionError\nERROR tests/b.py::t - E\n1 failed")) === JSON.stringify(["tests/a.py::test_x[1]", "tests/b.py::t"]));
+  // 2026-11-01 기대 변경(제거): `[test loop]` 는 배선을 끊었다 — 발화 열네 번에 행동 변화 0(decks/harness-history). 함수는 남아
+  // 아래 두 케이스는 함수 자체를 고정하고, 배선이 침묵하는지는 E20 이 본다.
   check("E14: a test file this session did not change gets no notice", mod.testLoopText("tests/a.py::test_x", 3, "") === null);
   const t = mod.testLoopText("tests/a.py::test_x", 3, "--- a/x\n+++ b/x\n-    assert a == 3\n+    assert a == 4\n");
   check("E15: the notice names the node, says HEAD passed, and shows the diff",
@@ -114,6 +118,71 @@ check("E1: FAIL lines are extracted, trimmed and de-duplicated; FAILED (pytest) 
   check("E18: a line about a file edited after the run started is dropped", n.includes("raw session usage") && !n.includes("15_x.py"));
   t.advance(5); t.read(); await settle();
   check("E19: still red at the next run, it comes back as new", t.read().includes("15_x.py"));
+}
+
+{
+  // 2026-11-01 기대 변경(제거): 이 세션이 고친 테스트가 세 번 빨개도 툴 결과에 `[test loop]` 가 붙지 않는다.
+  const t = harness([]);
+  const red = "FAILED tests/a.py::test_x - AssertionError\n1 failed";
+  let out = "";
+  for (let i = 0; i < 3; i++) out = t.bash("make test-fast t=tests/a.py", red);
+  check("E20: a test failing three times gets no [test loop] tail on the tool result", out === red && !out.includes("[test loop]"));
+}
+
+{
+  // 빨강 나이(decks/harness-history): 시간 초과 넷이 같은 부류 — 자기 대본 테스트의 빨강을 45~56분 쫓으며 check-changed 0회.
+  // 계약: 같은 실패가 검증 실행 3회 이상·8분 이상 이어지면 그 실패마다 한 번, 턴 끝에 사용자 역할 메시지로 낸다.
+  const red = "FAILED tests/agent/test_report.py::test_flow - AssertionError: 3 != 2\n1 failed";
+  const t = harness([]);
+  t.bash("make test-fast t=tests/agent/test_report.py", red); t.advance(4);
+  t.bash("make test-fast t=tests/agent/test_report.py", red); t.advance(5);
+  t.turnEnd();
+  check("E21: two runs over nine minutes are silent", t.sent.length === 0);
+  const out = t.bash("make test-fast t=tests/agent/test_report.py", red);
+  check("E22: the tool result itself is untouched", out === red);
+  t.turnEnd();
+  check("E23: the third run past eight minutes sends one user message at turn end",
+    t.sent.length === 1 && t.sent[0].includes("tests/agent/test_report.py::test_flow") && /failing for 9 minutes, across 3/.test(t.sent[0]) &&
+    /requirement document/.test(t.sent[0]) && /make check-changed/.test(t.sent[0]));
+  t.advance(10); t.bash("make test-fast t=tests/agent/test_report.py", red); t.turnEnd();
+  check("E24: the same failure is told once per session", t.sent.length === 1);
+}
+{
+  const red = "FAILED tests/a.py::test_x - AssertionError\n1 failed";
+  const t = harness([]);
+  for (let i = 0; i < 3; i++) { t.bash("pytest tests/a.py", red); t.advance(1); }
+  t.turnEnd();
+  check("E25: three runs inside three minutes are silent (young red)", t.sent.length === 0);
+}
+{
+  const red = "FAILED tests/a.py::test_x - AssertionError\n1 failed";
+  const t = harness([]);
+  t.bash("pytest tests/a.py", red); t.advance(5);
+  t.bash("pytest tests/b.py", "1 passed");                 // 다른 파일만 돌린 초록은 지우지 않는다
+  t.bash("pytest tests/a.py", red); t.advance(5);
+  t.bash("pytest tests/a.py", "1 passed");                 // 같은 파일이 초록 — 나이가 처음부터 다시 센다
+  t.advance(1); t.bash("pytest tests/a.py", red); t.advance(5); t.bash("pytest tests/a.py", red); t.turnEnd();
+  check("E26: a green run of the same file resets the age; another file's green does not", t.sent.length === 0);
+  t.advance(4); t.bash("pytest tests/a.py", red); t.turnEnd();
+  check("E27: after the reset the failure ages again and is told", t.sent.length === 1);
+}
+{
+  const cc = "==> check-backend-agent\n    FAIL: report.py: offered tools empty\ncheck-changed: 1 FAIL\n";
+  const t = harness([]);
+  for (let i = 0; i < 3; i++) { t.bash("make check-changed", cc); t.advance(5); }
+  t.turnEnd();
+  check("E28: the same check-changed FAIL line across three runs and ten minutes is told",
+    t.sent.length === 1 && t.sent[0].includes("report.py: offered tools empty"));
+  t.bash("make check-changed", "check-changed: GREEN\n");
+  for (let i = 0; i < 3; i++) { t.bash("make check-changed", cc); t.advance(5); }
+  t.turnEnd();
+  check("E29: a failure already told is not told again even after it cleared and returned", t.sent.length === 1);
+}
+{
+  const t = harness([]);
+  for (let i = 0; i < 4; i++) { t.bash("ls tests", "FAILED tests/a.py::test_x"); t.advance(5); }
+  t.turnEnd();
+  check("E30: a non-verification command never ages a failure", t.sent.length === 0);
 }
 
 console.log(failures ? `\n${failures} FAILED` : "\nall green");

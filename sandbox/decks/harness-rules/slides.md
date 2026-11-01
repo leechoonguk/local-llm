@@ -74,7 +74,7 @@ style: |
 <!-- sync: backend-ledger.md=6cd351e5450b8a94 -->
 <!-- sync: backend-makefile.md=2a05950ad8135fd3 -->
 <!-- sync: backend-middleware.md=fcadfdcdcc9ae677 -->
-<!-- sync: backend-migrations.md=b208fb16b5d0f00d -->
+<!-- sync: backend-migrations.md=5bdf998cc496742f -->
 <!-- sync: backend-model-files.md=b2c5f76dc38e3ed2 -->
 <!-- sync: backend-naming.md=03330c0adc5c321f -->
 <!-- sync: backend-ownership.md=9ca5c8030acd972c -->
@@ -106,9 +106,9 @@ style: |
 <!-- sync: frontend-routing.md=7a4605df9f4fb4c0 -->
 <!-- sync: frontend-screens.md=fa1107ff72dc13c2 -->
 <!-- sync: omp-ast-rules.md=0c012436afb7797a -->
-<!-- sync: omp-conventions.md=f8bded017ca6a46b -->
+<!-- sync: omp-conventions.md=25d7ccc117594f34 -->
 <!-- sync: omp-hook-crash-guard.md=a738e96b64572770 -->
-<!-- sync: omp-hooks.md=52af05ba56fa8f14 -->
+<!-- sync: omp-hooks.md=b8623d7afdc15426 -->
 <!-- sync: omp-naming-consistency.md=0517ece90d59ff30 -->
 <!-- sync: omp-skills.md=565606e45030ad9c -->
 <!-- sync: product-areas.md=daf6251211cf9e2a -->
@@ -259,9 +259,9 @@ style: |
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=d55da74f5b7d3829 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/checkpoint/=f92d558eb13131d3 -->
-<!-- sync: extensions/continuity/=8d826beb7cf44f67 -->
-<!-- sync: extensions/early-checks/=2ac27eeaebe8a233 -->
+<!-- sync: extensions/checkpoint/=8329a1df065a8824 -->
+<!-- sync: extensions/continuity/=2482e4479dfef0d9 -->
+<!-- sync: extensions/early-checks/=83a5f23757627ad3 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=71ff1384b8d9fe83 -->
 

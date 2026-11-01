@@ -18,10 +18,10 @@
  *  5. Destruction is blocked, not advised (strict-* pre hooks + the verify
  *     gate). This module only nudges and cuts; it never blocks.
  *
- * 남은 신호는 둘뿐이다. 건강한 세션은 아무 메시지도 받지 않는다.
+ * 남은 신호는 마감 게이트 하나다. 건강한 세션은 아무 메시지도 받지 않는다.
+ * 배선 줄 소실 알림(REG-WATCH)은 걷어냈다 — 오래 발화 0 이었고(측정 이력: `decks/harness-history`), 사라진 등록 줄은
+ * additive 가드와 check-* 가 잡는다.
  *
- *  - REG-WATCH   배선 파일(import·라우터 등록·DI 별칭)에서 기존 등록이 사라지면 즉시 알린다.
- *    등록은 누적되는 것이라 교체는 다른 도메인을 라우팅에서 지운다. 파일별 상한이 있다.
  *  - 마감 게이트  변경 이후 그 변경을 덮는 검증(단위 테스트·lint·typecheck·check-*)이 성공하지 않았는데
  *    세션이 끝나려 하면 막는다. 루트 `make verify` 전수 검증은 작업을 넘긴 뒤 한 번 돈다.
  *    빨간 검증 위에서 "끝났다"고 선언하는 것을 잡는 장치다(END_GATE_MAX 만큼 재구동).
@@ -29,9 +29,7 @@
  * 이 모듈은 밀기만 하고 막지 않는다. 컨텍스트 조작은 하지 않는다 — 창 관리는 omp 소관이다.
  */
 // @ts-expect-error — Node builtin, not project-compiled
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-// @ts-expect-error — Node builtin, not project-compiled
-import { resolve } from "node:path";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 // 마감을 푸는 검증: 바뀐 단위를 덮는 명령이면 된다. 루트 전수 게이트는 작업을 넘긴 뒤 한 번 돈다.
 // 매 작업 끝에 전수 게이트를 요구하면 한 번이 수 분에서 십수 분이었고 작업 하나에 서너 번 돌았다 —
@@ -75,13 +73,6 @@ const ERROR_RESUME_FRESH =
 // 게이트가 물리면 차단 104회 × ~25s 로 캡을 태우고, 차단 프롬프트 자체가 ctx 를 91k 까지
 // 밀어 올려 모델 창 초과 오류로 끝났다. 상한 뒤에는 빨간 채로 끝나게 둔다 — 그 행이 측정이다.
 const FINISH_BLOCK_MAX = 8;
-const REG_FILES = [ // registration/wiring files under watch — line-replacement is this model's chronic habit (repeated observation: services.py User->Notice wholesale swap)
-  "backend/alembic/env.py",
-  "backend/tests/conftest.py",
-  "backend/app/dependencies/services.py",
-  "backend/app/main.py",
-];
-const REG_WATCH_MAX = 3;             // registration-loss messages **per watched file**(실측: 세션 상한이 앞선 파일들에서 소진돼 main.py 소실 때 침묵했다 — 회귀 1건)
 
 export function registerDiscipline(pi: any): void {
   const logPath = process.env.STUCK_RESET_LOG || "";
@@ -100,36 +91,7 @@ export function registerDiscipline(pi: any): void {
   const testWritten = new Set<string>();
   let redSig: string | null = null;
   let redCmdTk: Set<string> | null = null;
-  const regSnapshot = new Map<string, Set<string>>();
-  const regWarned = new Set<string>();
-  const regWarnCount = new Map<string, number>();
-  for (const rel of REG_FILES) {
-    try {
-      const abs = resolve(process.cwd(), rel);
-      if (existsSync(abs)) regSnapshot.set(rel, importLines(readFileSync(abs, "utf-8")));
-    } catch {}
-  }
-
-  function regCheck(touched: string): void {
-    for (const rel of REG_FILES) {
-      if (!touched.endsWith(rel) && !rel.endsWith(touched) && !touched.includes(rel.split("/").pop() ?? rel)) continue;
-      const snap = regSnapshot.get(rel);
-      if (!snap) continue;
-      try {
-        const abs = resolve(process.cwd(), rel);
-        if (!existsSync(abs)) continue;
-        const cur = importLines(readFileSync(abs, "utf-8"));
-        const dropped = [...snap].filter((l) => !cur.has(l) && !regWarned.has(l));
-        if (dropped.length === 0 || (regWarnCount.get(rel) ?? 0) >= REG_WATCH_MAX) continue;
-        dropped.forEach((l) => regWarned.add(l));
-        regWarnCount.set(rel, (regWarnCount.get(rel) ?? 0) + 1);
-        pi.sendUserMessage(`A registration line just vanished from ${rel}: \`${dropped[0]}\`${dropped.length > 1 ? ` (+${dropped.length - 1} more)` : ""}. These imports register models/behavior the rest of the code depends on — restore the line and add yours alongside it instead of replacing.`);
-        log(`REG-WATCH ${rel}: ${dropped[0].slice(0, 60)}`);
-      } catch {}
-    }
-  }
-
-  log(`loaded discipline. endGate=${END_GATE_MAX} regWatch=${regSnapshot.size}files (context management belongs to omp)`);
+  log(`loaded discipline. endGate=${END_GATE_MAX} (context management belongs to omp)`);
 
 
   pi.on("tool_result", (event: any, _ctx: any) => {
@@ -151,7 +113,7 @@ export function registerDiscipline(pi: any): void {
         if (!event.isError) {
           for (const wp of shellWritePaths(cmdStr)) {
             (/(^|\/)tests?\//.test(wp) ? testWritten : srcWritten).add(wp);
-            unverified.add(wp); mutatedEver = true; lastMutationAt = Date.now(); regCheck(wp);
+            unverified.add(wp); mutatedEver = true; lastMutationAt = Date.now();
           }
         }
         // 성공한 검증만 센다. 실패한 검증까지 밀면 마감 판정이 참이 되어 차단이 침묵한다
@@ -179,12 +141,7 @@ export function registerDiscipline(pi: any): void {
       if (!f && !event.isError && isMutating(event.toolName)) {
         mutatedEver = true;
         const path = String(event.input?.path ?? "");
-        if (path) { (/(^|\/)tests?\//.test(path) ? testWritten : srcWritten).add(path); unverified.add(path); lastMutationAt = Date.now(); regCheck(path); }
-        else if (/^bash/i.test(event.toolName)) regCheck(norm(str(event.input)).slice(0, 300));
-        // 스키마 무관 백스톱: 패치형 결과는 입력에 path 가 없어도 결과 텍스트에
-        // [path#TAG] 로 파일명을 남긴다 — 실셀에서 입력 트리거만으로 env.py
-        // 회귀를 놓친 실측이 근거다.
-        regCheck(content.slice(0, 500));
+        if (path) { (/(^|\/)tests?\//.test(path) ? testWritten : srcWritten).add(path); unverified.add(path); lastMutationAt = Date.now(); }
       }
     } catch (e) { log(`tool_result ERR ${String(e)}`); }
   });
@@ -276,15 +233,6 @@ export function registerDiscipline(pi: any): void {
 }
 
 // ---- helpers (details after the entry point — check-code-layout) ----
-function importLines(content: string): Set<string> {
-  // 감시 줄 = import + DI 별칭(*Dep = Annotated[...]) + 라우터 등록(include_router).
-  // import 만으로는 services.py 의 Dep 교체·main.py 의 라우터 소실을 못 본다(실측).
-  return new Set(content.split("\n").map((l) => l.trim()).filter((l) =>
-    /^(from\s+\S+\s+import\b|import\s+\S)/.test(l)
-    || /^\w+Dep\s*=\s*Annotated\b/.test(l)
-    || /\binclude_router\(/.test(l)));
-}
-
 // 프롬프트 간 상태(실측): 인터랙티브에서 프롬프트 하나 = omp 프로세스 하나라
 // lastGateAt·브리핑 여부가 매 프롬프트 초기화됐다. 4프롬프트 세션에서 p2·p3 이 게이트를 15회
 // 돌았는데 p4 가 "이 세션은 풀 검증을 한 번도 안 돌렸다"며 다시 막았다. 벤치 러너는 셀마다

@@ -150,30 +150,14 @@ Every trigger is built the same way, and `check-omp-rules` proves it:
 | The condition matches **nothing** in the files its `scope` selects | Rewriting a legitimate line interrupts the turn (a comment naming the banned construct is the usual culprit) |
 
 
-**Why `backend-migrations` is scoped the way it is** (moved out of the rule body — it is injected into the
-session, and this rationale tells the session nothing to do; measured: ~740 tokens per injection, 6 injections a sweep):
-
-`backend-migrations` is TTSR-triggered: it activates only while a **bash command** matches
-`alembic|migrat|downgrade|revision` (`make migrate-gen`, `make migrate`,
-`make migrate-down`, `alembic revision …`). It stays dormant otherwise — read it
-on demand via `rule://backend-migrations`.
-
-`scope: "tool:bash"` states one stream instead of inheriting prose and every
-tool argument. Measured before narrowing: all 17 injections across 87 sessions
-fired on descriptive text (`alembic/ # DB migrations`, `check-backend-migrations`)
-or on editing a generated revision file, and none on migration work — the
-workflow is only actionable at the command, so the command is the only stream
-watched. `interruptMode: never` is stated for the same reason (the machine-global
-default must not decide), and it is `never` rather than `always` because an
-interrupt ends a headless session: an aborted `make migrate-gen` in `omp -p`
-closed the session outright in 3 of 15 cells that hit this rule, and a broken
-prefix cache stalled the rest past the stream timeout. The rule is guidance for
-a command that already ran, so it is injected after the command completes.
-
-**No `globs` on it on purpose**: on a TTSR rule, `globs` is a runtime path gate
-that requires file paths in the match context. `bash` tool calls never carry
-file paths, so a globbed TTSR rule would never trigger on `make migrate` etc.
-See `omp-conventions.md` "TTSR globs trap".
+**Why `backend-migrations` is a rulebook rule, not a trigger.** It used to be TTSR-injected whole whenever a bash
+command matched `alembic|migrat|downgrade|revision`. Measured (`decks/harness-history`): it fired in most sessions,
+put the whole ~19.5k-character rule into the context each time and stayed there for the rest of the session, and
+hand-created revisions did not drop after it — they rose. So it is a rulebook rule with `globs` like the others:
+read it by section (`rule://backend-migrations`, the section list comes from `strict-rule-sections`). The
+invariants are still owned by the hooks in the table above — `strict-backend-migrations.ts` blocks hand-created
+and upstream revisions and points at `make migrate-gen`, `check-backend-migrations.ts` grades sync and
+immutability.
 
 **Splitting workflow** (when a rule/hook grows beyond one domain):
 

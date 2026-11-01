@@ -1,4 +1,4 @@
-// 축소판 계약 프루프 — 남은 신호는 둘뿐이다(2026-08-30: 하이진 컷도 제거, 컨텍스트 관리는 omp 소관): REG-WATCH(배선 방어), 마감 게이트
+// 축소판 계약 프루프 — 남은 신호는 마감 게이트 하나다(2026-08-30: 하이진 컷도 제거, 컨텍스트 관리는 omp 소관 · 2026-11-01: REG-WATCH 제거, P 케이스는 침묵 기대): 마감 게이트
 // (가짜 완료 방어), 하이진 컷(컨텍스트 초기화). 루프 감지·질병 컷·TAIL-TRIM·WRITE-STEER·
 // GATE-CADENCE·TEST-NUDGE·TRUNC-RECOVERY 의 케이스는 그 신호와 함께 삭제했다(발화 0 또는 유해 실측).
 // A: red persists 12 fast turns (~1 min) with edits landing -> no checkpoint (red-age turn over-fire, gone).
@@ -216,6 +216,7 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
 }
 
 { // P: REG-WATCH — registration import loss is announced immediately
+  // 2026-11-01 기대 변경(제거): REG-WATCH 를 걷어냈다 — 발화 0 이었고 배선 줄 소실은 additive 가드·check-* 가 맡는다(decks/harness-history). 이제 침묵한다.
   const { mkdirSync, writeFileSync, rmSync } = await import("node:fs");
   const FIX = join(FIXROOT, "regfix");
   rmSync(FIX, { recursive: true, force: true });
@@ -230,21 +231,22 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
   // P1: an edit that drops the User import -> immediate message
   writeFileSync(ENV, "from app.models.batch import Batch  # noqa\nfrom app.models.notice import Notice  # noqa\nrun()\n");
   handlers.tool_result({ toolName: "edit", isError: false, input: { path: "backend/alembic/env.py" }, content: [{ type: "text", text: "ok" }] }, ctx);
-  check("P1: dropped registration import -> immediate message", sent.length === 1 && /vanished from backend\/alembic\/env\.py/.test(sent[0] ?? "") && /models\.user/.test(sent[0] ?? ""));
+  check("P1: dropped registration import -> silent (REG-WATCH removed)", sent.length === 0);
   // P2: same loss again -> no duplicate
   handlers.tool_result({ toolName: "edit", isError: false, input: { path: "backend/alembic/env.py" }, content: [{ type: "text", text: "ok" }] }, ctx);
-  check("P2: same loss not repeated", sent.length === 1);
+  check("P2: same loss again -> silent", sent.length === 0);
   // P3: unrelated file edit -> silent
   handlers.tool_result({ toolName: "edit", isError: false, input: { path: "backend/app/models/notice.py" }, content: [{ type: "text", text: "ok" }] }, ctx);
-  check("P3: unrelated edit silent", sent.length === 1);
+  check("P3: unrelated edit silent", sent.length === 0);
   // P4: bash sed touching conftest with a dropped import -> caught via command match
   writeFileSync(FIX + "/backend/tests/conftest.py", "x = 1\n");
   handlers.tool_result({ toolName: "bash", isError: false, input: { command: "sed -i '' 'd' backend/tests/conftest.py" }, content: [{ type: "text", text: "ok" }] }, ctx);
-  check("P4: bash sed loss on conftest caught", sent.length === 2 && /conftest\.py/.test(sent[1] ?? ""));
+  check("P4: bash sed loss on conftest -> silent", sent.length === 0);
   process.chdir(REPO);
 }
 
 { // P5: REG-WATCH content-based trigger — no input path, file named only in the result text
+  // 2026-11-01 기대 변경(제거): REG-WATCH 를 걷어냈다 — 발화 0 이었고 배선 줄 소실은 additive 가드·check-* 가 맡는다(decks/harness-history). 이제 침묵한다.
   const { mkdirSync, writeFileSync, rmSync } = await import("node:fs");
   const FIX = join(FIXROOT, "regfix3");
   rmSync(FIX, { recursive: true, force: true });
@@ -256,7 +258,7 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
   const { handlers, sent } = makePi();
   writeFileSync(FIX + "/backend/alembic/env.py", "run()\n");
   handlers.tool_result({ toolName: "edit", isError: false, input: {}, content: [{ type: "text", text: "[backend/alembic/env.py#AB12] applied" }] }, ctx);
-  check("P5: content-only trigger catches the loss", sent.length === 1 && /vanished/.test(sent[0] ?? ""));
+  check("P5: content-only trigger -> silent", sent.length === 0);
   process.chdir(REPO);
 }
 
@@ -353,6 +355,7 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
 }
 
 { // P6: a Dep-alias replacement in services.py is announced (non-import wiring line)
+  // 2026-11-01 기대 변경(제거): REG-WATCH 를 걷어냈다 — 발화 0 이었고 배선 줄 소실은 additive 가드·check-* 가 맡는다(decks/harness-history). 이제 침묵한다.
   const { mkdirSync, writeFileSync, rmSync } = await import("node:fs");
   const FIX = join(FIXROOT, "regfix6");
   rmSync(FIX, { recursive: true, force: true });
@@ -370,7 +373,7 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
   writeFileSync(FIX + "/backend/app/dependencies/services.py",
     "NoticeServiceDep = Annotated[NoticeService, Depends(get_notice_service)]\n");
   handlers.tool_result({ toolName: "edit", isError: false, input: { path: "backend/app/dependencies/services.py" }, content: [{ type: "text", text: "ok" }] }, ctx);
-  check("P6: Dep-alias replacement in services.py -> announced", sent.length === 1 && /vanished/.test(sent[0] ?? ""));
+  check("P6: Dep-alias replacement in services.py -> silent", sent.length === 0);
   process.chdir(REPO);
 }
 

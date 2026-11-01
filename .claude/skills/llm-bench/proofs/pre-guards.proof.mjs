@@ -146,6 +146,8 @@ check("R30 a target no Makefile has is refused with make help and check-changed 
 check("R31 a target in the cwd's Makefile passes unchanged", routeCommand("make -C backend test-fast t=tests/x.py", SB) === null && routeCommand("make check-changed", SB) === null);
 
 // --- strict-no-subagents.ts — 도구 이름만 보고 무조건 막는다 ---
+// 2026-11-01: task 도구를 config 에서 끄면서 이 훅도 disabledExtensions 로 등록을 끊는다(파일은 남는다). 케이스는 파일명 커버리지와
+// 모듈 계약을 고정하려고 그대로 둔다 — 다시 켜면 이 경계가 그대로 산다(decks/harness-history).
 const subagents = await load("strict-no-subagents.ts");
 check("A1 task 도구 BLOCK", blocked(subagents("task", { prompt: "do it" })));
 check("A2 agent 종류를 붙여도 BLOCK(허용 목록은 우회 가능해서 없다)",

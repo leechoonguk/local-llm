@@ -218,7 +218,7 @@ filenames only for rules whose `globs` span more than one top-level directory.
 - Description (frontmatter) maps to title in content: `backend-domain.md` → `# Backend Domain`
 - New rules: create `.omp/rules/<scope>-<name>.md` — nothing else. The rulebook picks it up automatically; do **not** add any `@rules/` entry to `AGENTS.md`.
 - Set `globs` to the paths the rule governs — they gate TTSR matching and are shown in the rulebook listing.
-- Consider TTSR `condition` for rules that only matter during specific workflows (e.g. migration rules triggered by `alembic|migrat`).
+- Keep TTSR `condition` for short rules with a narrow trigger. A long workflow rule belongs in the rulebook: TTSR injects the whole body and it stays in the context (measured on the migrations rule — see `omp-hooks.md`).
 
 ## Extensions (`.omp/extensions/*.ts`)
 

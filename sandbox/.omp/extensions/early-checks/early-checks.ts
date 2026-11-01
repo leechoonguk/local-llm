@@ -11,12 +11,15 @@
  * 모델이 직접 돌린 `check-changed` 출력도 "이미 본 위반" 으로 센다 — 같은 위반을 두 번 알리지 않는다. 고쳐서 사라진
  * 위반이 다시 생기면 다시 알린다.
  *
- * 같은 테스트가 거듭 빨갛고 그 테스트 파일을 이 세션이 고쳤으면, `TEST_LOOP_AT` 번째 실패에 HEAD 대비 그 파일의 diff 를
- * 붙인다. 측정(세션 39개 중 8개, 시간 초과 둘 포함): 고친 테스트의 같은 노드가 5회 이상 실패하는 동안 모델은 제품 코드를
- * 그 기대에 맞춰 고쳤다 — HEAD 의 테스트는 HEAD 의 코드에서 통과했으므로, 무엇이 바뀌었는지가 곧 진단이다.
+ * 빨강 나이: 모델이 돌린 검증에서 같은 실패(실패 테스트 노드 id, 또는 check-changed 의 같은 FAIL 줄)가 `RED_AGE_RUNS` 회
+ * 이상·`RED_AGE_MS` 이상 이어지면 그 실패마다 한 번, 사용자 역할 메시지로 원인 쪽 사실부터 보라고 말한다. 측정
+ * (decks/harness-history): 시간 초과 넷이 같은 부류였다 — 자기가 대본을 쓴 테스트의 빨강을 45~56분 쫓으며 check-changed 를
+ * 한 번도 돌리지 않았다. 툴 결과 꼬리에 붙이던 `[test loop]` diff 알림은 발화 열네 번에 행동 변화가 없어 걷어냈고, 사용자
+ * 역할 메시지는 따름률이 82~92% 였다. 메시지는 checkpoint 권유와 같은 경로(`pi.sendUserMessage`, 턴 끝)로 낸다 — 턴 안의
+ * 남은 툴 호출을 끊지 않는다.
  */
 // @ts-expect-error — Node builtin, not project-compiled
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 // @ts-expect-error — Node builtin, not project-compiled
 import { appendFileSync } from "node:fs";
 import { FILE_EDIT_TOOLS } from "../../hooks/lib/hook-mutating-tools.ts";
@@ -26,10 +29,13 @@ import { hostEnv, resolveProjectRoot } from "../../hooks/lib/hook-project-root.t
 const INTERVAL_MS = Number(process.env.EARLY_CHECKS_INTERVAL_MS ?? "") >= 0 && process.env.EARLY_CHECKS_INTERVAL_MS
   ? Number(process.env.EARLY_CHECKS_INTERVAL_MS) : 4 * 60_000;
 const MAX_LINES = 12;            // 한 번에 붙이는 FAIL 줄 수
-// 고친 테스트의 같은 노드가 이만큼 실패하면 diff 를 한 번 붙인다. 되풀이는 하지 않는다 — 실측(r8·r9): 같은 노드에 3회마다
-// 다시 붙인 같은 diff 5회가 행동을 한 번도 바꾸지 못했고 컨텍스트만 썼다.
-const TEST_LOOP_AT = 3;
+// `[test loop]` diff 길이 — 함수(`testLoopText`)는 남기고 배선은 끊었다(행동 변화 0, 근거: decks/harness-history).
 const DIFF_LINES = 60;
+// 빨강 나이 문턱: 같은 실패가 이만큼의 검증 실행과 이만큼의 시간을 넘겨 이어지면 한 번 말한다.
+const RED_AGE_RUNS = 3;
+const RED_AGE_MS = 8 * 60_000;
+// 모델이 돌린 검증 명령 — 테스트(make test·test-fast·test-cov·pytest·vitest)와 check-changed.
+const VERIFY_CMD_RE = /\b(?:test-fast|test-cov|pytest|vitest|check-changed)\b|\bmake\b[^|;&]*\btest\b/;
 
 /** 검사 출력에서 FAIL 줄(앞뒤 공백 제거, 중복 제거, 순서 유지). */
 export function failLines(output: string): string[] {
@@ -61,7 +67,7 @@ export function failedNodes(output: string): string[] {
   return [...new Set([...output.matchAll(/^(?:FAILED|ERROR)\s+(\S+\.py::\S+)/gm)].map((m) => m[1]))];
 }
 
-/** 고친 테스트가 거듭 실패할 때 붙일 알림 — diff 가 비면(이 세션이 고치지 않은 파일) null. */
+/** 고친 테스트가 거듭 실패할 때 붙이던 알림 — diff 가 비면(이 세션이 고치지 않은 파일) null. 배선은 끊었다(빨강 나이로 대체). */
 export function testLoopText(node: string, times: number, diff: string): string | null {
   if (!diff.trim()) return null;
   const lines = diff.split("\n");
@@ -71,6 +77,25 @@ export function testLoopText(node: string, times: number, diff: string): string 
     "If your edit changed what the test expects, check that the task asks for that behaviour before changing production code to fit it; " +
     "if it does not, restore the expectation, and put the new behaviour in a new test of its own.\n" +
     `git diff HEAD -- ${node.split("::")[0]}:\n${shown}\n`;
+}
+
+/**
+ * 같은 실패가 오래 이어질 때의 사용자 역할 메시지. 증상(빨간 줄)을 다시 고치기 전에 원인에 가까운 사실 — 요구 문서의 기대값,
+ * 실패 메시지 전문, 이 세션의 diff — 을 먼저 보고, 범위 밖 계층을 파기 전에 check-changed 로 전체 그림을 보게 한다.
+ */
+export function redAgeText(failure: string, runs: number, minutes: number): string {
+  return `\`${failure.slice(0, 200)}\` has been failing for ${minutes} minutes, across ${runs} of your verification runs. ` +
+    "Work from the facts closest to the cause, not the symptom: recount the expected value from the requirement document, " +
+    "read the full failure message (including the inputs the test helpers recorded), and look at the diff of the files this " +
+    "session changed. Before digging into layers outside your scope or library source, run `make check-changed`.";
+}
+
+/** 이번 검증 실행에 실패가 없을 때 그 실패를 지울 수 있는가 — 같은 범위를 다시 돌렸을 때만(다른 파일만 돌린 실행은 아니다). */
+export function clears(failure: string, command: string): boolean {
+  if (/\bcheck-changed\b/.test(command)) return true;
+  const file = failure.includes("::") ? (failure.split("::")[0].split("/").pop() as string) : "";
+  if (file) return command.includes(file) || (/\bmake\b[^|;&]*\btest(?:-cov)?\b/.test(command) && !/\bt=/.test(command));
+  return false;
 }
 
 /** FAIL 줄이 지목한 파일의 이름 — 줄 머리의 `경로: …`(없으면 빈 문자열). */
@@ -91,7 +116,10 @@ export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChe
   const state = { running: false, lastRun: clock(), editsSince: 0 };
   let seen = new Set<string>();
   let pending: { fails: string[]; total: number } | null = null;
-  const nodeFails = new Map<string, number>();
+  // 빨강 나이: 실패마다 처음 본 시각과 그 실패가 나온 검증 실행 수. 한 번 말한 실패는 세션 끝까지 다시 말하지 않는다.
+  const reds = new Map<string, { first: number; runs: number }>();
+  const aged = new Set<string>();
+  let owedAge: string | null = null;
   // 검사가 시작된 뒤 고친 파일(이름) — 그 파일을 지목한 FAIL 줄은 이미 낡았을 수 있다. 실측(r9, 세션 6개): 알림 줄의 최대 30% 가
   // 전달 직전에 고친 파일을 가리켰고, 둘은 방금 채운 리비전에 "upgrade() 가 비었다, 지워라" 를 말했다.
   const touched = new Set<string>();
@@ -111,16 +139,22 @@ export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChe
         state.editsSince = 0;
         pending = null;
       }
-      let loop: string | null = null;
-      if (name === "bash" && /\b(?:test-fast|test-cov|pytest)\b/.test(String(event.input?.command ?? ""))) {
-        for (const node of failedNodes(textOf(event.content))) {
-          const n = (nodeFails.get(node) ?? 0) + 1;
-          nodeFails.set(node, n);
-          if (!loop && n === TEST_LOOP_AT && existedAtHead(node)) {
-            loop = testLoopText(node, n, diffVsHead(`backend/${node.split("::")[0]}`));
+      const command = String(event.input?.command ?? "");
+      if (name === "bash" && VERIFY_CMD_RE.test(command)) {
+        const text = textOf(event.content);
+        const now = clock();
+        const failing = new Set([...failedNodes(text), ...(/\bcheck-changed\b/.test(command) ? failLines(text) : [])]);
+        for (const key of [...reds.keys()]) if (!failing.has(key) && clears(key, command)) reds.delete(key);
+        for (const key of failing) {
+          const r = reds.get(key) ?? { first: now, runs: 0 };
+          r.runs++;
+          reds.set(key, r);
+          if (!owedAge && !aged.has(key) && r.runs >= RED_AGE_RUNS && now - r.first >= RED_AGE_MS) {
+            aged.add(key);
+            owedAge = redAgeText(key, r.runs, Math.round((now - r.first) / 60_000));
+            log(`red age: ${key.slice(0, 80)} runs=${r.runs}`);
           }
         }
-        if (loop) log(`test loop notice: ${loop.split("`")[1]}`);
       }
       if (due(state, clock())) {
         state.running = true;
@@ -142,16 +176,25 @@ export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChe
         const fresh = pending.fails.filter((l) => !stale.includes(l));
         pending = fresh.length ? { ...pending, fails: fresh } : null;
       }
-      if (!pending && !loop) return undefined;
+      if (!pending) return undefined;
       // progress_note 의 결과는 곧 리셋이 지운다 — 거기 붙인 FAIL 은 모델이 못 보고, 이미 본 것으로 쳐져 다시 오지도 않았다
       // (실측: 세션 6개, 8회, FAIL 66줄). 리셋 뒤 첫 결과까지 들고 간다.
       if (name === "progress_note") return undefined;
-      const extra = [loop, pending ? noticeText(pending.fails, pending.total) : null].filter(Boolean) as string[];
-      if (pending) log(`notice: ${pending.fails.length} new FAIL appended to ${name}`);
+      const text = noticeText(pending.fails, pending.total);
+      log(`notice: ${pending.fails.length} new FAIL appended to ${name}`);
       pending = null;
       const content = Array.isArray(event.content) ? event.content : [];
-      return { content: [...content, ...extra.map((text) => ({ type: "text", text }))] };
+      return { content: [...content, { type: "text", text }] };
     } catch (e) { log(`tool_result ERR ${String(e)}`); return undefined; }
+  });
+
+  // 빨강 나이는 턴 끝에 낸다 — 툴 결과 처리 중에 보내면 같은 턴의 남은 툴 호출 앞에 끼어든다.
+  pi.on("turn_end", () => {
+    try {
+      if (!owedAge) return;
+      pi.sendUserMessage(owedAge);
+      owedAge = null;
+    } catch (e) { log(`turn_end ERR ${String(e)}`); }
   });
 
   log(`loaded early-checks. interval=${INTERVAL_MS / 1000}s`);
@@ -169,19 +212,6 @@ function runChecks(): Promise<string> {
     p.on("close", () => resolve(out));
     p.on("error", () => resolve(""));
   });
-}
-
-/** 그 테스트 함수가 HEAD 에도 있었는가 — 새로 쓴 테스트에는 "HEAD 에서 통과했다" 가 성립하지 않는다. */
-function existedAtHead(node: string): boolean {
-  const [file, ...rest] = node.split("::");
-  const fn = (rest.at(-1) ?? "").replace(/\[.*$/, "");
-  const r = spawnSync("git", ["show", `HEAD:./backend/${file}`], { cwd: resolveProjectRoot(), encoding: "utf-8" });
-  return r.status === 0 && new RegExp(`\\bdef ${fn}\\(`).test(String(r.stdout ?? ""));
-}
-
-function diffVsHead(path: string): string {
-  const r = spawnSync("git", ["diff", "HEAD", "--", path], { cwd: resolveProjectRoot(), encoding: "utf-8" });
-  return r.status === 0 ? String(r.stdout ?? "") : "";
 }
 
 function textOf(content: unknown): string {

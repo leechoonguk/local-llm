@@ -21,7 +21,7 @@ function harness() {
   return {
     tool, sent,
     result: (toolName, input) => h.tool_result({ toolName, input, isError: false }),
-    call: (toolName, input) => h.tool_call({ toolName, input }),
+    call: (toolName, input) => h.tool_call?.({ toolName, input }),
     turnEnd: (pct) => h.turn_end({}, { getContextUsage: () => ({ tokens: pct * 1310.72, contextWindow: 131072 }) }),
     compact: (pct) => h.session_before_compact({
       preparation: { firstKeptEntryId: "k1", tokensBefore: Math.round(pct * 1310.72) },
@@ -100,31 +100,24 @@ function harness() {
 }
 {
   const t = harness();
+  // 2026-11-01 기대 변경(제거): todo 에 메모 항목을 심던 장치를 걷어냈다 — 심은 항목을 거쳐 쓰인 메모가 363개 중 3개
+  // (decks/harness-history). 케이스는 남기고 기대를 "무동작(입력 그대로)"으로 바꾼다. 권유(C10~C18·C21~C23)는 그대로다.
   const r = t.call("todo", { op: "init", list: [{ phase: "model", items: ["CHECK", "schema"] }, { phase: "tests", items: ["runner test", "Write a progress_note for this phase"] }] });
-  const phases = r?.input?.list ?? [];
-  check("C19: todo init plants a progress_note item at the end of each phase, once",
-    phases.every((p) => p.items.at(-1).includes("progress_note") && p.items.filter((i) => i.includes("progress_note")).length === 1));
-  // 2026-10-26 실셀: 모든 단계에 같은 문구를 심자 todo 가 "Duplicate task" 로 init 을 세 번 거부했고, 빈 목록에서 세션이 탈선했다.
-  const all = phases.flatMap((p) => p.items);
-  check("C19b: every item in the whole list is unique (todo refuses duplicates across phases)", new Set(all).size === all.length);
-  const own = t.call("todo", { op: "init", list: [{ phase: "a", items: ["x", "Write a progress_note for this phase"] }, { phase: "b", items: ["y", "Write a progress_note for this phase"] }] })?.input?.list ?? [];
-  const ownAll = own.flatMap((p) => p.items);
-  check("C19c: the model's own generic note items are renamed per phase, not duplicated", new Set(ownAll).size === ownAll.length && ownAll.filter((i) => i.includes("progress_note")).length === 2);
-  check("C20: append is planted too; other ops pass untouched",
-    t.call("todo", { op: "append", list: [{ phase: "fix", items: ["a"] }] })?.input?.list?.[0]?.items?.length === 2 && t.call("todo", { op: "done", task: "a" }) === undefined);
-  // 2026-10-26 실셀: 모델은 `{op, phase, items}` 모양으로도 init/append 한다 — list 모양만 보던 첫 판은 아무것도 심지 못했다.
-  const top = t.call("todo", { op: "init", phase: "Read", items: ["a1", "a2"] })?.input;
-  const more = t.call("todo", { op: "append", phase: "Build", items: ["b1"] })?.input;
-  const again = t.call("todo", { op: "append", phase: "Build", items: ["b2"] })?.input;
-  check("C19d: the top-level phase/items shape is planted too", top?.items?.at(-1)?.includes('"Read"') && more?.items?.at(-1)?.includes('"Build"'));
-  check("C19e: appending to a phase already planted does not plant a duplicate", again?.items?.length === 1 && again.items[0] === "b2");
-  // 2026-10-26 실셀(C2.1): 모델이 단계 없이 `{op: "init", items}` 로 만들어 아무것도 심기지 않았다.
-  const flat = t.call("todo", { op: "init", items: ["i1", "i2"] })?.input?.items ?? [];
-  check("C19f: a phaseless init gets one note item at the end", flat.length === 3 && flat[2].includes("progress_note"));
+  check("C19: todo init is left untouched (no planted note item)", r === undefined);
+  check("C19b: (no planting) the list is not rewritten, so no duplicate can be introduced", r?.input === undefined);
+  const own = t.call("todo", { op: "init", list: [{ phase: "a", items: ["x", "Write a progress_note for this phase"] }, { phase: "b", items: ["y", "Write a progress_note for this phase"] }] });
+  check("C19c: the model's own note items are not renamed", own === undefined);
+  check("C20: append and other ops pass untouched",
+    t.call("todo", { op: "append", list: [{ phase: "fix", items: ["a"] }] }) === undefined && t.call("todo", { op: "done", task: "a" }) === undefined);
+  check("C19d: the top-level phase/items shape is not planted", t.call("todo", { op: "init", phase: "Read", items: ["a1", "a2"] }) === undefined
+    && t.call("todo", { op: "append", phase: "Build", items: ["b1"] }) === undefined);
+  check("C19e: appending to a phase is left alone", t.call("todo", { op: "append", phase: "Build", items: ["b2"] }) === undefined);
+  check("C19f: a phaseless init is not planted", t.call("todo", { op: "init", items: ["i1", "i2"] }) === undefined);
   check("C19g: a phaseless append is left alone", t.call("todo", { op: "append", items: ["i3"] }) === undefined);
+  // 모델이 스스로 만든 메모 항목을 메모 없이 끝냈다고 표시하면 여전히 바로 짚는다(권유는 유지).
   t.result("edit", { path: "backend/app/z.py" });
   t.result("todo", { op: "done", task: 'Write a progress_note after phase "model"' }); t.turnEnd(12);
-  check("C21: marking the planted item done without a note is caught at once, whatever the usage", t.sent.length === 1 && /without writing the note/.test(t.sent[0]));
+  check("C21: marking a progress_note item done without a note is caught at once, whatever the usage", t.sent.length === 1 && /without writing the note/.test(t.sent[0]));
 }
 
 {
@@ -234,6 +227,67 @@ function harness() {
   const docs = mod.requirementDocs(`1. Read .omp/skills/x/SKILL.md\n2. Read \`${join(d, "spec.md")}\` and ./missing.md`, d);
   check("C32: the named requirement document is carried verbatim", docs.includes("## Out of scope\n- no router"));
   check("C32b: project rulebooks and missing files are not", !docs.includes("skill body") && !docs.includes("missing.md"));
+}
+
+{
+  // 산출물 대조(decks/harness-history): 범위 밖 제품 파일 편집이 열 판 중 일곱 판에서 신호 없이 납품됐다.
+  // 계약: 요구 문서의 Deliverables 절 백틱 경로로 (a) 리셋 요약에 "아직 안 바뀐 산출물"·"산출물 밖 app/·src/ 변경" 두 줄,
+  // (b) 산출물 밖의 HEAD 추적 app/ 파일을 처음 고칠 때 그 툴 결과에 한 줄. 문서나 절이 없으면 침묵.
+  const { writeFileSync: wf } = await import("node:fs");
+  const spec = [
+    "# Spec", "## Deliverables", "", "Seven in all (see `reference/x.manifest.json`).", "",
+    "| File | New/Modified |", "|---|---|",
+    "| `backend/app/models/fleet/{__init__,lot}.py` | new |",
+    "| `backend/alembic/versions/<n>_add_lot_table.py` | new |",
+    "| `backend/app/core/scheduler.py` | modified — `BATCH_JOBS` |",
+    "| `models/vehicle.py`, `tests/{api,services}/test_vehicle.py` | new |",
+    "## Out of scope", "- `backend/app/routers/lot.py` (no router)",
+  ].join("\n");
+  const pats = mod.deliverablePatterns(spec);
+  check("C33: deliverable paths come from the section's table — braces expanded, names and prose paths left out, other sections ignored",
+    JSON.stringify(pats) === JSON.stringify(["backend/app/models/fleet/__init__.py", "backend/app/models/fleet/lot.py",
+      "backend/alembic/versions/<n>_add_lot_table.py", "backend/app/core/scheduler.py", "models/vehicle.py", "tests/api/test_vehicle.py", "tests/services/test_vehicle.py"]));
+  check("C33b: placeholders match one path segment and short paths match by tail",
+    mod.matchesDeliverable("backend/alembic/versions/15_add_lot_table.py", pats) && mod.matchesDeliverable("backend/app/models/vehicle.py", pats)
+    && !mod.matchesDeliverable("backend/app/models/fleet/domain.py", pats));
+  check("C33c: a document without a Deliverables section yields nothing", mod.deliverablePatterns("# Spec\n## Files\n| `a/b.py` |").length === 0);
+  const st = mod.deliverableState(pats, ["backend/app/models/fleet/lot.py", "backend/app/models/domain.py", "frontend/src/App.tsx", "backend/tests/x.py"]);
+  check("C34: the summary lines name deliverables not changed yet and app/·src/ files changed outside them",
+    /not changed yet: backend\/app\/models\/fleet\/__init__\.py, backend\/alembic/.test(st) && !/not changed yet:[^\n]*fleet\/lot\.py/.test(st)
+    && /outside the deliverables: backend\/app\/models\/domain\.py, frontend\/src\/App\.tsx$/.test(st));
+  check("C34b: no deliverables -> no section", mod.deliverableState([], ["backend/app/x.py"]) === "");
+
+  const d = mkdtempSync(join(tmpdir(), "scope-"));
+  wf(join(d, "spec.md"), spec);
+  const prev = process.cwd(); process.chdir(d);
+  const make = (taskText, tracked) => {
+    const h = {}; let tool = null;
+    mod.registerCheckpoint({ typebox: { Type }, registerTool: (x) => { tool = x; }, on: (e, f) => { h[e] = f; }, sendUserMessage: () => {} }, tracked);
+    h.before_agent_start?.({ prompt: taskText });
+    const edit = (path) => (h.tool_result({ toolName: "edit", input: { path }, isError: false, content: [{ type: "text", text: "ok" }] }, {})?.content ?? [{ text: "ok" }]).map((c) => c.text).join("");
+    return { h, edit, tool: () => tool };
+  };
+  const tracked = (rel) => rel !== "backend/app/models/fleet/new_helper.py";
+  const t = make("Do the task. Read `spec.md` first.", tracked);
+  check("C35: editing a deliverable is silent", t.edit("backend/app/core/scheduler.py") === "ok");
+  const n = t.edit("backend/app/models/domain.py");
+  check("C36: first edit of a tracked app/ file outside the deliverables gets one [scope] line on its result",
+    n.startsWith("ok") && /\[scope\] `backend\/app\/models\/domain\.py` is not among the deliverables/.test(n) && /revert it/.test(n));
+  check("C37: the same file again is silent", t.edit("backend/app/models/domain.py") === "ok");
+  check("C38: a new (untracked) file and a file outside app/ are silent",
+    t.edit("backend/app/models/fleet/new_helper.py") === "ok" && t.edit("backend/tests/test_x.py") === "ok");
+  await t.tool().execute("id", { done: ["scheduler"], next: "lot model" });
+  const sum = t.h.session_before_compact({ preparation: { firstKeptEntryId: "k", tokensBefore: 1 },
+    branchEntries: [{ type: "message", message: { role: "user", content: [{ type: "text", text: "Do the task. Read `spec.md` first." }] } }] },
+    { getContextUsage: () => ({ tokens: 50000, contextWindow: 131072 }) })?.compaction?.summary ?? "";
+  check("C39: the reset summary carries the two deliverable lines",
+    /## Deliverables vs\. changes/.test(sum) && /not changed yet: [^\n]*fleet\/lot\.py/.test(sum) && /outside the deliverables: [^\n]*models\/domain\.py/.test(sum));
+  const q = make("Do the task. No document named.", () => true);
+  check("C40: without a requirement document every edit is silent", q.edit("backend/app/models/domain.py") === "ok");
+  wf(join(d, "plain.md"), "# Plain\n## Notes\n- `backend/app/core/scheduler.py`");
+  const r = make("Read `plain.md`.", () => true);
+  check("C41: a document without a Deliverables section is silent", r.edit("backend/app/models/domain.py") === "ok");
+  process.chdir(prev);
 }
 
 console.log(failures ? `\n${failures} FAILED` : "\nall green");
