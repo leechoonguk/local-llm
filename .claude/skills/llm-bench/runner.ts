@@ -438,7 +438,8 @@ function assertNoLiveCell(): void {
   // 셀 프로세스가 살아 있으면 어떤 모드든 거부한다.
   // 앵커 필수(2026-09-02 실측): 비앵커 패턴은 "omp -p" 문자열을 담은 발진 래퍼 셸까지
   // 잡아 레시피 캠페인 3연발진을 전부 거부했다. 실제 셀은 argv 가 omp 로 시작한다.
-  const probe = spawnSync("pgrep", ["-f", "^omp -p "], { encoding: "utf-8" });
+  // OMP_BIN 이 경로면 argv[0] 도 그 경로다 — 이름 끝이 omp(-dev 등 접미 허용)인 `-p` 실행을 본다.
+  const probe = spawnSync("pgrep", ["-f", "^([^ ]*/)?omp[^ ]* -p "], { encoding: "utf-8" });
   if (probe.status === 0 && probe.stdout.trim() !== "") {
     console.error("refusing to run: a bench cell (omp -p) is already running — wait for it or kill it first.");
     process.exit(2);
@@ -803,6 +804,7 @@ function referencePaths(task: Task, files: string[]): Record<string, string[]> {
   return { ref_missing: [...want].filter((p) => !got.has(p)).sort(), ref_extra: [...got].filter((p) => !want.has(p)).sort() };
 }
 
+const OMP_BIN = process.env.OMP_BIN || "omp";
 const CELL_TOOLS = "read,bash,edit,write,grep,glob,todo,progress_note";
 const STALL_WINDOW_MIN = 20;
 const STALL_HITS = 8;
@@ -1128,7 +1130,8 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
     const ompArgs = baked ? ["-p", sessionPrompt] : ["-p", sessionPrompt, "--model", model, "--tools", CELL_TOOLS, ...extra];
     // BENCH_CELL: 피험자 하네스에 "이건 벤치 셀"이라고 알린다 — 셀의 과제는 언제나 기능 전체라
     // 범위 존중 분기(인터랙티브에서 조각 작업의 완성도 빨강을 그대로 두는 규칙)를 끈다.
-    const child = spawn("omp", ompArgs, {
+    // OMP_BIN: 셀이 쓸 omp 실행 파일(기본 PATH 의 omp). 포크 빌드를 별도 팔로 비교할 때 쓴다 — 행 `omp_bin`·`omp_version` 에 남긴다.
+    const child = spawn(OMP_BIN, ompArgs, {
       cwd: SANDBOX, stdio: "ignore", detached: true,
       // STUCK_RESET_LOG: 셀에도 discipline 훅로그를 남긴다. 이게 없어서 지금까지 셀의 신호를
       // 사후에 볼 수 없었다(2026-08-29). 행과 같은 stem 의 .hooklog 로 남긴다.
@@ -1167,6 +1170,7 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
   const row: Record<string, unknown> = {
     model, task: taskName, shape: task.shape, wall_s: wall, timed_out: timedOut, stalled,
     bundle: process.env.BENCH_BUNDLE ?? null, attempt: Number(process.env.BENCH_ATTEMPT ?? 1),
+    omp_bin: OMP_BIN, omp_version: sh(OMP_BIN, ["--version"], WORKSPACE, 30_000).out.trim().slice(0, 40),
     baked: baked || undefined,
     ...(phaseWalls.length > 1 ? { phase_walls: phaseWalls } : {}),
     residency: res,
