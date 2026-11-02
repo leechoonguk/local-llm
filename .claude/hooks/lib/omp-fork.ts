@@ -1,7 +1,7 @@
 /**
  * omp-fork.ts — 벤치 러너가 쓰는 omp 실행 파일의 단일 진실(`omp/fork.env`)을 읽는다.
  *
- * 러너는 oh-my-pi 포크의 설치 채널(`omp-local`, 버전별 사본 + 출처 `omp.rev`)로 셀을 돌린다.
+ * 러너는 oh-my-pi 포크를 소스로 빌드한 설치본(`ompx`, 출처 `omp.rev`)으로 셀을 돌린다.
  * 셸 PATH 의 설치판 omp(upstream)와 섞이면 같은 하네스 설정(포크 전용 키)이 조용히 무시된다 — 그래서
  * 경로를 여기 한 곳에서 정하고, 행에는 바이너리 출처(rev)를 남긴다.
  *
@@ -15,7 +15,7 @@ import { join } from "node:path";
 export const FORK_ENV = "omp/fork.env";
 
 /**
- * 셀 프로세스를 찾는 `pgrep -f` 패턴. 셀의 argv[0] 은 OMP_BIN 그대로(경로면 경로, 포크는 `…/omp-local`)라
+ * 셀 프로세스를 찾는 `pgrep -f` 패턴. 셀의 argv[0] 은 OMP_BIN 그대로(경로면 경로, 포크는 `…/ompx`)라
  * 이름이 omp 로 시작하는 `-p` 실행을 본다. 줄 앞에 앵커한다 — "omp -p" 문자열을 담은 래퍼 셸은 셀이 아니다.
  */
 export const CELL_PGREP = "^([^ ]*/)?omp[^ ]* -p ";
@@ -40,6 +40,11 @@ export function resolveOmpBin(root: string): { bin: string; source: "env" | "for
   if (env) return { bin: expand(env), source: "env" };
   const f = readForkEnv(root).OMP_BIN;
   return f ? { bin: f, source: "fork.env" } : { bin: "omp", source: "default" };
+}
+
+/** 행·메시지에 남기는 출처 한 줄 — `<HEAD 10자>@<upstream 머지 지점 10자>`. */
+export function formatOmpRev(rev: Record<string, string> | null): string | null {
+  return rev ? `${rev.head?.slice(0, 10)}@${(rev.upstream ?? rev.base ?? "?").slice(0, 10)}` : null;
 }
 
 /** 바이너리 출처(`<실경로>.rev`). 경로가 아닌 이름(`omp`)이거나 사이드카가 없으면 null. */
