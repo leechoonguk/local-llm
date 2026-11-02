@@ -26,6 +26,10 @@ check("S7: grep for its headings passes (that is how to find a section)",
   !blocked(call("bash", { command: "grep -n '^## ' .omp/rules/backend-agent.md" })));
 check("S8: a short rulebook may be read whole", !blocked(call("read", { path: ".omp/rules/root-makefile.md" })));
 check("S9: an ordinary source file is untouched", !blocked(call("read", { path: "backend/app/main.py" })));
+check("S10: a whole rulebook later in a `;` list is the same read",
+  blocked(call("read", { path: `backend/app/main.py;${SB}/.omp/rules/backend-agent.md` })));
+check("S11: a `;` list of ranged rulebook and source parts passes",
+  !blocked(call("read", { path: `.omp/rules/backend-agent.md:166-258;backend/app/main.py` })));
 
 console.log(failures ? `\n${failures} FAILED` : "\nall green");
 process.exit(failures ? 1 : 0);

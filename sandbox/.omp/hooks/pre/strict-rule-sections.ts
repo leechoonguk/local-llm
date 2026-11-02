@@ -22,13 +22,16 @@ const RULE_URL = /^rule:\/\/([\w-]+)(?:\.md)?(:\S*)?$/;
 export default function strictRuleSections(pi: any): void {
   pi.on("tool_call", (event: { toolName?: string; input?: Record<string, unknown> }) => {
     if (event.toolName === "read") {
-      const raw = String(event.input?.path ?? "").replace(/#[0-9A-Fa-f]{4}$/, "");
-      const url = RULE_URL.exec(raw);
-      const m = url ? null : RULE_PATH.exec(` ${raw}`);
-      const name = url?.[1] ?? m?.[2];
-      const selector = url ? url[2] : m?.[3];
-      if (!name || selector) return;
-      return indexBlock(name);
+      // `a.py;.omp/rules/x.md` 는 한 호출에 여러 파일이다 — 조각마다 본다(이어 붙인 문자열로 보면 첫 조각만 걸렸다).
+      for (const part of String(event.input?.path ?? "").split(";")) {
+        const raw = part.trim().replace(/#[0-9A-Fa-f]{4}$/, "");
+        const url = RULE_URL.exec(raw);
+        const m = url ? null : RULE_PATH.exec(` ${raw}`);
+        const name = url?.[1] ?? m?.[2];
+        const selector = url ? url[2] : m?.[3];
+        if (name && !selector) return indexBlock(name);
+      }
+      return;
     }
     if (event.toolName === "bash" || event.toolName === "eval") {
       const command = String(event.input?.command ?? event.input?.code ?? "");

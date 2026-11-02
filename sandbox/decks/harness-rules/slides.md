@@ -122,7 +122,7 @@ style: |
 <!-- sync: strict-frontend-app-structure.ts=ff3bfbaaae973a76 -->
 <!-- sync: strict-no-subagents.ts=442ea25cec44fa09 -->
 <!-- sync: strict-no-vcs-publish.ts=c6cb7db7ffd231f8 -->
-<!-- sync: strict-rule-sections.ts=041a27349ec185e8 -->
+<!-- sync: strict-rule-sections.ts=ea9b007121bac626 -->
 <!-- sync: strict-tooling.ts=f7d4539448fee996 -->
 <!-- sync: check-ast-rules.ts=02939fa97e028c08 -->
 <!-- sync: check-backend-agent-contract.ts=359ae4216bed3fc2 -->

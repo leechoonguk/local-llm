@@ -26,7 +26,7 @@ edit:
 # 생성했다(원장 과제 두 판, ~2분씩).
 tools:
   intentTracing: false
-  # (포크 bench/18.14.2 전용 키) 없는 경로의 두 변형 — 점 빠진 첫 조각(`omp/…`→`.omp/…`), cwd 이름 중복 접두(`sandbox/…`) — 중
+  # (ompx 전용 키) 없는 경로의 두 변형 — 점 빠진 첫 조각(`omp/…`→`.omp/…`), cwd 이름 중복 접두(`sandbox/…`) — 중
   # 정확히 하나가 있으면 그쪽으로 읽고 머리에 알린다. 실측(decks/harness-history): 그 두 모양의 실패 61회.
   recoverPathVariants: true
 
@@ -54,6 +54,9 @@ read:
   # 18회는 세션 내내 뒷부분을 읽지 않았다 — 원장 작업 10세션 중 7세션이 연동 스킬 후반(요청 파일·픽스처·게이트 절)을
   # 한 번도 보지 못했다. 300줄 넘는 요약 아닌 읽기는 63세션에 30회뿐이라 늘어나는 컨텍스트는 작다.
   defaultLimit: 600
+  # (ompx 전용 키) read 설명에 `;` 로 이은 경로가 한 호출로 여러 파일을 읽는다는 한 줄을 싣는다 — 기능은 upstream 에 있고 설명만
+  # 없었다. 실측(decks/harness-history, 세션 8개): read 752회 중 `;` 0회, 툴 호출은 턴당 거의 하나, 생성이 셀 시간의 ~90%.
+  advertiseMultiPath: true
 
 # ── 쓰지 않는 도구와 겹치는 알림 끔 ─────────────────────────────────────────
 #
@@ -69,7 +72,7 @@ eval:
 # 하네스 쪽 하나로 둔다. thinking 반복 가드(`model.loopGuard`)는 그대로다.
 todo:
   reminders: false
-  # (포크 bench/18.14.2 전용 키 — 설치판은 모르는 키라 무시한다) 바꾸는 호출의 결과를 바뀐 항목·남은 개수·다음 항목으로 줄인다.
+  # (ompx 전용 키 — upstream omp 는 모르는 키라 무시한다) 바꾸는 호출의 결과를 바뀐 항목·남은 개수·다음 항목으로 줄인다.
   # 실측(decks/harness-history, 세션 63개): todo 732회가 남은 항목 전체를 되돌려 1.48M자(회당 2.0k자), todo 만 부른 턴 439개.
   compactResults: true
 model:
