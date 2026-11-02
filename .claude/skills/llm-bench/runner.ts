@@ -30,6 +30,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { homedir, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { SANDBOX_DIR, pruneLeftoverDirs, sandboxRel } from "../../hooks/lib/sandbox.ts";
+import { readOmpRev, resolveOmpBin } from "../../hooks/lib/omp-fork.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WORKSPACE = resolve(HERE, "..", "..", "..");
@@ -804,7 +805,8 @@ function referencePaths(task: Task, files: string[]): Record<string, string[]> {
   return { ref_missing: [...want].filter((p) => !got.has(p)).sort(), ref_extra: [...got].filter((p) => !want.has(p)).sort() };
 }
 
-const OMP_BIN = process.env.OMP_BIN || "omp";
+// 셀의 omp — omp/fork.env(포크 설치 채널)가 기본, env OMP_BIN 이 덮는다(.claude/rules/omp-fork.md).
+const { bin: OMP_BIN, source: OMP_BIN_SOURCE } = resolveOmpBin(WORKSPACE);
 const CELL_TOOLS = "read,bash,edit,write,grep,glob,todo,progress_note";
 const STALL_WINDOW_MIN = 20;
 const STALL_HITS = 8;
@@ -1148,7 +1150,8 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
     const ompArgs = baked ? ["-p", sessionPrompt] : ["-p", sessionPrompt, "--model", model, "--tools", CELL_TOOLS, ...extra];
     // BENCH_CELL: 피험자 하네스에 "이건 벤치 셀"이라고 알린다 — 셀의 과제는 언제나 기능 전체라
     // 범위 존중 분기(인터랙티브에서 조각 작업의 완성도 빨강을 그대로 두는 규칙)를 끈다.
-    // OMP_BIN: 셀이 쓸 omp 실행 파일(기본 PATH 의 omp). 포크 빌드를 별도 팔로 비교할 때 쓴다 — 행 `omp_bin`·`omp_version` 에 남긴다.
+    // OMP_BIN: 셀이 쓸 omp 실행 파일 — 행 `omp_bin`·`omp_version`·`omp_rev` 에 남긴다.
+    if (OMP_BIN.includes("/") && !existsSync(OMP_BIN)) throw new Error(`omp 실행 파일 ${OMP_BIN} 없음(${OMP_BIN_SOURCE}) — make -C <포크> release, 또는 OMP_BIN=omp 로 설치판`);
     const child = spawn(OMP_BIN, ompArgs, {
       cwd: SANDBOX, stdio: "ignore", detached: true,
       // STUCK_RESET_LOG: 셀에도 discipline 훅로그를 남긴다. 이게 없어서 지금까지 셀의 신호를
@@ -1190,6 +1193,7 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
     model, task: taskName, shape: task.shape, wall_s: wall, timed_out: timedOut, stalled,
     bundle: process.env.BENCH_BUNDLE ?? null, attempt: Number(process.env.BENCH_ATTEMPT ?? 1),
     omp_bin: OMP_BIN, omp_version: sh(OMP_BIN, ["--version"], WORKSPACE, 30_000).out.trim().slice(0, 40),
+    omp_rev: ((r) => (r ? `${r.base}@${r.head?.slice(0, 10)}` : null))(readOmpRev(OMP_BIN)),
     baked: baked || undefined,
     ...(phaseWalls.length > 1 ? { phase_walls: phaseWalls } : {}),
     residency: res,
