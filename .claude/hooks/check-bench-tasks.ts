@@ -20,10 +20,11 @@
  * 스크립트라 `make` 로는 돌았지만 `post-edit` 훅의 인-프로세스 경로(`mod.check.run`)에서는 매번
  * "검사 자체가 실패했다" 로 거짓 위반을 냈다 — 즉 편집 시점 집행이 통째로 죽어 있었다(2026-09-24).
  */
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { type Check, type Issue, isMain, runCli } from "./lib/harness.ts";
+import { CELL_PGREP } from "./lib/omp-fork.ts";
 import { SANDBOX_DIR, sandboxPath } from "./lib/sandbox.ts";
 
 export const notes: string[] = [];
@@ -39,7 +40,7 @@ export function run(root: string): Issue[] {
   // 벤치 셀 실행 중에는 피험자가 정답을 트리에 만들어 가는 중이다 — 그건 과제 수행이지
   // 기준선 오염이 아니다(셀 종료 시 원복·채점). 셀 중에는 판정하지 않는다(2026-09-01).
   try {
-    if (execFileSync("bash", ["-c", "pgrep -f '^omp -p' >/dev/null && echo 1 || true"], { encoding: "utf-8" }).trim() === "1") {
+    if (spawnSync("pgrep", ["-f", CELL_PGREP], { encoding: "utf-8" }).stdout.trim() !== "") {
       notes.push("벤치 셀 실행 중(기준선 판정은 셀 종료 후)");
       return issues;
     }

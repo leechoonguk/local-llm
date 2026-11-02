@@ -16,6 +16,7 @@ paths:
 ## 포크 쪽 구조 (`$OMP_FORK_DIR`, `make help`)
 - 브랜치 `local/<upstream 버전>` = upstream 태그 + 옵트인 패치의 **선형 스택**. 패치 커밋은 제목에 백틱 설정 키, 기본값 off, `*.test.ts` + `docs/` 동반 — `make contract` 가 강제한다. 키·테스트는 포크 Makefile `FORK_KEYS`·`FORK_TESTS` 에 적는다.
 - 설치는 버전별 사본: `~/.local/share/omp-local/releases/<버전>-<sha>/{omp,omp.rev}`, `current`·`previous` 심링크, `~/.local/bin/omp-local` → `current/omp`. 설치판 omp 는 건드리지 않는다.
+- **앱 이름**: 포크 바이너리는 자기 이름 `omp-local`(포크 Makefile `APP_NAME`, 빌드 define `PI_FORK_APP_NAME`)로 돈다 — 사용법 문구·`--version` 배너(`omp-local/<버전>`)·프로세스 제목이 설치판과 갈리고, `update`·시작 시 업데이트 확인은 거부한다(upstream 바이너리로 덮이지 않게). 설정 루트는 그대로 `~/.omp`·프로젝트 `.omp/` 를 공유한다(모델 설정·피험자 하네스). 출처 `omp.rev` 의 `app=` 이 그 이름이다.
 
 ## 절차
 1. **패치 추가·수정** — 포크에서 커밋 → `make verify`(contract·포크 테스트·typecheck·빌드 출처 대조) → `make release`. 검증: `make installed` 의 rev 가 새 HEAD, 이 레포 `make check-omp-fork` 초록.
@@ -25,4 +26,5 @@ paths:
 
 ## 금지
 - 러너에서 `process.env.OMP_BIN` 을 직접 읽기, PATH 의 `omp` 로 조용히 떨어지기.
+- 셀 프로세스를 `^omp -p` 같은 이름 고정 패턴으로 찾기 — 셀은 OMP_BIN 경로로 뜬다. `lib/omp-fork.ts` `CELL_PGREP` 를 쓴다(Makefile 은 같은 리터럴).
 - 포크 HEAD 와 다른(릴리스하지 않은) 패치 상태로 캠페인 발진 — `make preflight` 가 이 검사를 포함한 verify 를 돈다.

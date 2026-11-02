@@ -14,6 +14,12 @@ import { join } from "node:path";
 
 export const FORK_ENV = "omp/fork.env";
 
+/**
+ * 셀 프로세스를 찾는 `pgrep -f` 패턴. 셀의 argv[0] 은 OMP_BIN 그대로(경로면 경로, 포크는 `…/omp-local`)라
+ * 이름이 omp 로 시작하는 `-p` 실행을 본다. 줄 앞에 앵커한다 — "omp -p" 문자열을 담은 래퍼 셸은 셀이 아니다.
+ */
+export const CELL_PGREP = "^([^ ]*/)?omp[^ ]* -p ";
+
 const expand = (p: string) => p.replace(/^~(?=\/|$)/, homedir());
 
 /** `omp/fork.env` 의 KEY=VALUE(주석·빈 줄 무시, `~` 확장). 파일이 없으면 빈 객체. */
