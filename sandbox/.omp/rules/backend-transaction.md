@@ -28,6 +28,11 @@ alwaysApply: false
    above let it through — the manual form is now its own violation. `rollback()`
    is matched by nothing: the two detach-after-lookup paths
    (`dependencies/auth.py`, `services/user.py`) call it deliberately, with a comment.
+   The other half is checked too (`transaction-manual/write-without-transaction.yml`):
+   a `create`/`update`/`delete` that calls a `*repository` mutator with no
+   `session.begin()` around it commits nothing — the repository only flushes, so
+   the row is gone when the request's session closes. A test that opens the
+   transaction itself, or reads back in the same session, hides it.
 
 ## Why
 

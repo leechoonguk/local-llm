@@ -351,7 +351,7 @@ in `.omp/ast-grep/rules/<scope>/` and executed by post hooks via the shared runn
 | `.omp/ast-grep/rules/factory/` | `from-session.yml` | `check-backend-domain.ts` (scans app/) |
 | `.omp/ast-grep/rules/auth/` | `system-actor.yml` | `check-backend-auth.ts` (scans routers/, services/) |
 | `.omp/ast-grep/rules/ownership-router/` | `router-check.yml` | `check-backend-ownership.ts` (scans routers/) |
-| `.omp/ast-grep/rules/transaction-manual/` | `manual-commit-forbidden.yml` | `check-backend-transaction.ts` (scans all of app/) |
+| `.omp/ast-grep/rules/transaction-manual/` | `manual-commit-forbidden.yml`, `write-without-transaction.yml` | `check-backend-transaction.ts` (scans all of app/) |
 | `.omp/ast-grep/rules/audit-readonly/` | `write-endpoint.yml` | `check-backend-audit-log.ts` (scans routers/audit.py) |
 | `.omp/ast-grep/rules/logging/` | `secret-in-log.yml` | `check-backend-middleware.ts` (scans app/) |
 | `.omp/ast-grep/rules/offload/` | `password-hash.yml` | `check-backend-auth.ts` (scans routers/, services/) |

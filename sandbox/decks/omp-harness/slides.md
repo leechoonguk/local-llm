@@ -75,7 +75,7 @@ style: |
 <!-- sync: backend-sse.md=69de863a0eaf5e50 -->
 <!-- sync: backend-table-design.md=2d7264f59164c7b6 -->
 <!-- sync: backend-testing.md=7d08a248bd3aa4fc -->
-<!-- sync: backend-transaction.md=ecfed3a3678228f9 -->
+<!-- sync: backend-transaction.md=6392786dd496bf70 -->
 <!-- sync: code-layout.md=8c1eaf01a499e622 -->
 <!-- sync: decks-sync.md=e003ffe7cce93087 -->
 <!-- sync: duplicate-blocks.md=8a290f55aa993b55 -->
@@ -94,7 +94,7 @@ style: |
 <!-- sync: omp-ast-rules.md=0c012436afb7797a -->
 <!-- sync: omp-conventions.md=272f3e54b2a0ab4c -->
 <!-- sync: omp-hook-crash-guard.md=a738e96b64572770 -->
-<!-- sync: omp-hooks.md=b8623d7afdc15426 -->
+<!-- sync: omp-hooks.md=7b7bffc08d80e7c8 -->
 <!-- sync: omp-naming-consistency.md=0517ece90d59ff30 -->
 <!-- sync: omp-skills.md=565606e45030ad9c -->
 <!-- sync: product-areas.md=daf6251211cf9e2a -->
@@ -142,7 +142,7 @@ style: |
 <!-- sync: check-backend-sse.ts=f3cc51a43e2638dd -->
 <!-- sync: check-backend-table-design.ts=33d1c4503283acbf -->
 <!-- sync: check-backend-tests.ts=c48600fdc9ed94c0 -->
-<!-- sync: check-backend-transaction.ts=57525f4c9b807d16 -->
+<!-- sync: check-backend-transaction.ts=da802144689baab9 -->
 <!-- sync: check-code-layout.ts=2e54c6de0a73f5a7 -->
 <!-- sync: check-decks-sync.ts=4d36a61e7de72654 -->
 <!-- sync: check-duplicate-blocks.ts=4c03b54946771f2b -->
@@ -243,7 +243,7 @@ style: |
 <!-- sync: ast-grep/rules/service/=45cc71c05ceb3001 -->
 <!-- sync: ast-grep/rules/sse/=4783690ba4800aa2 -->
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
-<!-- sync: ast-grep/rules/transaction-manual/=d55da74f5b7d3829 -->
+<!-- sync: ast-grep/rules/transaction-manual/=33951a4dac2e3cc1 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
 <!-- sync: extensions/checkpoint/=176bc27dfe335af6 -->
 <!-- sync: extensions/continuity/=2482e4479dfef0d9 -->

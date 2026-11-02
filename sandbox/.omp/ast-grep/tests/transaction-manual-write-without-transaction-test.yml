@@ -1,0 +1,28 @@
+id: transaction-write-without-transaction
+valid:
+  - |
+    async def create_item(self, data: ItemCreateRequest, created_by: str) -> Item:
+        internal = ItemCreateInternal(**data.model_dump(), created_by=created_by)
+        async with self.session.begin():
+            return await self.item_repository.create(internal)
+  # A read reaches the repository without a transaction, as it should.
+  - |
+    async def get_item(self, item_id: UUID) -> Item:
+        item = await self.item_repository.get(item_id)
+        if item is None:
+            raise NotFoundError(item_id)
+        return item
+  # Delegating to another service's write is that service's boundary.
+  - |
+    async def create_bundle(self, data: BundleCreateRequest, created_by: str) -> Bundle:
+        return await self.item_service.create_item(data.item, created_by)
+invalid:
+  - |
+    async def create_item(self, data: ItemCreateRequest, created_by: str) -> Item:
+        internal = ItemCreateInternal(**data.model_dump(), created_by=created_by)
+        item = await self.item_repository.create(internal)
+        return item
+  - |
+    async def delete_item(self, item_id: UUID) -> None:
+        if not await self.item_repository.delete(item_id):
+            raise NotFoundError(item_id)
