@@ -524,7 +524,7 @@ make check-<name>      # 검사 하나
 | `harness` | `.claude/`, `Makefile` | 규칙↔검사↔타깃↔verify 이름 계약, settings.json 배선, 훅 스모크 |
 | `autostart` | `ollama/`, `omlx/` ↔ 호스트 | 두 서버의 자동 시작·재시작이 **둘 다 꺼짐**: 템플릿 RunAtLoad/KeepAlive false, install.sh 에 brew services 없음, brew services 미기동, homebrew plist 없음, 전역 launchd·로그인 항목 없음, oMLX `auto_start_on_launch: false` |
 | `live-sync` | `ollama/`, `omlx/`, `omp/` ↔ 호스트 | `~/.omp/agent` models.yml 동일·config.yml modelRoles, `~/.omlx` JSON 동일·settings 값·HF 캐시, Ollama plist·(서버가 떠 있으면) `ollama show` 파라미터. 미설치는 skip |
-| `omp-fork` | `omp/fork.env` ↔ 포크 설치본 | 러너의 omp 가 `fork.env` 를 따른다, 설치본(`ompx`)의 출처(`omp.rev`)가 앱 이름을 갖고 dirty 0 이며 포크 HEAD 의 `packages/` 와 같다. 포크 미설치는 skip |
+| `omp-fork` | `omp/fork.env` ↔ 포크 설치본 | 러너의 omp 가 `fork.env` 를 따른다, 설치본(`ompx`)의 출처(`ompx.rev`)가 앱 이름을 갖고 dirty 0 이며 포크 HEAD 의 `packages/` 와 같다. 포크 미설치는 skip |
 
 ### 피험자 하네스(`sandbox/.omp/`)의 계약 — 프롬프트 단위 실측 반영 (2026-08-29)
 

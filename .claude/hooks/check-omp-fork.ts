@@ -6,7 +6,7 @@
  *  - omp/fork.env 가 OMP_BIN·OMP_FORK_DIR 를 적는다
  *  - 러너는 OMP_BIN 을 lib/omp-fork.ts 로만 정한다(process.env.OMP_BIN 직접 읽기 금지)
  *  라이브 쪽(OMP_FORK_DIR 가 없는 호스트는 skip):
- *  - OMP_BIN 이 실행 가능하고 실경로 옆에 출처 omp.rev 가 있으며 dirty=0
+ *  - OMP_BIN 이 실행 가능하고 실경로 옆에 출처 `<실경로>.rev` 가 있으며 dirty=0
  *  - 출처의 앱 이름(app=)이 omp 가 아니다 — 포크 빌드는 자기 이름(배너·프로세스 제목)으로 설치판과 갈리고 셀프 업데이트를 거부한다
  *  - 출처의 packages/ 트리 해시 == 포크 HEAD 의 packages/ — 커밋했는데 설치하지 않은 패치가 셀에서 빠지는 것을 막는다
  *  - 피험자 트리 .omp/config.yml 이 쓰는 포크 키(포크 Makefile FORK_KEYS)는 포크 설치본이어야 의미가 있다 — 위 둘이 그 보장이다
@@ -37,7 +37,7 @@ export function run(root: string): Issue[] {
   const release = `make -C ${fork} install`;
   try { accessSync(bin, constants.X_OK); } catch { return [`${bin} 가 없거나 실행할 수 없다 — ${release}`]; }
   const rev = readOmpRev(bin);
-  if (!rev) return [`${bin}: 출처(omp.rev)가 없다 — 포크 설치본이 아니다. ${release}`];
+  if (!rev) return [`${bin}: 출처(`<실경로>.rev`)가 없다 — 포크 설치본이 아니다. ${release}`];
   if (!rev.app || rev.app === "omp") issues.push(`${bin}: 앱 이름이 없는 빌드다(app=${rev.app ?? "없음"}) — 설치판 omp 와 구분되지 않고 \`update\` 가 upstream 으로 덮는다. ${release}`);
   if (rev.dirty !== "0") issues.push(`${bin}: 커밋하지 않은 변경으로 빌드된 설치본이다(dirty=${rev.dirty}) — 커밋 후 ${release}`);
   try {
