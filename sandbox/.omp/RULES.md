@@ -5,31 +5,22 @@
 - Never modify `AGENTS.md` or any `.omp/` file without an explicit user request. When asked to change the harness,
   read the `omp://` docs (settings, hooks, rules, tools) first — never guess how it works.
 - Never commit or push unless the user explicitly asks.
-- Do all work in this agent — the workspace runs one local model slot. Batch independent tool calls in one turn.
+- Batch independent tool calls in one turn.
 
 ## Working pattern
 
 - Before the first edit of a step, write the plan in one paragraph: which files, in which order, and what each
   test will assert.
 - Read with intent: open the sibling files a step needs in one turn, and a large file by the range you need.
-  Every read stays in the context; what gets compacted is what you later get wrong. Read a rulebook by section
-  (`rule://<name>`) — when a check failure names a rule area, read that section before retrying.
+  Every read stays in the context; what gets compacted is what you later get wrong.
 - Write only what the task's entry points call. A branch for an input the spec does not mention, or a method
   nobody calls, is dead code the coverage floor will demand tests for.
-- Additive work keeps existing code: targeted edits over rewrites, never truncate a file with `>`, add wiring
-  lines (imports, router registrations, DI aliases) alongside the existing ones instead of replacing them, and
-  never strip an existing `with`/`try` wrapper while keeping the code it wraps.
-- Migrations come only from the generate command with a real message. When your seed fails a CHECK constraint,
-  the value is wrong — do not widen the baseline constraint; the allowed values are in it and its rulebook.
+- When your seed fails a CHECK constraint, the value is wrong — do not widen the baseline constraint; the
+  allowed values are in it and its rulebook.
 - Write a layer's tests as soon as the layer stands, and verify layer by layer — the order you build in decides
   the result more than when you first verify.
 - When a check or test goes red, name the cause in one sentence before changing anything, quoting the evidence:
   the compiler's line and column, the failing assertion, the response body.
-- Read verification output whole. A filtered `make … | tail` keeps the exit status, but the dropped lines may
-  hold the failure — when it is red, rerun it unfiltered.
-- When you finish a todo item, call `progress_note` with what you need to continue cold: done items, changed
-  files, decisions, contracts learned, what remains, the next step, what is still red. The next context reset
-  keeps that note and drops the rest.
 
 ## Finishing
 

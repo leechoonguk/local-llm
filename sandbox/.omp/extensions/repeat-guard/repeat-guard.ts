@@ -69,10 +69,13 @@ export function registerRepeatGuard(pi: any): void {
   const pending = new Map<string, number[]>(); // 결과를 기다리는 호출 — 보낸 턴 번호
   const sentAt = new Map<string, number>();     // 호출 id → 보낸 턴
   let same = { key: "", out: "", turn: -1, times: 0 }; // 마지막으로 끝난 성공 호출과 같은 출력이 잇단 횟수
-  const blocks = new Map<string, number>();     // 마지막으로 끝난 호출 이후 같은 호출을 막은 횟수
+  const blocks = new Map<string, number>();     // 마지막으로 실행된 호출 이후 같은 호출을 막은 횟수
+  // 막은 호출도 omp 가 오류 tool_result 를 낸다 — 그 결과로 위 횟수를 지우면 셋째 차단에 닿지 못한다(decks/harness-history).
+  const blockedIds = new Set<string>();
   const told = new Set<string>();
   let owed: string | null = null;
-  const block = (name: string, key: string, reason: string) => {
+  const block = (name: string, key: string, reason: string, id: string | undefined) => {
+    if (id) blockedIds.add(id);
     const n = (blocks.get(key) ?? 0) + 1;
     blocks.set(key, n);
     if (n >= BLOCK_TELL && !told.has(key) && !owed) { told.add(key); owed = blockedLoopText(name, n); log(`TELL ${name} after ${n} blocks`); }
@@ -87,14 +90,14 @@ export function registerRepeatGuard(pi: any): void {
       if (key === same.key && same.times >= REPEAT_LIMIT) {
         blocked++;
         log(`BLOCK #${blocked} ${name} after ${same.times} identical outputs`);
-        return block(name, key, sameOutputReason(name, same.times));
+        return block(name, key, sameOutputReason(name, same.times), event.toolCallId);
       }
       const waiting = pending.get(key) ?? [];
       const n = (failed.get(key) ?? 0) + waiting.filter((t) => t < turn).length;
       if (n < REPEAT_LIMIT) { pending.set(key, [...waiting, turn]); return undefined; }
       blocked++;
       log(`BLOCK #${blocked} ${name} after ${n} identical unsuccessful calls`);
-      return block(name, key, blockReason(name, n, lastError.get(key) ?? ""));
+      return block(name, key, blockReason(name, n, lastError.get(key) ?? ""), event.toolCallId);
     } catch (e) { log(`tool_call ERR ${String(e)}`); return undefined; }
   });
 
@@ -103,7 +106,7 @@ export function registerRepeatGuard(pi: any): void {
       const id = String(event.toolCallId ?? "");
       const key = keys.get(id) ?? callKey(String(event.toolName ?? ""), event.input);
       keys.delete(id);
-      blocks.clear();
+      if (!blockedIds.delete(id)) blocks.clear();
       const at = sentAt.get(id) ?? turn;
       sentAt.delete(id);
       const waiting = pending.get(key) ?? [];

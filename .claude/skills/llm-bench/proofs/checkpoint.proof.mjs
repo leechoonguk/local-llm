@@ -287,9 +287,10 @@ function harness() {
   check("C32d: the summary quotes the document only up to the cap and says where the rest is",
     quoted.includes("- rule 0:") && !quoted.includes("TailOnlyService") && quoted.length < 17000
     && /truncated: the first \d+ of \d+ characters of this document — read the rest of [^\n]*spec\.md by section/.test(quoted));
-  check("C32e: the deliverables line, the names line and the [scope] notice are computed from the whole document",
+  // 기대 변경: 편집마다 붙던 `[scope]` 알림을 걷어냈다(decks/harness-history) — 범위 밖 편집의 결과는 원래 내용 그대로다.
+  check("C32e: the deliverables line and the names line are computed from the whole document; the edit result is untouched",
     /not changed yet: backend\/app\/services\/tail_only\.py/.test(sum) && /defines yet: `TailOnlyService`, `tail_only_rows`/.test(sum)
-    && /\[scope\] `backend\/app\/models\/domain\.py`/.test((scoped?.content ?? []).map((c) => c.text).join("")));
+    && scoped === undefined);
   check("C32f: going over the cap leaves one hooklog line", /requirement doc over the quote cap: [^\n]*spec\.md \d+ chars, quoted \d+/.test(rf(logFile, "utf-8")));
 }
 
@@ -335,8 +336,8 @@ function harness() {
   const t = make("Do the task. Read `spec.md` first.", tracked);
   check("C35: editing a deliverable is silent", t.edit("backend/app/core/scheduler.py") === "ok");
   const n = t.edit("backend/app/models/domain.py");
-  check("C36: first edit of a tracked app/ file outside the deliverables gets one [scope] line on its result",
-    n.startsWith("ok") && /\[scope\] `backend\/app\/models\/domain\.py` is not among the deliverables/.test(n) && /revert it/.test(n));
+  // 기대 변경: `[scope]` 알림 제거(decks/harness-history) — 범위 밖 기존 파일의 첫 편집도 조용하다. 범위 밖 변경은 리셋 요약 줄(C34)이 맡는다.
+  check("C36: first edit of a tracked app/ file outside the deliverables is silent", n === "ok");
   check("C37: the same file again is silent", t.edit("backend/app/models/domain.py") === "ok");
   check("C38: a new (untracked) file and a file outside app/ are silent",
     t.edit("backend/app/models/fleet/new_helper.py") === "ok" && t.edit("backend/tests/test_x.py") === "ok");

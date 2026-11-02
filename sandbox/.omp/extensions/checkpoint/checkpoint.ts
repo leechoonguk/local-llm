@@ -11,19 +11,16 @@
  * HOLD_CEILING 을 넘으면 omp 의 기본 경로에 맡긴다 — 이 확장은 컨텍스트를 직접 자르지 않는다.
  *
  * 산출물 대조: 과제가 가리키는 요구 문서의 Deliverables(산출물) 절에서 백틱 경로를 뽑아, 리셋 요약에 "아직 안 바뀐 산출물"과
- * "산출물 밖에서 바뀐 app/·src/ 파일"을 싣고, 산출물 밖의 기존(HEAD 추적) app/ 파일을 처음 고칠 때 그 툴 결과에 한 줄을 붙인다.
- * 측정(decks/harness-history): 범위 밖 제품 파일 편집이 열 판 중 일곱 판에서 아무 신호 없이 납품됐고, 범위를 넓혀 금지 산출물에
- * 시간을 쓴 세션도 있었다. 요구 문서나 그 절이 없으면 침묵한다. 요약의 두 줄은 리셋 시점의 작업 트리 변경(HEAD 와의 diff +
+ * "산출물 밖에서 바뀐 app/·src/ 파일"을 싣는다. 요구 문서나 그 절이 없으면 침묵한다. 편집마다 붙이던 `[scope]` 알림은 걷어냈다
+ * (decks/harness-history: 발화의 대부분이 정답 작업도 고친 형제 등록 파일이었고, 그 알림을 따른 되돌림에 이득 근거가 없었다). 요약의 두 줄은 리셋 시점의 작업 트리 변경(HEAD 와의 diff +
  * 추적 안 된 파일)으로 대조한다 — 도구 로그는 `make migrate-gen` 이 만든 리비전을 모르고(리셋마다 "안 바뀜" 오탐), 되돌린
- * 파일을 잊지 않는다(지운 테스트가 "바뀜" 으로 남아 산출물 누락을 두 리셋 동안 못 봤다). 편집 시점의 `[scope]` 알림은 그대로다.
+ * 파일을 잊지 않는다(지운 테스트가 "바뀜" 으로 남아 산출물 누락을 두 리셋 동안 못 봤다).
  *
  * 이름 대조: 요구 문서가 글자로 고정한 함수·메서드·클래스 이름을 뽑아 트리가 아는 이름(`def`/`class`/할당·import·문자열)과 대조하고,
  * 어디에도 없는 이름만 리셋 요약에 한 줄로 싣는다. 측정(decks/harness-history): 정답을 놓친 세션들의 결함은 전부 문서가 고정한 이름·
  * 시그니처·타입이었고, 문서가 요약에 원문으로 실려 있어도 형제 파일·자기 테스트·검사 처방이 이겼다(고정 이름의 메서드를 `_` 로
  * 개명, 고정 인자를 삭제). 사람 말("문서가 이긴다")로는 안 닿는 부류라 기계 대조로 돌려준다. 정의가 있으면 침묵한다.
  */
-// @ts-expect-error — Node builtin, not project-compiled
-import { spawnSync } from "node:child_process";
 // @ts-expect-error — Node builtin, not project-compiled
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 // @ts-expect-error — Node builtin, not project-compiled
@@ -53,7 +50,7 @@ export interface Note {
   red: string[];
 }
 
-export function registerCheckpoint(pi: any, tracked: (rel: string) => boolean = trackedAtHead): void {
+export function registerCheckpoint(pi: any): void {
   const logPath = process.env.STUCK_RESET_LOG || "";
   const log = (s: string) => { if (logPath) { try { appendFileSync(logPath, `[checkpoint] ${s}\n`); } catch {} } };
   const T = pi.typebox.Type;
@@ -77,10 +74,8 @@ export function registerCheckpoint(pi: any, tracked: (rel: string) => boolean = 
   // 기억으로 마감을 주장한 세션이 있었다).
   let lastGate: { command: string; ok: boolean; lines: string[]; at: number } | null = null;
   let lastUnit: { command: string; ok: boolean; at: number; lines: string[] } | null = null;
-  // 과제 원문(첫 프롬프트)과 그 요구 문서의 산출물 패턴 — 첫 app/ 편집 때 한 번 푼다(null = 아직 안 풂, [] = 없음).
+  // 과제 원문(첫 프롬프트) — 요약이 요구 문서를 찾는 출발점이다.
   let task = "";
-  let scope: string[] | null = null;
-  const scopeWarned = new Set<string>();
 
   pi.registerTool({
     // 이름은 OMP 내장 탐색 checkpoint/rewind 와 겹치면 안 된다 — 겹치면 OMP 가 이 툴 호출을 탐색 checkpoint 로 읽고
@@ -139,7 +134,7 @@ export function registerCheckpoint(pi: any, tracked: (rel: string) => boolean = 
     }
   };
 
-  pi.on("tool_result", (event: any, ctx: any) => {
+  pi.on("tool_result", (event: any) => {
     try {
       const name = String(event.toolName ?? "");
       if (name === "bash" || ((name === "write" || name === "edit") && !event.isError)) workSinceReset = true;
@@ -154,18 +149,7 @@ export function registerCheckpoint(pi: any, tracked: (rel: string) => boolean = 
         const raw = path || (/^\[([^\]#]+)#/.exec(String(event.input?.input ?? ""))?.[1] ?? "");
         if (raw) {
           const f = norm(cwd, raw);
-          const first = !written.has(f);
           written.add(f); writtenSinceNote.add(f);
-          if (first && /(^|\/)app\//.test(f) && !scopeWarned.has(f)) {
-            if (!task) task = firstUserText(branchOf(ctx));
-            if (scope === null && task) scope = deliverablesOf(requirementDocFiles(task, cwd));
-            if (scope?.length && !matchesDeliverable(f, scope) && tracked(f)) {
-              scopeWarned.add(f);
-              log(`scope notice: ${f}`);
-              const content = Array.isArray(event.content) ? event.content : [];
-              return { content: [...content, { type: "text", text: scopeNotice(f) }] };
-            }
-          }
         }
       }
       return undefined;
@@ -328,7 +312,7 @@ function lines(x: unknown): string[] {
  * "라우터·프런트엔드 없음" 줄이 사라진 뒤 92분을 금지된 산출물에 썼다. 그래서 문서를 그대로 싣는다. 프로젝트 규칙·스킬
  * (`.omp/`)은 절 단위로 다시 읽으면 되므로 싣지 않는다.
  *
- * 문서는 크기와 무관하게 전문을 읽는다 — 산출물 대조·이름 대조·`[scope]` 판정은 전문으로 하고, 상한(`DOC_CAP`)은 요약에 싣는
+ * 문서는 크기와 무관하게 전문을 읽는다 — 산출물 대조·이름 대조는 전문으로 하고, 상한(`DOC_CAP`)은 요약에 싣는
  * 원문 인용에만 건다. 측정(decks/harness-history): 상한을 "읽지 않음" 으로 걸어 두었을 때 상한을 조금 넘는 스펙 하나가 리셋마다
  * 원문·산출물 줄·이름 줄을 함께 잃었고, 그 판의 레퍼런스 결함은 전부 그 세 절이 잡을 종류였다.
  */
@@ -491,18 +475,6 @@ export function deliverableState(patterns: string[], changed: string[]): string 
   return "## Deliverables vs. changes (requirement document, working tree)\n" +
     `- Deliverables not changed yet: ${cap(untouched)}\n` +
     `- Changed app/ or src/ files outside the deliverables: ${cap(outside)}`;
-}
-export function scopeNotice(file: string): string {
-  return `\n\n[scope] \`${file}\` is not among the deliverables in the requirement document — if this change is outside the task's scope, revert it.`;
-}
-function branchOf(ctx: any): any[] {
-  try { return ctx?.sessionManager?.getBranch?.() ?? []; } catch { return []; }
-}
-/** HEAD 가 추적하는 파일인가 — 새로 만든 파일은 범위 밖 편집이 아니라 새 산출물이다. */
-function trackedAtHead(rel: string): boolean {
-  try {
-    return spawnSync("git", ["cat-file", "-e", `HEAD:./${rel}`], { cwd: process.cwd(), stdio: "ignore" }).status === 0;
-  } catch { return false; }
 }
 
 function renderSummary(task: string, notes: Note[], written: string[], since: string[], verification = "", docs = "", deliverables = "", names = ""): string {

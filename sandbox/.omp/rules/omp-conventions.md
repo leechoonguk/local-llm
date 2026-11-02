@@ -259,3 +259,28 @@ an invariant nobody holds.
   the protected files never triggers it (measured: the migrations rule mandated
   `make migrate-gen` but only fired on bash, so direct writes never saw it);
   cover every tool path that can bypass the workflow, or enforce it in a pre hook
+
+## Rule delivery channels
+
+Domain rules live in `.omp/rules/` and are **never** imported here. There are
+exactly three delivery channels, and only one of them puts a rule body in front
+of the model on its own:
+
+| Channel | Frontmatter | What actually reaches the model |
+|---|---|---|
+| Rulebook | `description` + `globs` | Only the line `- <name> (<globs>): <description>`. The body is read on demand via `rule://<name>` |
+| Always-apply | `alwaysApply: true` | Full body in every session's system prompt — capped at 2 rules by `check-omp-rules` |
+| TTSR trigger | `condition` (regex) + `scope` + `interruptMode` | Full body injected the moment a matching stream appears — an edit is aborted before it lands |
+
+**`globs` do not deliver anything.** Editing a file that matches a rule's globs
+injects nothing: measured, and stated in the harness docs (`globs` "is not used
+to automatically select rulebook rules"). On a TTSR rule, `globs` is only a path
+gate. So a rulebook rule is documentation of an invariant that a hook enforces
+mechanically — the enforcement is the hook (`make verify`), never the listing.
+
+`.omp/RULES.md` (not `rules/`) is the sticky always-apply rule.
+
+Naming: `<scope>-<name>.md` (e.g. `backend-domain.md`). Adding a rule = creating
+the file only; no `@rules/` entry here. A TTSR trigger additionally needs a row
+in the `omp-hooks.md` mapping table pointing at the hook that owns the invariant,
+and `omp ttsr test` proof that it fires on the construct and stays quiet on prose.

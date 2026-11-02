@@ -193,7 +193,12 @@ export default function strictAdditiveWrites(pi: any) {
         // management — a small edit invisible to the other rules.
         const wrapper = (l: string) => /^(?:async\s+)?with\b.*:$/.test(l) || /^try\s*:$/.test(l);
         const newSetW = new Set(meaningfulLines(newStr));
-        const droppedWrappers = meaningfulLines(oldStr).filter((l: string) => wrapper(l) && !newSetW.has(l) && head.has(l));
+        // 감싼 줄과 그 다음 줄이 HEAD 에서도 붙어 있어야 기존 래퍼다 — `try:` 같은 흔한 줄은 파일 어딘가에 늘 있어서, 이 세션이
+        // 넣은 디버그 래퍼를 걷어내는 편집까지 막았다(decks/harness-history: 7회 모두 그 모양, 모델은 셸 덮어쓰기로 우회했다).
+        const oldLines = meaningfulLines(oldStr);
+        const pairs = head.size && oldLines.some(wrapper) ? headPairs(resolve(process.cwd(), path)) : new Set<string>();
+        const droppedWrappers = oldLines.filter((l: string, i: number) =>
+          wrapper(l) && !newSetW.has(l) && head.has(l) && i + 1 < oldLines.length && pairs.has(`${l}\n${oldLines[i + 1]}`));
         const retainedOthers = meaningfulLines(oldStr).filter((l: string) => !wrapper(l) && newSetW.has(l)).length;
         // 테스트 파일은 제외 — 디버그로 넣은 `try:` 를 걷어내는 편집이 5건 모두 막혔다(트랜잭션 래퍼는 앱 코드의 일이다).
         if (!isTestPath && droppedWrappers.length > 0 && retainedOthers > 0) {
@@ -306,6 +311,16 @@ function headLines(abs: string): Set<string> | null {
     if (r.error || r.status !== 0) return null;
     return new Set(meaningfulLines(r.stdout));
   } catch { return null; }
+}
+
+/** HEAD 의 이웃한 의미 줄 쌍(`앞\n뒤`). 읽을 수 없으면 빈 집합 — 래퍼 판정이 조용해진다(fail-open). */
+function headPairs(abs: string): Set<string> {
+  try {
+    const r = spawnSync("git", ["show", `HEAD:./${basename(abs)}`], { cwd: dirname(abs), encoding: "utf-8", maxBuffer: 1 << 26 });
+    if (r.error || r.status !== 0) return new Set();
+    const lines = meaningfulLines(r.stdout);
+    return new Set(lines.slice(1).map((l, i) => `${lines[i]}\n${l}`));
+  } catch { return new Set(); }
 }
 
 function meaningfulLines(content: string): string[] {

@@ -33,27 +33,7 @@ decks/
 .omp/              rules/ hooks/
 ```
 
-## Rules (`.omp/rules/`)
+## Rules
 
-Domain rules live in `.omp/rules/` and are **never** imported here. There are
-exactly three delivery channels, and only one of them puts a rule body in front
-of the model on its own:
-
-| Channel | Frontmatter | What actually reaches the model |
-|---|---|---|
-| Rulebook | `description` + `globs` | Only the line `- <name> (<globs>): <description>`. The body is read on demand via `rule://<name>` |
-| Always-apply | `alwaysApply: true` | Full body in every session's system prompt — capped at 2 rules by `check-omp-rules` |
-| TTSR trigger | `condition` (regex) + `scope` + `interruptMode` | Full body injected the moment a matching stream appears — an edit is aborted before it lands |
-
-**`globs` do not deliver anything.** Editing a file that matches a rule's globs
-injects nothing: measured, and stated in the harness docs (`globs` "is not used
-to automatically select rulebook rules"). On a TTSR rule, `globs` is only a path
-gate. So a rulebook rule is documentation of an invariant that a hook enforces
-mechanically — the enforcement is the hook (`make verify`), never the listing.
-
-`RULES.md` (this directory, not `rules/`) is the sticky always-apply rule.
-
-Naming: `<scope>-<name>.md` (e.g. `backend-domain.md`). Adding a rule = creating
-the file only; no `@rules/` entry here. A TTSR trigger additionally needs a row
-in the `omp-hooks.md` mapping table pointing at the hook that owns the invariant,
-and `omp ttsr test` proof that it fires on the construct and stays quiet on prose.
+Each area's rules are in `.omp/rules/`, listed in the system prompt; read one by section with `rule://<name>`.
+`.omp/RULES.md` is the always-apply guide.

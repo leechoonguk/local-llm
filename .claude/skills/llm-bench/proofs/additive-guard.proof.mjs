@@ -187,6 +187,14 @@ check("35g extending a one-line import list (legacy edit) passes",
   edit("from app.models.user import User, Role", "from app.models.user import User, Role, Group") === undefined);
 check("35h removing a debug try: wrapper in a test file passes",
   edit("try:\n    assert run() == 1\nexcept Exception:\n    raise", "assert run() == 1", "backend/tests/test_zz.py") === undefined);
+// 35i (decks/harness-history): `try:` 는 HEAD 의 다른 자리에도 흔하다 — 이 세션이 앱 코드에 넣은 디버그 `try:` 를 걷어내는 편집이
+// 7회 모두 막혔고 모델은 셸 덮어쓰기로 우회했다. 래퍼는 HEAD 에서 감싼 첫 줄과 붙어 있을 때만 기존 래퍼다.
+check("35i removing a session-added try: in an app file whose HEAD has try: elsewhere passes",
+  edit("try:\n    obj = Batch(**data)\nexcept Exception:\n    raise", "obj = Batch(**data)", TRACKED,
+    "def other():\n    try:\n        run()\n    except Exception:\n        raise\nobj = Batch(**data)") === undefined);
+check("35j the same unwrap when HEAD wraps that very line still BLOCKs",
+  edit("try:\n    obj = Batch(**data)\nexcept Exception:\n    raise", "obj = Batch(**data)", TRACKED,
+    "try:\n    obj = Batch(**data)\nexcept Exception:\n    raise")?.block === true);
 process.chdir(FIX);
 
 // 37-43: 판정은 "같은가"가 아니라 "잃었는가"다. 한 줄짜리 import 목록에 이름을 더하려면 그 줄을

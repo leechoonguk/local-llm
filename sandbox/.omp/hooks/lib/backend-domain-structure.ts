@@ -240,10 +240,13 @@ export function checkClosedVocabularyExposed(base: string): string[] {
  * `IntegrityError` from the database — a 500 the user cannot act on and the log
  * reports as a server fault rather than bad input.
  *
- * Two ways to get there, and both are checked:
+ * Three ways to get there, and all are checked:
  *
  * - the schema caps higher than the column (`max_length=200` into `String(120)`);
- * - the schema does not cap at all, so any string reaches a bounded column.
+ * - the schema does not cap at all, so any string reaches a bounded column;
+ * - the table bounds a number (`CheckConstraint("fee >= 0")`) and the request
+ *   field has no `ge`/`gt`/`le`/`lt` at least as strict, so the refusal is the
+ *   database's, not the schema's.
  *
  * Only `*CreateRequest` / `*UpdateRequest` matter: those are the inputs. A read
  * response carries what the row already holds, so a bound there proves nothing.
@@ -263,12 +266,26 @@ export function checkColumnLengthParity(base: string): string[] {
   for (const relative of layerFiles(modelsDir)) {
     const schemaPath = join(schemasDir, relative);
     if (!existsSync(schemaPath)) continue;
-    const columns = stringColumns(readFileSync(join(modelsDir, relative), "utf-8"), base);
-    if (columns.size === 0) continue;
+    const model = readFileSync(join(modelsDir, relative), "utf-8");
+    const columns = stringColumns(model, base);
+    const bounds = numericBounds(model);
+    if (columns.size === 0 && bounds.length === 0) continue;
 
     const schema = readFileSync(schemaPath, "utf-8");
     const constants = resolvedConstants(schema, base);
-    for (const [field, declaration] of requestStringFields(schema)) {
+    for (const [field, declaration] of requestFields(schema, /\b(?:int|float|Decimal)\b/)) {
+      for (const bound of bounds) {
+        if (bound.column !== field || admitsOnly(declaration, bound, constants)) continue;
+        const keyword = { ">=": "ge", ">": "gt", "<=": "le", "<": "lt" }[bound.op];
+        issues.add(
+          `schemas/${relative}: ${field} has no ${keyword}=${bound.value} but the table checks ` +
+            `\`${field} ${bound.op} ${bound.value}\` — a value outside it is refused by the database ` +
+            `as a 500, not by the schema as a 422; add ${keyword}=${bound.value} to its Field(...) in ` +
+            "every Create/Update request that declares or inherits it",
+        );
+      }
+    }
+    for (const [field, declaration] of requestFields(schema, /\bstr\b/)) {
       const column = columns.get(field);
       if (column === undefined) continue;
 
@@ -294,6 +311,42 @@ export function checkColumnLengthParity(base: string): string[] {
     }
   }
   return [...issues];
+}
+
+interface NumericBound { column: string; op: ">=" | ">" | "<=" | "<"; value: number }
+
+/**
+ * `<column> <op> <number>` clauses of the table's check constraints — the whole
+ * body, or each side of an `AND`; `<column> IS NULL OR …` bounds the non-null
+ * values, which is what an optional field carries.
+ */
+function numericBounds(model: string): NumericBound[] {
+  const found: NumericBound[] = [];
+  for (const check of model.matchAll(/CheckConstraint\(\s*["']([^"']+)["']/g)) {
+    const body = check[1].replace(/^\s*\w+\s+IS\s+NULL\s+OR\s+/i, "");
+    if (/\bOR\b/i.test(body)) continue;
+    for (const clause of body.split(/\s+AND\s+/i)) {
+      const m = /^\s*\(?\s*(\w+)\s*(>=|>|<=|<)\s*(-?\d+(?:\.\d+)?)\s*\)?\s*$/.exec(clause);
+      if (m) found.push({ column: m[1], op: m[2] as NumericBound["op"], value: Number(m[3]) });
+    }
+  }
+  return found;
+}
+
+/** Whether a field's own `ge`/`gt`/`le`/`lt` keeps every value inside the bound. */
+function admitsOnly(declaration: string, bound: NumericBound, constants: Map<string, number>): boolean {
+  const read = (keyword: string): number | undefined => {
+    const m = new RegExp(`\\b${keyword}\\s*=\\s*(-?[\\w.]+)`).exec(declaration);
+    if (m === null) return undefined;
+    return /^-?\d+(?:\.\d+)?$/.test(m[1]) ? Number(m[1]) : constants.get(m[1]);
+  };
+  const ge = read("ge"), gt = read("gt"), le = read("le"), lt = read("lt");
+  switch (bound.op) {
+    case ">=": return (ge !== undefined && ge >= bound.value) || (gt !== undefined && gt >= bound.value);
+    case ">": return (ge !== undefined && ge > bound.value) || (gt !== undefined && gt >= bound.value);
+    case "<=": return (le !== undefined && le <= bound.value) || (lt !== undefined && lt <= bound.value);
+    case "<": return (le !== undefined && le < bound.value) || (lt !== undefined && lt <= bound.value);
+  }
 }
 
 /** `<column> -> n` for every `mapped_column(String(n))`, module and imported constants resolved. */
@@ -342,14 +395,14 @@ function resolvedConstants(source: string, base: string): Map<string, number> {
 }
 
 /**
- * Every string field of every request class, with the declaration it carries —
- * including the fields it inherits from a base class of the same file and does
- * not redeclare, since those reach the column with no bound at all.
+ * Every field of the given type of every request class, with the declaration it
+ * carries — including the fields it inherits from a base class of the same file
+ * and does not redeclare, since those reach the column with no bound at all.
  */
-function requestStringFields(schema: string): Array<[string, string]> {
+function requestFields(schema: string, type: RegExp): Array<[string, string]> {
   const classes = new Map<string, { bases: string[]; fields: Array<[string, string]> }>();
   for (const block of schema.matchAll(/class (\w+)\(([^)]*)\):([\s\S]*?)(?=\nclass |$(?![\s\S]))/g)) {
-    classes.set(block[1], { bases: block[2].split(",").map((b) => b.trim()), fields: classStringFields(block[3]) });
+    classes.set(block[1], { bases: block[2].split(",").map((b) => b.trim()), fields: classFields(block[3], type) });
   }
   const fieldsOf = (name: string, seen: Set<string>): Map<string, string> => {
     const own = classes.get(name);
@@ -367,8 +420,8 @@ function requestStringFields(schema: string): Array<[string, string]> {
   return found;
 }
 
-/** The `str` fields a class body declares, each with its whole declaration. */
-function classStringFields(body: string): Array<[string, string]> {
+/** The fields of the given type a class body declares, each with its whole declaration. */
+function classFields(body: string, type: RegExp): Array<[string, string]> {
   const found: Array<[string, string]> = [];
   let pending = "";
   for (const line of body.split("\n")) {
@@ -379,7 +432,7 @@ function classStringFields(body: string): Array<[string, string]> {
     pending = "";
     const field = /^\s{4}(\w+)\s*:\s*([^\n=]+)/.exec(declaration);
     if (field === null || field[1] === "model_config") continue;
-    if (!/\bstr\b/.test(field[2])) continue;
+    if (!type.test(field[2])) continue;
     found.push([field[1], declaration]);
   }
   return found;

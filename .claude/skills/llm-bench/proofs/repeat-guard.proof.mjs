@@ -146,5 +146,23 @@ const W = { path: "a.py", i: "service" };
   check("R22c: the same call is not told again", sent.length === 1);
 }
 
+{
+  // R22 의 모양에는 막은 호출의 결과가 없었다 — 실제로는 omp 가 막은 호출마다 오류 tool_result 를 내고, 그것이 차단 횟수를
+  // 지워 고지가 0회였다(decks/harness-history: 같은 호출 35회 연속 차단, 7분). 계약: 막은 호출의 결과는 횟수를 지우지 않는다.
+  const h = {}; const sent = [];
+  mod.registerRepeatGuard({ on: (e, f) => { h[e] = f; }, sendUserMessage: (m) => sent.push(m) });
+  const P = { command: "python -c 'probe()'" };
+  for (const id of ["q1", "q2"]) { h.tool_call({ toolName: "bash", toolCallId: id, input: P }); h.tool_result({ toolName: "bash", toolCallId: id, input: P, isError: true, content: [{ type: "text", text: "boom" }] }); h.turn_end(); }
+  for (const id of ["k1", "k2", "k3"]) {
+    const r = h.tool_call({ toolName: "bash", toolCallId: id, input: P });
+    h.tool_result({ toolName: "bash", toolCallId: id, input: P, isError: true, content: [{ type: "text", text: r?.reason ?? "" }] });
+    h.turn_end();
+  }
+  check("R22d: blocked calls answered by error results still reach the third-block tell", sent.length === 1 && sent[0].includes("refused 3 times"));
+  const R = { path: "Makefile" };
+  h.tool_call({ toolName: "read", toolCallId: "ok1", input: R }); h.tool_result({ toolName: "read", toolCallId: "ok1", input: R, isError: false, content: [] });
+  check("R22e: a call that ran still clears the count", h.tool_call({ toolName: "bash", toolCallId: "k4", input: P }) === undefined);
+}
+
 console.log(failures ? `\n${failures} FAILED` : "\nall green");
 process.exit(failures ? 1 : 0);

@@ -1,8 +1,10 @@
 # Project-local OMP settings.
 # See `omp://settings.md` for the full catalog and precedence rules.
 
+# omp 의 셸 읽기 차단을 끈다. 실측(decks/harness-history, 27세션): 46회 막혀 매번 턴 하나를 썼고, 같은 종류의 셸 읽기
+# 147건은 통과해 일관성도 없었다. 큰 출력은 shellMinimizer 가 자르고, 위험 명령은 pre 훅 라우팅이 맡는다.
 bashInterceptor:
-  enabled: true
+  enabled: false
 
 # ── 편집 툴: 문자열 치환(replace) ─────────────────────────────────────────────
 #
@@ -73,6 +75,16 @@ todo:
 model:
   toolCallLoopGuard:
     enabled: false
+
+# ── 규칙 목록: 이름·설명만 ──────────────────────────────────────────────────
+#
+# (포크 전용 키) 시스템 프롬프트의 규칙 목록이 규칙마다 glob 을 늘어놓는다 — 실측(decks/harness-history): 목록 12.9k자 중 대부분이
+# glob 이고, 27세션에서 읽힌 규칙은 전부 과제 문장이 이름으로 가리킨 것이었다. glob 은 런타임에 아무것도 정하지 않는다.
+rules:
+  omitListGlobs: true
+# omp 내장 TTSR 규칙(any 금지·작은 함수 금지)은 이 프로젝트의 lint·typecheck 와 겹친다.
+ttsr:
+  builtinRules: false
 
 # ── Post hooks: disabled per tool call, run once as the closing gate ──────────
 #
@@ -157,3 +169,21 @@ disabledExtensions:
   - hook:pre:strict-no-subagents:strict-no-subagents.ts
   # 라이브러리 문서 MCP — 63세션 호출 0.
   - mcp:context7
+  # 발화 0 인 장치(decks/harness-history, 55~69세션): 구조 pre 훅 둘(구조 위반은 check-* 가 잡는다), hashline 헤더 보정 확장
+  # (replace 편집 모드에서는 고칠 헤더가 없다). 파일·프루프는 남긴다.
+  - hook:pre:strict-backend-app-structure:strict-backend-app-structure.ts
+  - hook:pre:strict-frontend-app-structure:strict-frontend-app-structure.ts
+  - extension-module:edit-headers
+  # 규칙 목록·스킬 목록에서 뺀다 — `.omp/` 자체를 고치는 일(사용자 요청 없이는 하지 않는다)과 슬라이드·커밋 작업용이고,
+  # 27세션에서 한 번도 읽히지 않았다. 파일은 그대로라 경로로는 읽힌다.
+  - rule:omp-ast-rules
+  - rule:omp-conventions
+  - rule:omp-hooks
+  - rule:omp-naming-consistency
+  - rule:omp-skills
+  - rule:decks-sync
+  - rule:root-git-workflow
+  - skill:slidev
+  - skill:commit
+  - skill:agent-trace
+  - skill:screen-check
