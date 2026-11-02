@@ -30,7 +30,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { homedir, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { SANDBOX_DIR, pruneLeftoverDirs, sandboxRel } from "../../hooks/lib/sandbox.ts";
-import { readOmpRev, resolveOmpBin } from "../../hooks/lib/omp-fork.ts";
+import { CELL_PGREP, readOmpRev, resolveOmpBin } from "../../hooks/lib/omp-fork.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WORKSPACE = resolve(HERE, "..", "..", "..");
@@ -439,8 +439,7 @@ function assertNoLiveCell(): void {
   // 셀 프로세스가 살아 있으면 어떤 모드든 거부한다.
   // 앵커 필수(2026-09-02 실측): 비앵커 패턴은 "omp -p" 문자열을 담은 발진 래퍼 셸까지
   // 잡아 레시피 캠페인 3연발진을 전부 거부했다. 실제 셀은 argv 가 omp 로 시작한다.
-  // OMP_BIN 이 경로면 argv[0] 도 그 경로다 — 이름 끝이 omp(-dev 등 접미 허용)인 `-p` 실행을 본다.
-  const probe = spawnSync("pgrep", ["-f", "^([^ ]*/)?omp[^ ]* -p "], { encoding: "utf-8" });
+  const probe = spawnSync("pgrep", ["-f", CELL_PGREP], { encoding: "utf-8" });
   if (probe.status === 0 && probe.stdout.trim() !== "") {
     console.error("refusing to run: a bench cell (omp -p) is already running — wait for it or kill it first.");
     process.exit(2);
