@@ -190,7 +190,7 @@ style: |
 <!-- sync: lib/backend-closed-vocab.ts=d51f7d4da416232b -->
 <!-- sync: lib/backend-derivations.ts=1bd767e5d98e1526 -->
 <!-- sync: lib/backend-domain-layers.ts=c966d9426fed0a28 -->
-<!-- sync: lib/backend-domain-structure.ts=674a32db34f713cd -->
+<!-- sync: lib/backend-domain-structure.ts=1238ee834d224234 -->
 <!-- sync: lib/backend-exceptions.ts=1b33fee64b67b5d9 -->
 <!-- sync: lib/backend-external-api-probe.ts=455eec117779f7ea -->
 <!-- sync: lib/backend-integration-configuration.ts=7c4aeeb3fb69355f -->
@@ -261,9 +261,9 @@ style: |
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
 <!-- sync: extensions/checkpoint/=aee3492795c67baa -->
 <!-- sync: extensions/continuity/=2482e4479dfef0d9 -->
-<!-- sync: extensions/early-checks/=62faf4f0eff4f0f8 -->
+<!-- sync: extensions/early-checks/=ecdc4d3ef7532a55 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
-<!-- sync: extensions/repeat-guard/=71ff1384b8d9fe83 -->
+<!-- sync: extensions/repeat-guard/=a90fec95b67a9927 -->
 
 # 하네스 룰 & 훅 아키텍처
 

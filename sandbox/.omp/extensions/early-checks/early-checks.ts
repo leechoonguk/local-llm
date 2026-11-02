@@ -127,6 +127,17 @@ export function clears(failure: string, command: string): boolean {
   return command.includes(file) || (/\bmake\b[^|;&]*\btest(?:-cov)?\b/.test(command) && !/\bt=/.test(command));
 }
 
+/**
+ * 빨강을 지울 자격이 있는 실행인가 — 성공 종료이고, 테스트 실행이면 `N passed` 요약이 보이고 failed/errors 가 없다.
+ * "실패 줄이 안 보임"은 근거가 아니다: `| head -50`·`| grep` 으로 거른 출력과 테스트를 안 돈 `make -v` 가 같은 노드의
+ * 33분 빨강을 세 번 지워 신호가 한 번도 나가지 않았다(decks/harness-history).
+ */
+export function cleanRun(text: string, isError: boolean, command: string): boolean {
+  if (isError) return false;
+  if (/\bcheck-changed\b/.test(command)) return failLines(text).length === 0;
+  return /\b\d+ passed\b/.test(text) && !/\b\d+ (?:failed|errors?)\b/.test(text);
+}
+
 /** FAIL 줄이 지목한 파일의 이름 — 줄 머리의 `경로: …`(없으면 빈 문자열). */
 export function failFile(line: string): string {
   const m = /^([\w./@-]+\.\w+):/.exec(line.trim());
@@ -173,7 +184,7 @@ export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChe
         const text = textOf(event.content);
         const now = clock();
         const failing = new Set([...failedNodes(text), ...(/\bcheck-changed\b/.test(command) ? failLines(text) : [])]);
-        for (const key of [...reds.keys()]) if (!failing.has(key) && clears(key, command)) reds.delete(key);
+        if (cleanRun(text, !!event.isError, command)) for (const key of [...reds.keys()]) if (!failing.has(key) && clears(key, command)) reds.delete(key);
         for (const key of failing) {
           const r = reds.get(key) ?? { first: now, runs: 0 };
           r.runs++;

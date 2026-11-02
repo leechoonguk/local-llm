@@ -19,12 +19,17 @@
  * 같은 출력(소요 시간 줄만 다름)을 받으며 11분을 썼고 시간 초과로 끝났다. 셀 28개를 훑으면 이런 구간(같은 호출·같은 출력 3회 이상
  * 연속)은 6번이었고 전부 헛돈 구간이었다. 그래서 직전 결과와 같은 호출이 같은 출력을 REPEAT_LIMIT 번 잇달아 받았으면 다음
  * 같은 호출도 막는다. 사이에 다른 호출이 하나라도 끝나면 다시 센다. 출력 비교에서 소요 시간·시각 숫자는 뺀다.
+ *
+ * 막는 사유는 툴 결과로만 닿는다 — 실측(r15·r19, 두 세션): 같은 호출 하나만 든 턴이 23·38번 막히며 8.4·9분을 썼고 리셋 두 번을
+ * 넘어 이어졌다. 그래서 다른 호출이 끝나기 전에 같은 호출을 BLOCK_TELL 번째 막으면, 그 호출마다 세션에 한 번 사용자 역할
+ * 메시지(턴 끝, early-checks 빨강 나이와 같은 경로)로 접근을 바꾸라고 말한다.
  */
 // @ts-expect-error — Node builtin, not project-compiled
 import { appendFileSync } from "node:fs";
 
 const REPEAT_LIMIT = 2;      // 같은 입력으로 이만큼 연달아 실패하면 다음 같은 호출을 막는다
 const ERROR_PREVIEW = 600;   // 사유에 다시 보여 줄 직전 오류의 길이
+const BLOCK_TELL = 3;        // 다른 호출이 끝나기 전에 같은 호출을 이만큼 막으면 사용자 역할로 한 번 말한다
 
 export function callKey(toolName: string, input: unknown): string {
   return `${toolName}\u0000${stableJson(input)}`;
@@ -45,6 +50,12 @@ export function sameOutputReason(toolName: string, times: number): string {
     "(another command, another file, or a narrower search).";
 }
 
+export function blockedLoopText(toolName: string, times: number): string {
+  return `The same \`${toolName}\` call has now been refused ${times} times in a row without running, and nothing else ran in between. ` +
+    "Stop sending it. Say in one sentence what you expected it to show, then get that fact another way — a different command, " +
+    "a file read, or the test output you already have — or move on to the next unfinished deliverable.";
+}
+
 export function registerRepeatGuard(pi: any): void {
   const logPath = process.env.STUCK_RESET_LOG || "";
   const log = (s: string) => { if (logPath) { try { appendFileSync(logPath, `[repeat-guard] ${s}\n`); } catch {} } };
@@ -58,6 +69,15 @@ export function registerRepeatGuard(pi: any): void {
   const pending = new Map<string, number[]>(); // 결과를 기다리는 호출 — 보낸 턴 번호
   const sentAt = new Map<string, number>();     // 호출 id → 보낸 턴
   let same = { key: "", out: "", turn: -1, times: 0 }; // 마지막으로 끝난 성공 호출과 같은 출력이 잇단 횟수
+  const blocks = new Map<string, number>();     // 마지막으로 끝난 호출 이후 같은 호출을 막은 횟수
+  const told = new Set<string>();
+  let owed: string | null = null;
+  const block = (name: string, key: string, reason: string) => {
+    const n = (blocks.get(key) ?? 0) + 1;
+    blocks.set(key, n);
+    if (n >= BLOCK_TELL && !told.has(key) && !owed) { told.add(key); owed = blockedLoopText(name, n); log(`TELL ${name} after ${n} blocks`); }
+    return { block: true, reason };
+  };
 
   pi.on("tool_call", (event: { toolName?: string; toolCallId?: string; input?: unknown }) => {
     try {
@@ -67,14 +87,14 @@ export function registerRepeatGuard(pi: any): void {
       if (key === same.key && same.times >= REPEAT_LIMIT) {
         blocked++;
         log(`BLOCK #${blocked} ${name} after ${same.times} identical outputs`);
-        return { block: true, reason: sameOutputReason(name, same.times) };
+        return block(name, key, sameOutputReason(name, same.times));
       }
       const waiting = pending.get(key) ?? [];
       const n = (failed.get(key) ?? 0) + waiting.filter((t) => t < turn).length;
       if (n < REPEAT_LIMIT) { pending.set(key, [...waiting, turn]); return undefined; }
       blocked++;
       log(`BLOCK #${blocked} ${name} after ${n} identical unsuccessful calls`);
-      return { block: true, reason: blockReason(name, n, lastError.get(key) ?? "") };
+      return block(name, key, blockReason(name, n, lastError.get(key) ?? ""));
     } catch (e) { log(`tool_call ERR ${String(e)}`); return undefined; }
   });
 
@@ -83,6 +103,7 @@ export function registerRepeatGuard(pi: any): void {
       const id = String(event.toolCallId ?? "");
       const key = keys.get(id) ?? callKey(String(event.toolName ?? ""), event.input);
       keys.delete(id);
+      blocks.clear();
       const at = sentAt.get(id) ?? turn;
       sentAt.delete(id);
       const waiting = pending.get(key) ?? [];
@@ -101,7 +122,10 @@ export function registerRepeatGuard(pi: any): void {
     } catch (e) { log(`tool_result ERR ${String(e)}`); }
   });
 
-  pi.on("turn_end", () => { turn++; });
+  pi.on("turn_end", () => {
+    turn++;
+    try { if (owed) { pi.sendUserMessage(owed); owed = null; } } catch (e) { log(`turn_end ERR ${String(e)}`); }
+  });
 
   log(`loaded repeat-guard. limit=${REPEAT_LIMIT}`);
 }

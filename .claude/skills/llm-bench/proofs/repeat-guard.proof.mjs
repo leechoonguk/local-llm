@@ -130,5 +130,21 @@ const W = { path: "a.py", i: "service" };
   check("R21: identical calls of one parallel batch count once", h.tool_call({ toolName: "read", toolCallId: "m4", input: B }) === undefined);
 }
 
+{
+  // 막힌 호출만 되풀이하는 고리(decks/harness-history): 같은 호출 하나만 든 턴이 23·38번 막히며 리셋을 넘어 이어졌다.
+  // 계약: 다른 호출이 끝나기 전에 같은 호출을 세 번째 막으면 턴 끝에 사용자 역할로 한 번 말한다. 같은 호출은 다시 말하지 않는다.
+  const h = {}; const sent = [];
+  mod.registerRepeatGuard({ on: (e, f) => { h[e] = f; }, sendUserMessage: (m) => sent.push(m) });
+  const P = { command: "python -c 'probe()'" };
+  h.tool_call({ toolName: "bash", toolCallId: "p1", input: P }); h.tool_result({ toolName: "bash", toolCallId: "p1", input: P, isError: true, content: [{ type: "text", text: "boom" }] }); h.turn_end();
+  h.tool_call({ toolName: "bash", toolCallId: "p2", input: P }); h.tool_result({ toolName: "bash", toolCallId: "p2", input: P, isError: true, content: [{ type: "text", text: "boom" }] }); h.turn_end();
+  for (const id of ["b1", "b2"]) { h.tool_call({ toolName: "bash", toolCallId: id, input: P }); h.turn_end(); }
+  check("R22: two blocks are not told", sent.length === 0);
+  h.tool_call({ toolName: "bash", toolCallId: "b3", input: P }); h.turn_end();
+  check("R22b: the third block in a row is told once, at turn end, as a user message", sent.length === 1 && sent[0].includes("refused 3 times") && sent[0].includes("`bash`"));
+  for (const id of ["b4", "b5", "b6"]) { h.tool_call({ toolName: "bash", toolCallId: id, input: P }); h.turn_end(); }
+  check("R22c: the same call is not told again", sent.length === 1);
+}
+
 console.log(failures ? `\n${failures} FAILED` : "\nall green");
 process.exit(failures ? 1 : 0);

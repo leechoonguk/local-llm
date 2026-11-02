@@ -173,7 +173,7 @@ style: |
 <!-- sync: lib/backend-closed-vocab.ts=d51f7d4da416232b -->
 <!-- sync: lib/backend-derivations.ts=1bd767e5d98e1526 -->
 <!-- sync: lib/backend-domain-layers.ts=c966d9426fed0a28 -->
-<!-- sync: lib/backend-domain-structure.ts=674a32db34f713cd -->
+<!-- sync: lib/backend-domain-structure.ts=1238ee834d224234 -->
 <!-- sync: lib/backend-exceptions.ts=1b33fee64b67b5d9 -->
 <!-- sync: lib/backend-external-api-probe.ts=455eec117779f7ea -->
 <!-- sync: lib/backend-integration-configuration.ts=7c4aeeb3fb69355f -->
@@ -244,9 +244,9 @@ style: |
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
 <!-- sync: extensions/checkpoint/=aee3492795c67baa -->
 <!-- sync: extensions/continuity/=2482e4479dfef0d9 -->
-<!-- sync: extensions/early-checks/=62faf4f0eff4f0f8 -->
+<!-- sync: extensions/early-checks/=ecdc4d3ef7532a55 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
-<!-- sync: extensions/repeat-guard/=71ff1384b8d9fe83 -->
+<!-- sync: extensions/repeat-guard/=a90fec95b67a9927 -->
 
 # 하네스 실측 & 판단 이력
 
@@ -424,3 +424,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-11-01 | omp 자체를 포크(leechoonguk/oh-my-pi, 브랜치 bench/18.14.2 — 설치판과 같은 태그에서 분기)해서 세션 기록이 보인 비효율을 코어에서 고쳤다. 설정 키로 켜고 기본은 upstream 과 같다: `todo.compactResults`(todo 가 호출마다 남은 항목 전체를 되돌려 63세션 732회·1.48M자 — 바뀐 항목·남은 개수·다음 항목만), `tools.recoverPathVariants`(점 빠진 `omp/…`·cwd 이름 중복 `sandbox/…` 두 변형 중 하나만 있으면 그쪽으로 — 그 모양의 실패 61회), `compaction.foldKeptToolResults`(압축 뒤 남는 꼬리의 도구 결과 본문 접기 — 라이브 압축 미검증이라 아직 끔). 러너는 `OMP_BIN` 으로 실행 파일을 고르고 행에 `omp_bin`·`omp_version` 을 남긴다 | 포크 빌드 `oh-my-pi/dist/omp` 로 세션 실행, compactResults·recoverPathVariants 켬 |
 | 2026-11-02 | 4차 개편 첫 판(포크 omp, 7과제 완주 + 에이전트 역할 2회): 8셀 완주, 시간 초과 0, 막힘 판정 1회 발화(에이전트 역할 2회차 39분 — 27~39분 같은 실패 11회·테스트 편집 5회, 진짜 막힘). 게이트 초록 7/8 인데 이진 정답(correct) 4/8 — 남은 실패 테스트 7개는 전부 문서가 글자로 고정한 이름·시그니처·타입을 어긴 진짜 결함(리포지토리 `create(dict)`, 정수 열을 `String(16)`, 공개 메서드를 `_`개명, `summary_prompt` 인자 삭제)이고 지표 결함 0. 결함 4곳 모두 요구 문서 원문이 컨텍스트에 있는 채로 써졌다 — 이긴 것은 형제 파일·자기 테스트·pyright 충돌 해소·"호출자 없음 → 개명/삭제" 처방. 장치: 빨강 나이 신호 4회 발화 4회 준수(3회는 1분 안에 해소)인데 막힌 셀에서는 0회 — 같은 파일의 다른 테스트 초록이 시계를 지움; `[scope]` 4회 오탐 0 복원 2; "안 바뀐 산출물" 줄은 따르지만 migrate-gen 리비전(도구 로그 밖)이 오탐 8리셋; 이른 검사 pyright 19회 정확; 제거 장치 손해 0. omp: 접두 22.7k→11.2k 토큰, 턴 ttft −16%, 리셋 간격 7.5→9.1분, todo 결과 2.0k→0.2k자, 동일 연속 호출 47→7. 막힘 판정 소급(70세션): 역사 TO 4/4 적중, 오탐 1(그 창 안에 초록 단위 테스트가 있었다) | 빨강 나이: 같은 노드·같은 FAIL 줄만 지움, 5분, 검사 FAIL 문구 갈래("문서가 고정한 이름이면 개명·삭제 대신 호출자 배선") · 리셋 요약 산출물 대조를 작업 트리 diff 기준으로(리비전은 번호만) · 요약에 "Names vs. definitions"(문서가 고정한 이름 중 트리에 정의 없는 것) · 러너 막힘 판정에 "최근 10분 초록 검증 없음" 조건(소급 오탐 0, 적중 4/4) · 스펙: 메서드 시그니처·열 SQLAlchemy 타입 명시 |
 | 2026-11-02 | 사이클10 수정 뒤 판(포크 omp, 8셀): 이진 정답 4/8, 시간 초과 1·막힘 1(둘 다 에이전트 역할 — 제품 코드는 레퍼런스 31/31). 원장 레퍼런스 12/14 → 5/14 후퇴는 하네스 버그: 스펙 보강으로 요구 문서가 17.1KB 가 되자 16KB 상한을 넘은 문서를 통째로 빼는 checkpoint 가 리셋 6/6 에서 원문·산출물 대조·Names 줄·`[scope]` 를 기록 없이 잃었고, 빠진 이름이 레퍼런스 수집 오류 3모듈과 1:1. 문서가 실린 셀에서는 이름·시그니처 결함 0. 에이전트 역할: 대본 테스트의 호출 인덱스 세기가 4/4 세션의 늪(실패 메시지에 호출별 역할·툴이 없다), 2회차는 스스로 예외를 던지는 도달 불가 분기 한 줄의 커버리지에 마지막 14.5분. 장치: 빨강 나이가 막힌 셀에서 막힘 판정보다 7분 먼저 발화(앞 판의 구멍 해소), 산출물 대조 migrate-gen 오탐 8→0, Names 줄 20/20 정확, 막힘 판정 오탐 0. 빨라진 5과제 합 120→75분(턴 −39%) | 요구 문서는 크기와 무관하게 전문으로 산출물·이름·scope 를 계산하고 요약 인용만 자른다(잘린 사실 한 줄) · 리셋 요약 마지막 검증에 FAIL 위치 줄(미커버 줄·노드) · 빨강 나이 2회·5분, 커버리지 문구("도달 가능한가부터 — 스스로 예외를 던지는 분기면 지워라") · 대본 헬퍼 `transcript()`(호출마다 역할·제안 툴·쓴 응답·거절) |
+| 2026-11-02 | 사이클11 수정 뒤 판(포크 omp, 8셀): 이진 정답 5/8(4차 최고 — 파생 첫 정답, 차량 2연속), 시간 초과 1·막힘 1(둘 다 에이전트 역할), 원장 13/14(5/14 에서 회복 — 요구 문서 전문 읽기, 절단 0회). 원장의 남은 1개는 요청 스키마 max_length 누락인데 그 규칙을 강제하는 열 길이 검사가 사각 둘(다른 모듈에서 import 한 폭 상수, Base 에서 상속한 필드)로 침묵했다. 에이전트 역할: 4차 6/6 세션이 자기 흐름 테스트 빨강에서 끝났고 원인은 매번 단언 밖(거절 본문·제품의 offered)이었다 — `transcript()` 는 1회차가 안 불렀고 2회차는 불렀지만 역할 열이 모든 줄 공통 머리('공통')라 오독해 15분, 거절 본문은 120자 절단. 1회차는 같은 노드 28분 빨강에 빨강 나이 0발화 — `\| head -50` 로 자른 출력·`make -v` 가 "실패 줄 없음"으로 시계를 세 번 지웠다(성공 종료 + passed 조건 재현 시 17.3분 발화, 다른 23셀 추가 발화는 전부 실제 빨강). 같은 1회차가 막힌 호출 하나만 든 턴 38번(9분)을 리셋 두 번 넘어 되풀이(r15 에이전트 툴 23번과 같은 형) — 차단 사유가 툴 결과로만 닿았다. 장치: FAIL 위치 줄 3/3 리셋 직후 그 파일로, 빨강 나이 4발화 오탐 0, 막힘 판정 오탐 0, 턴 속도 동일 | 빨강 나이는 성공 종료 + `N passed`(failed/errors 없음)인 실행만 지운다 · repeat-guard 가 다른 호출 없이 같은 호출을 세 번째 막으면 사용자 역할로 한 번 말한다 · 열 길이 검사가 import 한 폭 상수와 상속 필드를 푼다 · `transcript()` 역할 열은 모든 역할이 공유하는 머리 다음 줄, 거절은 전문 · 대본 모델을 쓴 테스트가 실패하면 보고서에 transcript 절이 자동으로 붙는다 |

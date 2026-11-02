@@ -263,11 +263,11 @@ export function checkColumnLengthParity(base: string): string[] {
   for (const relative of layerFiles(modelsDir)) {
     const schemaPath = join(schemasDir, relative);
     if (!existsSync(schemaPath)) continue;
-    const columns = stringColumns(readFileSync(join(modelsDir, relative), "utf-8"));
+    const columns = stringColumns(readFileSync(join(modelsDir, relative), "utf-8"), base);
     if (columns.size === 0) continue;
 
     const schema = readFileSync(schemaPath, "utf-8");
-    const constants = moduleConstants(schema);
+    const constants = resolvedConstants(schema, base);
     for (const [field, declaration] of requestStringFields(schema)) {
       const column = columns.get(field);
       if (column === undefined) continue;
@@ -296,9 +296,9 @@ export function checkColumnLengthParity(base: string): string[] {
   return [...issues];
 }
 
-/** `<column> -> n` for every `mapped_column(String(n))`, module constants resolved. */
-function stringColumns(model: string): Map<string, number> {
-  const constants = moduleConstants(model);
+/** `<column> -> n` for every `mapped_column(String(n))`, module and imported constants resolved. */
+function stringColumns(model: string, base: string): Map<string, number> {
+  const constants = resolvedConstants(model, base);
   const found = new Map<string, number>();
   for (const match of model.matchAll(
     /^\s+(\w+):\s*Mapped\[[^\]]*\]\s*=\s*mapped_column\(([\s\S]{0,220}?)\)\n/gm,
@@ -320,24 +320,67 @@ function moduleConstants(source: string): Map<string, number> {
   return found;
 }
 
-/** Every string field of every request class, with the declaration it carries. */
-function requestStringFields(schema: string): Array<[string, string]> {
-  const found: Array<[string, string]> = [];
-  for (const block of schema.matchAll(
-    /class \w+(?:Create|Update)Request\([^)]*\):([\s\S]*?)(?=\nclass |\Z)/g,
-  )) {
-    let pending = "";
-    for (const line of block[1].split("\n")) {
-      if (/^\S/.test(line) && line.trim() !== "") break;
-      pending = pending === "" ? line : `${pending} ${line.trim()}`;
-      if (countParens(pending) > 0) continue;
-      const declaration = pending;
-      pending = "";
-      const field = /^\s{4}(\w+)\s*:\s*([^\n=]+)/.exec(declaration);
-      if (field === null || field[1] === "model_config") continue;
-      if (!/\bstr\b/.test(field[2])) continue;
-      found.push([field[1], declaration]);
+/**
+ * Module constants plus the integer constants imported from another module of
+ * the same app (`from app.models.x import CODE_LENGTH`) — a width shared with
+ * another table is exactly the form a requirement asks to import, and leaving
+ * it unresolved silenced the check on that column (decks/harness-history).
+ */
+function resolvedConstants(source: string, base: string): Map<string, number> {
+  const found = moduleConstants(source);
+  for (const match of source.matchAll(/^from app\.([\w.]+) import \(?([^)\n]+)\)?$/gm)) {
+    const path = join(base, `${match[1].replaceAll(".", "/")}.py`);
+    if (!existsSync(path)) continue;
+    const there = moduleConstants(readFileSync(path, "utf-8"));
+    for (const name of match[2].split(",")) {
+      const [imported, local] = name.trim().split(/\s+as\s+/);
+      const value = there.get(imported);
+      if (value !== undefined && !found.has(local ?? imported)) found.set(local ?? imported, value);
     }
+  }
+  return found;
+}
+
+/**
+ * Every string field of every request class, with the declaration it carries —
+ * including the fields it inherits from a base class of the same file and does
+ * not redeclare, since those reach the column with no bound at all.
+ */
+function requestStringFields(schema: string): Array<[string, string]> {
+  const classes = new Map<string, { bases: string[]; fields: Array<[string, string]> }>();
+  for (const block of schema.matchAll(/class (\w+)\(([^)]*)\):([\s\S]*?)(?=\nclass |$(?![\s\S]))/g)) {
+    classes.set(block[1], { bases: block[2].split(",").map((b) => b.trim()), fields: classStringFields(block[3]) });
+  }
+  const fieldsOf = (name: string, seen: Set<string>): Map<string, string> => {
+    const own = classes.get(name);
+    const fields = new Map<string, string>();
+    if (own === undefined || seen.has(name)) return fields;
+    seen.add(name);
+    for (const parent of own.bases) for (const [field, declaration] of fieldsOf(parent, seen)) fields.set(field, declaration);
+    for (const [field, declaration] of own.fields) fields.set(field, declaration);
+    return fields;
+  };
+  const found: Array<[string, string]> = [];
+  for (const name of classes.keys()) {
+    if (/(?:Create|Update)Request$/.test(name)) found.push(...fieldsOf(name, new Set()));
+  }
+  return found;
+}
+
+/** The `str` fields a class body declares, each with its whole declaration. */
+function classStringFields(body: string): Array<[string, string]> {
+  const found: Array<[string, string]> = [];
+  let pending = "";
+  for (const line of body.split("\n")) {
+    if (/^\S/.test(line) && line.trim() !== "") break;
+    pending = pending === "" ? line : `${pending} ${line.trim()}`;
+    if (countParens(pending) > 0) continue;
+    const declaration = pending;
+    pending = "";
+    const field = /^\s{4}(\w+)\s*:\s*([^\n=]+)/.exec(declaration);
+    if (field === null || field[1] === "model_config") continue;
+    if (!/\bstr\b/.test(field[2])) continue;
+    found.push([field[1], declaration]);
   }
   return found;
 }

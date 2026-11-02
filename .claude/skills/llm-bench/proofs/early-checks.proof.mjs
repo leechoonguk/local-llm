@@ -239,5 +239,20 @@ check("E1: FAIL lines are extracted, trimmed and de-duplicated; FAILED (pytest) 
     mod.clears("report.py: offered tools empty", "make check-changed") && !mod.clears("report.py: offered tools empty", "make test-fast t=tests/agent/test_report.py"));
 }
 
+{
+  // 거른 출력·실패 종료는 빨강을 지우지 않는다(decks/harness-history): `| head -50` 로 자른 출력과 `make -v` 가 같은 노드의 33분 빨강을
+  // "실패 줄이 안 보임"으로 세 번 지웠다. 지우는 실행은 성공 종료 + `N passed` 요약 + failed/errors 없음.
+  const red = "FAILED tests/agent/test_report.py::test_flow - AssertionError\n1 failed, 3 passed";
+  const t = harness([]);
+  t.bash("make test-fast t=tests/agent/test_report.py", red); t.advance(3);
+  t.bash("make test-fast t=tests/agent/test_report.py | head -50", "tests/agent/test_report.py::test_flow\n  File app/x.py, line 3");
+  t.advance(3); t.bash("make test-fast t=tests/agent/test_report.py", red); t.turnEnd();
+  check("E34: an output cut before its summary does not reset the age — the failure is told at six minutes", t.sent.length === 1);
+  check("E34b: only a clean run qualifies to clear",
+    mod.cleanRun("4 passed in 1.2s", false, "pytest tests/a.py") && !mod.cleanRun("4 passed", true, "pytest tests/a.py")
+    && !mod.cleanRun("1 failed, 3 passed", false, "pytest tests/a.py") && !mod.cleanRun("collected 4 items", false, "pytest tests/a.py")
+    && mod.cleanRun("==> check-backend-batch\n", false, "make check-changed") && !mod.cleanRun(RED, false, "make check-changed"));
+}
+
 console.log(failures ? `\n${failures} FAILED` : "\nall green");
 process.exit(failures ? 1 : 0);
