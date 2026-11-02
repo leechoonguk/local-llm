@@ -30,7 +30,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { homedir, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { SANDBOX_DIR, pruneLeftoverDirs, sandboxRel } from "../../hooks/lib/sandbox.ts";
-import { CELL_PGREP, readOmpRev, resolveOmpBin } from "../../hooks/lib/omp-fork.ts";
+import { CELL_PGREP, formatOmpRev, readOmpRev, resolveOmpBin } from "../../hooks/lib/omp-fork.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WORKSPACE = resolve(HERE, "..", "..", "..");
@@ -1192,7 +1192,7 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
     model, task: taskName, shape: task.shape, wall_s: wall, timed_out: timedOut, stalled,
     bundle: process.env.BENCH_BUNDLE ?? null, attempt: Number(process.env.BENCH_ATTEMPT ?? 1),
     omp_bin: OMP_BIN, omp_version: sh(OMP_BIN, ["--version"], WORKSPACE, 30_000).out.trim().slice(0, 40),
-    omp_rev: ((r) => (r ? `${r.base}@${r.head?.slice(0, 10)}` : null))(readOmpRev(OMP_BIN)),
+    omp_rev: formatOmpRev(readOmpRev(OMP_BIN)),
     baked: baked || undefined,
     ...(phaseWalls.length > 1 ? { phase_walls: phaseWalls } : {}),
     residency: res,
