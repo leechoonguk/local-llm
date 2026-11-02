@@ -30,7 +30,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { homedir, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { SANDBOX_DIR, pruneLeftoverDirs, sandboxRel } from "../../hooks/lib/sandbox.ts";
-import { CELL_PGREP, formatOmpRev, readOmpRev, resolveOmpBin } from "../../hooks/lib/omp-fork.ts";
+import { CELL_PGREP, formatOmpRev, readOmpRev, resolveOmpBin } from "../../hooks/lib/ompx.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WORKSPACE = resolve(HERE, "..", "..", "..");
@@ -804,7 +804,7 @@ function referencePaths(task: Task, files: string[]): Record<string, string[]> {
   return { ref_missing: [...want].filter((p) => !got.has(p)).sort(), ref_extra: [...got].filter((p) => !want.has(p)).sort() };
 }
 
-// 셀의 omp — omp/fork.env(포크 설치 채널)가 기본, env OMP_BIN 이 덮는다(.claude/rules/omp-fork.md).
+// 셀의 omp — omp/ompx.env(포크 소스 빌드 ompx)가 기본, env OMP_BIN 이 덮는다(.claude/rules/ompx.md).
 const { bin: OMP_BIN, source: OMP_BIN_SOURCE } = resolveOmpBin(WORKSPACE);
 const CELL_TOOLS = "read,bash,edit,write,grep,glob,todo,progress_note";
 const STALL_WINDOW_MIN = 20;
