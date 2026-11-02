@@ -16,9 +16,9 @@
  * (decks/harness-history): 시간 초과 넷이 같은 부류였다 — 자기가 대본을 쓴 테스트의 빨강을 45~56분 쫓으며 check-changed 를
  * 한 번도 돌리지 않았다. 툴 결과 꼬리에 붙이던 `[test loop]` diff 알림은 발화 열네 번에 행동 변화가 없어 걷어냈고, 사용자
  * 역할 메시지는 따름률이 82~92% 였다. 메시지는 checkpoint 권유와 같은 경로(`pi.sendUserMessage`, 턴 끝)로 낸다 — 턴 안의
- * 남은 툴 호출을 끊지 않는다. 문구는 두 갈래다 — 테스트 노드면 기대값·실패 메시지·diff 를, 검사 FAIL 줄이면 그 검사의 규칙
- * 절과 "요구 문서가 이름을 고정했으면 문서가 이긴다" 를 말한다(발화 넷 중 셋이 검사 FAIL 이었고, 한 세션은 검사 처방을 따라
- * 문서가 고정한 메서드를 `_` 로 개명했다).
+ * 남은 툴 호출을 끊지 않는다. 문구는 세 갈래다 — 테스트 노드면 기대값·실패 메시지·diff 를, 커버리지 문턱이면 빠진 줄이 도달
+ * 가능한지를, 그 밖의 검사 FAIL 줄이면 그 검사의 규칙 절과 "요구 문서가 이름을 고정했으면 문서가 이긴다" 를 말한다(발화 넷 중
+ * 셋이 검사 FAIL 이었고, 한 세션은 검사 처방을 따라 문서가 고정한 메서드를 `_` 로 개명했다).
  */
 // @ts-expect-error — Node builtin, not project-compiled
 import { spawn } from "node:child_process";
@@ -35,7 +35,9 @@ const MAX_LINES = 12;            // 한 번에 붙이는 FAIL 줄 수
 const DIFF_LINES = 60;
 // 빨강 나이 문턱: 같은 실패가 이만큼의 검증 실행과 이만큼의 시간을 넘겨 이어지면 한 번 말한다. 5분 — 막힌 세션은 같은 실패를
 // 12분 쫓았고 그 사이 이 신호가 없었다. 신호는 막힘 판정보다 먼저 닿아야 한다(decks/harness-history).
-const RED_AGE_RUNS = 3;
+// 실행 2회 — 처음 본 실행과 5분 뒤 다시 본 실행. 3회일 때 커버리지 빨강이 15분 늦게 닿았다: 그 사이 모델은 좁은 단위 테스트만
+// 돌려 같은 빨강을 다시 볼 실행이 없었다(decks/harness-history).
+const RED_AGE_RUNS = 2;
 const RED_AGE_MS = 5 * 60_000;
 // 모델이 돌린 검증 명령 — 테스트(make test·test-fast·test-cov·pytest·vitest)와 check-changed.
 const VERIFY_CMD_RE = /\b(?:test-fast|test-cov|pytest|vitest|check-changed)\b|\bmake\b[^|;&]*\btest\b/;
@@ -88,8 +90,17 @@ export function testLoopText(node: string, times: number, diff: string): string 
  * 한다. 검사 FAIL 줄이면 그 문장이 가리키는 파일·규칙 절을 열어 처방대로 고치되, 요구 문서가 그 이름·시그니처를 고정했으면
  * 문서가 이긴다고 말한다 — 검사의 "아무도 부르지 않는다/자기 클래스만 부른다" 처방이 문서가 고정한 이름을 개명시킨 세션이 있었다.
  */
+const COVERAGE_FAIL = /Required test coverage|Coverage failure|coverage of \d+% not reached/i;
 export function redAgeText(failure: string, runs: number, minutes: number): string {
   const head = `\`${failure.slice(0, 200)}\` has been failing for ${minutes} minutes, across ${runs} of your verification runs. `;
+  // 커버리지 문턱: 빠진 줄이 도달 가능한지부터 — 측정(decks/harness-history): 15분 빨강이던 한 줄은 바로 앞에서 스스로 예외를 던지는
+  // 함수 뒤의 분기였다. 그런 줄을 덮으려고 테스트를 거듭 늘렸다.
+  if (COVERAGE_FAIL.test(failure)) {
+    return head + "Start from whether each missing line can be reached at all — the `path:line` lines at the end of the " +
+      "`make check-changed` output name them and the function around them. If nothing calls that function, or the code before the " +
+      "line raises on its own so the branch never runs, delete the branch instead of adding tests; if it can be reached, call it " +
+      "directly from a test of that layer (`make -C backend test-cov t=<the test file> m=<the module>`).";
+  }
   if (!failure.includes("::")) {
     return head + "The same check FAIL has persisted: open the file and the rule section the FAIL sentence points at, and fix it the way " +
       "that prescription says — but where the requirement document fixes that name or signature, the document wins: wire the callers " +

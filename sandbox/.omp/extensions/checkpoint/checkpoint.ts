@@ -25,7 +25,7 @@
 // @ts-expect-error — Node builtin, not project-compiled
 import { spawnSync } from "node:child_process";
 // @ts-expect-error — Node builtin, not project-compiled
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 // @ts-expect-error — Node builtin, not project-compiled
 import { relative, resolve } from "node:path";
 import { changedFiles } from "../../hooks/lib/hook-changed-checks.ts";
@@ -133,7 +133,7 @@ export function registerCheckpoint(pi: any, tracked: (rel: string) => boolean = 
 
   const recordVerification = (command: string, text: string, ok: boolean): void => {
     if (/\bcheck-changed\b/.test(command)) {
-      lastGate = { command, ok, at: tick(), lines: [...new Set(text.split("\n").map((l) => l.trim()).filter((l) => /^FAIL\b|^FAILED\s|^check-changed: (?:RED|\d+ FAIL)/.test(l)))].slice(0, 12) };
+      lastGate = { command, ok, at: tick(), lines: [...new Set(text.split("\n").map((l) => l.trim()).filter((l) => GATE_LINE.test(l)))].slice(0, GATE_LINES) };
     } else if (/\btest-fast\b|\bpytest\b|\bmake\b[^|;&]*\b(?:lint|typecheck)\b/.test(command)) {
       lastUnit = { command: intentOf(command), ok, at: tick(), lines: ok ? [] : failureLines(text) };
     }
@@ -206,6 +206,7 @@ export function registerCheckpoint(pi: any, tracked: (rel: string) => boolean = 
       }
       const taskNow = taskText(event.branchEntries);
       const docs = requirementDocFiles(taskNow, cwd);
+      for (const d of docs) if (d.text.length > DOC_CAP) log(`requirement doc over the quote cap: ${d.path} ${d.text.length} chars, quoted ${quoteOf(d.text).length}`);
       // 산출물·이름 대조는 리셋 시점의 실제 변경으로 — git 이 없을 때만 도구 로그로 물러난다.
       const changed = changedFiles(cwd) ?? [...written];
       const summary = renderSummary(taskNow, notes, [...written], [...writtenSinceNote], verificationState(lastGate, lastUnit, clock),
@@ -278,6 +279,15 @@ function renderNote(n: Note): string {
     .filter(Boolean).join("\n");
 }
 
+/**
+ * check-changed 출력에서 리셋 요약에 싣는 줄 — 판정 줄, 검사 FAIL 줄, 실패·수집 오류 테스트 노드, 커버리지 문턱 줄, 그리고 끝에 다시
+ * 찍는 위치 줄(`app/x.py:211: <원문> — in fn()`, 커버리지 빠진 줄과 ruff 위치)과 한 모듈 반복 안내. 측정(decks/harness-history):
+ * 커버리지 한 줄이 게이트 FAIL 원인이었던 세션에서 요약은 "Required test coverage … 99.99%" 만 싣고 그 줄의 위치를 뺐다 — 리셋 뒤
+ * 모델은 빠진 줄을 다시 찾느라 남은 시간을 썼다.
+ */
+const GATE_LINE = /^FAIL\b|^FAILED\s|^ERROR\s+\S+\.py|^check-changed: (?:RED|\d+ FAIL)|Required test coverage of \d+% not reached|Coverage failure|^\S+\.py:\d+[: ]|^iterate on one module:/;
+const GATE_LINES = 16;
+
 /** 리셋 요약에 넣을 마지막 검증 상태 — 무엇을 돌렸고 무엇이 빨갰는지, 그 뒤 도구 호출이 몇 번 있었는지. */
 export function verificationState(
   gate: { command: string; ok: boolean; lines: string[]; at: number } | null,
@@ -316,7 +326,11 @@ function lines(x: unknown): string[] {
  * 실측(decks/harness-history, 세션 10개): 첫 리셋이 요구 문서를 읽은 직후에 오고, 그 뒤 쓴 층의 값(이름·상수·기본값·기대값)이
  * 문서 대신 열어 둔 형제 파일에서 왔다. "다시 읽어라" 끝줄로는 재독이 늘지 않았다(18회 중 2회). 한 세션은 문서의
  * "라우터·프런트엔드 없음" 줄이 사라진 뒤 92분을 금지된 산출물에 썼다. 그래서 문서를 그대로 싣는다. 프로젝트 규칙·스킬
- * (`.omp/`)은 절 단위로 다시 읽으면 되므로 싣지 않고, 한 문서는 상한까지만 싣는다.
+ * (`.omp/`)은 절 단위로 다시 읽으면 되므로 싣지 않는다.
+ *
+ * 문서는 크기와 무관하게 전문을 읽는다 — 산출물 대조·이름 대조·`[scope]` 판정은 전문으로 하고, 상한(`DOC_CAP`)은 요약에 싣는
+ * 원문 인용에만 건다. 측정(decks/harness-history): 상한을 "읽지 않음" 으로 걸어 두었을 때 상한을 조금 넘는 스펙 하나가 리셋마다
+ * 원문·산출물 줄·이름 줄을 함께 잃었고, 그 판의 레퍼런스 결함은 전부 그 세 절이 잡을 종류였다.
  */
 const DOC_CAP = 16_000;
 export function requirementDocFiles(task: string, cwd: string): { path: string; text: string }[] {
@@ -325,14 +339,25 @@ export function requirementDocFiles(task: string, cwd: string): { path: string; 
     const path = resolve(cwd, m[1]);
     if (/\/\.omp\//.test(path) || out.some((o) => o.path === path)) continue;
     try {
-      if (!existsSync(path) || statSync(path).size > DOC_CAP) continue;
+      if (!existsSync(path)) continue;
       out.push({ path, text: readFileSync(path, "utf-8").trim() });
     } catch { /* 읽지 못한 문서는 원문 경로가 과제에 남아 있다 */ }
   }
   return out;
 }
+/** 요약에 싣는 원문 인용 — 상한 안이면 전문, 넘으면 상한 안의 마지막 줄바꿈까지. */
+function quoteOf(text: string): string {
+  if (text.length <= DOC_CAP) return text;
+  const cut = text.lastIndexOf("\n", DOC_CAP);
+  return text.slice(0, cut > 0 ? cut : DOC_CAP).trimEnd();
+}
 function renderDocs(docs: { path: string; text: string }[]): string {
-  return docs.length ? `## Requirement documents the task names (verbatim)\n${docs.map((d) => `### ${d.path}\n${d.text}`).join("\n\n")}` : "";
+  const quote = (d: { path: string; text: string }) => {
+    const q = quoteOf(d.text);
+    return q.length === d.text.length ? q
+      : `${q}\n\n(truncated: the first ${q.length} of ${d.text.length} characters of this document — read the rest of ${d.path} by section)`;
+  };
+  return docs.length ? `## Requirement documents the task names (verbatim)\n${docs.map((d) => `### ${d.path}\n${quote(d)}`).join("\n\n")}` : "";
 }
 export function requirementDocs(task: string, cwd: string): string {
   return renderDocs(requirementDocFiles(task, cwd));

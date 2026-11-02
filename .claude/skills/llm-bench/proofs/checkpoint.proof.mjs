@@ -144,6 +144,33 @@ function harness() {
     /check-changed` was RED/.test(sum) && sum.includes("FAIL: a.py: bad"));
   check("C25: the verification block says what has not run", /has not run yet/.test(mod.verificationState(null, null, 3)));
 }
+{
+  // 위치 줄(decks/harness-history): 커버리지 한 줄이 게이트 FAIL 원인이던 세션에서 요약은 문턱 줄만 싣고 check-changed 끝의 위치 줄
+  // (`app/…py:211: <원문> — in fn()`)을 뺐다. 계약: 위치 줄·커버리지 문턱·실패 테스트 노드·검사 FAIL 줄·반복 안내가 요약에 실리고, 통과 줄은 안 실린다.
+  const h = {}; let tool = null;
+  mod.registerCheckpoint({ typebox: { Type }, registerTool: (x) => { tool = x; }, on: (e, f) => { h[e] = f; }, sendUserMessage: () => {} });
+  h.tool_result({ toolName: "write", input: { path: "backend/app/a.py" }, isError: false });
+  const out = [
+    "check-changed: RED — checks: 1 FAIL in 1 check (40 checks green); backend test suite",
+    "==> check-backend-agent", "    FAIL: report.py: offered tools empty",
+    "tests/agent/test_a.py ....  [100%]", "1 failed, 220 passed",
+    "check-changed: 1 FAIL in 1 check (40 checks green)",
+    "  iterate on one module: make -C backend test-cov t=<the test file> m=app/agent/roles/runner.py (shows its missing lines, no threshold).",
+    "  FAILED tests/agent/roles/test_runner.py::test_flow - AssertionError",
+    "  FAIL Required test coverage of 100% not reached. Total coverage: 99.99%",
+    "  app/agent/roles/runner.py    120      1    99%   211",
+    "  app/agent/roles/runner.py:211: raise AgentPromptMissingError(REPORT_MISSING_CODE) — in _report()",
+  ].join("\n");
+  h.tool_result({ toolName: "bash", input: { command: "make check-changed" }, isError: true, content: [{ type: "text", text: out }] });
+  await tool.execute("id", { done: ["a"], next: "cover runner.py:211" });
+  const sum = h.session_before_compact({ preparation: { firstKeptEntryId: "k", tokensBefore: 1 }, branchEntries: [] },
+    { getContextUsage: () => ({ tokens: 50000, contextWindow: 131072 }) })?.compaction?.summary ?? "";
+  const block = sum.slice(sum.indexOf("## Last verification"));
+  check("C24b: the gate block keeps the uncovered location line, the coverage threshold, the failing node and the check FAIL",
+    block.includes("app/agent/roles/runner.py:211: raise AgentPromptMissingError(REPORT_MISSING_CODE) — in _report()")
+    && block.includes("Required test coverage of 100% not reached") && block.includes("FAILED tests/agent/roles/test_runner.py::test_flow")
+    && block.includes("FAIL: report.py: offered tools empty") && block.includes("iterate on one module:") && !block.includes("220 passed"));
+}
 
 {
   // 2026-10-31(r7): 요약의 단위 검증 줄이 라우팅 래퍼째 150자에서 잘려 테스트 대상이 사라졌고(리셋 10회), 무엇이 빨간지 없었다.
@@ -227,6 +254,43 @@ function harness() {
   const docs = mod.requirementDocs(`1. Read .omp/skills/x/SKILL.md\n2. Read \`${join(d, "spec.md")}\` and ./missing.md`, d);
   check("C32: the named requirement document is carried verbatim", docs.includes("## Out of scope\n- no router"));
   check("C32b: project rulebooks and missing files are not", !docs.includes("skill body") && !docs.includes("missing.md"));
+}
+{
+  // 상한은 인용에만(decks/harness-history): 상한을 조금 넘는 스펙 하나가 "읽지 않음" 으로 빠져 리셋마다 원문·산출물 줄·이름 줄을 함께 잃었다.
+  // 계약: 큰 문서도 전문으로 읽어 산출물·이름을 계산하고, 요약의 원문 인용만 상한 안에서 잘라 나머지를 읽을 경로를 한 줄로 남기며, hooklog 에 한 줄.
+  const { writeFileSync: wf, readFileSync: rf } = await import("node:fs");
+  const d = mkdtempSync(join(tmpdir(), "bigdoc-"));
+  const filler = Array.from({ length: 400 }, (_, i) => `- rule ${i}: keep the ledger rows in the order the feed sends them, line padding padding.`);
+  const spec = ["# Spec", "## Behaviour", ...filler,
+    "## Names (fixed)", "- `TailOnlyService`, `tail_only_rows(offset)`",
+    "## Deliverables", "| File | New/Modified |", "|---|---|", "| `backend/app/services/tail_only.py` | new |"].join("\n");
+  wf(join(d, "spec.md"), spec);
+  const logFile = join(d, "hook.log");
+  const prevLog = process.env.STUCK_RESET_LOG; process.env.STUCK_RESET_LOG = logFile;
+  const prev = process.cwd(); process.chdir(d);
+  const task = "Do the task. Read `spec.md` first.";
+  const files = mod.requirementDocFiles(task, d);
+  check("C32c: a document over the quote cap is still read whole — deliverables and fixed names come from its tail",
+    spec.length > 16000 && files.length === 1 && mod.deliverablePatterns(files[0].text).includes("backend/app/services/tail_only.py")
+    && mod.fixedNames(files[0].text).includes("TailOnlyService"));
+  const h = {}; let tool = null;
+  mod.registerCheckpoint({ typebox: { Type }, registerTool: (x) => { tool = x; }, on: (e, f) => { h[e] = f; }, sendUserMessage: () => {} }, () => true);
+  h.before_agent_start?.({ prompt: task });
+  const scoped = h.tool_result({ toolName: "edit", input: { path: "backend/app/models/domain.py" }, isError: false, content: [{ type: "text", text: "ok" }] }, {});
+  await tool.execute("id", { done: ["a"], next: "b" });
+  const sum = h.session_before_compact({ preparation: { firstKeptEntryId: "k", tokensBefore: 1 },
+    branchEntries: [{ type: "message", message: { role: "user", content: [{ type: "text", text: task }] } }] },
+    { getContextUsage: () => ({ tokens: 50000, contextWindow: 131072 }) })?.compaction?.summary ?? "";
+  process.chdir(prev);
+  if (prevLog === undefined) delete process.env.STUCK_RESET_LOG; else process.env.STUCK_RESET_LOG = prevLog;
+  const quoted = sum.slice(sum.indexOf("## Requirement documents"), sum.indexOf("## Your checkpoint"));
+  check("C32d: the summary quotes the document only up to the cap and says where the rest is",
+    quoted.includes("- rule 0:") && !quoted.includes("TailOnlyService") && quoted.length < 17000
+    && /truncated: the first \d+ of \d+ characters of this document — read the rest of [^\n]*spec\.md by section/.test(quoted));
+  check("C32e: the deliverables line, the names line and the [scope] notice are computed from the whole document",
+    /not changed yet: backend\/app\/services\/tail_only\.py/.test(sum) && /defines yet: `TailOnlyService`, `tail_only_rows`/.test(sum)
+    && /\[scope\] `backend\/app\/models\/domain\.py`/.test((scoped?.content ?? []).map((c) => c.text).join("")));
+  check("C32f: going over the cap leaves one hooklog line", /requirement doc over the quote cap: [^\n]*spec\.md \d+ chars, quoted \d+/.test(rf(logFile, "utf-8")));
 }
 
 {

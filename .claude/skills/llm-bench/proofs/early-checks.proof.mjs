@@ -157,16 +157,41 @@ check("E1: FAIL lines are extracted, trimmed and de-duplicated; FAILED (pytest) 
   check("E25: three runs inside three minutes are silent (young red)", t.sent.length === 0);
 }
 {
+  // 기대 변경: 실행 문턱 3회→2회(decks/harness-history — 좁은 단위 테스트만 도는 동안 커버리지 빨강이 15분 늦게 닿았다). 옛 시각
+  // (5분 뒤 두 번째 실행)은 이제 그 자리에서 발화하므로, 두 사실을 각각 4분 안쪽 실행으로 다시 세운다.
   const red = "FAILED tests/a.py::test_x - AssertionError\n1 failed";
   const t = harness([]);
-  t.bash("pytest tests/a.py", red); t.advance(5);
+  t.bash("pytest tests/a.py", red); t.advance(4);
   t.bash("pytest tests/b.py", "1 passed");                 // 다른 파일만 돌린 초록은 지우지 않는다
-  t.bash("pytest tests/a.py", red); t.advance(5);
-  t.bash("pytest tests/a.py", "1 passed");                 // 같은 파일이 초록 — 나이가 처음부터 다시 센다
-  t.advance(1); t.bash("pytest tests/a.py", red); t.advance(5); t.bash("pytest tests/a.py", red); t.turnEnd();
-  check("E26: a green run of the same file resets the age; another file's green does not", t.sent.length === 0);
-  t.advance(4); t.bash("pytest tests/a.py", red); t.turnEnd();
-  check("E27: after the reset the failure ages again and is told", t.sent.length === 1);
+  t.bash("pytest tests/a.py", red); t.advance(1); t.bash("pytest tests/a.py", red); t.turnEnd();
+  check("E26: another file's green does not reset the age", t.sent.length === 1 && /failing for 5 minutes, across 3/.test(t.sent[0]));
+  const u = harness([]);
+  u.bash("pytest tests/a.py", red); u.advance(4); u.bash("pytest tests/a.py", red);
+  u.bash("pytest tests/a.py", "1 passed");                 // 같은 파일이 초록 — 나이가 처음부터 다시 센다
+  u.advance(1); u.bash("pytest tests/a.py", red); u.advance(4); u.bash("pytest tests/a.py", red); u.turnEnd();
+  check("E26b: a green run of the same file resets the age", u.sent.length === 0);
+  u.advance(1); u.bash("pytest tests/a.py", red); u.turnEnd();
+  check("E27: after the reset the failure ages again and is told", u.sent.length === 1);
+}
+{
+  // 실행 문턱 2회(decks/harness-history): 처음 본 실행과 5분 뒤 다시 본 실행이면 말한다 — 그 사이 좁은 검증만 돌았어도.
+  const red = "FAILED tests/a.py::test_x - AssertionError\n1 failed";
+  const t = harness([]);
+  t.bash("pytest tests/a.py", red); t.advance(5); t.bash("pytest tests/a.py", red); t.turnEnd();
+  check("E25b: two runs five minutes apart are told", t.sent.length === 1 && /failing for 5 minutes, across 2/.test(t.sent[0]));
+}
+{
+  // 커버리지 문턱 문구(decks/harness-history): 15분 빨강이던 빠진 한 줄은 스스로 예외를 던지는 함수 뒤의 도달 불가 분기였다.
+  // 계약: 커버리지 FAIL 이면 "도달 가능한가부터 — 아니면 지우고, 가능하면 그 층의 테스트에서 직접" 을, 다른 검사 FAIL 은 규칙 절 문구를 낸다.
+  const cc = "==> check-x\n    FAIL: report.py: offered tools empty\n  FAIL Required test coverage of 100% not reached. Total coverage: 99.99%\n";
+  const t = harness([]);
+  t.bash("make check-changed", cc); t.advance(5); t.bash("make check-changed", cc); t.turnEnd();
+  t.advance(1); t.bash("make check-changed", cc); t.turnEnd();
+  const cov = t.sent.find((m) => m.includes("Required test coverage")) ?? "";
+  const rule = t.sent.find((m) => m.includes("offered tools empty")) ?? "";
+  check("E28c: a coverage FAIL gets the reachability wording — delete an unreachable branch, else call it from that layer's test",
+    t.sent.length === 2 && /can be reached at all/.test(cov) && /delete the branch instead of adding tests/.test(cov)
+    && /directly from a test of that layer/.test(cov) && !/rule section/.test(cov) && /rule section/.test(rule) && /the document wins/.test(rule));
 }
 {
   const cc = "==> check-backend-agent\n    FAIL: report.py: offered tools empty\ncheck-changed: 1 FAIL\n";

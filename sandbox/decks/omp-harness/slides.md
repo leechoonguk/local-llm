@@ -245,9 +245,9 @@ style: |
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=d55da74f5b7d3829 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/checkpoint/=0cad5f5e132bb125 -->
+<!-- sync: extensions/checkpoint/=aee3492795c67baa -->
 <!-- sync: extensions/continuity/=2482e4479dfef0d9 -->
-<!-- sync: extensions/early-checks/=66dd423b7701b6d8 -->
+<!-- sync: extensions/early-checks/=62faf4f0eff4f0f8 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=71ff1384b8d9fe83 -->
 
