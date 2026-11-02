@@ -17,9 +17,12 @@ How a script is consumed - the facts a failing scripted test turns on:
 - When the list runs out, every further call answers an empty `Reply()` - a
   run that ends with no answer has usually run past its script.
 
-So when a scripted run fails, read `model.seen` first - the messages each call
-was sent, refusals verbatim - and count the script against it before changing
-the code under test.
+So when a scripted run fails, `print(model.transcript())` first - one line
+per call: its index, the first line of the system prompt it was sent (the
+role that made it), the tools it was offered, the tool calls of the `Reply`
+it used (or that the script had run out), and the refusal it was answering -
+and read the script against those lines instead of counting calls by hand.
+`model.seen` keeps every message verbatim for the line you need in full.
 """
 
 from __future__ import annotations
@@ -31,7 +34,13 @@ from typing import Any
 
 from langchain_core.callbacks import AsyncCallbackManagerForLLMRun, CallbackManagerForLLMRun
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
+from langchain_core.messages import (
+    AIMessage,
+    AIMessageChunk,
+    BaseMessage,
+    SystemMessage,
+    ToolMessage,
+)
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
 from pydantic import PrivateAttr
 
@@ -66,6 +75,7 @@ class ScriptedModel(BaseChatModel):
     replies: list[Reply]
     _seen: list[list[BaseMessage]] = PrivateAttr(default_factory=list)
     _offers: list[list[str]] = PrivateAttr(default_factory=list)
+    _calls: list[tuple[list[str], Reply | None]] = PrivateAttr(default_factory=list)
 
     @property
     def _llm_type(self) -> str:
@@ -85,6 +95,15 @@ class ScriptedModel(BaseChatModel):
     def offers(self) -> list[list[str]]:
         """The tool names each call was offered, oldest call first."""
         return self._offers
+
+    def transcript(self) -> str:
+        """One line per call: index, role, offers, its reply's calls, the refusal answered."""
+        return "\n".join(
+            _call_line(index, messages, offered, reply)
+            for index, (messages, (offered, reply)) in enumerate(
+                zip(self._seen, self._calls, strict=True)
+            )
+        )
 
     def bind_tools(self, tools: Sequence[Any], **kwargs: Any) -> ScriptedModel:
         """Record the tool names the agent offered this call; the script answers regardless."""
@@ -138,7 +157,39 @@ class ScriptedModel(BaseChatModel):
 
     def _next(self, messages: list[BaseMessage]) -> Reply:
         self._seen.append(list(messages))
-        return self.replies.pop(0) if self.replies else Reply()
+        reply = self.replies.pop(0) if self.replies else None
+        self._calls.append((list(self._offers[-1]) if self._offers else [], reply))
+        return reply or Reply()
+
+
+def _call_line(
+    index: int, messages: list[BaseMessage], offered: list[str], reply: Reply | None
+) -> str:
+    system = next((m.text for m in messages if isinstance(m, SystemMessage)), "")
+    role = system.strip().split("\n", 1)[0][:80] if system.strip() else "(no system prompt)"
+    if reply is None:
+        used = "(script exhausted -> empty)"
+    else:
+        used = ", ".join(name for name, _ in reply.calls) or "(no tool call)"
+        if reply.error is not None:
+            used += f" then raises {type(reply.error).__name__}"
+    line = f"#{index} role={role!r} offers=[{', '.join(offered)}] -> {used}"
+    refusals = [
+        m
+        for m in _since_last_answer(messages)
+        if isinstance(m, ToolMessage) and m.status == "error"
+    ]
+    if refusals:
+        line += " | answering refusal: " + " / ".join(
+            m.text.strip().split("\n", 1)[0][:120] for m in refusals
+        )
+    return line
+
+
+def _since_last_answer(messages: list[BaseMessage]) -> list[BaseMessage]:
+    """The messages after the last model answer - the tool results this call is the reply to."""
+    last = max((i for i, m in enumerate(messages) if isinstance(m, AIMessage)), default=-1)
+    return messages[last + 1 :]
 
 
 def _result(reply: Reply) -> ChatResult:
