@@ -1,11 +1,11 @@
 /**
- * check-omp-fork — 벤치 러너가 쓰는 omp 가 oh-my-pi 포크 소스로 빌드·검증한 설치본인지.
+ * check-ompx — 벤치 러너가 쓰는 omp 가 oh-my-pi 포크 소스로 빌드·검증한 설치본인지.
  *
- * 규칙: .claude/rules/omp-fork.md
+ * 규칙: .claude/rules/ompx.md
  *  레포 쪽(항상):
- *  - omp/fork.env 가 OMP_BIN·OMP_FORK_DIR 를 적는다
- *  - 러너는 OMP_BIN 을 lib/omp-fork.ts 로만 정한다(process.env.OMP_BIN 직접 읽기 금지)
- *  라이브 쪽(OMP_FORK_DIR 가 없는 호스트는 skip):
+ *  - omp/ompx.env 가 OMP_BIN·OMPX_SOURCE_DIR 를 적는다
+ *  - 러너는 OMP_BIN 을 lib/ompx.ts 로만 정한다(process.env.OMP_BIN 직접 읽기 금지)
+ *  라이브 쪽(OMPX_SOURCE_DIR 가 없는 호스트는 skip):
  *  - OMP_BIN 이 실행 가능하고 실경로 옆에 출처 `<실경로>.rev` 가 있으며 dirty=0
  *  - 출처의 앱 이름(app=)이 omp 가 아니다 — 포크 빌드는 자기 이름(배너·프로세스 제목)으로 설치판과 갈리고 셀프 업데이트를 거부한다
  *  - 출처의 packages/ 트리 해시 == 포크 HEAD 의 packages/ — 커밋했는데 설치하지 않은 패치가 셀에서 빠지는 것을 막는다
@@ -15,7 +15,7 @@ import { execFileSync } from "node:child_process";
 import { accessSync, constants, existsSync } from "node:fs";
 import { join } from "node:path";
 import { type Check, type Issue, isMain, read, runCli } from "./lib/harness.ts";
-import { FORK_ENV, formatOmpRev, readForkEnv, readOmpRev } from "./lib/omp-fork.ts";
+import { formatOmpRev, OMPX_ENV, readOmpRev, readOmpxEnv } from "./lib/ompx.ts";
 import { sandboxRel } from "./lib/sandbox.ts";
 
 export const notes: string[] = [];
@@ -24,15 +24,15 @@ const RUNNER = ".claude/skills/llm-bench/runner.ts";
 export function run(root: string): Issue[] {
   notes.length = 0;
   const issues: Issue[] = [];
-  const env = readForkEnv(root);
-  if (!existsSync(join(root, FORK_ENV))) return [`${FORK_ENV} 가 없다 — 러너의 omp 단일 진실`];
-  for (const k of ["OMP_BIN", "OMP_FORK_DIR"]) if (!env[k]) issues.push(`${FORK_ENV}: ${k}= 가 없다`);
+  const env = readOmpxEnv(root);
+  if (!existsSync(join(root, OMPX_ENV))) return [`${OMPX_ENV} 가 없다 — 러너의 omp 단일 진실`];
+  for (const k of ["OMP_BIN", "OMPX_SOURCE_DIR"]) if (!env[k]) issues.push(`${OMPX_ENV}: ${k}= 가 없다`);
   const runner = read(root, RUNNER) ?? "";
-  if (/process\.env\.OMP_BIN/.test(runner)) issues.push(`${RUNNER}: OMP_BIN 을 env 에서 직접 읽는다 — lib/omp-fork.ts resolveOmpBin 으로(${FORK_ENV} 가 기본값)`);
-  if (!runner.includes("resolveOmpBin")) issues.push(`${RUNNER}: resolveOmpBin 을 쓰지 않는다 — 셀의 omp 가 ${FORK_ENV} 를 따르지 않는다`);
+  if (/process\.env\.OMP_BIN/.test(runner)) issues.push(`${RUNNER}: OMP_BIN 을 env 에서 직접 읽는다 — lib/ompx.ts resolveOmpBin 으로(${OMPX_ENV} 가 기본값)`);
+  if (!runner.includes("resolveOmpBin")) issues.push(`${RUNNER}: resolveOmpBin 을 쓰지 않는다 — 셀의 omp 가 ${OMPX_ENV} 를 따르지 않는다`);
   if (issues.length) return issues;
 
-  const fork = env.OMP_FORK_DIR, bin = env.OMP_BIN;
+  const fork = env.OMPX_SOURCE_DIR, bin = env.OMP_BIN;
   if (!existsSync(join(fork, "Makefile"))) { notes.push(`포크 ${fork} 없음 — 라이브 항목 건너뜀`); return issues; }
   const release = `make -C ${fork} install`;
   try { accessSync(bin, constants.X_OK); } catch { return [`${bin} 가 없거나 실행할 수 없다 — ${release}`]; }
@@ -55,5 +55,5 @@ export function run(root: string): Issue[] {
   return issues;
 }
 
-export const check: Check = { name: "check-omp-fork", run, notes: () => notes };
+export const check: Check = { name: "check-ompx", run, notes: () => notes };
 if (isMain(import.meta.url)) runCli(check);

@@ -24,7 +24,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { type Check, type Issue, isMain, runCli } from "./lib/harness.ts";
-import { CELL_PGREP } from "./lib/omp-fork.ts";
+import { CELL_PGREP } from "./lib/ompx.ts";
 import { SANDBOX_DIR, sandboxPath } from "./lib/sandbox.ts";
 
 export const notes: string[] = [];

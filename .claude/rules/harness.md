@@ -25,7 +25,7 @@ paths:
 - `PostToolUse` `Edit|Write` → `post-edit.ts`(paths 매치 검사 실행 → 위반이면 exit 2 + stderr, 없으면 라이브 반영 알림).
 - 명령은 `node "$CLAUDE_PROJECT_DIR"/.claude/hooks/<file>.ts`, `timeout` 명시. `hooks/` 는 TypeScript 만(node 24+ 가 직접 실행, 의존성 없음). 블록 주석 안에 `*/` 가 들어가는 글롭(`pre-*/post-*`)을 쓰지 않는다 — 주석이 닫혀 파싱이 깨진다.
 - 훅 본체는 `guarded()` 로 감싼다 — 훅의 예외는 exit 0 으로 삼켜 도구 호출을 죽이지 않되 stderr 에 남긴다.
-- 검사는 순수 파일 읽기다. 서버·네트워크를 만지지 않는다(편집 지연 = 검사 시간). 예외는 `check-live-sync`(호스트의 라이브 설정 파일 + 루프백 2s)와 `check-autostart`(brew services·launchctl·로그인 항목 조회), `check-omp-fork`(포크 저장소 `git rev-parse` 1회) — 미설치 시스템은 skip 으로 처리해 다른 호스트의 verify 를 깨지 않는다.
+- 검사는 순수 파일 읽기다. 서버·네트워크를 만지지 않는다(편집 지연 = 검사 시간). 예외는 `check-live-sync`(호스트의 라이브 설정 파일 + 루프백 2s)와 `check-autostart`(brew services·launchctl·로그인 항목 조회), `check-ompx`(포크 저장소 `git rev-parse` 1회) — 미설치 시스템은 skip 으로 처리해 다른 호스트의 verify 를 깨지 않는다.
 
 ## 검사 전수 점검
 
