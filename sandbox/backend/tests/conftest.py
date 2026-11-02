@@ -48,6 +48,7 @@ from app.models.library.title import LibraryTitle  # noqa: F401 — on metadata
 from app.models.llm import Llm  # noqa: F401 — on metadata
 from app.models.refresh import Refresh  # noqa: F401 — on metadata
 from app.models.user import User  # noqa: F401 — on metadata
+from tests.agent.scripted import take_transcripts
 
 
 # Prevent scheduler from starting during tests
@@ -196,3 +197,16 @@ async def asker_token(factory) -> str:
         session.add(user)
         await session.commit()
         return create_access_token(str(user.id))
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]):  # noqa: ARG001
+    """A failed test that ran a scripted model reports what each model call was sent and offered."""
+    report = yield
+    if report.when == "call" and report.failed:
+        transcripts = take_transcripts()
+        if transcripts:
+            report.sections.append(("scripted model transcript", transcripts))
+    elif report.when == "teardown":
+        take_transcripts()
+    return report

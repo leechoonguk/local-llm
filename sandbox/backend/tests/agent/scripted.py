@@ -18,10 +18,13 @@ How a script is consumed - the facts a failing scripted test turns on:
   run that ends with no answer has usually run past its script.
 
 So when a scripted run fails, `print(model.transcript())` first - one line
-per call: its index, the first line of the system prompt it was sent (the
-role that made it), the tools it was offered, the tool calls of the `Reply`
-it used (or that the script had run out), and the refusal it was answering -
-and read the script against those lines instead of counting calls by hand.
+per call: its index, the role that made it (the first line of its system
+prompt after the lines every role's prompt shares), the tools it was offered,
+the tool calls of the `Reply` it used (or that the script had run out), and
+the refusal it was answering, in full - and read the script against those
+lines instead of counting calls by hand. A failing test prints it on its own:
+every model the test built adds a "scripted model transcript" section to the
+failure report (`tests/conftest.py`).
 `model.seen` keeps every message verbatim for the line you need in full.
 """
 
@@ -69,6 +72,20 @@ def said(text: str) -> dict[str, Any]:
     return {"title": SAID_TITLE, "root": "t", "elements": [element]}
 
 
+#: The models built since the last test ended - the failure report prints their transcripts.
+_BUILT: list[ScriptedModel] = []
+
+
+def take_transcripts() -> str:
+    """The transcripts of the models built since the last call, each under a header."""
+    built = [model for model in _BUILT if model.seen]
+    _BUILT.clear()
+    return "\n".join(
+        f"model {index} ({len(model.seen)} calls):\n{model.transcript()}"
+        for index, model in enumerate(built)
+    )
+
+
 class ScriptedModel(BaseChatModel):
     """Plays one `Reply` per call and records what each call was sent and offered."""
 
@@ -96,10 +113,16 @@ class ScriptedModel(BaseChatModel):
         """The tool names each call was offered, oldest call first."""
         return self._offers
 
+    def model_post_init(self, context: Any, /) -> None:
+        """Registers the model for the failure report of the test that built it."""
+        super().model_post_init(context)
+        _BUILT.append(self)
+
     def transcript(self) -> str:
         """One line per call: index, role, offers, its reply's calls, the refusal answered."""
+        shared = _shared_head([_system(messages) for messages in self._seen])
         return "\n".join(
-            _call_line(index, messages, offered, reply)
+            _call_line(index, messages, offered, reply, shared)
             for index, (messages, (offered, reply)) in enumerate(
                 zip(self._seen, self._calls, strict=True)
             )
@@ -162,11 +185,29 @@ class ScriptedModel(BaseChatModel):
         return reply or Reply()
 
 
+def _system(messages: list[BaseMessage]) -> str:
+    return next((m.text for m in messages if isinstance(m, SystemMessage)), "").strip()
+
+
+def _shared_head(systems: list[str]) -> int:
+    """How many leading lines every distinct system prompt of the run shares."""
+    distinct = [s.splitlines() for s in dict.fromkeys(s for s in systems if s)]
+    if len(distinct) < 2:
+        return 0
+    shared = 0
+    for lines in zip(*distinct, strict=False):
+        if len(set(lines)) > 1:
+            break
+        shared += 1
+    return shared
+
+
 def _call_line(
-    index: int, messages: list[BaseMessage], offered: list[str], reply: Reply | None
+    index: int, messages: list[BaseMessage], offered: list[str], reply: Reply | None, shared: int
 ) -> str:
-    system = next((m.text for m in messages if isinstance(m, SystemMessage)), "")
-    role = system.strip().split("\n", 1)[0][:80] if system.strip() else "(no system prompt)"
+    lines = _system(messages).splitlines()
+    own = [line for line in lines[shared:] if line.strip()]
+    role = (own or lines or ["(no system prompt)"])[0].strip()[:80]
     if reply is None:
         used = "(script exhausted -> empty)"
     else:
@@ -180,9 +221,7 @@ def _call_line(
         if isinstance(m, ToolMessage) and m.status == "error"
     ]
     if refusals:
-        line += " | answering refusal: " + " / ".join(
-            m.text.strip().split("\n", 1)[0][:120] for m in refusals
-        )
+        line += " | answering refusal: " + " / ".join(" ".join(m.text.split()) for m in refusals)
     return line
 
 
