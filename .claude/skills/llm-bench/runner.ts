@@ -488,6 +488,7 @@ function setup(taskName: string, task: Task): { baseline: number; baselineOut: s
   assertSandboxClean();
   assertTaskAbsent(taskName, task);
   purgeCellResidue(); // 셀은 무상태로 시작한다(이전 셀 정답 잔재 제거)
+  snapshotEnvFiles();
   const snapshot = snapshotTests();
   const models = baselineModels();
   const db = make("db-init");
@@ -502,7 +503,33 @@ function revert(): void {
   purgeCellResidue();
   // clean·purge 뒤에도 무시 파일만 든(또는 비게 된) 정답 패키지 디렉터리가 남는다 — 다음 셀의 assertTaskAbsent 가 그것을 정답으로 읽는다.
   pruneLeftoverDirs(WORKSPACE);
+  restoreEnvFiles();
   make("db-init");
+}
+
+/**
+ * 무시된 env 파일은 checkout·clean 이 되돌리지 않는다 — 셀이 `.env`·`backend/.env` 에 변수를 더하면 다음 셀이 그 위에서
+ * 시작했다(2026-11-03 실측: 차량 셀이 둘 다에 `ITEMS_PER_VEHICLE` 를 남겨 기준선 `check-environment` 가 빨갛게 됐다).
+ * setup 이 내용을 떠 두고 revert 가 그대로 되돌린다.
+ */
+const ENV_FILES = [".env", "backend/.env", "frontend/.env"];
+let envSnapshot: Map<string, string | null> | null = null;
+function snapshotEnvFiles(): void {
+  envSnapshot = new Map(ENV_FILES.map((f) => {
+    const path = join(SANDBOX, f);
+    return [f, existsSync(path) ? readFileSync(path, "utf-8") : null];
+  }));
+}
+function restoreEnvFiles(): void {
+  if (envSnapshot === null) return;
+  for (const [f, text] of envSnapshot) {
+    const path = join(SANDBOX, f);
+    const now = existsSync(path) ? readFileSync(path, "utf-8") : null;
+    if (now === text) continue;
+    console.log(`  restored ${sandboxRel(f)} (the cell changed an ignored env file)`);
+    if (text === null) rmSync(path, { force: true }); else writeFileSync(path, text);
+  }
+  envSnapshot = null;
 }
 
 /**
