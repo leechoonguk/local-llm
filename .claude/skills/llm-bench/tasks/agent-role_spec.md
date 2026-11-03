@@ -62,13 +62,20 @@
 
 ## 테스트
 
-- `backend/tests/agent/roles/test_runner.py` — **요약 담당 흐름 테스트(새 테스트 함수, 산출물이다)**: 보고서 실행
-  하나를 `ScriptedModel`(`backend/tests/agent/scripted.py`)로 돌려, 작성자가 수집 담당에게 맡긴 뒤 **요약 담당에게
-  `task`(`subagent_type` = `SUMMARIZER`)로 ref 를 넘기고** 그 말을 받아 제출하는 흐름을 확인한다. 단언은 다음이다:
-  실행이 `SUCCEEDED` 로 끝나고, 요약 담당의 모델 호출은 `inspect_ref` 하나만 제안받고(`model.offers`) 시스템
-  프롬프트가 공통 문구 → `SUMMARY` 문구로 시작하며, 그 `inspect_ref` 가 수집 담당이 묶은 ref 를 연다(`status: ok`).
-  작성자는 요약 담당의 말을 그 `task` 결과의 `note` 로 받아 보고서의 텍스트 요소로 넣고, 실행 단계에는
-  `TASK`(`summarizer`) 단계가 하나 더 생긴다(`inspect_ref` 는 TOOL 단계를 더하지 않는다).
+- `backend/tests/agent/roles/test_runner.py` — **요약 담당 흐름 테스트(새 테스트 함수, 산출물이다)**. 같은 파일의
+  형제 `test_a_report_plans_delegates_the_reading_and_stores_its_screen_with_its_data` 를 복사해서 만든다:
+  `PLAN`·`HAND_OFF`·`COLLECT` 스크립트와 `SCREEN` 제출은 그대로 두고, 수집 뒤·제출 앞에 요약 담당 위임 응답을
+  끼운다 — 작성자의 `task`(`subagent_type` = `SUMMARIZER`, ref 를 넘기는 설명), 요약 담당의 `inspect_ref`(`r1`),
+  요약 담당의 말. 모델 호출은 `model.seen`/`model.offers` 의 고정 번호가 아니라 술어로 찾는다(시스템 프롬프트의
+  역할 문구, 제안받은 툴 집합). 제출 화면을 바꾸면 요소마다 `_seed` 의 카탈로그에 있는 컴포넌트여야 하고 `root`
+  아래에 달려야 한다(보고서 텍스트 요소로 말을 넣으려면 `_seed` 에 그 컴포넌트를 더한다). deepagents 내부를
+  읽어 맞추지 않는다 — 형제 테스트가 쓰는 `ScriptedModel`·`_report`·`AgentRunService` 로 충분하다.
+  레퍼런스가 이 흐름에서 단언하는 것: 실행이 `SUCCEEDED`, 수락된 제출 뒤 모델 호출이 없다(작성자 계획·위임 2, 수집 담당 2,
+  작성자의 요약 위임 1, 요약 담당 2 — `inspect_ref` 한 번과 말, 작성자 제출 1 — 합쳐 8),
+  요약 담당의 두 호출은 모두 `inspect_ref` 하나만 제안받고 시스템 프롬프트가 공통 문구 → 빈 줄 → `SUMMARY` 문구로
+  시작하며, 그 `inspect_ref` 결과가 `status: ok`·`ref: r1` 이다. 작성자는 요약 담당의 말을 그 `task` 결과의
+  `note` 로 받는다. 실행 단계는 `TASK`(`general-purpose`)·`TOOL`(조회)·`TASK`(`summarizer`, 요약 담당
+  `task` 의 설명) 셋이다(`inspect_ref` 는 TOOL 단계를 더하지 않는다).
   기존 테스트가 시드하는 문구 행에 `SUMMARY` 를 더한다 — 안 더하면 실행이 활성 문구를 못 찾는다. `SUMMARY` 행이
   없으면 실행이 다른 역할이 빠진 경우와 같은 `service_unavailable` 로 실패하는 테스트도 하나 둔다.
 - `backend/tests/agent/roles/test_prompt.py`: 역할 문구 목록에 `SUMMARY` 가 들고, `summary_prompt` 가 오늘을 말하고
@@ -81,7 +88,7 @@
 
 ## Deliverables
 
-신규 둘과 수정 열둘, 합쳐 열넷이다(레퍼런스 풀이로 확정, 2026-10-23).
+신규 둘과 수정 열둘, 합쳐 열넷이다.
 
 | 파일 | 신규/수정 |
 |---|---|

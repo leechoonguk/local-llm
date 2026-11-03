@@ -43,7 +43,8 @@ read-only*). 서지 행의 최근 달(`latest_period`, `latest_loan_count`)은 �
 - 의존성: `LibraryAvailabilityServiceDep` (`backend/app/dependencies/services.py`).
 - 라우트: `routers/agent_library.py` 의 `GET /title/{library_title_id}` 핸들러 `agent_get_title` —
   반환 주석이 `LibraryTitleAvailabilityReadResponse` 다(툴 = 라우트: `check-backend-agent` 가 툴의 입력·응답과
-  라우트의 매개변수·반환 주석을 대조한다).
+  라우트의 매개변수·반환 주석을 대조한다). 고정 경로 `/title/facets`·`/title/rank` 보다 **뒤에** 등록한다 — 앞에 두면
+  그 두 경로가 UUID 매개변수로 읽혀 422 가 된다.
 - 글로서리(`backend/app/engine/glossary.py` 의 `LABELS`): 새 필드 이름 둘
   (`available_branch_count`, `unavailable_count`)에 라벨을 더한다. `holdings` 는 이미 있다.
 

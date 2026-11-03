@@ -15,7 +15,7 @@ organisation, not by an end user, so there is no per-user scoping.
 |---|---|---|---|
 | `plate` | string | `String(PLATE_LENGTH)`, NOT NULL, `unique=True`, `index=True` (`PLATE_LENGTH = 40`) | required, 1–40 characters, searchable (wider than a real plate on purpose — see below) |
 | `note` | string | `Text`, NOT NULL | required, long text, no length cap |
-| `grounded` | boolean | `Boolean`, NOT NULL, `default=False`, `server_default=false()` | required, defaults to `false` — the list's own order puts grounded vehicles first, because they are the ones needing action |
+| `grounded` | boolean | `Boolean`, NOT NULL, `default=False`, `server_default=false()` | NOT NULL; omitted means `false` — with no `sort`, the list puts grounded vehicles first, because they are the ones needing action |
 | `inspected_at` | timestamp with timezone | `DateTime(timezone=True)`, nullable, `default=None` | optional; `null` means never inspected |
 
 The "SQLAlchemy column" column is fixed too — it is the model's `mapped_column(...)`.
@@ -83,13 +83,12 @@ exemption list is harness territory a subject cannot touch.
   icons are unique per destination), the list's filter params in `types/api.ts`, and
   **both** locales (`locales/en.ts`, `locales/ko.ts`) — the i18n check fails on a key
   present in one language only, and on a backend error code no locale can say.
-- The list shows grounded vehicles first, matching the backend ordering; the row
-  edits every field the schema exposes.
+- The list shows the backend's order as it comes back (grounded first when no column
+  is sorted); the row edits every field the schema exposes.
 
 ## Deliverables
 
-Sixteen new and fifteen modified, thirty-one in all (planned — the reference run on
-this baseline fixes the count).
+Sixteen new and fifteen modified, thirty-one in all.
 
 | Layer | New | Modified |
 |---|---|---|

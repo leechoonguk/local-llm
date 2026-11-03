@@ -25,7 +25,7 @@
 | cron | `30 4 * * *` |
 | enabled | `false` |
 
-`batch_schedule` 에는 `name`·`description` 열이 없다(2026-09-22 에 지웠다 — 모델 docstring). 형제 시드
+`batch_schedule` 에는 `name`·`description` 열이 없다(모델 docstring). 형제 시드
 (`3_seed_batch_schedules.py`)처럼 `id`(같은 `uuid5` 규칙)·`code`·`cron`·`enabled`·`created_by`·`updated_by`
 만 넣는다. `enabled` 는 `false` — 활성화는 그 환경 운영자의 몫이지 마이그레이션의 몫이 아니다(같은 파일 docstring).
 
@@ -68,7 +68,7 @@
 
 ## Deliverables
 
-신규 셋과 수정 넷, 합쳐 일곱이다(2026-10-23 레퍼런스 풀이로 확정).
+신규 셋과 수정 넷, 합쳐 일곱이다.
 
 | 파일 | 신규/수정 |
 |---|---|

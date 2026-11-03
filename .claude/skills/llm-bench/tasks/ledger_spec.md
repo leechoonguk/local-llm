@@ -99,10 +99,13 @@ fleet 이 주차장마다 맺는 월정기 주차 계약이다. 원장은 포털
 
   | 열 | SQLAlchemy 타입 | 비고 |
   |---|---|---|
-  | `parking_lot_code` | `String(CODE_LENGTH)`, NOT NULL, index | 원장 모델의 `CODE_LENGTH` 를 import 한다 |
-  | `holder_name` | `String(HOLDER_LENGTH)`, NOT NULL (`HOLDER_LENGTH = 80`) | |
+  | `parking_lot_code` | `String(CODE_LENGTH)`, NOT NULL, index | 원장 모델의 `CODE_LENGTH` 를 import 한다; 요청 스키마도 `max_length=CODE_LENGTH` |
+  | `holder_name` | `String(HOLDER_LENGTH)`, NOT NULL (`HOLDER_LENGTH = 80`) | 요청 스키마도 `max_length=HOLDER_LENGTH` |
   | `monthly_fee` | `Integer`, NOT NULL | `CheckConstraint("monthly_fee >= 0")`; 요청 스키마도 `ge=0` |
-  | `active` | `Boolean`, NOT NULL, `default=True`, `server_default=true()` | |
+  | `active` | `Boolean`, NOT NULL, `default=True`, `server_default=true()` | 스키마 Base 도 `active: bool = True` — `CreateInternal(parking_lot_code=…, holder_name=…, monthly_fee=…, created_by=…)` 가 완전한 행이다 |
+
+  요청 스키마(`CreateRequest`·`UpdateRequest`)는 열이 담지 못하는 값을 `ValidationError` 로 먼저 거절한다 —
+  열 폭을 넘는 `parking_lot_code`·`holder_name`, 음수 `monthly_fee`. DB 의 `IntegrityError` 까지 가지 않는다.
 
 - `parking_lot_code` 는 원장을 **외래키로 잡지 않는다** — 원장은 매일 밤 통째로 갈리고, 포털이 뺀
   주차장이 서명된 계약을 지우면 안 된다. 그 이유를 모델 docstring 에 남긴다. 폭은 원장의 같은 열을
@@ -139,7 +142,7 @@ fleet 이 주차장마다 맺는 월정기 주차 계약이다. 원장은 포털
 
 | 모듈 | 이름 |
 |---|---|
-| `app.schemas.city_mobility_portal` | `CityMobilityPortalRecord`(정적 메서드 `key_text(value) -> str \| None` — 자연키 조각, 빈 값은 None), 필드 타입 `CityMobilityPortalText`(앞뒤 공백을 걷고 빈·비문자열은 None)·`CityMobilityPortalCount`(`"1,024"` → 1024, 빈 문자열·글은 None, 정수는 그대로) |
+| `app.schemas.city_mobility_portal` | `CityMobilityPortalRecord`(정적 메서드 `key_text(value) -> str \| None` — 자연키 조각, 앞뒤 공백을 걷고 빈 값은 None), 필드 타입 `CityMobilityPortalText`(앞뒤 공백을 걷고 빈·비문자열은 None)·`CityMobilityPortalCount`(`"1,024"` → 1024, 빈 문자열·글은 None, 정수는 그대로) |
 | `app.models.fleet.ledger_parking_lot` | `FleetLedgerParkingLot` |
 | `app.services.fleet.ledger_parking_lot` | `FleetLedgerParkingLotService(session).replace_parking_lot_ledger(pages: AsyncIterable[Sequence[object]], synced_by: str, *, floor: float = DEFAULT_FLOOR) -> tuple[int, int]`(읽은 레코드 수, 쓴 행 수 — 테스트는 `floor=0` 도 넘긴다) |
 | `app.batch.sync_fleet_ledger_parking_lot` | `async def sync_fleet_ledger_parking_lot() -> int`, 모듈 상수 `FEED`(`Feed("search-parking-lot", …)` — 헬퍼는 `FEED.operation_code` 를 읽는다)·`PAGE_SIZE`·`SYNCED_BY` — 형제 잡의 모양이고 공용 테스트 헬퍼 `tests.batch.ledger_job.assert_job_fills_its_ledger` 가 이 셋을 읽는다 |
@@ -159,6 +162,8 @@ fleet 이 주차장마다 맺는 월정기 주차 계약이다. 원장은 포털
   `CityMobilityPortalRecord`)으로 읽는다 — 도서관 방언 `LibraryPortalRecord`(`schemas/library_portal.py`)는
   그 포털 전용이라고 docstring 이 말한다. 방언 모듈은 발행처 이름을 따른다(`.omp/skills/ledger/SKILL.md`).
 - REQUEST 필드의 `wire_path` 는 평문(`PKLT_KND`), RESPONSE 필드는 JSON 포인터(`/PKLT_CD`)다.
+- RESPONSE 필드 시드의 `value_type` 은 전부 `STRING` 이다 — 와이어가 문자열을 싣고(빈 문자열 포함), 정수 해석은 방언 필드
+  타입(`CityMobilityPortalCount`)이 맡는다. `INTEGER` 로 시드하면 빈 문자열 행이 502 가 된다.
 - 오퍼레이션 시드는 `page_size` 를 명시한다(열의 기본값은 100 이다).
 - 녹화 픽스처에는 재생할 `expect` 블록이 있어야 한다. 시드된 오퍼레이션 목록을 하드코딩한
   `backend/tests/core/test_integration_external_api.py` 에 새 코드를 더한다.
@@ -169,7 +174,7 @@ fleet 이 주차장마다 맺는 월정기 주차 계약이다. 원장은 포털
 
 ## Deliverables
 
-신규 스물아홉과 수정 넷, 합쳐 서른셋이다(2026-10-23 레퍼런스 풀이로 확정 — `reference/ledger.manifest.json`). 마이그레이션 리비전은 15 부터
+신규 스물아홉과 수정 넷, 합쳐 서른셋이다. 마이그레이션 리비전은 15 부터
 차례로 붙는다.
 
 | 파일 | 신규/수정 |
