@@ -31,7 +31,7 @@ enforces it on the root, backend, frontend and decks Makefiles.
 | `make test` | `pytest -q -n auto` | Run tests (100% coverage gate; xdist workers — 545 tests, 36s → 12.6s measured) |
 | `make test-fast` | `pytest -q --no-cov $(t)` | Tests without the coverage gate; `t="tests/..."` scopes to one file. Stays serial — worker startup outweighs the win on a single file |
 | `make test-cov` | `pytest -q -o addopts= --cov=<m> --cov-report=term-missing:skip-covered $(t)` | Some tests plus the coverage table of `m=` (paths or dotted modules, default `app`), no threshold — see which lines those tests miss |
-| `make fix` | `ruff check --fix` + `ruff format` (app tests — alembic 제외) | Auto-fix lint findings and formatting; migrations are immutable artifacts |
+| `make fix` | `ruff check --fix` (app alembic tests — same scope as lint) + `ruff format` (app tests — alembic excluded) | Auto-fix lint findings and formatting; existing migrations already pass lint so the fix leaves them alone, and the formatter never touches them (immutable artifacts) |
 | `make lint` | `ruff check app alembic tests` | Lint Python code (incl. tests) |
 | `make typecheck` | `pyright` | Type-check Python code (incl. tests) |
 | `make clean` | `rm -rf .coverage .pytest_cache .ruff_cache __pycache__` | Remove test, lint, coverage, and Python caches |
