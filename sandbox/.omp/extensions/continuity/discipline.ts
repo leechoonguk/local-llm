@@ -18,13 +18,14 @@
  *  5. Destruction is blocked, not advised (strict-* pre hooks + the verify
  *     gate). This module only nudges and cuts; it never blocks.
  *
- * 남은 신호는 마감 게이트 하나다. 건강한 세션은 아무 메시지도 받지 않는다.
+ * 남은 신호는 마감 게이트 하나다. 건강한 세션이 받는 메시지는 테스트를 썼을 때의 요구 규칙 점검 한 번뿐이다.
  * 배선 줄 소실 알림(REG-WATCH)은 걷어냈다 — 오래 발화 0 이었고(측정 이력: `decks/harness-history`), 사라진 등록 줄은
  * additive 가드와 check-* 가 잡는다.
  *
  *  - 마감 게이트  변경 이후 그 변경을 덮는 검증(단위 테스트·lint·typecheck·check-*)이 성공하지 않았는데
  *    세션이 끝나려 하면 막는다. 루트 `make verify` 전수 검증은 작업을 넘긴 뒤 한 번 돈다.
  *    빨간 검증 위에서 "끝났다"고 선언하는 것을 잡는 장치다(END_GATE_MAX 만큼 재구동).
+ *    검증이 다 초록인 첫 마감에는, 테스트를 썼다면, 요구서의 규칙마다 그것을 단언하는 테스트가 있는지 한 번 묻는다.
  *
  * 이 모듈은 밀기만 하고 막지 않는다. 컨텍스트 조작은 하지 않는다 — 창 관리는 omp 소관이다.
  */
@@ -73,6 +74,16 @@ const ERROR_RESUME_FRESH =
 // 게이트가 물리면 차단 104회 × ~25s 로 캡을 태우고, 차단 프롬프트 자체가 ctx 를 91k 까지
 // 밀어 올려 모델 창 초과 오류로 끝났다. 상한 뒤에는 빨간 채로 끝나게 둔다 — 그 행이 측정이다.
 const FINISH_BLOCK_MAX = 8;
+// 요구 규칙 점검(마감 1회): 테스트를 쓴 세션이 처음 깨끗하게 마감할 때 한 번 낸다. 실측(decks/harness-history):
+// 게이트 초록인데 레퍼런스에서 떨어진 셀 넷이 전부 요구서가 고정한 규칙 하나를 자기 테스트가 단언하지 않은 경우였다
+// (수요 > 0 조건, 기본 순서 대 명시 정렬, 쓰기의 트랜잭션, 값의 하한). 제품 코드가 그 규칙을 놓쳐도 잡을 단언이 없었다.
+const REQUIREMENT_AUDIT =
+  "Before you finish, audit your tests against the requirement once. Go through every rule the request and the " +
+  "requirement documents it names fix — each condition and threshold, each exclusion, each default and what overrides " +
+  "it, each boundary and empty case — and for each one name the assertion that would fail if the code dropped or " +
+  "inverted that rule (a filter needs a seeded row the rule must exclude; a default needs a call that overrides it). " +
+  "Add the assertions that are missing, run them, fix the code where they fail, and re-run the checks covering your " +
+  "changes. If every rule already has its assertion, say so in one line and finish.";
 
 export function registerDiscipline(pi: any): void {
   const logPath = process.env.STUCK_RESET_LOG || "";
@@ -89,6 +100,7 @@ export function registerDiscipline(pi: any): void {
   const unverified = new Set<string>();
   const srcWritten = new Set<string>();
   const testWritten = new Set<string>();
+  let audited = false;
   let redSig: string | null = null;
   let redCmdTk: Set<string> | null = null;
   log(`loaded discipline. endGate=${END_GATE_MAX} (context management belongs to omp)`);
@@ -208,6 +220,10 @@ export function registerDiscipline(pi: any): void {
           if (gateBlocks >= 3) bmsg += unitMissing ? ` The single next action is exactly: run the tests covering the files you changed` : ` The single next action is exactly: run \`make check-changed\``;
           owed = { kind: "gate", text: bmsg };
           log(`FINISH-BLOCK #${gateBlocks}`);
+        } else if (!audited && testWritten.size > 0) {
+          audited = true;
+          owed = { kind: "gate", text: REQUIREMENT_AUDIT };
+          log("REQUIREMENT-AUDIT");
         }
       }
     } catch (e2) { log(`turn_end ERR ${String(e2)}`); }

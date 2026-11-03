@@ -68,7 +68,7 @@ style: |
 <!-- sync: backend-redis-cache.md=86ce5ccbbe5436f0 -->
 <!-- sync: backend-relations.md=17b698a71174768d -->
 <!-- sync: backend-repository-files.md=fa3f896ca53da72f -->
-<!-- sync: backend-router-params.md=0e736f551ffca7fa -->
+<!-- sync: backend-router-params.md=dab8beda7da3d672 -->
 <!-- sync: backend-router-wiring-tokens.md=3cc0419cfed317b6 -->
 <!-- sync: backend-service-boundary-tokens.md=b2fba2160ead87a3 -->
 <!-- sync: backend-service-injection.md=97e365c376f7b69d -->
@@ -137,7 +137,7 @@ style: |
 <!-- sync: check-backend-redis-cache.ts=e6d84753c9616e41 -->
 <!-- sync: check-backend-relations.ts=5839cc44e1cd71cb -->
 <!-- sync: check-backend-repository-files.ts=1e0f1787cf35cc59 -->
-<!-- sync: check-backend-router-params.ts=f58e6b697f2a0579 -->
+<!-- sync: check-backend-router-params.ts=a5ccaec5158a2871 -->
 <!-- sync: check-backend-service-injection.ts=3ab6ab63323b8bf6 -->
 <!-- sync: check-backend-sse.ts=f3cc51a43e2638dd -->
 <!-- sync: check-backend-table-design.ts=33d1c4503283acbf -->
@@ -246,7 +246,7 @@ style: |
 <!-- sync: ast-grep/rules/transaction-manual/=33951a4dac2e3cc1 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
 <!-- sync: extensions/checkpoint/=176bc27dfe335af6 -->
-<!-- sync: extensions/continuity/=2482e4479dfef0d9 -->
+<!-- sync: extensions/continuity/=b0978918b2748c02 -->
 <!-- sync: extensions/early-checks/=ecdc4d3ef7532a55 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=5278d981518c7380 -->

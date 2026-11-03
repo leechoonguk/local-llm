@@ -65,7 +65,7 @@ style: |
 <!-- sync: backend-redis-cache.md=86ce5ccbbe5436f0 -->
 <!-- sync: backend-relations.md=17b698a71174768d -->
 <!-- sync: backend-repository-files.md=fa3f896ca53da72f -->
-<!-- sync: backend-router-params.md=0e736f551ffca7fa -->
+<!-- sync: backend-router-params.md=dab8beda7da3d672 -->
 <!-- sync: backend-router-wiring-tokens.md=3cc0419cfed317b6 -->
 <!-- sync: backend-service-boundary-tokens.md=b2fba2160ead87a3 -->
 <!-- sync: backend-service-injection.md=97e365c376f7b69d -->
@@ -134,7 +134,7 @@ style: |
 <!-- sync: check-backend-redis-cache.ts=e6d84753c9616e41 -->
 <!-- sync: check-backend-relations.ts=5839cc44e1cd71cb -->
 <!-- sync: check-backend-repository-files.ts=1e0f1787cf35cc59 -->
-<!-- sync: check-backend-router-params.ts=f58e6b697f2a0579 -->
+<!-- sync: check-backend-router-params.ts=a5ccaec5158a2871 -->
 <!-- sync: check-backend-service-injection.ts=3ab6ab63323b8bf6 -->
 <!-- sync: check-backend-sse.ts=f3cc51a43e2638dd -->
 <!-- sync: check-backend-table-design.ts=33d1c4503283acbf -->
@@ -243,7 +243,7 @@ style: |
 <!-- sync: ast-grep/rules/transaction-manual/=33951a4dac2e3cc1 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
 <!-- sync: extensions/checkpoint/=176bc27dfe335af6 -->
-<!-- sync: extensions/continuity/=2482e4479dfef0d9 -->
+<!-- sync: extensions/continuity/=b0978918b2748c02 -->
 <!-- sync: extensions/early-checks/=ecdc4d3ef7532a55 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=5278d981518c7380 -->
@@ -428,3 +428,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-11-02 | 4차 종합 정리(r17~r20 27셀, 비정답 13셀 분류 + 장치 전수 감사, omp 18.15.0 머지): 비정답 원인 부류 — 열 제약이 요청 스키마에 안 옮겨짐 3(원장 3판 연속, 마지막은 CHECK `monthly_fee >= 0` 대 Base 필드 무제약 — 길이 검사는 숫자 CHECK 를 보지 않아 침묵, 모델은 자기 테스트 기대를 IntegrityError 로 뒤집었다), 가까운 형제의 이중 경로 복사 4(파생 3판), 신호를 약화로 해소 5, 요구 테스트 누락 4, 시간 상한 2, 흐름 테스트 빨강 5(사이클12 뒤 에이전트 역할 19분 정답, n=1). 장치 감사: post 훅은 자동 실행이 전부 꺼져 있고 모델에 닿는 것은 pre 8·확장 5·정적 문서뿐 — 발화 0 장치 3(구조 pre 훅 둘, hashline 헤더 보정), repeat-guard 고지 0회(막은 호출도 오류 결과를 내 차단 수를 지움 — 같은 호출 35연속 차단 7분), `[scope]` 11회 중 10회가 정답 셀도 고친 파일, additive 래퍼 규칙 7/7 오탐(셸 우회), omp 셸 읽기 차단 46회 턴 소모·같은 종류 147건 통과, 규칙 목록 12.9k자 대부분 glob 인데 읽힌 규칙은 과제 문장이 이름 댄 것뿐 | 열 제약 대조가 숫자 CHECK 범위(`>=`·`>`·`<=`·`<`, `IS NULL OR`)를 요청 필드의 ge/gt/le/lt 와 대조(상속 포함) · repeat-guard 는 막은 호출의 결과로 차단 수를 지우지 않는다 · `[scope]` 편집 알림 제거(요약의 산출물 밖 줄은 유지) · additive 래퍼 규칙은 HEAD 에서 감싼 첫 줄과 붙은 래퍼만 · 셸 읽기 차단 끔 · 발화 0 장치 3 비활성 · 하네스 작성용 규칙 7·미사용 스킬 4를 목록에서 뺌 · 내장 TTSR 끔 · 포크 `rules.omitListGlobs`(규칙 목록 이름·설명만) — 첫 요청 10.7k→9.0k 토큰 · RULES.md 의 훅이 집행하는 문장 4개·AGENTS.md 의 작성자 메타 절을 걷어냄(메타는 omp-conventions 로) |
 | 2026-11-03 | 4차 정리 뒤 판(ompx 18.15.0, 8셀): 이진 정답 6/8(4차 최고, 앞 판 5/8), 8셀 합 198분(앞 판 210분) — omp 판과 하네스 변경이 섞인 비교다. 에이전트 역할 1회차는 막힘(사고 상한 턴 8회 / 20분, 요약 역할이 빈 응답 — 제품 코드는 레퍼런스 31/31), 2회차는 15.7분 정답. 원장 12/14: 앞 판의 `monthly_fee` 범위는 이번엔 처음부터 `ge=0`(열 제약 대조 발화 0 — 막을 일이 없었다). 남은 둘은 (1) 계약 서비스의 create/update/delete 가 `session.begin()` 없이 저장소를 불러 아무것도 커밋하지 않았고 — 자기 테스트는 트랜잭션을 직접 열어 초록 — 트랜잭션 검사는 둘 곳만 보고 빠진 곳은 보지 않았다, (2) 원장 통과의 `floor=0` 에 '아무것도 쓰지 않음' 이라는 없는 의미를 붙였다(형제 원장은 공용 단계에 넘길 뿐). repeat-guard 고지·additive 래퍼 차단 발화 0 | `transaction-manual/write-without-transaction.yml` — create/update/delete 가 `*repository` 변경을 `session.begin()` 없이 부르면 위반(기준선·레퍼런스 7·r19~r21 셀 산출물 0건, 이 셀만 3건) |
 | 2026-11-03 | 채점 기준 대조(“예전엔 7/7 이었다”): r8·r9·r13 의 7/7 은 게이트만 본 판정이었다 — 레퍼런스 테스트 재생은 11-01 부터다. 그 21셀 산출물(syncboard 제외 18셀)에 지금의 레퍼런스 테스트를 다시 돌리면 통과는 r8 1·r9 1·r13 1(+ syncboard)뿐이고, 실패는 쓴 것이 커밋되지 않는 CRUD·두 번째 통과·만료 순서·생성 422 같은 동작 결함과, 그 뒤 스펙이 고정한 이름의 수집 오류가 섞여 있다(스펙은 11-01·11-02 에 이름·시그니처를 +143줄 고정 — 이름 부분은 옛 셀 탓이 아니다). 같은 잣대(이진 정답)로는 r17 1/2 → r18 4/8 → r19 5/8 → r21 6/8 로 오르고 있다. 시간 구조(r21 8셀): 모델 생성이 셀 시간의 ~90%·툴 실행 ~10%, 턴 수가 시간을 정한다 — 한 턴에 툴 둘 이상은 5~20%, `;` 다중 경로 read 0/752 | ompx `read.advertiseMultiPath`(read 설명에 `;` 다중 경로 한 줄 — 기능은 upstream, 설명만 없었다) 켬 · 규칙서 전체 읽기 차단을 `;` 조각마다 판정(이어 붙인 문자열로는 첫 조각만 걸렸다) · config 의 옛 포크 이름 주석을 ompx 로 |
+| 2026-11-03 | 5차 정리 뒤 판 1사이클(8셀, 실패 시 조기 종료로 중단): 이진 정답 5/8, 8셀 합 225분 — 앞 판의 두 오답(에이전트 역할 1회차 막힘·원장 12/14)은 둘 다 정답(트랜잭션 누락 규칙 발화 3회), 대신 파생 12/13·차량 12/13·에이전트 역할 2회차 45분 캡. 파생: 수요 조건(`대출 + 예약 > 0`)을 빼 기준 월 행만 있으면 수요로 쳤다. 차량: 정렬을 `ordered` 대신 손으로 짜 기본 순서(정비 중 먼저)를 호출자의 열 앞에 뒀다. 둘 다 게이트 초록 — 그 규칙을 단언한 자기 테스트가 없었고, 앞 판들의 원장 둘(트랜잭션·값의 하한)도 같은 모양이다. 에이전트 역할 2회차는 제품 코드 31/31, 자기 흐름 테스트의 화면 픽스처가 거절된 채 캡. `;` 다중 경로 read 는 설명을 실은 뒤에도 0/869 — 정적 설명은 행동을 바꾸지 못했다 | 마감 게이트: 테스트를 쓴 세션의 첫 깨끗한 마감에 요구 규칙 점검 1회(규칙마다 그것이 빠지면 실패할 단언을 대고, 없으면 더한다 — 프루프 T1~T6) · `check-backend-router-params`: `sort` 를 받는 목록의 저장소가 `ordered` 를 거치지 않거나 `getattr(<Model>, sort)` 로 손수 정렬하면 위반(차량 셀 12개·레퍼런스 7 중 이 셀만) · `read.advertiseMultiPath` 걷어냄(포크 키는 기본 off 로 남는다) |

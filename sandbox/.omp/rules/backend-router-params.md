@@ -154,8 +154,10 @@ so every endpoint reads the same.
   (a page cut through a run of equal values must land on the same rows twice).
   Measured before the rule: every grid header sorted the ten loaded rows and
   called it the collection. `check-backend-router-params` demands the pair on
-  every such endpoint, that both reach the service call, and that every
-  `Literal` member is a column of the router's model; `check-frontend-screens`
+  every such endpoint, that both reach the service call, that the repository
+  hands them to `ordered` rather than ordering by hand (measured: a hand-rolled
+  `order_by` kept the list's own "flagged first" in front of the caller's column),
+  and that every `Literal` member is a column of the router's model; `check-frontend-screens`
   holds each grid's sortable columns to the same `Literal`, and a column outside
   it says `sortable: false`. A sub-collection (`GET /{id}/runs`) is read in a
   dialog table without sortable headers and stays unsorted.

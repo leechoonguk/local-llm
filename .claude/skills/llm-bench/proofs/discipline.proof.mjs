@@ -1,4 +1,4 @@
-// 축소판 계약 프루프 — 남은 신호는 마감 게이트 하나다(2026-08-30: 하이진 컷도 제거, 컨텍스트 관리는 omp 소관 · 2026-11-01: REG-WATCH 제거, P 케이스는 침묵 기대): 마감 게이트
+// 축소판 계약 프루프 — 남은 신호는 마감 게이트 하나다(2026-11-03: 테스트를 쓴 세션의 첫 깨끗한 마감에 요구 규칙 점검 1회 — T 케이스 · 2026-08-30: 하이진 컷도 제거, 컨텍스트 관리는 omp 소관 · 2026-11-01: REG-WATCH 제거, P 케이스는 침묵 기대): 마감 게이트
 // (가짜 완료 방어), 하이진 컷(컨텍스트 초기화). 루프 감지·질병 컷·TAIL-TRIM·WRITE-STEER·
 // GATE-CADENCE·TEST-NUDGE·TRUNC-RECOVERY 의 케이스는 그 신호와 함께 삭제했다(발화 0 또는 유해 실측).
 // A: red persists 12 fast turns (~1 min) with edits landing -> no checkpoint (red-age turn over-fire, gone).
@@ -460,6 +460,29 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
   now += 5_000; editOk(handlers, "app/x.py");
   now += 30_000; handlers.turn_end({ toolResults: [{}] }, usage);
   check("OMP2: a nearly full window produces no message", sent.length === 0);
+}
+
+{ // T: 요구 규칙 점검 — 테스트를 쓴 세션의 첫 깨끗한 마감에 한 번(2026-11-03, 게이트 초록·레퍼런스 탈락 셀 넷의 공통 구멍).
+  const green = (h) => { now += 10_000; bash(h, "make -C backend test-fast t=\"tests/services/test_a.py\"", "3 passed"); now += 5_000; bash(h, "make check-changed", "PASS"); };
+  { const { handlers, sent } = makePi();
+    now += 30_000; editOk(handlers, "app/services/a.py"); editOk(handlers, "tests/services/test_a.py");
+    green(handlers); handlers.turn_end({}, ctx);
+    check("T1: tests written + every check green + prose finish -> one requirement audit",
+      sent.length === 1 && /audit your tests against the requirement/.test(sent[0] ?? ""));
+    handlers.turn_end({}, ctx);
+    check("T2: the audit is sent once — the next finish is silent", sent.length === 1);
+    now += 30_000; editOk(handlers, "tests/services/test_a.py"); handlers.turn_end({}, ctx);
+    check("T3: an assertion added after the audit is a change — the finish gate holds it until verified",
+      sent.length === 2 && /nothing has verified your last change/.test(sent[1] ?? ""));
+    green(handlers); handlers.turn_end({}, ctx);
+    check("T4: verified after the audit -> finish is silent", sent.length === 2); }
+  { const { handlers, sent } = makePi();
+    now += 30_000; editOk(handlers, "app/services/a.py"); editOk(handlers, "tests/services/test_a.py");
+    redFail(handlers, "make -C backend test-fast t=\"tests/services/test_a.py\""); handlers.turn_end({}, ctx);
+    check("T5: a red finish is re-driven, not audited", sent.length === 1 && /verification result was failing/.test(sent[0] ?? "")); }
+  { const { handlers, sent } = makePi();
+    now += 30_000; editOk(handlers, "app/services/a.py"); green(handlers); handlers.turn_end({}, ctx);
+    check("T6: no test written -> no audit (nothing to hold the rules)", sent.length === 0); }
 }
 
 process.exit(failures ? 1 : 0);

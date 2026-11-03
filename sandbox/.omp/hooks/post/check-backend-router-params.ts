@@ -150,6 +150,7 @@ export function checkBackendRouterParamsSync(): string[] {
 
   issues.push(...checkQueryAliases(readLimitCap()));
   issues.push(...checkFiltersAreApplied());
+  issues.push(...checkSortIsOrdered());
   issues.push(...checkExactFiltersHaveFacets());
   return issues;
 }
@@ -342,6 +343,40 @@ function checkFiltersAreApplied(): string[] {
             `but the repository matches it as ${[...kinds].join("/")} - the alias promises ${expected}`,
         );
       }
+    }
+  }
+  return issues;
+}
+
+/**
+ * A `sort` the router accepts reaches its column through `app/core/sorting.ordered`.
+ *
+ * `ordered` puts the caller's column first and the endpoint's own order after it
+ * as the tiebreak. A repository that orders by hand gets one of the two wrong
+ * and every gate stays green: measured, a list whose own order is "flagged rows
+ * first" kept that order in front of the caller's column, so sorting by the
+ * plate answered flagged-first (decks/harness-history).
+ *
+ * Read per router: an endpoint with a `sort` parameter wants an `ordered(` call
+ * in the domain's repositories, and no `getattr(<Model>, sort)` beside it.
+ */
+function checkSortIsOrdered(): string[] {
+  const issues: string[] = [];
+  const repoRoot = join(projectRoot, "backend", "app", "repositories");
+  if (!existsSync(routerDir) || !existsSync(repoRoot)) return issues;
+  for (const file of readdirSync(routerDir).sort()) {
+    if (!file.endsWith(".py") || file === "__init__.py") continue;
+    const source = readFileSync(join(routerDir, file), "utf-8");
+    if (!parseEndpoints(source).some((e) => e.parameters.some((p) => p.name === "sort"))) continue;
+    const repos = repositorySources(repoRoot, file.replace(/\.py$/, ""));
+    if (repos.size === 0) continue;
+    const handRolled = [...repos].filter(([, repo]) => /getattr\(\s*\w+\s*,\s*sort\s*\)/.test(repo)).map(([f]) => f);
+    if (handRolled.length > 0 || ![...repos.values()].some((repo) => /\bordered\(/.test(repo))) {
+      issues.push(
+        `${file}: sort is accepted but the repository orders by hand${handRolled.length ? ` (${handRolled.join(", ")})` : ""} - ` +
+          "pass it through app.core.sorting.ordered(query, Model, sort, order, *own_order): the caller's column " +
+          "first, the endpoint's own order only as the tiebreak behind it",
+      );
     }
   }
   return issues;
