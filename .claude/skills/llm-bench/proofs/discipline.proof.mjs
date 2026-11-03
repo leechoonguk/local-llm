@@ -478,6 +478,19 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
     check("T4: verified after the audit -> finish is silent", sent.length === 2); }
   { const { handlers, sent } = makePi();
     now += 30_000; editOk(handlers, "app/services/a.py"); editOk(handlers, "tests/services/test_a.py");
+    green(handlers); handlers.turn_end({}, ctx);
+    handlers.session_compact?.({}); handlers.turn_end({}, ctx);
+    check("T4b: a compaction while the audit is open -> the next finish re-sends it, saying the cut lost its findings",
+      sent.length === 2 && /audit was cut by a context compaction/.test(sent[1] ?? "") && /audit your tests/.test(sent[1] ?? ""));
+    handlers.session_compact?.({}); handlers.turn_end({}, ctx);
+    check("T4c: the audit is re-sent once — a second compaction does not reopen it", sent.length === 2); }
+  { const { handlers, sent } = makePi();
+    now += 30_000; editOk(handlers, "app/services/a.py"); editOk(handlers, "tests/services/test_a.py");
+    green(handlers); handlers.turn_end({}, ctx); handlers.turn_end({}, ctx);
+    handlers.session_compact?.({}); handlers.turn_end({}, ctx);
+    check("T4d: a compaction after a finish closed the audit does not reopen it", sent.length === 1); }
+  { const { handlers, sent } = makePi();
+    now += 30_000; editOk(handlers, "app/services/a.py"); editOk(handlers, "tests/services/test_a.py");
     redFail(handlers, "make -C backend test-fast t=\"tests/services/test_a.py\""); handlers.turn_end({}, ctx);
     check("T5: a red finish is re-driven, not audited", sent.length === 1 && /verification result was failing/.test(sent[0] ?? "")); }
   { const { handlers, sent } = makePi();

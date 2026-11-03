@@ -94,11 +94,15 @@ function deliverablesText(files: string[]): string {
     "then finish. If one of them truly needs no change, say why in one line.";
 }
 
-function requirementAudit(docs: string[]): string {
+function requirementAudit(docs: string[], reopened = false): string {
+  // 점검 도중 압축이 끼면 찾아 둔 어긋남이 요약에 실리지 않는다 — 다시 낼 때는 그것이 사라졌다고 말한다.
+  const head = reopened
+    ? "Your requirement audit was cut by a context compaction, so whatever it found before the cut is gone from this context. Do it once more. "
+    : "";
   const source = docs.length
     ? `Re-read ${docs.map((d) => `\`${d}\``).join(", ")} now — the document, not your code — and go through every rule it fixes`
     : "Go through every rule the request fixes";
-  return "Before you finish, audit your tests against the requirement once. " + source +
+  return head + "Before you finish, audit your tests against the requirement once. " + source +
     " row by row — every table row and list item that fixes a name, a signature, a column, a default, a condition or threshold, " +
     "an exclusion, an order and what overrides it, a boundary or an empty case. For each one, name the assertion that would fail " +
     "if the code dropped or inverted that rule (a filter needs a seeded row the rule must exclude; a default needs a call that omits " +
@@ -123,7 +127,7 @@ export function registerDiscipline(pi: any): void {
   const unverified = new Set<string>();
   const srcWritten = new Set<string>();
   const testWritten = new Set<string>();
-  let audited = false, deliveredChecked = false, task = "", singleChecksAfterGreen = 0;
+  let audited = false, auditOpen = false, auditReopened = false, deliveredChecked = false, task = "", singleChecksAfterGreen = 0;
   let untouched: string[] = [];
   let redSig: string | null = null;
   let redCmdTk: Set<string> | null = null;
@@ -231,6 +235,8 @@ export function registerDiscipline(pi: any): void {
 
       const prose = !(e.toolResults && e.toolResults.length);
       if (prose && endGateSends < END_GATE_MAX) {
+        const reopenedAudit = auditReopened && !audited;
+        auditOpen = false;   // 마감 하나가 점검을 닫는다 — 그 뒤의 압축은 점검을 끊지 않는다
         if (redSig) {
           endGateSends++;
           owed = { kind: "gate", text: `You just finished your answer, but the last observed verification result was failing:\n${redSig.slice(0, 300)}\nRe-run the verification to confirm it actually passes, and finish the remaining failures if any are left.` };
@@ -265,9 +271,9 @@ export function registerDiscipline(pi: any): void {
           owed = { kind: "gate", text: deliverablesText(untouched) };
           log(`DELIVERABLES-UNTOUCHED ${untouched.length}`);
         } else if (!audited && testWritten.size > 0) {
-          audited = true;
-          owed = { kind: "gate", text: requirementAudit(requirementDocFiles(task, process.cwd()).map((d) => relative(process.cwd(), d.path))) };
-          log("REQUIREMENT-AUDIT");
+          audited = true; auditOpen = true;
+          owed = { kind: "gate", text: requirementAudit(requirementDocFiles(task, process.cwd()).map((d) => relative(process.cwd(), d.path)), reopenedAudit) };
+          log(reopenedAudit ? "REQUIREMENT-AUDIT (reopened)" : "REQUIREMENT-AUDIT");
         }
       }
     } catch (e2) { log(`turn_end ERR ${String(e2)}`); }
@@ -278,6 +284,14 @@ export function registerDiscipline(pi: any): void {
   // 비동기로 steer 큐에 들어가 루프가 먼저 닫히면 버려진다 — 실측: 최근 셀 열 개(과제 여섯)에서 FINISH-BLOCK 이
   // 로그에만 남고 세션 기록에는 없이 그대로 끝났고(한 셀은 FAIL 22 · 캡 150분 중 29분), 서버 500 으로 끊긴 세션
   // 다섯 개(과제 셋)는 오류 재개가 같은 식으로 버려졌다. 가짜 서버 재현에서 session_stop 이어가기는 매번 다음 요청을 냈다.
+  // 점검이 열린 채 압축되면 한 번 다시 낸다. 측정(decks/harness-history): 점검 중에 요구서의 기본값 어긋남을
+  // 짚은 직후 압축이 점검 전 메모로 요약했고, 깨어난 모델은 초록 검사를 보고 고치지 않은 채 마감했다.
+  pi.on("session_compact", () => {
+    try {
+      if (auditOpen && !auditReopened) { auditReopened = true; audited = false; auditOpen = false; log("AUDIT-REOPEN (compacted mid-audit)"); }
+    } catch { /* 던지지 않는다 */ }
+  });
+
   pi.on("session_stop", () => {
     if (!owed) return undefined;
     const { kind, text } = owed;
