@@ -346,7 +346,7 @@ row holds. It is not there yet.
     reference: "agent-role",
     absent: ["backend/alembic/versions/15_add_summary_agent_prompt_code.py", "backend/alembic/versions/16_seed_summary_agent_prompt_rule.py"],
     expect: 14, // 실측(2026-10-23 레퍼런스, reference/agent-role.manifest.json): 신규 2 + 수정 12
-    capS: 2700, // 2026-11-01 재보정(초록 59셀 최대의 1.3~1.7배 — 역사상 잘렸을 초록은 r7 원장 124.7분 하나; 이전 값과 근거는 git 이력)
+    capS: 3600, // 2026-11-03 재보정(초록 최대 2399s(r22)의 1.5배 — 2700 은 1.13배로 규약 밖이었고, 10라운드 중 4번이 제품 코드 31/31 초록인 채 캡에 닿거나 멈췄다; 이전 값과 근거는 git 이력)
     prompt: (spec) => `Add a \`SUMMARY\` role to the background report: a \`summarizer\` subagent the report writer hands a bound
 result to, which reads it and answers with a short interpretation in words. It is not there yet.
 
