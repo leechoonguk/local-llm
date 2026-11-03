@@ -15,7 +15,7 @@ organisation, not by an end user, so there is no per-user scoping.
 |---|---|---|---|
 | `plate` | string | `String(PLATE_LENGTH)`, NOT NULL, `unique=True`, `index=True` (`PLATE_LENGTH = 40`) | required, 1–40 characters, searchable (wider than a real plate on purpose — see below) |
 | `note` | string | `Text`, NOT NULL | required, long text, no length cap |
-| `grounded` | boolean | `Boolean`, NOT NULL, `default=False`, `server_default=false()` | required, defaults to `false` — grounded vehicles sort first, because they are the ones needing action |
+| `grounded` | boolean | `Boolean`, NOT NULL, `default=False`, `server_default=false()` | required, defaults to `false` — the list's own order puts grounded vehicles first, because they are the ones needing action |
 | `inspected_at` | timestamp with timezone | `DateTime(timezone=True)`, nullable, `default=None` | optional; `null` means never inspected |
 
 The "SQLAlchemy column" column is fixed too — it is the model's `mapped_column(...)`.
@@ -29,7 +29,10 @@ already use — do not invent a second convention for them.
 
 - Create, read one, list, update, delete.
 - Listing is paginated with the same query convention every other list endpoint
-  in this repository uses, and returns grounded vehicles before the rest.
+  in this repository uses, and returns grounded vehicles before the rest when the
+  caller names no `sort`. A `sort` orders by that column; grounded-first (then the
+  id) stays only as the tiebreak behind it — `app.core.sorting.ordered`, unchanged,
+  as every sibling list does.
 - Reading a vehicle that does not exist is a 404 through the repository's own
   domain exception layer, never a bare `HTTPException` raised in the service.
 - Every endpoint requires an authenticated caller, using the dependency the
