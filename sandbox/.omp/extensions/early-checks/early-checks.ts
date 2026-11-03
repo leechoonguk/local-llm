@@ -109,10 +109,12 @@ export function redAgeText(failure: string, runs: number, minutes: number, added
   }
   // 이 세션이 더한 테스트: 대본을 라이브러리에 맞춰 디버그하지 말고 이미 통과하는 이웃 테스트에서 다시 출발한다 — 측정
   // (decks/harness-history): 자기 흐름 테스트를 새로 쓴 셀이 이 알림 뒤에도 라이브러리 소스를 읽으며 막혔고, 같은 파일의 형제 테스트는
-  // 막힘 판정 직전에야 열었다. 형제의 픽스처·대본은 이미 코드와 라이브러리의 실제 동작에 맞는다.
+  // 막힘 판정 직전에야 열었다. 형제의 픽스처·대본은 이미 코드와 라이브러리의 실제 동작에 맞는다. "멈춰라" 만 말한 첫 판은 모델이
+  // 요구서가 시킨 테스트를 통째로 지웠다 — 지우지 말고 몸통만 이웃에서 다시 짜라고 말한다.
   const fresh = added
-    ? "This test is one you added. Stop debugging its script against the code or its libraries: open the nearest existing test " +
-      "that already passes against the same code (same file, or the sibling test file), copy it, and change only what the requirement " +
+    ? "This test is one you added — keep it, the requirement asks for what it checks; do not delete it or weaken its assertions. " +
+      "Stop debugging its body against the code or its libraries: open the nearest existing test that already passes against the same " +
+      "code (same file, or the sibling test file), copy its setup and the way it reaches the code, and change only what the requirement " +
       "changes — its fixtures and scripted replies already match how the code behaves. "
     : "";
   return head + fresh + "Work from the facts closest to the cause, not the symptom: recount the expected value from the requirement document, " +

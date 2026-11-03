@@ -266,6 +266,8 @@ check("E1: FAIL lines are extracted, trimmed and de-duplicated; FAILED (pytest) 
   };
   check("E35: an added test's red says to restart from the nearest passing test and change only what the requirement changes",
     /one you added/.test(told(true)) && /nearest existing test/.test(told(true)) && /make check-changed/.test(told(true)));
+  // 기대 추가: 지우지 말라는 말 — 첫 판에서 모델이 요구서가 시킨 테스트를 통째로 지웠다(decks/harness-history).
+  check("E35c: the added-test advice says to keep the test and not delete or weaken it", /keep it/.test(told(true)) && /do not delete it/.test(told(true)));
   check("E35b: an existing test's red keeps the general wording", told(false) !== "" && !/one you added/.test(told(false)));
   check("E36: outside a git repository nothing counts as added", mod.addedInSession("tests/a.py::test_x", "/") === false);
 }
