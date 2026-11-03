@@ -173,7 +173,7 @@ style: |
 <!-- sync: lib/backend-closed-vocab.ts=d51f7d4da416232b -->
 <!-- sync: lib/backend-derivations.ts=1bd767e5d98e1526 -->
 <!-- sync: lib/backend-domain-layers.ts=c966d9426fed0a28 -->
-<!-- sync: lib/backend-domain-structure.ts=9f8af67bd1fdc9ce -->
+<!-- sync: lib/backend-domain-structure.ts=30791a017f9ff8d4 -->
 <!-- sync: lib/backend-exceptions.ts=1b33fee64b67b5d9 -->
 <!-- sync: lib/backend-external-api-probe.ts=455eec117779f7ea -->
 <!-- sync: lib/backend-integration-configuration.ts=7c4aeeb3fb69355f -->
@@ -183,7 +183,7 @@ style: |
 <!-- sync: lib/backend-model-files.ts=850424f4ca8939b5 -->
 <!-- sync: lib/backend-naming.ts=a0ba5f5b09d8d733 -->
 <!-- sync: lib/backend-orm-sync.ts=5413d3f4944c9192 -->
-<!-- sync: lib/backend-reachability.ts=3bb0bb61c3d9625f -->
+<!-- sync: lib/backend-reachability.ts=925ae5bfab4c7396 -->
 <!-- sync: lib/backend-relations.ts=d3039d56b241ab22 -->
 <!-- sync: lib/backend-repository-files.ts=3b8f01867ced3273 -->
 <!-- sync: lib/backend-service-injection.ts=0e1da6ba8c23de8e -->
@@ -243,7 +243,7 @@ style: |
 <!-- sync: ast-grep/rules/transaction-manual/=33951a4dac2e3cc1 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
 <!-- sync: extensions/checkpoint/=176bc27dfe335af6 -->
-<!-- sync: extensions/continuity/=31ed24c862048eb8 -->
+<!-- sync: extensions/continuity/=5bf49940a2da0bbc -->
 <!-- sync: extensions/early-checks/=ecdc4d3ef7532a55 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=5278d981518c7380 -->
@@ -430,3 +430,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-11-03 | 채점 기준 대조(“예전엔 7/7 이었다”): r8·r9·r13 의 7/7 은 게이트만 본 판정이었다 — 레퍼런스 테스트 재생은 11-01 부터다. 그 21셀 산출물(syncboard 제외 18셀)에 지금의 레퍼런스 테스트를 다시 돌리면 통과는 r8 1·r9 1·r13 1(+ syncboard)뿐이고, 실패는 쓴 것이 커밋되지 않는 CRUD·두 번째 통과·만료 순서·생성 422 같은 동작 결함과, 그 뒤 스펙이 고정한 이름의 수집 오류가 섞여 있다(스펙은 11-01·11-02 에 이름·시그니처를 +143줄 고정 — 이름 부분은 옛 셀 탓이 아니다). 같은 잣대(이진 정답)로는 r17 1/2 → r18 4/8 → r19 5/8 → r21 6/8 로 오르고 있다. 시간 구조(r21 8셀): 모델 생성이 셀 시간의 ~90%·툴 실행 ~10%, 턴 수가 시간을 정한다 — 한 턴에 툴 둘 이상은 5~20%, `;` 다중 경로 read 0/752 | ompx `read.advertiseMultiPath`(read 설명에 `;` 다중 경로 한 줄 — 기능은 upstream, 설명만 없었다) 켬 · 규칙서 전체 읽기 차단을 `;` 조각마다 판정(이어 붙인 문자열로는 첫 조각만 걸렸다) · config 의 옛 포크 이름 주석을 ompx 로 |
 | 2026-11-03 | 5차 정리 뒤 판 1사이클(8셀, 실패 시 조기 종료로 중단): 이진 정답 5/8, 8셀 합 225분 — 앞 판의 두 오답(에이전트 역할 1회차 막힘·원장 12/14)은 둘 다 정답(트랜잭션 누락 규칙 발화 3회), 대신 파생 12/13·차량 12/13·에이전트 역할 2회차 45분 캡. 파생: 수요 조건(`대출 + 예약 > 0`)을 빼 기준 월 행만 있으면 수요로 쳤다. 차량: 정렬을 `ordered` 대신 손으로 짜 기본 순서(정비 중 먼저)를 호출자의 열 앞에 뒀다. 둘 다 게이트 초록 — 그 규칙을 단언한 자기 테스트가 없었고, 앞 판들의 원장 둘(트랜잭션·값의 하한)도 같은 모양이다. 에이전트 역할 2회차는 제품 코드 31/31, 자기 흐름 테스트의 화면 픽스처가 거절된 채 캡. `;` 다중 경로 read 는 설명을 실은 뒤에도 0/869 — 정적 설명은 행동을 바꾸지 못했다 | 마감 게이트: 테스트를 쓴 세션의 첫 깨끗한 마감에 요구 규칙 점검 1회(규칙마다 그것이 빠지면 실패할 단언을 대고, 없으면 더한다 — 프루프 T1~T6) · `check-backend-router-params`: `sort` 를 받는 목록의 저장소가 `ordered` 를 거치지 않거나 `getattr(<Model>, sort)` 로 손수 정렬하면 위반(차량 셀 12개·레퍼런스 7 중 이 셀만) · `read.advertiseMultiPath` 걷어냄(포크 키는 기본 off 로 남는다) |
 | 2026-11-03 | 6차 정리 뒤 판: 첫 사이클 8/8(8셀 합 197분, 앞 판 225분 — 요구 규칙 점검이 7셀 중 6셀에서 1회씩 발화), 둘째 사이클은 4셀 정답 뒤 차량 11/13 에서 조기 종료. 차량: `VehicleBase` 의 `grounded`·`inspected_at` 에서 요구서가 고정한 기본값을 빼 `VehicleCreateInternal(plate, note, created_by)` 가 검증 오류 — 점검은 51분 중 45분에 발화했고 모델은 요구서가 아니라 자기 코드·테스트만 다시 읽고 끝냈다. 정렬은 `ordered` 를 썼지만 공용 헬퍼에 `primary=` 를 더해 정비 중 먼저를 호출자의 열 앞에 뒀다 — 요구서의 'grounded vehicles sort first' 를 두 판 연속 '정렬과 무관하게 먼저' 로 읽었다(과제 문장의 모호함) | 요구 규칙 점검이 과제 문구가 이름 붙인 요구서를 짚는다(`Re-read <요구서> now — the document, not your code`, checkpoint 의 `requirementDocFiles` 공유 — 프루프 T7) · 차량 과제 문장: `sort` 가 없을 때의 순서와 `sort` 가 있을 때의 tiebreak 을 갈라 적음(별도 커밋) |
+| 2026-11-03 | 7차 정리 뒤 첫 셀(에이전트 역할) 45분 캡 — 공용 `core/exceptions.py` 에 `code=` 를 더하고 없는 오류 코드를 지어냈다(레퍼런스 29/31). 정지 후 종합 재검토(28셀·실패 20셀, 네 관점): 실패 부류 — 스펙 규칙 오구현 + 자기 테스트 미단언 12, 자기 대본 테스트·커버리지 루프 5(전부 에이전트 역할, 4셀은 제품 31/31), 스펙 모호 2(둘 다 지금은 고친 문장), 하네스 처방이 고정 이름 개명 유도 1, 범위 밖 공용 파일 편집 6(부 원인). 시간: 생성 90%, 턴당 고정비 ~3초 × 6373턴 = 41%; 바뀌지 않은 파일 재읽기 1482/3103(경로·구간까지 같은 것 708), red→fix 352, 초록 뒤 꼬리 696턴(한 셀은 개별 검사 69회). 장치: 발화 0 은 대부분 이미 꺼진 것; 백그라운드 이른 검사는 27/28 셀 발화라 비교군이 없어 판정 불가 — 남김; 범위 밖 편집 알림은 예전에 정답 셀 10/11 오발화로 걷어낸 것이라 다시 넣지 않음. 스펙·레퍼런스 감사: 정답 오류 0, 숨은 계약·모호 문장 여럿(원장 STRING 시드·Base 기본값·key_text, syncboard 내비 그룹, agent-tool 라우트 순서) | 요구 규칙 점검: 문서의 표·목록을 행마다, 자기 테스트는 문서가 적은 호출 모양 그대로 · 초록 check-changed 뒤 개별 검사 두 번째에 한 번 안내(프루프 U1~U3) · 죽은 메서드 처방이 '요구가 고정한 이름이면 공개 그대로, 호출자를 배선' 을 먼저 말한다 · 도메인 구조 검사가 괄호 여러 줄 import 를 읽는다 · ompx `read.dedupeUnchanged` 켬(같은 경로·구간·미변경·아직 컨텍스트에 있을 때 한 줄, 압축 뒤 원문) · make 출력은 최소화에서 빼지 않고 꼬리 150줄 필터(`shell-minimizer.toml`) · 과제: 에이전트 역할 캡 3600초, 스펙의 숨은 계약 명시(별도 커밋) |

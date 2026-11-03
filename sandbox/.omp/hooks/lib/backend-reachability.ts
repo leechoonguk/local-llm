@@ -123,7 +123,10 @@ function checkDeadMethods(sources: Map<string, string>): DeadSurface[] {
           "written for a purpose, and one no entry point can reach is a purpose that never landed; " +
           `call it as .${method}(…) from the router, service or batch job under app/ that needs it ` +
           "(a call from its own file or from tests does not count)" +
-          (selfCalled ? `, rename it _${method} since only its own class uses it, or delete it` : ", or delete it (and the tests that only exercise it)"),
+          // 요구 문서가 고정한 공개 이름에는 개명·삭제가 답이 아니다 — 실측(decks/harness-history): 이 처방을 따라 문서가 고정한
+          // 패싯 메서드를 `_` 로 바꿔 레퍼런스 테스트가 떨어졌다. 그 경우를 처방보다 먼저 말한다.
+          `. If the requirement fixes the name ${method}, it stays public as written — wire the caller; ` +
+          (selfCalled ? `otherwise rename it _${method} since only its own class uses it, or delete it` : "otherwise delete it (and the tests that only exercise it)"),
       });
     }
   }

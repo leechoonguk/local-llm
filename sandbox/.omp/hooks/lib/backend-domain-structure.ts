@@ -527,8 +527,10 @@ function literalMembers(body: string): Set<string> {
  * Measured: the rename alone turned a correct schema into a "widens" report.
  */
 function importedFrom(schema: string, name: string): { module: string; remoteName: string } | null {
-  for (const match of schema.matchAll(/^from\s+app\.([\w.]+)\s+import\s+([^\n(]*)/gm)) {
-    for (const item of match[2].split(",")) {
+  // 괄호로 감싼 여러 줄 import 도 읽는다 — ruff 가 긴 import 를 그렇게 감싸고, 한 줄만 읽던 판은 그 이름을 못 찾아 오탐을 냈다
+  // (decks/harness-history, 원장 작업).
+  for (const match of schema.matchAll(/^from\s+app\.([\w.]+)\s+import\s+(?:\(([^)]*)\)|([^\n(]*))/gm)) {
+    for (const item of (match[2] ?? match[3]).replace(/#[^\n]*/g, "").split(/[,\n]/)) {
       const bound = /^\s*(\w+)(?:\s+as\s+(\w+))?\s*$/.exec(item);
       if (bound === null) continue;
       if ((bound[2] ?? bound[1]) === name) return { module: match[1], remoteName: bound[1] };

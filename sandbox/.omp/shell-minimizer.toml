@@ -1,0 +1,7 @@
+# 셸 출력 최소화의 make 필터 — 꼬리 150줄을 남긴다(판정 줄이 끝에 있다). 원문은 artifact:// 로 남는다.
+schema_version = 1
+
+[filters.make]
+match_command = "^make$"
+strip_lines_matching = ["^make\\[\\d+\\]:", "^\\s*$"]
+tail_lines = 150

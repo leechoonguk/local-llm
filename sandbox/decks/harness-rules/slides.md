@@ -190,7 +190,7 @@ style: |
 <!-- sync: lib/backend-closed-vocab.ts=d51f7d4da416232b -->
 <!-- sync: lib/backend-derivations.ts=1bd767e5d98e1526 -->
 <!-- sync: lib/backend-domain-layers.ts=c966d9426fed0a28 -->
-<!-- sync: lib/backend-domain-structure.ts=9f8af67bd1fdc9ce -->
+<!-- sync: lib/backend-domain-structure.ts=30791a017f9ff8d4 -->
 <!-- sync: lib/backend-exceptions.ts=1b33fee64b67b5d9 -->
 <!-- sync: lib/backend-external-api-probe.ts=455eec117779f7ea -->
 <!-- sync: lib/backend-integration-configuration.ts=7c4aeeb3fb69355f -->
@@ -200,7 +200,7 @@ style: |
 <!-- sync: lib/backend-model-files.ts=850424f4ca8939b5 -->
 <!-- sync: lib/backend-naming.ts=a0ba5f5b09d8d733 -->
 <!-- sync: lib/backend-orm-sync.ts=5413d3f4944c9192 -->
-<!-- sync: lib/backend-reachability.ts=3bb0bb61c3d9625f -->
+<!-- sync: lib/backend-reachability.ts=925ae5bfab4c7396 -->
 <!-- sync: lib/backend-relations.ts=d3039d56b241ab22 -->
 <!-- sync: lib/backend-repository-files.ts=3b8f01867ced3273 -->
 <!-- sync: lib/backend-service-injection.ts=0e1da6ba8c23de8e -->
@@ -260,7 +260,7 @@ style: |
 <!-- sync: ast-grep/rules/transaction-manual/=33951a4dac2e3cc1 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
 <!-- sync: extensions/checkpoint/=176bc27dfe335af6 -->
-<!-- sync: extensions/continuity/=31ed24c862048eb8 -->
+<!-- sync: extensions/continuity/=5bf49940a2da0bbc -->
 <!-- sync: extensions/early-checks/=ecdc4d3ef7532a55 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=5278d981518c7380 -->

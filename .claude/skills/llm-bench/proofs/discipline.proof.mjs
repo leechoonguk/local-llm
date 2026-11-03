@@ -493,4 +493,22 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
       sent.length === 1 && /Re-read `docs\/spec\.md` now — the document, not your code/.test(sent[0] ?? "")); }
 }
 
+{ // U: 초록 check-changed 뒤 개별 check-* 반복 — 두 번째에 한 번만 툴 결과에 덧붙인다(2026-11-03, 한 셀이 69회 손으로 돌렸다).
+  const run = (h, cmd) => h.tool_result({ toolName: "bash", isError: false, input: { command: cmd }, content: [{ type: "text", text: "PASS" }] }, ctx);
+  { const { handlers } = makePi();
+    now += 30_000; editOk(handlers, "app/services/a.py");
+    now += 10_000; bash(handlers, "make check-changed", "PASS");
+    const r1 = run(handlers, "make check-backend-domain"); const r2 = run(handlers, "make check-backend-naming"); const r3 = run(handlers, "make check-backend-tests");
+    check("U1: after a green check-changed the second single check carries one note, the first and third none",
+      r1 === undefined && /\[checks\] `make check-changed` already ran/.test(JSON.stringify(r2?.content ?? "")) && r3 === undefined); }
+  { const { handlers } = makePi();
+    now += 30_000; editOk(handlers, "app/services/a.py");
+    const r1 = run(handlers, "make check-backend-domain"); const r2 = run(handlers, "make check-backend-naming");
+    check("U2: no green check-changed since the change -> single checks are legitimate, no note", r1 === undefined && r2 === undefined); }
+  { const { handlers } = makePi();
+    now += 30_000; editOk(handlers, "app/services/a.py"); now += 10_000; bash(handlers, "make check-changed", "PASS");
+    const r1 = run(handlers, "make check-changed"); const r2 = run(handlers, "make check-changed");
+    check("U3: re-running check-changed itself is not a single-check sweep", r1 === undefined && r2 === undefined); }
+}
+
 process.exit(failures ? 1 : 0);

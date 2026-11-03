@@ -77,6 +77,11 @@ const ERROR_RESUME_FRESH =
 // 게이트가 물리면 차단 104회 × ~25s 로 캡을 태우고, 차단 프롬프트 자체가 ctx 를 91k 까지
 // 밀어 올려 모델 창 초과 오류로 끝났다. 상한 뒤에는 빨간 채로 끝나게 둔다 — 그 행이 측정이다.
 const FINISH_BLOCK_MAX = 8;
+const SINGLE_CHECK_RE = /\bmake\s+(?:-\S+\s+)*check-(?!changed\b)[a-z][a-z-]*/;
+const SINGLE_CHECKS_NOTE =
+  "[checks] `make check-changed` already ran every check whose scope covers your changes, and it is green since your last edit. " +
+  "Running the checks one by one adds nothing; the full set runs once after you hand the work off. Finish, or go back to an " +
+  "unmet requirement.";
 // 요구 규칙 점검(마감 1회): 테스트를 쓴 세션이 처음 깨끗하게 마감할 때 한 번 낸다. 실측(decks/harness-history):
 // 게이트 초록인데 레퍼런스에서 떨어진 셀 넷이 전부 요구서가 고정한 규칙 하나를 자기 테스트가 단언하지 않은 경우였다
 // (수요 > 0 조건, 기본 순서 대 명시 정렬, 쓰기의 트랜잭션, 값의 하한). 제품 코드가 그 규칙을 놓쳐도 잡을 단언이 없었다.
@@ -87,9 +92,11 @@ function requirementAudit(docs: string[]): string {
     ? `Re-read ${docs.map((d) => `\`${d}\``).join(", ")} now — the document, not your code — and go through every rule it fixes`
     : "Go through every rule the request fixes";
   return "Before you finish, audit your tests against the requirement once. " + source +
-    " — each name and signature, each default, each condition and threshold, each exclusion, each order and what overrides it, " +
-    "each boundary and empty case. For each one, name the assertion that would fail if the code dropped or inverted that rule " +
-    "(a filter needs a seeded row the rule must exclude; a default needs a call that omits the value). Add the assertions that are " +
+    " row by row — every table row and list item that fixes a name, a signature, a column, a default, a condition or threshold, " +
+    "an exclusion, an order and what overrides it, a boundary or an empty case. For each one, name the assertion that would fail " +
+    "if the code dropped or inverted that rule (a filter needs a seeded row the rule must exclude; a default needs a call that omits " +
+    "the value). Your tests must reach the code the way the document shows it — the public names and the exact call shapes it " +
+    "writes out — not a shortcut that builds the row another way or opens the transaction for the code. Add the assertions that are " +
     "missing, run them, fix the code where they fail, and re-run the checks covering your changes. If every rule already has its " +
     "assertion, say so in one line and finish.";
 }
@@ -109,7 +116,7 @@ export function registerDiscipline(pi: any): void {
   const unverified = new Set<string>();
   const srcWritten = new Set<string>();
   const testWritten = new Set<string>();
-  let audited = false, task = "";
+  let audited = false, task = "", singleChecksAfterGreen = 0;
   let redSig: string | null = null;
   let redCmdTk: Set<string> | null = null;
   log(`loaded discipline. endGate=${END_GATE_MAX} (context management belongs to omp)`);
@@ -162,6 +169,16 @@ export function registerDiscipline(pi: any): void {
           if (redSig) log(verified ? "green — red cleared (verification success)" : "green — red cleared (same-command success)");
           redSig = null; redCmdTk = null;
           }
+        }
+      }
+      // 초록 check-changed 뒤의 개별 검사 — 그 범위는 이미 돌았고 전수는 넘긴 뒤 한 번 돈다. 실측(decks/harness-history): 한 셀이
+      // 초록 뒤 개별 백엔드 검사 타깃을 손으로 69회(약 10분) 돌려 전수 게이트를 재현했다. 두 번째부터 한 번만 말한다.
+      if (/^bash/i.test(event.toolName) && !event.isError && !f && SINGLE_CHECK_RE.test(norm(str(event.input)))
+          && lastHarnessAt >= lastMutationAt && lastHarnessAt > 0) {
+        singleChecksAfterGreen++;
+        if (singleChecksAfterGreen === 2) {
+          log("SINGLE-CHECKS-AFTER-GREEN");
+          return { content: [...(Array.isArray(event.content) ? event.content : []), { type: "text", text: SINGLE_CHECKS_NOTE }] };
         }
       }
       if (!f && !event.isError && isMutating(event.toolName)) {
