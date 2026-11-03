@@ -13,10 +13,10 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
 const MIN = 60_000;
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
-function harness(outputs) {
+function harness(outputs, added = () => false) {
   const h = {}; const sent = [];
   let now = 0, runs = 0;
-  mod.registerEarlyChecks({ on: (e, f) => { h[e] = f; }, sendUserMessage: (m) => sent.push(m) }, async () => outputs[runs++] ?? "", () => now);
+  mod.registerEarlyChecks({ on: (e, f) => { h[e] = f; }, sendUserMessage: (m) => sent.push(m) }, async () => outputs[runs++] ?? "", () => now, added);
   // 핸들러가 undefined 를 돌려주면 결과는 원래 내용 그대로다.
   const result = (ev) => { const r = h.tool_result(ev); return (r?.content ?? ev.content).map((c) => c.text).join(""); };
   return {
@@ -252,6 +252,22 @@ check("E1: FAIL lines are extracted, trimmed and de-duplicated; FAILED (pytest) 
     mod.cleanRun("4 passed in 1.2s", false, "pytest tests/a.py") && !mod.cleanRun("4 passed", true, "pytest tests/a.py")
     && !mod.cleanRun("1 failed, 3 passed", false, "pytest tests/a.py") && !mod.cleanRun("collected 4 items", false, "pytest tests/a.py")
     && mod.cleanRun("==> check-backend-batch\n", false, "make check-changed") && !mod.cleanRun(RED, false, "make check-changed"));
+}
+
+{
+  // 이 세션이 더한 테스트의 빨강은 이웃의 통과하는 테스트에서 다시 출발하라고 말한다(decks/harness-history — 자기 흐름 테스트를 새로 쓴
+  // 셀이 알림 뒤에도 라이브러리 소스를 읽으며 막혔다). 원래 있던 테스트의 빨강은 일반 문구 그대로다.
+  const red = "FAILED tests/agent/test_report.py::test_flow - AssertionError\n1 failed";
+  const told = (added) => {
+    const t = harness([], () => added);
+    t.bash("make test-fast t=tests/agent/test_report.py", red); t.advance(5);
+    t.bash("make test-fast t=tests/agent/test_report.py", red); t.turnEnd();
+    return t.sent[0] ?? "";
+  };
+  check("E35: an added test's red says to restart from the nearest passing test and change only what the requirement changes",
+    /one you added/.test(told(true)) && /nearest existing test/.test(told(true)) && /make check-changed/.test(told(true)));
+  check("E35b: an existing test's red keeps the general wording", told(false) !== "" && !/one you added/.test(told(false)));
+  check("E36: outside a git repository nothing counts as added", mod.addedInSession("tests/a.py::test_x", "/") === false);
 }
 
 console.log(failures ? `\n${failures} FAILED` : "\nall green");

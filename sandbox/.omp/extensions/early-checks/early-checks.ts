@@ -16,12 +16,13 @@
  * (decks/harness-history): 시간 초과 넷이 같은 부류였다 — 자기가 대본을 쓴 테스트의 빨강을 45~56분 쫓으며 check-changed 를
  * 한 번도 돌리지 않았다. 툴 결과 꼬리에 붙이던 `[test loop]` diff 알림은 발화 열네 번에 행동 변화가 없어 걷어냈고, 사용자
  * 역할 메시지는 따름률이 82~92% 였다. 메시지는 checkpoint 권유와 같은 경로(`pi.sendUserMessage`, 턴 끝)로 낸다 — 턴 안의
- * 남은 툴 호출을 끊지 않는다. 문구는 세 갈래다 — 테스트 노드면 기대값·실패 메시지·diff 를, 커버리지 문턱이면 빠진 줄이 도달
+ * 남은 툴 호출을 끊지 않는다. 문구는 세 갈래다 — 테스트 노드면 기대값·실패 메시지·diff 를(이 세션이 더한 테스트면 먼저 이미 통과하는 이웃 테스트에서 다시
+ * 출발하라고), 커버리지 문턱이면 빠진 줄이 도달
  * 가능한지를, 그 밖의 검사 FAIL 줄이면 그 검사의 규칙 절과 "요구 문서가 이름을 고정했으면 문서가 이긴다" 를 말한다(발화 넷 중
  * 셋이 검사 FAIL 이었고, 한 세션은 검사 처방을 따라 문서가 고정한 메서드를 `_` 로 개명했다).
  */
 // @ts-expect-error — Node builtin, not project-compiled
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 // @ts-expect-error — Node builtin, not project-compiled
 import { appendFileSync } from "node:fs";
 import { FILE_EDIT_TOOLS } from "../../hooks/lib/hook-mutating-tools.ts";
@@ -91,7 +92,7 @@ export function testLoopText(node: string, times: number, diff: string): string 
  * 문서가 이긴다고 말한다 — 검사의 "아무도 부르지 않는다/자기 클래스만 부른다" 처방이 문서가 고정한 이름을 개명시킨 세션이 있었다.
  */
 const COVERAGE_FAIL = /Required test coverage|Coverage failure|coverage of \d+% not reached/i;
-export function redAgeText(failure: string, runs: number, minutes: number): string {
+export function redAgeText(failure: string, runs: number, minutes: number, added = false): string {
   const head = `\`${failure.slice(0, 200)}\` has been failing for ${minutes} minutes, across ${runs} of your verification runs. `;
   // 커버리지 문턱: 빠진 줄이 도달 가능한지부터 — 측정(decks/harness-history): 15분 빨강이던 한 줄은 바로 앞에서 스스로 예외를 던지는
   // 함수 뒤의 분기였다. 그런 줄을 덮으려고 테스트를 거듭 늘렸다.
@@ -106,7 +107,15 @@ export function redAgeText(failure: string, runs: number, minutes: number): stri
       "that prescription says — but where the requirement document fixes that name or signature, the document wins: wire the callers " +
       "to the fixed name and remove the duplicate you made, instead of renaming or deleting it.";
   }
-  return head + "Work from the facts closest to the cause, not the symptom: recount the expected value from the requirement document, " +
+  // 이 세션이 더한 테스트: 대본을 라이브러리에 맞춰 디버그하지 말고 이미 통과하는 이웃 테스트에서 다시 출발한다 — 측정
+  // (decks/harness-history): 자기 흐름 테스트를 새로 쓴 셀이 이 알림 뒤에도 라이브러리 소스를 읽으며 막혔고, 같은 파일의 형제 테스트는
+  // 막힘 판정 직전에야 열었다. 형제의 픽스처·대본은 이미 코드와 라이브러리의 실제 동작에 맞는다.
+  const fresh = added
+    ? "This test is one you added. Stop debugging its script against the code or its libraries: open the nearest existing test " +
+      "that already passes against the same code (same file, or the sibling test file), copy it, and change only what the requirement " +
+      "changes — its fixtures and scripted replies already match how the code behaves. "
+    : "";
+  return head + fresh + "Work from the facts closest to the cause, not the symptom: recount the expected value from the requirement document, " +
     "read the full failure message (including the inputs the test helpers recorded), and look at the diff of the files this " +
     "session changed. Before digging into layers outside your scope or library source, run `make check-changed`.";
 }
@@ -149,7 +158,22 @@ export function due(state: { running: boolean; lastRun: number; editsSince: numb
   return !state.running && state.editsSince > 0 && now - state.lastRun >= INTERVAL_MS;
 }
 
-export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChecks, clock: () => number = Date.now): void {
+/**
+ * 실패 노드(`tests/x.py::test_y[...]`)가 이 세션이 더한 테스트인가 — 커밋된 판(HEAD)에 그 파일이 없거나 그 함수 정의가 없으면 그렇다.
+ * 노드 경로는 백엔드 기준이라 `backend/` 아래에서 찾는다. git 을 못 부르거나 저장소 밖이면 더한 것이 아니라고 본다(문구만 일반형으로 남는다).
+ */
+export function addedInSession(failure: string, root = resolveProjectRoot()): boolean {
+  const [path, ...rest] = failure.split("::");
+  const name = (rest.pop() ?? "").replace(/\[.*$/, "");
+  if (!path || !name) return false;
+  const shown = spawnSync("git", ["show", `HEAD:./backend/${path}`], { cwd: root, encoding: "utf-8" });
+  // 커밋된 판에 파일이 없을 때만 "더한 파일" — git 밖의 복제 트리 같은 다른 실패는 판정하지 않는다.
+  if (shown.error || shown.status !== 0) return /does not exist in|exists on disk, but not in/.test(String(shown.stderr ?? ""));
+  return !new RegExp(`def ${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\(`).test(shown.stdout);
+}
+
+export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChecks, clock: () => number = Date.now,
+  added: (failure: string) => boolean = addedInSession): void {
   const logPath = process.env.STUCK_RESET_LOG || "";
   const log = (s: string) => { if (logPath) { try { appendFileSync(logPath, `[early-checks] ${s}\n`); } catch {} } };
   const edits = new Set<string>(FILE_EDIT_TOOLS);
@@ -191,7 +215,7 @@ export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChe
           reds.set(key, r);
           if (!owedAge && !aged.has(key) && r.runs >= RED_AGE_RUNS && now - r.first >= RED_AGE_MS) {
             aged.add(key);
-            owedAge = redAgeText(key, r.runs, Math.round((now - r.first) / 60_000));
+            owedAge = redAgeText(key, r.runs, Math.round((now - r.first) / 60_000), key.includes("::") && added(key));
             log(`red age: ${key.slice(0, 80)} runs=${r.runs}`);
           }
         }

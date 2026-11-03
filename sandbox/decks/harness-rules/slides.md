@@ -261,7 +261,7 @@ style: |
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
 <!-- sync: extensions/checkpoint/=176bc27dfe335af6 -->
 <!-- sync: extensions/continuity/=5bf49940a2da0bbc -->
-<!-- sync: extensions/early-checks/=ecdc4d3ef7532a55 -->
+<!-- sync: extensions/early-checks/=e3e178e7b01fdda4 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=5278d981518c7380 -->
 
