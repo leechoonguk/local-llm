@@ -26,3 +26,10 @@ invalid:
     async def delete_item(self, item_id: UUID) -> None:
         if not await self.item_repository.delete(item_id):
             raise NotFoundError(item_id)
+  # The short collaborator name is the same repository.
+  - |
+    async def update_item(self, item_id: UUID, data: ItemUpdateRequest, updated_by: str) -> Item:
+        item = await self.repo.update(item_id, ItemUpdateInternal(**data.model_dump(exclude_unset=True), updated_by=updated_by))
+        if item is None:
+            raise NotFoundError(item_id)
+        return item

@@ -6,7 +6,9 @@ language: python
 # once it closes. A test that opens `session.begin()` itself, or reads back in
 # the same session, passes anyway; a request does not. Measured on a subject's
 # `create_contract`/`update_contract`/`delete_contract` (decks/harness-history).
-# Scoped to methods that reach a `*repository` mutator, so a write that
+# Scoped to methods that reach a repository mutator — `self.<x>_repository` or a
+# short `self.repo` (a subject named it so and the rule missed the same three
+# writes again, decks/harness-history) — so a write that
 # delegates to another service, or a ledger pass that stages its own
 # transactions, is not matched.
 rule:
@@ -14,7 +16,7 @@ rule:
   regex: "^async def _?(create|update|delete)_"
   has:
     stopBy: end
-    regex: "^await self\\.\\w*repository\\.(create|update|delete)\\w*\\("
+    regex: "^await self\\.\\w*repo(sitory)?\\.(create|update|delete)\\w*\\("
   not:
     regex: "session\\.begin\\(\\)"
 message: "this write calls its repository outside `async with self.session.begin():` — the repository only flushes, so nothing commits and the row is gone when the request's session closes; wrap the repository call(s) in `async with self.session.begin():` (backend-transaction.md rule 3). A test that opens the transaction itself or reads back in the same session hides this — call the service in one session and read in another, as a request would"

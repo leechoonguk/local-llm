@@ -75,7 +75,7 @@ style: |
 <!-- sync: backend-sse.md=69de863a0eaf5e50 -->
 <!-- sync: backend-table-design.md=2d7264f59164c7b6 -->
 <!-- sync: backend-testing.md=7d08a248bd3aa4fc -->
-<!-- sync: backend-transaction.md=6392786dd496bf70 -->
+<!-- sync: backend-transaction.md=b8f0a188b5885e39 -->
 <!-- sync: code-layout.md=8c1eaf01a499e622 -->
 <!-- sync: decks-sync.md=e003ffe7cce93087 -->
 <!-- sync: duplicate-blocks.md=8a290f55aa993b55 -->
@@ -243,7 +243,7 @@ style: |
 <!-- sync: ast-grep/rules/service/=45cc71c05ceb3001 -->
 <!-- sync: ast-grep/rules/sse/=4783690ba4800aa2 -->
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
-<!-- sync: ast-grep/rules/transaction-manual/=33951a4dac2e3cc1 -->
+<!-- sync: ast-grep/rules/transaction-manual/=6efd03b4c2013d56 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
 <!-- sync: extensions/checkpoint/=176bc27dfe335af6 -->
 <!-- sync: extensions/continuity/=5bf49940a2da0bbc -->
