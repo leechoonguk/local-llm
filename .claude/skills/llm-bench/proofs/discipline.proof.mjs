@@ -483,6 +483,14 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
   { const { handlers, sent } = makePi();
     now += 30_000; editOk(handlers, "app/services/a.py"); green(handlers); handlers.turn_end({}, ctx);
     check("T6: no test written -> no audit (nothing to hold the rules)", sent.length === 0); }
+  { const { mkdirSync: mk, writeFileSync: wf } = await import("node:fs");
+    mk("docs", { recursive: true }); wf("docs/spec.md", "# Requirement\n- `grounded: bool = False`\n");
+    const { handlers, sent } = makePi();
+    handlers.before_agent_start?.({ prompt: "Implement the requirement in docs/spec.md." });
+    now += 30_000; editOk(handlers, "app/services/a.py"); editOk(handlers, "tests/services/test_a.py");
+    green(handlers); handlers.turn_end({}, ctx);
+    check("T7: the audit names the requirement document the task named, to be re-read rather than the code",
+      sent.length === 1 && /Re-read `docs\/spec\.md` now — the document, not your code/.test(sent[0] ?? "")); }
 }
 
 process.exit(failures ? 1 : 0);

@@ -31,6 +31,9 @@
  */
 // @ts-expect-error — Node builtin, not project-compiled
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+// @ts-expect-error — Node builtin, not project-compiled
+import { relative } from "node:path";
+import { requirementDocFiles } from "../checkpoint/checkpoint.ts";
 
 // 마감을 푸는 검증: 바뀐 단위를 덮는 명령이면 된다. 루트 전수 게이트는 작업을 넘긴 뒤 한 번 돈다.
 // 매 작업 끝에 전수 게이트를 요구하면 한 번이 수 분에서 십수 분이었고 작업 하나에 서너 번 돌았다 —
@@ -77,13 +80,19 @@ const FINISH_BLOCK_MAX = 8;
 // 요구 규칙 점검(마감 1회): 테스트를 쓴 세션이 처음 깨끗하게 마감할 때 한 번 낸다. 실측(decks/harness-history):
 // 게이트 초록인데 레퍼런스에서 떨어진 셀 넷이 전부 요구서가 고정한 규칙 하나를 자기 테스트가 단언하지 않은 경우였다
 // (수요 > 0 조건, 기본 순서 대 명시 정렬, 쓰기의 트랜잭션, 값의 하한). 제품 코드가 그 규칙을 놓쳐도 잡을 단언이 없었다.
-const REQUIREMENT_AUDIT =
-  "Before you finish, audit your tests against the requirement once. Go through every rule the request and the " +
-  "requirement documents it names fix — each condition and threshold, each exclusion, each default and what overrides " +
-  "it, each boundary and empty case — and for each one name the assertion that would fail if the code dropped or " +
-  "inverted that rule (a filter needs a seeded row the rule must exclude; a default needs a call that overrides it). " +
-  "Add the assertions that are missing, run them, fix the code where they fail, and re-run the checks covering your " +
-  "changes. If every rule already has its assertion, say so in one line and finish.";
+// 점검은 요구서를 다시 읽게 한다 — 경로를 짚지 않은 첫 판에서 모델은 자기 코드·테스트만 다시 읽고 "다 있다"고 끝냈고,
+// 요구서가 고정한 기본값(`grounded: bool = False`)을 어긴 스키마가 그대로 남았다(decks/harness-history).
+function requirementAudit(docs: string[]): string {
+  const source = docs.length
+    ? `Re-read ${docs.map((d) => `\`${d}\``).join(", ")} now — the document, not your code — and go through every rule it fixes`
+    : "Go through every rule the request fixes";
+  return "Before you finish, audit your tests against the requirement once. " + source +
+    " — each name and signature, each default, each condition and threshold, each exclusion, each order and what overrides it, " +
+    "each boundary and empty case. For each one, name the assertion that would fail if the code dropped or inverted that rule " +
+    "(a filter needs a seeded row the rule must exclude; a default needs a call that omits the value). Add the assertions that are " +
+    "missing, run them, fix the code where they fail, and re-run the checks covering your changes. If every rule already has its " +
+    "assertion, say so in one line and finish.";
+}
 
 export function registerDiscipline(pi: any): void {
   const logPath = process.env.STUCK_RESET_LOG || "";
@@ -100,11 +109,16 @@ export function registerDiscipline(pi: any): void {
   const unverified = new Set<string>();
   const srcWritten = new Set<string>();
   const testWritten = new Set<string>();
-  let audited = false;
+  let audited = false, task = "";
   let redSig: string | null = null;
   let redCmdTk: Set<string> | null = null;
   log(`loaded discipline. endGate=${END_GATE_MAX} (context management belongs to omp)`);
 
+
+  // 요구 규칙 점검이 짚을 요구서 — 과제 문구가 이름 붙인 .md(checkpoint 와 같은 판정).
+  pi.on("before_agent_start", (event: any) => {
+    try { if (!task && String(event?.prompt ?? "").trim()) task = String(event.prompt); } catch { /* 던지지 않는다 */ }
+  });
 
   pi.on("tool_result", (event: any, _ctx: any) => {
     try {
@@ -222,7 +236,7 @@ export function registerDiscipline(pi: any): void {
           log(`FINISH-BLOCK #${gateBlocks}`);
         } else if (!audited && testWritten.size > 0) {
           audited = true;
-          owed = { kind: "gate", text: REQUIREMENT_AUDIT };
+          owed = { kind: "gate", text: requirementAudit(requirementDocFiles(task, process.cwd()).map((d) => relative(process.cwd(), d.path))) };
           log("REQUIREMENT-AUDIT");
         }
       }
