@@ -83,8 +83,11 @@ test-fast: ## Run tests without the coverage gate (usage: make test-fast t="test
 test-cov: ## Run some tests and print the coverage table (usage: make test-cov t="tests/x.py" m="app/services/x.py")
 	.venv/bin/pytest -q -o addopts= $(if $(t),,$(XDIST)) $(foreach c,$(or $(m),app),--cov=$(subst /,.,$(patsubst %.py,%,$(patsubst %/,%,$(c))))) --cov-report=term-missing:skip-covered $(t)
 
-fix: ## Auto-fix lint and formatting (ruff --fix + format; alembic 제외 — 마이그레이션은 불변 산출물)
-	.venv/bin/ruff check --fix app tests
+# lint 자동수정은 lint 와 같은 범위(alembic 포함) — 기존 마이그레이션은 lint 초록이라 바뀌지 않고, 세션이 고친 env.py·새 리비전만
+# 고쳐진다. 범위가 lint 보다 좁으면 alembic 의 I001 을 고칠 경로가 없어 한 셀이 fix·lint 를 번갈아 40여 회 돌다 마감 차단 8회로
+# 끝났다(decks/harness-history). 포맷은 app/tests 만 — 포맷터는 기존 마이그레이션을 통째로 재서식한다(불변 산출물).
+fix: ## Auto-fix lint (app alembic tests) and formatting (app tests — 마이그레이션은 불변 산출물)
+	.venv/bin/ruff check --fix app alembic tests
 	.venv/bin/ruff format app tests
 
 # 위반당 한 줄(concise) — 전체 형식은 위반마다 15~23줄(I001 은 import 블록 전체)이라 `| head` 예산을 먹어 판정이 잘렸다
