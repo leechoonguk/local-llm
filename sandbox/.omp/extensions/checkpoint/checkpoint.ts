@@ -466,6 +466,14 @@ function patternRe(p: string): RegExp {
     t === "**" ? ".*" : t === "*" || /^<[^>]*>$/.test(t) ? "[^/]+" : t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("");
   return new RegExp(`(?:^|/)${body}$`);
 }
+/**
+ * 과제 문구가 이름 붙인 요구서의 산출물 중 작업 트리에서 아직 바뀌지 않은 것 — 마감 게이트가 한 번 짚는다. git 이 없으면 판정하지 않는다.
+ */
+export function untouchedDeliverables(task: string, cwd: string): string[] {
+  const changed = changedFiles(cwd);
+  if (!changed) return [];
+  return deliverablesOf(requirementDocFiles(task, cwd)).filter((p) => !changed.some((f) => patternRe(p).test(f)));
+}
 /** 리셋 요약의 산출물 대조 두 줄 — `changed` 는 리셋 시점의 작업 트리 변경. 산출물이 없으면 빈 문자열. */
 export function deliverableState(patterns: string[], changed: string[]): string {
   if (!patterns.length) return "";

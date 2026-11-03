@@ -18,7 +18,8 @@
  *  5. Destruction is blocked, not advised (strict-* pre hooks + the verify
  *     gate). This module only nudges and cuts; it never blocks.
  *
- * 남은 신호는 마감 게이트 하나다. 건강한 세션이 받는 메시지는 테스트를 썼을 때의 요구 규칙 점검 한 번뿐이다.
+ * 남은 신호는 마감 게이트 하나다. 건강한 세션이 받는 메시지는 테스트를 썼을 때의 요구 규칙 점검 한 번뿐이다(요구서가 적은
+ * 산출물을 다 바꿨다면 — 남았으면 그 목록이 그 앞에 한 번 온다).
  * 배선 줄 소실 알림(REG-WATCH)은 걷어냈다 — 오래 발화 0 이었고(측정 이력: `decks/harness-history`), 사라진 등록 줄은
  * additive 가드와 check-* 가 잡는다.
  *
@@ -33,7 +34,7 @@
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 // @ts-expect-error — Node builtin, not project-compiled
 import { relative } from "node:path";
-import { requirementDocFiles } from "../checkpoint/checkpoint.ts";
+import { requirementDocFiles, untouchedDeliverables } from "../checkpoint/checkpoint.ts";
 
 // 마감을 푸는 검증: 바뀐 단위를 덮는 명령이면 된다. 루트 전수 게이트는 작업을 넘긴 뒤 한 번 돈다.
 // 매 작업 끝에 전수 게이트를 요구하면 한 번이 수 분에서 십수 분이었고 작업 하나에 서너 번 돌았다 —
@@ -87,6 +88,12 @@ const SINGLE_CHECKS_NOTE =
 // (수요 > 0 조건, 기본 순서 대 명시 정렬, 쓰기의 트랜잭션, 값의 하한). 제품 코드가 그 규칙을 놓쳐도 잡을 단언이 없었다.
 // 점검은 요구서를 다시 읽게 한다 — 경로를 짚지 않은 첫 판에서 모델은 자기 코드·테스트만 다시 읽고 "다 있다"고 끝냈고,
 // 요구서가 고정한 기본값(`grounded: bool = False`)을 어긴 스키마가 그대로 남았다(decks/harness-history).
+function deliverablesText(files: string[]): string {
+  return `You are finishing, but the requirement document lists deliverables you have not changed yet: ${files.slice(0, 20).map((f) => `\`${f}\``).join(", ")}. ` +
+    "Re-read what the document asks of each one and make that change (a test file listed there gets the tests it describes), verify it, " +
+    "then finish. If one of them truly needs no change, say why in one line.";
+}
+
 function requirementAudit(docs: string[]): string {
   const source = docs.length
     ? `Re-read ${docs.map((d) => `\`${d}\``).join(", ")} now — the document, not your code — and go through every rule it fixes`
@@ -116,7 +123,8 @@ export function registerDiscipline(pi: any): void {
   const unverified = new Set<string>();
   const srcWritten = new Set<string>();
   const testWritten = new Set<string>();
-  let audited = false, task = "", singleChecksAfterGreen = 0;
+  let audited = false, deliveredChecked = false, task = "", singleChecksAfterGreen = 0;
+  let untouched: string[] = [];
   let redSig: string | null = null;
   let redCmdTk: Set<string> | null = null;
   log(`loaded discipline. endGate=${END_GATE_MAX} (context management belongs to omp)`);
@@ -251,6 +259,11 @@ export function registerDiscipline(pi: any): void {
           if (gateBlocks >= 3) bmsg += unitMissing ? ` The single next action is exactly: run the tests covering the files you changed` : ` The single next action is exactly: run \`make check-changed\``;
           owed = { kind: "gate", text: bmsg };
           log(`FINISH-BLOCK #${gateBlocks}`);
+        } else if (!deliveredChecked && (deliveredChecked = true) && (untouched = untouchedDeliverables(task, process.cwd())).length > 0) {
+          // 요구서가 산출물로 적은 파일 중 손대지 않은 것이 남은 마감 — 한 번 짚는다. 측정(decks/harness-history): 레퍼런스가 채점하는
+          // 테스트 파일을 통째로 건너뛴 셀 5/110(에이전트 역할 4), 그 목록은 리셋 요약에만 있어 리셋 없이 끝난 셀은 못 봤다.
+          owed = { kind: "gate", text: deliverablesText(untouched) };
+          log(`DELIVERABLES-UNTOUCHED ${untouched.length}`);
         } else if (!audited && testWritten.size > 0) {
           audited = true;
           owed = { kind: "gate", text: requirementAudit(requirementDocFiles(task, process.cwd()).map((d) => relative(process.cwd(), d.path))) };

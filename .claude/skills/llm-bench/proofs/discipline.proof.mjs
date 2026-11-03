@@ -493,6 +493,36 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
       sent.length === 1 && /Re-read `docs\/spec\.md` now — the document, not your code/.test(sent[0] ?? "")); }
 }
 
+{ // V: 요구서가 산출물로 적은 파일 중 손대지 않은 것이 남은 깨끗한 마감 — 한 번 짚고, 다음 깨끗한 마감은 요구 규칙 점검으로 간다
+  // (2026-11-04, 레퍼런스가 채점하는 테스트 파일을 통째로 건너뛴 셀 5/110). git 이 없는 트리는 판정하지 않는다(T1~T7 이 그 경우).
+  const { mkdirSync: mk, writeFileSync: wf, rmSync: rm } = await import("node:fs");
+  const { execFileSync: ex } = await import("node:child_process");
+  const GIT = join(tmpdir(), "llm-bench-proof-deliverables");
+  rm(GIT, { recursive: true, force: true }); mk(join(GIT, "docs"), { recursive: true }); mk(join(GIT, "tests"), { recursive: true });
+  wf(join(GIT, "docs/spec.md"), "# Requirement\n\n## 산출물\n\n| 파일 | |\n|---|---|\n| `app/a.py` | 새로 |\n| `tests/test_a.py` | 수정 |\n");
+  wf(join(GIT, "tests/test_a.py"), "def test_old():\n    pass\n");
+  for (const a of [["init", "-q"], ["add", "-A"], ["-c", "user.email=p@x", "-c", "user.name=p", "commit", "-qm", "base"]]) ex("git", a, { cwd: GIT });
+  process.chdir(GIT);
+  const green = (h) => { now += 10_000; bash(h, "make -C backend test-fast t=\"tests/test_b.py\"", "3 passed"); now += 5_000; bash(h, "make check-changed", "PASS"); };
+  { const { handlers, sent } = makePi();
+    handlers.before_agent_start?.({ prompt: "Implement the requirement in docs/spec.md." });
+    wf(join(GIT, "app.py"), "x = 1\n"); mk(join(GIT, "app"), { recursive: true }); wf(join(GIT, "app/a.py"), "x = 1\n");
+    now += 30_000; editOk(handlers, "app/a.py"); editOk(handlers, "tests/test_b.py");
+    green(handlers); handlers.turn_end({}, ctx);
+    check("V1: a clean finish with a listed deliverable unchanged names it once, before the audit",
+      sent.length === 1 && /deliverables you have not changed yet: `tests\/test_a\.py`/.test(sent[0] ?? "") && !/app\/a\.py/.test(sent[0] ?? ""));
+    handlers.turn_end({}, ctx);
+    check("V2: the next clean finish goes on to the requirement audit, the deliverables note is not repeated",
+      sent.length === 2 && /audit your tests against the requirement/.test(sent[1] ?? "")); }
+  { const { handlers, sent } = makePi();
+    handlers.before_agent_start?.({ prompt: "Implement the requirement in docs/spec.md." });
+    wf(join(GIT, "tests/test_a.py"), "def test_old():\n    pass\n\ndef test_new():\n    pass\n");
+    now += 30_000; editOk(handlers, "app/a.py"); editOk(handlers, "tests/test_a.py");
+    green(handlers); handlers.turn_end({}, ctx);
+    check("V3: every listed deliverable changed -> straight to the audit", sent.length === 1 && /audit your tests/.test(sent[0] ?? "")); }
+  process.chdir(STATEROOT);
+}
+
 { // U: 초록 check-changed 뒤 개별 check-* 반복 — 두 번째에 한 번만 툴 결과에 덧붙인다(2026-11-03, 한 셀이 69회 손으로 돌렸다).
   const run = (h, cmd) => h.tool_result({ toolName: "bash", isError: false, input: { command: cmd }, content: [{ type: "text", text: "PASS" }] }, ctx);
   { const { handlers } = makePi();
