@@ -13,10 +13,10 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
 const MIN = 60_000;
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
-function harness(outputs, added = () => false) {
+function harness(outputs, origin = () => "untouched") {
   const h = {}; const sent = [];
   let now = 0, runs = 0;
-  mod.registerEarlyChecks({ on: (e, f) => { h[e] = f; }, sendUserMessage: (m) => sent.push(m) }, async () => outputs[runs++] ?? "", () => now, added);
+  mod.registerEarlyChecks({ on: (e, f) => { h[e] = f; }, sendUserMessage: (m) => sent.push(m) }, async () => outputs[runs++] ?? "", () => now, origin);
   // 핸들러가 undefined 를 돌려주면 결과는 원래 내용 그대로다.
   const result = (ev) => { const r = h.tool_result(ev); return (r?.content ?? ev.content).map((c) => c.text).join(""); };
   return {
@@ -273,17 +273,22 @@ check("E1: FAIL lines are extracted, trimmed and de-duplicated; FAILED (pytest) 
   // 이 세션이 더한 테스트의 빨강은 이웃의 통과하는 테스트에서 다시 출발하라고 말한다(decks/harness-history — 자기 흐름 테스트를 새로 쓴
   // 셀이 알림 뒤에도 라이브러리 소스를 읽으며 막혔다). 원래 있던 테스트의 빨강은 일반 문구 그대로다.
   const red = "FAILED tests/agent/test_report.py::test_flow - AssertionError\n1 failed";
-  const told = (added) => {
-    const t = harness([], () => added);
+  const told = (origin) => {
+    const t = harness([], () => origin);
     t.bash("make test-fast t=tests/agent/test_report.py", red); t.advance(5);
     t.bash("make test-fast t=tests/agent/test_report.py", red); t.turnEnd();
     return t.sent[0] ?? "";
   };
   check("E35: an added test's red says to restart from the nearest passing test and change only what the requirement changes",
-    /one you added/.test(told(true)) && /nearest existing test/.test(told(true)) && /make check-changed/.test(told(true)));
+    /one you added/.test(told("added")) && /nearest existing test/.test(told("added")) && /make check-changed/.test(told("added")));
   // 기대 추가: 지우지 말라는 말 — 첫 판에서 모델이 요구서가 시킨 테스트를 통째로 지웠다(decks/harness-history).
-  check("E35c: the added-test advice says to keep the test and not delete or weaken it", /keep it/.test(told(true)) && /do not delete it/.test(told(true)));
-  check("E35b: an existing test's red keeps the general wording", told(false) !== "" && !/one you added/.test(told(false)));
+  check("E35c: the added-test advice says to keep the test and not delete or weaken it", /keep it/.test(told("added")) && /do not delete it/.test(told("added")));
+  check("E35b: an existing test's red keeps the general wording", told("untouched") !== "" && !/one you added/.test(told("untouched")));
+  // 2026-11-04(13차 판 에이전트 역할): 원래 있던 테스트를 이 세션이 고친 빨강 — HEAD 의 통과한 몸통에서 다시 출발하라고 한다.
+  check("E35d: a changed existing test's red points at its passing HEAD body and adds only what the requirement adds",
+    /passed at HEAD/.test(told("changed")) && told("changed").includes("git show HEAD:./backend/tests/agent/test_report.py") &&
+    /scripted reply for each new model call/.test(told("changed")) && !/one you added/.test(told("changed")));
+  check("E35e: outside a git repository a failure is untouched", mod.testOrigin("tests/a.py::test_x", "/") === "untouched");
   check("E36: outside a git repository nothing counts as added", mod.addedInSession("tests/a.py::test_x", "/") === false);
 }
 

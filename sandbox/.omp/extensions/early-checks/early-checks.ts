@@ -92,7 +92,7 @@ export function testLoopText(node: string, times: number, diff: string): string 
  * 문서가 이긴다고 말한다 — 검사의 "아무도 부르지 않는다/자기 클래스만 부른다" 처방이 문서가 고정한 이름을 개명시킨 세션이 있었다.
  */
 const COVERAGE_FAIL = /Required test coverage|Coverage failure|coverage of \d+% not reached/i;
-export function redAgeText(failure: string, runs: number, minutes: number, added = false): string {
+export function redAgeText(failure: string, runs: number, minutes: number, origin: TestOrigin = "untouched"): string {
   const head = `\`${failure.slice(0, 200)}\` has been failing for ${minutes} minutes, across ${runs} of your verification runs. `;
   // 커버리지 문턱: 빠진 줄이 도달 가능한지부터 — 측정(decks/harness-history): 15분 빨강이던 한 줄은 바로 앞에서 스스로 예외를 던지는
   // 함수 뒤의 분기였다. 그런 줄을 덮으려고 테스트를 거듭 늘렸다.
@@ -111,15 +111,27 @@ export function redAgeText(failure: string, runs: number, minutes: number, added
   // (decks/harness-history): 자기 흐름 테스트를 새로 쓴 셀이 이 알림 뒤에도 라이브러리 소스를 읽으며 막혔고, 같은 파일의 형제 테스트는
   // 막힘 판정 직전에야 열었다. 형제의 픽스처·대본은 이미 코드와 라이브러리의 실제 동작에 맞는다. "멈춰라" 만 말한 첫 판은 모델이
   // 요구서가 시킨 테스트를 통째로 지웠다 — 지우지 말고 몸통만 이웃에서 다시 짜라고 말한다.
-  const fresh = added
+  const fresh = origin === "added"
     ? "This test is one you added — keep it, the requirement asks for what it checks; do not delete it or weaken its assertions. " +
       "Stop debugging its body against the code or its libraries: open the nearest existing test that already passes against the same " +
       "code (same file, or the sibling test file), copy its setup and the way it reaches the code, and change only what the requirement " +
       "changes — its fixtures and scripted replies already match how the code behaves. "
-    : "";
+    : origin === "changed" ? changedText(failure.split("::")[0]) : "";
   return head + fresh + "Work from the facts closest to the cause, not the symptom: recount the expected value from the requirement document, " +
     "read the full failure message (including the inputs the test helpers recorded), and look at the diff of the files this " +
     "session changed. Before digging into layers outside your scope or library source, run `make check-changed`.";
+}
+
+/**
+ * 원래 있던 테스트를 이 세션이 고쳤고 그것이 빨강 — HEAD 의 몸통은 HEAD 의 코드에 맞아 통과했다. 측정(decks/harness-history): 제품은
+ * 레퍼런스 전부 통과인데 새 하위 에이전트가 더한 모델 호출만큼 대본을 늘리지 못한 기존 흐름 테스트(IndexError)를 18분 쫓다 막혔다.
+ * 끊어 둔 `[test loop]` 의 "기대를 되돌려라" 는 요구가 기대를 바꾸는 과제에서 틀리므로, 되돌리지 말고 통과한 몸통에서 다시 출발하라고 한다.
+ */
+function changedText(path: string): string {
+  return `This test passed at HEAD against the code at HEAD, and this session changed both — \`git show HEAD:./backend/${path}\` holds ` +
+    "the body that passed. Stop debugging its fixtures or scripted replies against the code or its libraries: start again from that " +
+    "passing body and add exactly what the requirement adds to the code's behaviour (a scripted reply for each new model call, a new " +
+    "name in an expected list, a new seeded row), nothing else. ";
 }
 
 /**
@@ -174,8 +186,18 @@ export function addedInSession(failure: string, root = resolveProjectRoot()): bo
   return !new RegExp(`def ${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\(`).test(shown.stdout);
 }
 
+/** 실패 노드의 출처 — 이 세션이 더한 테스트, 원래 있던 것을 이 세션이 고친 테스트(작업 트리의 파일이 HEAD 와 다르다), 그 밖. */
+export type TestOrigin = "added" | "changed" | "untouched";
+export function testOrigin(failure: string, root = resolveProjectRoot()): TestOrigin {
+  if (addedInSession(failure, root)) return "added";
+  const path = failure.split("::")[0];
+  // `git diff` 는 저장소 밖에서 --no-index 로 떨어져 1 을 돌려준다 — 상태 0 이 확인되는 porcelain 으로 본다.
+  const st = spawnSync("git", ["status", "--porcelain", "--", `backend/${path}`], { cwd: root, encoding: "utf-8" });
+  return !st.error && st.status === 0 && /^ ?M/m.test(st.stdout) ? "changed" : "untouched";
+}
+
 export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChecks, clock: () => number = Date.now,
-  added: (failure: string) => boolean = addedInSession): void {
+  origin: (failure: string) => TestOrigin = testOrigin): void {
   const logPath = process.env.STUCK_RESET_LOG || "";
   const log = (s: string) => { if (logPath) { try { appendFileSync(logPath, `[early-checks] ${s}\n`); } catch {} } };
   const edits = new Set<string>(FILE_EDIT_TOOLS);
@@ -220,7 +242,7 @@ export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChe
           reds.set(key, r);
           if (!owedAge && !aged.has(key) && r.runs >= RED_AGE_RUNS && now - r.first >= RED_AGE_MS) {
             aged.add(key);
-            owedAge = redAgeText(key, r.runs, Math.round((now - r.first) / 60_000), key.includes("::") && added(key));
+            owedAge = redAgeText(key, r.runs, Math.round((now - r.first) / 60_000), key.includes("::") ? origin(key) : "untouched");
             log(`red age: ${key.slice(0, 80)} runs=${r.runs}`);
           }
         }
