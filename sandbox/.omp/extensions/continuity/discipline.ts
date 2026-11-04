@@ -95,6 +95,7 @@ function deliverablesText(files: string[]): string {
 }
 
 function requirementAudit(docs: string[], reopened = false): string {
+  // 점검은 통과한 작업 위에 단언만 더한다 — 초록 파일을 다시 쓰거나 제 셋업의 빨강을 쫓다 상한에 닿은 셀이 있었다(decks/harness-history).
   // 점검 도중 압축이 끼면 찾아 둔 어긋남이 요약에 실리지 않는다 — 다시 낼 때는 그것이 사라졌다고 말한다.
   const head = reopened
     ? "Your requirement audit was cut by a context compaction, so whatever it found before the cut is gone from this context. Do it once more. "
@@ -108,8 +109,11 @@ function requirementAudit(docs: string[], reopened = false): string {
     "if the code dropped or inverted that rule (a filter needs a seeded row the rule must exclude; a default needs a call that omits " +
     "the value). Your tests must reach the code the way the document shows it — the public names and the exact call shapes it " +
     "writes out — not a shortcut that builds the row another way or opens the transaction for the code. Add the assertions that are " +
-    "missing, run them, fix the code where they fail, and re-run the checks covering your changes. If every rule already has its " +
-    "assertion, say so in one line and finish.";
+    "missing as new test functions beside the passing ones — edit, never rewrite a test file that passes — run them, fix the code where " +
+    "they fail, and re-run the checks covering your changes. When an added assertion stays red, read the code against the document: " +
+    "if the code breaks the rule, fix the code; if the code follows it, the assertion's own setup is wrong — fix that setup once, and " +
+    "if it is still red, delete that one assertion and finish with the rest green. If every rule already has its assertion, say so " +
+    "in one line and finish.";
 }
 
 export function registerDiscipline(pi: any): void {

@@ -260,7 +260,7 @@ style: |
 <!-- sync: ast-grep/rules/transaction-manual/=6efd03b4c2013d56 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
 <!-- sync: extensions/checkpoint/=c4f6492f1376b4cb -->
-<!-- sync: extensions/continuity/=15c1fb4204fea003 -->
+<!-- sync: extensions/continuity/=82bdc21e4dd067ae -->
 <!-- sync: extensions/early-checks/=7fb3ecd428ef9529 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=75c86f6fe822e1ae -->
