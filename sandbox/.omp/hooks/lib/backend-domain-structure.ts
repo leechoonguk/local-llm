@@ -106,6 +106,49 @@ export function checkSchemaSurface(base: string): string[] {
 }
 
 /**
+ * `to_read()` 가 내놓는 클래스는 행의 감사 필드(`created_by`·`updated_by`·`created_at`·`updated_at`)를 싣는다 —
+ * backend-domain.md 의 ReadResponse 행("Base + `id`, audit fields, timestamps"). 모든 모델이 AuditMixin 을 쓰므로
+ * 읽기 응답에서 그것이 빠지면 누가 언제 만들고 고쳤는지가 API 에서 사라진다. 측정(decks/harness-history): 감사 필드 없는
+ * 읽기 응답을 서비스가 그대로 돌려줘 `created.created_by` 를 읽는 호출이 깨졌고, 어떤 검사도 그 행을 보지 않았다.
+ * 필드는 그 클래스 몸통이나 같은 파일 안의 기반 클래스 사슬에서 찾는다(`DetailReadResponse(ReadResponse)` 같은 상속).
+ */
+const AUDIT_FIELDS = ["created_by", "updated_by", "created_at", "updated_at"];
+export function checkReadCarriesAudit(base: string): string[] {
+  const issues: string[] = [];
+  const schemaDir = join(base, "schemas");
+  if (!existsSync(schemaDir)) return issues;
+  for (const file of layerFiles(schemaDir)) {
+    const source = readFileSync(join(schemaDir, file), "utf-8");
+    const target = source.match(/^def to_read\([^)]*\)[^:]*:[\s\S]*?return (\w+)\.model_validate\(/m)?.[1];
+    if (!target) continue;
+    const classes = new Map<string, { bases: string[]; fields: Set<string> }>();
+    for (const block of source.matchAll(/^class (\w+)\(([^)]*)\):\n((?:(?:[ \t]+.*|[ \t]*)\n)*)/gm)) {
+      const fields = new Set([...block[3].matchAll(/^[ \t]+(\w+)\s*:/gm)].map((m) => m[1]));
+      classes.set(block[1], { bases: block[2].split(",").map((b: string) => b.trim()), fields });
+    }
+    const carried = new Set<string>();
+    const seen = new Set<string>();
+    const walk = (name: string): void => {
+      const cls = classes.get(name);
+      if (!cls || seen.has(name)) return;
+      seen.add(name);
+      for (const f of cls.fields) carried.add(f);
+      for (const b of cls.bases) walk(b);
+    };
+    walk(target);
+    if (!classes.has(target)) continue;
+    const missing = AUDIT_FIELDS.filter((f) => !carried.has(f));
+    if (missing.length) {
+      issues.push(
+        `schemas/${file}: ${target} (what to_read returns) has no ${missing.join(", ")} — a read response carries the row's ` +
+          "audit fields and timestamps (backend-domain.md, the ReadResponse row), so who made and changed it, and when, reach the API",
+      );
+    }
+  }
+  return issues;
+}
+
+/**
  * Under asyncio there is no safe lazy default: a relationship touched outside a
  * loaded query raises `MissingGreenlet` from deep inside greenlet plumbing, at
  * whichever endpoint happens to touch it first. `lazy="raise_on_sql"` moves that
@@ -402,7 +445,7 @@ function resolvedConstants(source: string, base: string): Map<string, number> {
 function requestFields(schema: string, type: RegExp): Array<[string, string]> {
   const classes = new Map<string, { bases: string[]; fields: Array<[string, string]> }>();
   for (const block of schema.matchAll(/class (\w+)\(([^)]*)\):([\s\S]*?)(?=\nclass |$(?![\s\S]))/g)) {
-    classes.set(block[1], { bases: block[2].split(",").map((b) => b.trim()), fields: classFields(block[3], type) });
+    classes.set(block[1], { bases: block[2].split(",").map((b: string) => b.trim()), fields: classFields(block[3], type) });
   }
   const fieldsOf = (name: string, seen: Set<string>): Map<string, string> => {
     const own = classes.get(name);

@@ -119,7 +119,7 @@ style: |
 <!-- sync: check-backend-batch.ts=e04a6903ce43d5f1 -->
 <!-- sync: check-backend-contract.ts=a0462a878c8e5007 -->
 <!-- sync: check-backend-core-config.ts=80bf2b91f94b74c4 -->
-<!-- sync: check-backend-domain.ts=00b63a93091fd651 -->
+<!-- sync: check-backend-domain.ts=f18bb6dbfac36a7c -->
 <!-- sync: check-backend-exceptions.ts=9b37d19d23d22b32 -->
 <!-- sync: check-backend-file-upload.ts=b24433ded49eb052 -->
 <!-- sync: check-backend-integration-configuration.ts=4b408258d26c231e -->
@@ -173,7 +173,7 @@ style: |
 <!-- sync: lib/backend-closed-vocab.ts=d51f7d4da416232b -->
 <!-- sync: lib/backend-derivations.ts=1bd767e5d98e1526 -->
 <!-- sync: lib/backend-domain-layers.ts=c966d9426fed0a28 -->
-<!-- sync: lib/backend-domain-structure.ts=30791a017f9ff8d4 -->
+<!-- sync: lib/backend-domain-structure.ts=4920e88641a75e58 -->
 <!-- sync: lib/backend-exceptions.ts=1b33fee64b67b5d9 -->
 <!-- sync: lib/backend-external-api-probe.ts=455eec117779f7ea -->
 <!-- sync: lib/backend-integration-configuration.ts=7c4aeeb3fb69355f -->
@@ -441,3 +441,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-11-04 | 13차 판 프로브 30분 시간 초과(제품 레퍼런스 3/3). 14분째 초록에서 요구 규칙 점검이 나갔고, 모델은 통과하던 테스트 파일을 통째로 다시 써(write) 임포트·await 를 깨뜨린 뒤 제 테스트 셋업(`created_at` 시드)의 `assert 0 == 1` 을 16분간 쫓다 상한에 닿았다 — 코드는 처음부터 문서대로였다 | 점검 문구: 빠진 단언은 통과한 테스트 곁에 새 함수로 더하고 통과한 파일은 다시 쓰지 않는다. 더한 단언이 빨강이면 코드를 문서와 대조해, 코드가 규칙을 어기면 코드를, 따르면 셋업을 한 번 고치고 그래도 빨강이면 그 단언 하나를 지우고 나머지 초록으로 마감한다 |
 | 2026-11-04 | 14차 판 첫 셀(에이전트 역할 s1) 막힘 판정 35분(제품 레퍼런스 31/31). 원래 있던 흐름 테스트 `test_a_report_plans_…` 를 모델이 고쳤는데, 새 하위 에이전트가 더한 모델 호출만큼 대본을 늘리지 못해 `IndexError` 가 났다. 빨강 나이 알림은 일반 문구(요구 문서·실패 전문·diff)라 모델은 18분 동안 하네스·라이브러리 소스를 읽다가 막혔다 — 13차 프로브와 같은 꼴(제품은 맞고 제 테스트를 쫓다 상한) | 빨강 나이: 실패 노드의 출처를 셋으로 본다 — 더한 테스트(이웃에서 다시), 원래 있던 것을 이 세션이 고친 테스트(`git show HEAD:` 의 통과한 몸통에서 다시 출발해 요구가 더한 동작만 — 새 모델 호출마다 대본 한 줄, 기대 목록의 새 이름), 그 밖(일반 문구). 끊어 둔 `[test loop]` 의 "기대를 되돌려라" 는 기대를 바꾸는 과제에서 틀려 쓰지 않는다(프루프 E35d·E35e) |
 | 2026-11-04 | 14차 판 파생 재실행 12/13(첫 실행은 13/13 이었으나 다른 클라이언트의 5bit 로 서버 거절 160회 — 무효). 수요 규칙 `loan_count + reservation_count > 0` 을 코드가 거르지 않았다(제 docstring 에는 적었다). 요구 점검 답의 표는 그 규칙을 메인 테스트가 덮는다고 적었지만, 그 테스트의 시드에는 기준 월 0건 행이 없어 규칙을 지워도 통과했다 | 점검 문구: 규칙마다 실패할 단언과 함께 그 규칙만이 가르는 입력(그 규칙 혼자 거르거나 들이는 시드 행, 문턱이면 문턱에 걸친 행, 기본값이면 값을 빼는 호출)을 적게 하고, 그런 입력 없는 테스트 이름은 덮은 것이 아니라고 말한다 |
+| 2026-11-05 | 15차 판 원장 13/14(61분, 서버 거절 0). 새 계약 도메인의 `ReadResponse` 에 감사 필드(`created_by`·`updated_by`·`created_at`·`updated_at`)가 없었고 서비스가 그것을 돌려줘 `created.created_by` 를 읽는 호출이 깨졌다. backend-domain.md 의 ReadResponse 행("Base + `id`, audit fields, timestamps")은 있었지만 어떤 검사도 그 행을 보지 않았다 | check-backend-domain: `to_read()` 가 내놓는 클래스(같은 파일 안 기반 사슬 포함)가 감사 필드 넷을 싣는지 본다. 트리·레퍼런스 5과제·지난 셀 보관본 모두 0건, 이 셀만 1건 |
