@@ -15,7 +15,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { CELL_PGREP } from "./lib/ompx.ts";
+import { liveCellPids } from "./lib/ompx.ts";
 import { SANDBOX_DIR, sandboxRel } from "./lib/sandbox.ts";
 
 const ROOT = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
@@ -39,7 +39,7 @@ const issues: string[] = [];
 // 1·4. 셀 실행 중 + 하네스 미커밋
 // 앵커한 패턴(lib/ompx.ts CELL_PGREP)으로 본다(2026-10-23 실측): 셀을 기다리는 드라이버 셸의 명령줄에 "omp -p"
 // 문자열이 들어 있어 맨 패턴이 그것을 셀로 오인했고, 셀이 없는데도 하네스 커밋을 막았다.
-const cellRunning = sh("pgrep", ["-f", CELL_PGREP]).trim() !== "";
+const cellRunning = liveCellPids(SANDBOX).length > 0;
 // 러너 자신이 셀 동안 주입하는 것은 편집이 아니다(채점 전 원복됨): config.yml 의
 // "# bench-advisor" 블록. 이것까지 잡으면 모든 정상 셀에서 오탐한다(2026-09-01 실측).
 const dirtyFiles = sh("git", ["status", "--porcelain", "--", sandboxRel(".omp")]).trim()

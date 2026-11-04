@@ -25,5 +25,5 @@ paths:
 
 ## 금지
 - 러너에서 `process.env.OMP_BIN` 을 직접 읽기, PATH 의 `omp` 로 조용히 떨어지기.
-- 셀 프로세스를 `^omp -p` 같은 이름 고정 패턴으로 찾기 — 셀은 OMP_BIN 경로로 뜬다. `lib/ompx.ts` `CELL_PGREP` 를 쓴다(Makefile 은 같은 리터럴).
+- 셀 프로세스를 `^omp -p` 같은 이름 고정 패턴으로 찾기 — 셀은 OMP_BIN 경로로 뜬다. `lib/ompx.ts` `CELL_PGREP` 를 쓴다(Makefile `bake` 는 같은 리터럴). 피험자 트리를 지키는 가드(러너·preflight·하네스 편집·과제 검사)는 `liveCellPids(sandbox)` — 작업 디렉터리가 트리 안인 셀만 본다(다른 레포의 `omp -p` 는 셀이 아니다).
 - 포크 HEAD 와 다른(설치하지 않은) 패치 상태로 캠페인 발진 — `make preflight` 가 이 검사를 포함한 verify 를 돈다.

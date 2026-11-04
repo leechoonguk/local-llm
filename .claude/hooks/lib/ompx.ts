@@ -8,6 +8,7 @@
  *  - 우선순위: env `OMP_BIN` > `omp/ompx.env` 의 `OMP_BIN`. `~/` 는 홈으로 편다.
  *  - 출처: 바이너리 실경로 옆 `<실경로>.rev`(포크 `make build` 가 쓰는 key=value). 없으면 null(upstream 설치판 등).
  */
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -19,6 +20,22 @@ export const OMPX_ENV = "omp/ompx.env";
  * 이름이 omp 로 시작하는 `-p` 실행을 본다. 줄 앞에 앵커한다 — "omp -p" 문자열을 담은 래퍼 셸은 셀이 아니다.
  */
 export const CELL_PGREP = "^([^ ]*/)?omp[^ ]* -p ";
+
+/**
+ * 피험자 트리에서 도는 셀의 pid — `CELL_PGREP` 에 걸리고 작업 디렉터리가 `sandboxAbs` 안인 것만.
+ * 가드가 지키는 것은 트리 하나다: 다른 레포에서 도는 `omp -p` 를 셀로 쳐서 판 하나를 3시간 반 세운 적이 있다
+ * (2026-11-04). 작업 디렉터리를 못 읽은 프로세스는 셀로 친다 — 원복이 산출물을 쓸어가는 쪽이 더 비싸다.
+ */
+export function liveCellPids(sandboxAbs: string): string[] {
+  const found = spawnSync("pgrep", ["-f", CELL_PGREP], { encoding: "utf-8" });
+  if (found.error || found.status !== 0) return [];
+  const root = sandboxAbs.replace(/\/+$/, "");
+  return found.stdout.split("\n").map((p) => p.trim()).filter(Boolean).filter((pid) => {
+    const cwd = spawnSync("lsof", ["-a", "-p", pid, "-d", "cwd", "-Fn"], { encoding: "utf-8" });
+    const path = (cwd.stdout ?? "").split("\n").find((l) => l.startsWith("n"))?.slice(1);
+    return !path || path === root || path.startsWith(`${root}/`);
+  });
+}
 
 const expand = (p: string) => p.replace(/^~(?=\/|$)/, homedir());
 
