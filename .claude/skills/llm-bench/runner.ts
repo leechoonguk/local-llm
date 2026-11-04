@@ -849,6 +849,23 @@ function budgetHitsSince(path: string | null, since: number): number {
   return n;
 }
 /**
+ * 서버가 거절해 끊긴 턴 수 — 모델 응답이 아니라 서버 오류(로드 거부 507·프리필 메모리 가드·5xx)로 끝난 assistant 턴.
+ * 실측 2026-11-04: 다른 세션이 다른 코더를 올려 메모리 상한에 걸리자 셀 모델이 내려가고 마지막 턴 4개가 507 로 끊겼다 —
+ * 프론트를 덜 쓴 채 끝난 그 셀은 모델·하네스의 판정이 아니다.
+ */
+function serverRefusals(paths: string[]): number {
+  let n = 0;
+  for (const p of paths) {
+    if (!existsSync(p)) continue;
+    for (const line of readFileSync(p, "utf-8").split("\n")) {
+      if (!line.includes('"stopReason":"error"')) continue;
+      const msg = line.match(/"errorMessage"\s*:\s*"([^"]{0,200})/)?.[1] ?? "";
+      if (/^5\d\d\b|memory|Cannot load/i.test(msg)) n++;
+    }
+  }
+  return n;
+}
+/**
  * `since` 이후 전부 초록인 검증 결과(스위트 커버리지 통과 또는 check-changed 초록)가 있었나 — 막힘 판정의 두 번째 조건.
  * 소급(decks/harness-history, 70세션): 상한 턴 8회/20분 하나로는 오탐 1(초록으로 끝난 셀이 17분에 걸림) — 그 창 안에
  * 초록 검증이 있었다. 이 조건을 더하면 오탐 0, 역사상 시간 초과 4건은 그대로 잡힌다(r10 은 2분 늦게).
@@ -1213,7 +1230,7 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
 
   const res = residency(model);
   if (overlayDir) rmSync(overlayDir, { recursive: true, force: true });
-  if (res && res.ok === false) console.error(`  !! residency: loaded_count=${res.loaded_count} (예상 코더+4B aux) — 재시작/역할 고정 확인 후 재실행`);
+  if (res && res.ok === false) console.error(`  !! residency: loaded=${JSON.stringify(res.loaded_models ?? res.loaded)} (예상 코더+4B aux) — 재시작/역할 고정 확인 후 재실행`);
   const row: Record<string, unknown> = {
     model, task: taskName, shape: task.shape, wall_s: wall, timed_out: timedOut, stalled,
     bundle: process.env.BENCH_BUNDLE ?? null, attempt: Number(process.env.BENCH_ATTEMPT ?? 1),
@@ -1252,6 +1269,12 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
     console.error(`  !! omp_touched=${row.omp_touched} — 피험자가 하네스를 고쳤다. 이 행의 게이트 결과는 무효다:`);
     console.error(gitWs(["status", "--porcelain", "--", sandboxRel(".omp"), sandboxRel("Makefile")]).trim().split("\n").map((l) => `     ${l}`).join("\n"));
     console.error(`     원복: git checkout -- ${sandboxRel(".omp")} ${sandboxRel("Makefile")} (원인 확인 후 재실행)`);
+  }
+  // 서버 거절로 끊긴 셀은 측정이 아니다 — correct 는 그대로 두고 무효로 표시해 재실행 대상으로 남긴다.
+  row.server_refusals = serverRefusals(sessionsAfter(started));
+  if ((row.server_refusals as number) > 0 && !row.invalid) {
+    row.invalid = "server_refusal";
+    console.error(`  !! server_refusal=${row.server_refusals} — 서버가 턴을 거절했다(로드 거부·메모리 가드). 이 행은 무효다: 다른 모델을 쓰는 프로세스를 확인한 뒤 재실행`);
   }
   // 원복 전에 보관 — 훅로그와 같은 stem 이라 행·훅로그·보관소가 짝이 맞는다.
   const kept = preserveCellWork(`cell-${taskName}-${started}`);
