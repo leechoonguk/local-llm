@@ -95,6 +95,7 @@ function deliverablesText(files: string[]): string {
 }
 
 function requirementAudit(docs: string[], reopened = false): string {
+  // 규칙마다 그 규칙만이 가르는 입력을 적게 한다 — 테스트 이름만 대고 그 규칙을 지워도 통과할 행으로 "덮었다" 한 셀이 있었다(decks/harness-history).
   // 점검은 통과한 작업 위에 단언만 더한다 — 초록 파일을 다시 쓰거나 제 셋업의 빨강을 쫓다 상한에 닿은 셀이 있었다(decks/harness-history).
   // 점검 도중 압축이 끼면 찾아 둔 어긋남이 요약에 실리지 않는다 — 다시 낼 때는 그것이 사라졌다고 말한다.
   const head = reopened
@@ -106,8 +107,9 @@ function requirementAudit(docs: string[], reopened = false): string {
   return head + "Before you finish, audit your tests against the requirement once. " + source +
     " row by row — every table row and list item that fixes a name, a signature, a column, a default, a condition or threshold, " +
     "an exclusion, an order and what overrides it, a boundary or an empty case. For each one, name the assertion that would fail " +
-    "if the code dropped or inverted that rule (a filter needs a seeded row the rule must exclude; a default needs a call that omits " +
-    "the value). Your tests must reach the code the way the document shows it — the public names and the exact call shapes it " +
+    "if the code dropped or inverted that rule, and the input only that rule decides — the seeded row the rule alone keeps out or " +
+    "lets in (for a threshold, a row exactly at it), the call that omits the defaulted value. A test name with no such input does not " +
+    "cover the rule: a test whose rows would pass with the rule deleted asserts nothing about it. Your tests must reach the code the way the document shows it — the public names and the exact call shapes it " +
     "writes out — not a shortcut that builds the row another way or opens the transaction for the code. Add the assertions that are " +
     "missing as new test functions beside the passing ones — edit, never rewrite a test file that passes — run them, fix the code where " +
     "they fail, and re-run the checks covering your changes. When an added assertion stays red, read the code against the document: " +
