@@ -849,21 +849,37 @@ function budgetHitsSince(path: string | null, since: number): number {
   return n;
 }
 /**
- * 서버가 거절해 끊긴 턴 수 — 모델 응답이 아니라 서버 오류(로드 거부 507·프리필 메모리 가드·5xx)로 끝난 assistant 턴.
- * 실측 2026-11-04: 다른 세션이 다른 코더를 올려 메모리 상한에 걸리자 셀 모델이 내려가고 마지막 턴 4개가 507 로 끊겼다 —
+ * 서버가 거절해 끊긴 턴 수 — 모델 응답이 아니라 서버 오류(로드 거부 507·프리필 메모리 가드·5xx)로 끝난 assistant 턴,
+ * 그리고 셀 창 안에 oMLX 가 셀 코더를 내리거나(`Evicting model`) 로드를 거부한(`Cannot load`) 횟수 중 큰 쪽.
+ * 서버 로그를 같이 보는 까닭: 프리필 가드의 400 은 세션에 턴으로 남지 않는다(재시도 셀 실측 — 세션 0, 로그 축출 1).
+ * 로그는 모델 이름을 적는 줄만 센다 — 같은 서버를 쓰는 다른 클라이언트의 거절은 셀의 것이 아니다.
+ * 실측 2026-11-04: 다른 클라이언트가 다른 코더를 올려 메모리 상한에 걸리자 셀 모델이 내려가고 턴이 끊겼다 —
  * 프론트를 덜 쓴 채 끝난 그 셀은 모델·하네스의 판정이 아니다.
  */
-function serverRefusals(paths: string[]): number {
-  let n = 0;
+function serverRefusals(paths: string[], model: string, sinceMs: number): number {
+  let inSession = 0;
   for (const p of paths) {
     if (!existsSync(p)) continue;
     for (const line of readFileSync(p, "utf-8").split("\n")) {
       if (!line.includes('"stopReason":"error"')) continue;
       const msg = line.match(/"errorMessage"\s*:\s*"([^"]{0,200})/)?.[1] ?? "";
-      if (/^5\d\d\b|memory|Cannot load/i.test(msg)) n++;
+      if (/^5\d\d\b|memory|Cannot load/i.test(msg)) inSession++;
     }
   }
-  return n;
+  if (!model.startsWith("omlx/")) return inSession;
+  const coder = omlxId(model).split(":")[0];
+  const logDir = join(homedir(), ".omlx", "logs");
+  let inLog = 0;
+  if (existsSync(logDir)) for (const name of readdirSync(logDir)) {
+    const p = join(logDir, name);
+    if (!name.startsWith("server.log") || statSync(p).mtimeMs < sinceMs) continue;
+    for (const line of readFileSync(p, "utf-8").split("\n")) {
+      if (!line.includes(coder) || !/Evicting model '|Cannot load /.test(line)) continue;
+      const ts = Date.parse(line.slice(0, 23).replace(" ", "T").replace(",", "."));
+      if (ts >= sinceMs) inLog++;
+    }
+  }
+  return Math.max(inSession, inLog);
 }
 /**
  * `since` 이후 전부 초록인 검증 결과(스위트 커버리지 통과 또는 check-changed 초록)가 있었나 — 막힘 판정의 두 번째 조건.
@@ -1271,7 +1287,7 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
     console.error(`     원복: git checkout -- ${sandboxRel(".omp")} ${sandboxRel("Makefile")} (원인 확인 후 재실행)`);
   }
   // 서버 거절로 끊긴 셀은 측정이 아니다 — correct 는 그대로 두고 무효로 표시해 재실행 대상으로 남긴다.
-  row.server_refusals = serverRefusals(sessionsAfter(started));
+  row.server_refusals = serverRefusals(sessionsAfter(started), model, started);
   if ((row.server_refusals as number) > 0 && !row.invalid) {
     row.invalid = "server_refusal";
     console.error(`  !! server_refusal=${row.server_refusals} — 서버가 턴을 거절했다(로드 거부·메모리 가드). 이 행은 무효다: 다른 모델을 쓰는 프로세스를 확인한 뒤 재실행`);
