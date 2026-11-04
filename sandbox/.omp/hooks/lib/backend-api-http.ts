@@ -1075,6 +1075,18 @@ function checkPagingContract(
           "as the provider's document writes it — the missing piece is the field row, not the template",
       );
     }
+    // 반대 방향 — 자리 없는 PATH 필드는 치환할 곳이 없어 요청에 한 번도 실리지 않는다(필터가 조용히 무시된다).
+    const placed = new Set([...template.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]));
+    const unplaced = [...declared].filter((name) => !placed.has(name));
+    if (unplaced.length > 0) {
+      issues.push(
+        `${file}: operation '${code}' seeds PATH field(s) ${unplaced.join(", ")} with no placeholder in ` +
+          `path_template ${template} — a PATH value only replaces its own {wire_path}, so these rows are never ` +
+          "sent and a filter among them is silently ignored. Put each fixed or caller segment into the template " +
+          "as {wire_path} where the provider's document places it; a filter the provider reads as one trailing " +
+          "`name=value` segment is location PATH_QUERY, not PATH",
+      );
+    }
   }
   if (root !== null && /\/\d+$/.test(root)) {
     issues.push(
