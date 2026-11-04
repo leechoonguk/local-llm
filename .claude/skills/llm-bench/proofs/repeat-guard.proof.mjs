@@ -131,6 +131,19 @@ const W = { path: "a.py", i: "service" };
 }
 
 {
+  // 되읽기 알림(decks/harness-history): "unchanged since your read 151 calls ago" 의 숫자가 호출마다 늘어 같은 범위 read 12연속이 막히지 않았다.
+  // 계약: 출력 비교는 "N calls ago" 의 N 을 빼고 본다.
+  const h = {};
+  mod.registerRepeatGuard({ on: (e, f) => { h[e] = f; } });
+  const R = { path: "backend/app/x.py:195-220" };
+  const read = (id, n) => { const r = h.tool_call({ toolName: "read", toolCallId: id, input: R });
+    if (!r) h.tool_result({ toolName: "read", toolCallId: id, input: R, isError: false, content: [{ type: "text", text: `[backend/app/x.py: unchanged since your read ${n} calls ago — the content is above]` }] });
+    h.turn_end(); return r; };
+  read("d1", 151); read("d2", 152);
+  check("R21b: a re-read notice whose call count grows is still the same output — the third is blocked", read("d3", 153)?.block === true);
+}
+
+{
   // 막힌 호출만 되풀이하는 고리(decks/harness-history): 같은 호출 하나만 든 턴이 23·38번 막히며 리셋을 넘어 이어졌다.
   // 계약: 다른 호출이 끝나기 전에 같은 호출을 세 번째 막으면 턴 끝에 사용자 역할로 한 번 말한다. 같은 호출은 다시 말하지 않는다.
   const h = {}; const sent = [];

@@ -211,6 +211,9 @@ export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChe
         const now = clock();
         const failing = new Set([...failedNodes(text), ...(/\bcheck-changed\b/.test(command) ? failLines(text) : [])]);
         if (cleanRun(text, !!event.isError, command)) for (const key of [...reds.keys()]) if (!failing.has(key) && clears(key, command)) reds.delete(key);
+        // 커버리지 문턱은 전수 실행만 다시 보인다 — 그 사이의 부분 실행(`test-cov m=`·단일 노드)도 빨강을 못 지운 실행으로 센다. 측정
+        // (decks/harness-history): 문턱 빨강을 처음 본 뒤 부분 실행 30여 회 동안 셈이 1 에 머물러 알림이 27분 뒤 막힘 판정 직전에야 나갔다.
+        for (const key of reds.keys()) if (COVERAGE_FAIL.test(key) && !failing.has(key)) failing.add(key);
         for (const key of failing) {
           const r = reds.get(key) ?? { first: now, runs: 0 };
           r.runs++;

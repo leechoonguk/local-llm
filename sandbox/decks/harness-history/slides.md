@@ -244,9 +244,9 @@ style: |
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
 <!-- sync: extensions/checkpoint/=c4f6492f1376b4cb -->
 <!-- sync: extensions/continuity/=15c1fb4204fea003 -->
-<!-- sync: extensions/early-checks/=544d9e73061f18a2 -->
+<!-- sync: extensions/early-checks/=7fb3ecd428ef9529 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
-<!-- sync: extensions/repeat-guard/=5278d981518c7380 -->
+<!-- sync: extensions/repeat-guard/=75c86f6fe822e1ae -->
 
 # 하네스 실측 & 판단 이력
 
@@ -437,3 +437,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-11-04 | 10차 판: 에이전트 역할 38.5분 정답(손대지 않은 산출물 알림 뒤 판), 원장 12/14 에서 조기 종료. 원장: 세션이 고친 `alembic/env.py` 의 import 정렬(I001)을 `make lint` 는 잡는데 `make fix` 는 `app tests` 만 고쳐(alembic 제외) 고칠 경로가 없었다 — 라우터가 `ruff --fix` 를 전부 `make fix` 로 보내므로 손 편집 말고는 출구가 없었고, 모델은 fix·lint 를 번갈아 40여 회(반복 차단 48회) 돌다 런타임 오류·마감 차단 8회로 끝났다. 깨끗한 마감이 한 번도 없어 요구 규칙 점검도 발화하지 않았고, 스키마 Base 의 `active: bool = True`(요구서 고정 기본값)를 빠뜨린 채였다(레퍼런스 CRUD 2개 탈락) | 백엔드 `make fix` 의 lint 자동수정 범위를 lint 와 같게(`app alembic tests`) — 기존 마이그레이션은 lint 초록이라 바뀌지 않는다(실행 확인, 무변경). 포맷은 그대로 `app tests` 만(포맷터는 기존 마이그레이션 4개를 재서식한다) |
 | 2026-11-04 | 11차 판 첫 셀(에이전트 역할) 막힘 판정 37분(제품 31/31). '더한 테스트' 빨강 나이 알림이 처음 발화했다 — 모델은 형제를 열었지만 "멈춰라" 를 지우라는 뜻으로 읽고 요구서가 시킨 `test_report.py` 의 서브에이전트 순서 테스트를 통째로 지웠고, 흐름 테스트 빨강(`FAILED` 대 `SUCCEEDED`)은 그대로 남아 막혔다 | '더한 테스트' 문구: 테스트는 남기고(요구가 시킨 것이다) 지우거나 단언을 약하게 하지 말 것, 몸통의 준비·호출 방식만 이웃에서 가져올 것(프루프 E35c) |
 | 2026-11-04 | 12차 판 원장 12/14(r46 과 같은 자리 — 스키마 Base 의 `active: bool = True` 누락). 요구 규칙 점검 중 모델은 그 어긋남을 정확히 짚었으나, 고치기 전에 압축이 점검 전 메모(#4)로 요약했고 깨어난 모델은 초록 검사를 보고 그대로 마감했다. 지난 훅로그 재생: 점검 24회 중 16회가 점검 도중 압축됐다 | 점검이 열린 채(다음 마감 전) 압축되면 다음 마감에서 점검을 한 번 다시 내고, 앞선 점검의 발견이 압축으로 사라졌다고 말한다 — 재발행 1회 상한(프루프 T4b–T4d) |
+| 2026-11-04 | 12차 판 끝 셀(에이전트 역할 s2) 막힘 판정 55분(제품 31/31, 게이트 커버리지 99.99%). 모델이 `get_active_prompt` 가 이미 던지는 누락을 다시 검사하는 도달 불가 분기를 더했고, 그 한 줄을 덮으려 27분을 썼다 — 첫 문턱 빨강(check-changed) 뒤 부분 실행(`test-cov m=`·단일 pytest) 30여 회는 문턱 문구를 안 내 빨강 나이 셈이 1 에 머물렀고 알림은 두 번째 check-changed 인 막힘 직전에야 나갔다. 같은 범위 read 12연속은 되읽기 알림의 "N calls ago" 가 매번 달라 repeat-guard 가 같은 출력으로 못 봤다 | 커버리지 문턱 빨강은 그 뒤 그것을 못 지운 검증 실행마다 센다(프루프 E28d·E28e). repeat-guard 의 출력 비교가 "N calls ago" 의 N 을 뺀다(R21b) |

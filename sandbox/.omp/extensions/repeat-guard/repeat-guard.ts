@@ -143,7 +143,9 @@ function withoutTimings(text: string): string {
   return text
     .replace(/\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?Z?/g, "<time>")
     .replace(/\b\d{1,2}:\d{2}:\d{2}\b/g, "<time>")
-    .replace(/\d+(\.\d+)?\s*(ms|s|sec|secs|seconds?)\b/g, "<dur>");
+    .replace(/\d+(\.\d+)?\s*(ms|s|sec|secs|seconds?)\b/g, "<dur>")
+    // 되읽기 알림의 "N calls ago" 는 호출마다 하나씩 는다 — 같은 범위 read 12연속이 매번 다른 출력으로 보여 막히지 않았다(decks/harness-history).
+    .replace(/\b\d+ calls? ago\b/g, "<n> calls ago");
 }
 
 function stableJson(v: unknown): string {
