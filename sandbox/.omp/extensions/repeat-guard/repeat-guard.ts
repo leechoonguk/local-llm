@@ -141,7 +141,8 @@ function textOf(content: unknown): string {
 
 function withoutTimings(text: string): string {
   return text
-    .replace(/\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?Z?/g, "<time>")
+    // 파이썬 logging 은 밀리초를 쉼표로 적는다(`20:59:29,221`) — 같은 bash 19연속이 줄마다 다른 출력으로 보여 막히지 않았다(decks/harness-history).
+    .replace(/\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}([.,]\d+)?Z?/g, "<time>")
     .replace(/\b\d{1,2}:\d{2}:\d{2}\b/g, "<time>")
     .replace(/\d+(\.\d+)?\s*(ms|s|sec|secs|seconds?)\b/g, "<dur>")
     // 되읽기 알림의 "N calls ago" 는 호출마다 하나씩 는다 — 같은 범위 read 12연속이 매번 다른 출력으로 보여 막히지 않았다(decks/harness-history).

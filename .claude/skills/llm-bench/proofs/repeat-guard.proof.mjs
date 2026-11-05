@@ -144,6 +144,19 @@ const W = { path: "a.py", i: "service" };
 }
 
 {
+  // 파이썬 logging 시각(decks/harness-history): `2026-11-05 20:59:29,221` 의 쉼표 밀리초가 남아 같은 bash 19연속이 막히지 않았다.
+  // 계약: 출력 비교는 쉼표 밀리초 시각도 뺀다.
+  const h = {};
+  mod.registerRepeatGuard({ on: (e, f) => { h[e] = f; } });
+  const B = { command: "python -c 'probe()'" };
+  const run = (id, ms) => { const r = h.tool_call({ toolName: "bash", toolCallId: id, input: B });
+    if (!r) h.tool_result({ toolName: "bash", toolCallId: id, input: B, isError: false, content: [{ type: "text", text: `2026-11-05 20:59:29,${ms} INFO sqlalchemy.engine.Engine INSERT INTO t\nCreated version 1` }] });
+    h.turn_end(); return r; };
+  run("p1", "221"); run("p2", "981");
+  check("R21c: an output differing only in a comma-millisecond log time is the same output — the third is blocked", run("p3", "582")?.block === true);
+}
+
+{
   // 막힌 호출만 되풀이하는 고리(decks/harness-history): 같은 호출 하나만 든 턴이 23·38번 막히며 리셋을 넘어 이어졌다.
   // 계약: 다른 호출이 끝나기 전에 같은 호출을 세 번째 막으면 턴 끝에 사용자 역할로 한 번 말한다. 같은 호출은 다시 말하지 않는다.
   const h = {}; const sent = [];

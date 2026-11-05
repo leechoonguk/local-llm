@@ -249,7 +249,7 @@ style: |
 <!-- sync: extensions/continuity/=29f308406301121a -->
 <!-- sync: extensions/early-checks/=c2ba52bf6e982185 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
-<!-- sync: extensions/repeat-guard/=75c86f6fe822e1ae -->
+<!-- sync: extensions/repeat-guard/=3e55f117f461c465 -->
 
 # 우리 하네스 (OMP) 소개
 
