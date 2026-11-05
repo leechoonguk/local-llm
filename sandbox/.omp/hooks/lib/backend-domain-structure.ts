@@ -111,6 +111,8 @@ export function checkSchemaSurface(base: string): string[] {
  * 읽기 응답에서 그것이 빠지면 누가 언제 만들고 고쳤는지가 API 에서 사라진다. 측정(decks/harness-history): 감사 필드 없는
  * 읽기 응답을 서비스가 그대로 돌려줘 `created.created_by` 를 읽는 호출이 깨졌고, 어떤 검사도 그 행을 보지 않았다.
  * 필드는 그 클래스 몸통이나 같은 파일 안의 기반 클래스 사슬에서 찾는다(`DetailReadResponse(ReadResponse)` 같은 상속).
+ * `to_read` 가 `model_validate` 대신 생성자(`ReadResponse(id=..., ...)`)로 지어도 같은 클래스를 내놓는다 — 대상을
+ * `model_validate` 로만 찾던 판은 생성자로 지은 셀의 감사 필드 누락을 놓쳤다(근거: decks/harness-history).
  */
 const AUDIT_FIELDS = ["created_by", "updated_by", "created_at", "updated_at"];
 export function checkReadCarriesAudit(base: string): string[] {
@@ -119,7 +121,7 @@ export function checkReadCarriesAudit(base: string): string[] {
   if (!existsSync(schemaDir)) return issues;
   for (const file of layerFiles(schemaDir)) {
     const source = readFileSync(join(schemaDir, file), "utf-8");
-    const target = source.match(/^def to_read\([^)]*\)[^:]*:[\s\S]*?return (\w+)\.model_validate\(/m)?.[1];
+    const target = source.match(/^def to_read\([^)]*\)[^:]*:[\s\S]*?return (\w+)(?:\.model_validate)?\(/m)?.[1];
     if (!target) continue;
     const classes = new Map<string, { bases: string[]; fields: Set<string> }>();
     for (const block of source.matchAll(/^class (\w+)\(([^)]*)\):\n((?:(?:[ \t]+.*|[ \t]*)\n)*)/gm)) {

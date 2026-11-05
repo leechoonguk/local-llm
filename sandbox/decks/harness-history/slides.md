@@ -173,7 +173,7 @@ style: |
 <!-- sync: lib/backend-closed-vocab.ts=d51f7d4da416232b -->
 <!-- sync: lib/backend-derivations.ts=1bd767e5d98e1526 -->
 <!-- sync: lib/backend-domain-layers.ts=c966d9426fed0a28 -->
-<!-- sync: lib/backend-domain-structure.ts=4920e88641a75e58 -->
+<!-- sync: lib/backend-domain-structure.ts=8276cbfd79765f98 -->
 <!-- sync: lib/backend-exceptions.ts=1b33fee64b67b5d9 -->
 <!-- sync: lib/backend-external-api-probe.ts=455eec117779f7ea -->
 <!-- sync: lib/backend-integration-configuration.ts=7c4aeeb3fb69355f -->
@@ -450,3 +450,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-11-06 | 21차 판 derived 정체 종료(27분, 레퍼런스 1/13). 새 파생 모델이 `isbn` 에 `index=True` 와 `__table_args__` 의 `Index("ix_<table>_isbn")` 를 같이 두어 `create_all` 이 "index ... already exists" 로 실패했고, 그 테이블을 쓰는 테스트가 셋업에서 전부 깨졌다. 오류가 픽스처에서 나서 모델은 원인을 `drop_all` 로 보고 남은 280턴을 테스트 파일 재독으로 썼다. check-backend-table-design 이 한 컬럼을 두 번 인덱싱하는 선언(컬럼 `index=True` + 그 컬럼 하나를 덮는 `Index`)을 정적으로 짚는다 — 셀 산출 모델에서 발화, 현 트리 0건. |
 | 2026-11-06 | 22차 판 ledger 오답(58분, 레퍼런스 14/14, 게이트 0). 서비스 테스트를 `test_fleet_parking_contract_service.py` 로 지어 `services/fleet/parking_contract.py` 의 자리(`test_parking_contract.py`)가 비었다. 미러 요구는 라우터가 선 뒤에만 owed 라 라우터 없는 원장 도메인에선 아무 검사도 이름을 보지 않았다. check-backend-tests 가 repositories/services 테스트 파일 이름이 그 폴더의 모듈(`test_<module>.py`, 분할은 `test_<module>_<aspect>.py`)을 가리키는지 라우터와 무관하게 본다 — 셀 산출에서 발화, 현 트리·레퍼런스 7과제 0건. |
 | 2026-11-06 | 23차 판 ledger 오답(53분, 레퍼런스 13/14). 포털 정수 타입 `CityMobilityPortalCount` 의 검증기가 문자열 필드용 `_text` 의 첫 줄(`if not isinstance(value, str): return None`)을 그대로 옮겨, API 클라이언트가 보낸 `7` 을 None 으로 바꿨다. 형제 `_updated_at` 은 문자열이 아닌 값을 필드에 넘기는데 그 본보기를 따르지 않았다. check-backend-ledger 가 `schemas/<provider>.py` 의 비문자열 `Annotated` 타입 검증기가 문자열 아닌 값을 None 으로 버리는 형태를 짚는다 — 셀 산출에서 발화, 현 트리·레퍼런스 0건. |
+| 2026-11-06 | 24차 판 ledger 오답(52분, 레퍼런스 13/14). 읽기 응답 `FleetParkingContractReadResponse` 에 감사 필드가 없어 `created.created_by` 가 깨졌다 — 바로 이것을 보는 검사(to_read 가 내놓는 클래스의 감사 필드)가 있었지만 대상을 `return X.model_validate(` 로만 찾았고, 셀은 `to_read` 를 생성자 `X(id=..., ...)` 로 지어 검사 밖에 있었다. 대상 탐지가 생성자도 읽는다 — 셀 산출에서 발화, 현 트리 0건. |
