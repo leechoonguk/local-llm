@@ -494,6 +494,12 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
       /audit only the rules none of them reaches/.test(sent[1] ?? "") && !/Do it once more/.test(sent[1] ?? "")); }
   { const { handlers, sent } = makePi();
     now += 30_000; editOk(handlers, "app/services/a.py"); editOk(handlers, "tests/services/test_a.py");
+    green(handlers); handlers.turn_end({}, ctx);
+    handlers.session_compact?.({}); now += 30_000; editOk(handlers, "tests/services/test_c.py"); green(handlers);
+    handlers.turn_end({}, ctx);
+    check("T4f: an audit the model carried on past the cut (a test written after it) is not re-sent", sent.length === 1); }
+  { const { handlers, sent } = makePi();
+    now += 30_000; editOk(handlers, "app/services/a.py"); editOk(handlers, "tests/services/test_a.py");
     green(handlers); handlers.turn_end({}, ctx); handlers.turn_end({}, ctx);
     handlers.session_compact?.({}); handlers.turn_end({}, ctx);
     check("T4d: a compaction after a finish closed the audit does not reopen it", sent.length === 1); }

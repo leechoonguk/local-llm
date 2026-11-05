@@ -137,7 +137,12 @@ export function registerDiscipline(pi: any): void {
   const unverified = new Set<string>();
   const srcWritten = new Set<string>();
   const testWritten = new Set<string>();
-  const auditTests = new Set<string>();   // 점검이 열린 동안 쓴 테스트 — 압축 뒤 다시 낼 때 넘긴다
+  const auditTests = new Set<string>();   // 점검이 열린 뒤 압축 전까지 쓴 테스트 — 다시 낼 때 넘긴다
+  let auditCut = false, auditResumed = false;   // 점검 중 압축이 끼었는지, 그 뒤에도 테스트를 썼는지
+  const noteAuditTest = (p: string) => {
+    if (!auditOpen || !/(^|\/)tests?\//.test(p)) return;
+    if (auditCut) auditResumed = true; else auditTests.add(p);
+  };
   let audited = false, auditOpen = false, auditReopened = false, deliveredChecked = false, task = "", singleChecksAfterGreen = 0;
   let untouched: string[] = [];
   let redSig: string | null = null;
@@ -169,7 +174,7 @@ export function registerDiscipline(pi: any): void {
         if (!event.isError) {
           for (const wp of shellWritePaths(cmdStr)) {
             (/(^|\/)tests?\//.test(wp) ? testWritten : srcWritten).add(wp);
-            if (auditOpen && /(^|\/)tests?\//.test(wp)) auditTests.add(wp);
+            noteAuditTest(wp);
             unverified.add(wp); mutatedEver = true; lastMutationAt = Date.now();
           }
         }
@@ -210,7 +215,7 @@ export function registerDiscipline(pi: any): void {
         const path = String(event.input?.path ?? "");
         if (path) {
           (/(^|\/)tests?\//.test(path) ? testWritten : srcWritten).add(path); unverified.add(path); lastMutationAt = Date.now();
-          if (auditOpen && /(^|\/)tests?\//.test(path)) auditTests.add(path);
+          noteAuditTest(path);
         }
       }
     } catch (e) { log(`tool_result ERR ${String(e)}`); }
@@ -250,6 +255,12 @@ export function registerDiscipline(pi: any): void {
 
       const prose = !(e.toolResults && e.toolResults.length);
       if (prose && endGateSends < END_GATE_MAX) {
+        // 끊긴 점검은 압축 뒤 아무 테스트도 쓰지 않고 마감할 때만 다시 낸다 — 압축 뒤에도 단언을 더하고 마감한 셀에
+        // 점검 전체를 다시 내자 처음부터 규칙을 훑다 상한에 닿았다(decks/harness-history).
+        if (auditOpen && auditCut && !auditReopened) {
+          if (auditResumed) log("AUDIT resumed after the cut — not reopened");
+          else { auditReopened = true; audited = false; log("AUDIT-REOPEN (cut, nothing written after)"); }
+        }
         const reopenedAudit = auditReopened && !audited;
         auditOpen = false;   // 마감 하나가 점검을 닫는다 — 그 뒤의 압축은 점검을 끊지 않는다
         if (redSig) {
@@ -303,7 +314,7 @@ export function registerDiscipline(pi: any): void {
   // 짚은 직후 압축이 점검 전 메모로 요약했고, 깨어난 모델은 초록 검사를 보고 고치지 않은 채 마감했다.
   pi.on("session_compact", () => {
     try {
-      if (auditOpen && !auditReopened) { auditReopened = true; audited = false; auditOpen = false; log("AUDIT-REOPEN (compacted mid-audit)"); }
+      if (auditOpen && !auditReopened && !auditCut) { auditCut = true; log("AUDIT-CUT (compacted mid-audit)"); }
     } catch { /* 던지지 않는다 */ }
   });
 

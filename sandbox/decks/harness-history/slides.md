@@ -243,7 +243,7 @@ style: |
 <!-- sync: ast-grep/rules/transaction-manual/=6efd03b4c2013d56 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
 <!-- sync: extensions/checkpoint/=c4f6492f1376b4cb -->
-<!-- sync: extensions/continuity/=a0f66295da17fb63 -->
+<!-- sync: extensions/continuity/=29f308406301121a -->
 <!-- sync: extensions/early-checks/=c2ba52bf6e982185 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=75c86f6fe822e1ae -->
@@ -444,3 +444,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-11-05 | 15차 판 원장 13/14(61분, 서버 거절 0). 새 계약 도메인의 `ReadResponse` 에 감사 필드(`created_by`·`updated_by`·`created_at`·`updated_at`)가 없었고 서비스가 그것을 돌려줘 `created.created_by` 를 읽는 호출이 깨졌다. backend-domain.md 의 ReadResponse 행("Base + `id`, audit fields, timestamps")은 있었지만 어떤 검사도 그 행을 보지 않았다 | check-backend-domain: `to_read()` 가 내놓는 클래스(같은 파일 안 기반 사슬 포함)가 감사 필드 넷을 싣는지 본다. 트리·레퍼런스 5과제·지난 셀 보관본 모두 0건, 이 셀만 1건 |
 | 2026-11-05 | 16차 판 원장 12/14(69분 정체, 서버 거절 0). 새 오퍼레이션이 PATH 필드 넷(고정 세그먼트 둘·선택 필터 둘)을 시드했지만 `path_template` 에 그 `{wire_path}` 자리가 없었다 — PATH 값은 자기 자리만 치환하므로 행은 한 번도 실리지 않고 필터는 조용히 무시됐다. 기존 검사는 "자리는 있는데 필드가 없다" 한 방향만 봤다. backend-api-http 의 경로 계약에 반대 방향(자리 없는 PATH 필드)을 더하고, 고칠 두 길(템플릿에 자리, 한 세그먼트로 붙는 필터는 `PATH_QUERY`)을 말한다. 오탐 대조: 트리·레퍼런스 7과제 0건, 지난 원장 보관본 8개 중 4개 적중(전부 템플릿에 리터럴을 박아 넣거나 필터를 버린 죽은 행). |
 | 2026-11-05 | 17차 판 agent-role s2 TIMEOUT(60분, 레퍼런스 31/31, 서버 거절 0). 첫 초록 23.5분 → 산출물 확인 17분 → 요구 점검 41분에 시작, 50.5분에 압축이 끊고, 다시 낸 점검이 "Do it once more" 로 처음부터 규칙을 훑다 상한에 닿았다. 끊기기 전에 더한 단언은 디스크에 남아 있었다. 점검이 열린 동안 쓴 테스트 파일을 기억해 두고, 다시 낼 때 그 파일을 먼저 읽어 덮인 규칙을 빼고 남은 규칙만 보게 한다(쓴 파일이 없으면 옛 문구). 프루프 T4e. |
+| 2026-11-05 | 18차 판 agent-role s1 TIMEOUT(60분, 레퍼런스 31/31, 서버 거절 0). 점검 시작 2분 뒤 압축이 끼었지만 모델은 압축 뒤에도 점검을 이어 단언 셋을 더하고 52.7분에 초록으로 마감했다 — 그런데 "압축이 점검을 끊었다"만 보고 점검 전체를 다시 냈고, 처음부터 훑다 상한에 닿았다. 직전 행의 파일 목록도 압축에서 수집을 멈춰 옛 문구가 나갔다. 다시 내는 조건을 원래 실측(압축 뒤 아무것도 고치지 않고 마감)으로 좁힌다: 압축 뒤 테스트를 하나라도 쓰고 마감하면 다시 내지 않고, 쓰지 않았으면 압축 전에 쓴 테스트 파일을 이름으로 넘긴다. 프루프 T4f. |
