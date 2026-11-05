@@ -54,7 +54,7 @@ style: |
 <!-- sync: backend-identity-tokens.md=e3d64c5cb15a48f5 -->
 <!-- sync: backend-integration-configuration.md=dfc7fc81a4778a35 -->
 <!-- sync: backend-integration.md=44f89e3261744814 -->
-<!-- sync: backend-ledger.md=6cd351e5450b8a94 -->
+<!-- sync: backend-ledger.md=ded8611c6ef73c39 -->
 <!-- sync: backend-makefile.md=da8082df2284bbbc -->
 <!-- sync: backend-middleware.md=fcadfdcdcc9ae677 -->
 <!-- sync: backend-migrations.md=5bdf998cc496742f -->
@@ -124,7 +124,7 @@ style: |
 <!-- sync: check-backend-file-upload.ts=b24433ded49eb052 -->
 <!-- sync: check-backend-integration-configuration.ts=4b408258d26c231e -->
 <!-- sync: check-backend-integration.ts=ced6b4ddedab32af -->
-<!-- sync: check-backend-ledger.ts=a64de23125b2c496 -->
+<!-- sync: check-backend-ledger.ts=0d5a7bbc0555a157 -->
 <!-- sync: check-backend-middleware.ts=cf8567c4fcca47f3 -->
 <!-- sync: check-backend-migrations.ts=c6f5b17ca09d3391 -->
 <!-- sync: check-backend-model-files.ts=db139dedd0648874 -->
@@ -449,3 +449,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-11-05 | 20차 판 agent-role TIMEOUT(60분, 레퍼런스 31/31, 서버 거절 0, 첫 초록 32.5분). 빨강 나이 알림("라이브러리에 맞춰 디버그하지 말고 통과하는 이웃 테스트에서 다시 출발")이 31.8분에 나간 바로 뒤 33~42분을 deepagents·langgraph 설치 소스를 읽으며 자기 테스트를 내부 구조에 맞췄고, 그 테스트를 다시 쓰다 상한에 닿았다. 셀 50개 대조: 설치 소스 호출은 에이전트 역할에서만 나오고 시간 초과 둘이 16·28번, 가장 빠른 셋이 0번. 알림이 행동보다 한 번 앞서 와서 묻혔다 — early-checks 가 이 세션이 더하거나 고친 테스트의 빨강을 말한 뒤 그 빨강이 남은 채 `site-packages/`·`node_modules/` 를 건드리면 그 결과에 한 번 되짚는다(테스트마다 한 번, 초록이면 조용). 프루프 E37~E37d. |
 | 2026-11-06 | 21차 판 derived 정체 종료(27분, 레퍼런스 1/13). 새 파생 모델이 `isbn` 에 `index=True` 와 `__table_args__` 의 `Index("ix_<table>_isbn")` 를 같이 두어 `create_all` 이 "index ... already exists" 로 실패했고, 그 테이블을 쓰는 테스트가 셋업에서 전부 깨졌다. 오류가 픽스처에서 나서 모델은 원인을 `drop_all` 로 보고 남은 280턴을 테스트 파일 재독으로 썼다. check-backend-table-design 이 한 컬럼을 두 번 인덱싱하는 선언(컬럼 `index=True` + 그 컬럼 하나를 덮는 `Index`)을 정적으로 짚는다 — 셀 산출 모델에서 발화, 현 트리 0건. |
 | 2026-11-06 | 22차 판 ledger 오답(58분, 레퍼런스 14/14, 게이트 0). 서비스 테스트를 `test_fleet_parking_contract_service.py` 로 지어 `services/fleet/parking_contract.py` 의 자리(`test_parking_contract.py`)가 비었다. 미러 요구는 라우터가 선 뒤에만 owed 라 라우터 없는 원장 도메인에선 아무 검사도 이름을 보지 않았다. check-backend-tests 가 repositories/services 테스트 파일 이름이 그 폴더의 모듈(`test_<module>.py`, 분할은 `test_<module>_<aspect>.py`)을 가리키는지 라우터와 무관하게 본다 — 셀 산출에서 발화, 현 트리·레퍼런스 7과제 0건. |
+| 2026-11-06 | 23차 판 ledger 오답(53분, 레퍼런스 13/14). 포털 정수 타입 `CityMobilityPortalCount` 의 검증기가 문자열 필드용 `_text` 의 첫 줄(`if not isinstance(value, str): return None`)을 그대로 옮겨, API 클라이언트가 보낸 `7` 을 None 으로 바꿨다. 형제 `_updated_at` 은 문자열이 아닌 값을 필드에 넘기는데 그 본보기를 따르지 않았다. check-backend-ledger 가 `schemas/<provider>.py` 의 비문자열 `Annotated` 타입 검증기가 문자열 아닌 값을 None 으로 버리는 형태를 짚는다 — 셀 산출에서 발화, 현 트리·레퍼런스 0건. |

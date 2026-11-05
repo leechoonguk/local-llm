@@ -138,6 +138,13 @@ refuses a `from_record` that does not build through `model_validate` or that
 wraps a `record.get()` in anything but the class's own key guard (`cls.key_text`)
 or a module-private helper for one column's own oddity (`_amount`).
 
+A wire type reads the portal's strings and nothing else: the same schema answers
+the API, whose clients send a number as a number. A validator for a non-string
+type (`int | None`, `datetime | None`) turns the empty string into None and hands
+any value that is not a string on to the field (`LibraryPortalDatetime`'s
+`_updated_at` is the pattern) — copying `_text`'s `if not isinstance(value, str):
+return None` into it makes `7` None. `check-backend-ledger` flags that copy.
+
 `check-backend-ledger` reads each feed's seeded `RESPONSE_ROWS` and checks the
 schema of the table the feed's service names (`app/schemas/<domain>/<table>.py`)
 both ways. A key the ledger declines on purpose (`row_no`,

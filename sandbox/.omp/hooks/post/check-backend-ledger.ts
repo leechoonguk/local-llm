@@ -37,6 +37,8 @@ import { listDerivations, type Derivation } from "../lib/backend-derivations.ts"
  *   6. Every derived table is a `Derivation` of some derive job, rebuilt by
  *      its own service; a derivation reads ledgers only and its rebuild has
  *      the one signature the job calls.
+ *   7. A wire type for a non-string field passes a value that is not a portal
+ *      string on to the field.
  *
  * The job shape itself (module = function = registry key = seeded row, steps,
  * knobs, the schedule table) is check-backend-batch.
@@ -102,6 +104,9 @@ function checkBackendLedgerSync(): string[] {
 
   // 7. And no portal's own fact is a constant in the code that walks it.
   issues.push(...checkPortalFactsAreConfiguration(backendApp));
+
+  // 8. And a wire type reads the portal's strings without refusing the API's values.
+  issues.push(...checkWireTypesPassNonStrings(backendApp));
 
   return issues;
 }
@@ -640,6 +645,36 @@ function checkPortalFactsAreConfiguration(backendApp: string): string[] {
             "configuration the walk reads from the operation row",
         );
       }
+    }
+  }
+  return issues;
+}
+
+/**
+ * 포털 방언의 `Annotated[int | None, BeforeValidator(_f)]` 는 포털 레코드만 읽는 게 아니다 — 같은 스키마가
+ * API 요청도 받고, 그 클라이언트는 숫자를 숫자로 보낸다. 그래서 문자열이 아닌 값은 필드 자신의 파싱에
+ * 넘긴다(`return None if isinstance(value, str) else value`, `_updated_at` 이 본보기). 문자열 필드용
+ * `_text` 의 첫 줄(`if not isinstance(value, str): return None`)을 수치·시각 필드에 그대로 옮기면 `7` 이
+ * 조용히 None 이 된다(근거: decks/harness-history).
+ */
+function checkWireTypesPassNonStrings(backendApp: string): string[] {
+  const dir = join(backendApp, "schemas");
+  if (!existsSync(dir)) return [];
+  const issues: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith(".py")) continue;
+    const source = readFileSync(join(dir, entry.name), "utf-8");
+    for (const m of source.matchAll(/^(\w+)\s*=\s*Annotated\[\s*([^,\]]+?)\s*,\s*BeforeValidator\((\w+)\)/gm)) {
+      const [, alias, type, fn] = m;
+      if (/^str\b/.test(type)) continue;
+      const body = new RegExp(`^def ${fn}\\([\\s\\S]*?(?=\\n(?:def |class |\\w+\\s*=)|$(?![\\s\\S]))`, "m").exec(source)?.[0] ?? "";
+      if (!/if not isinstance\(value, str\):\s*\n\s*return None\b/.test(body)) continue;
+      issues.push(
+        `app/schemas/${entry.name}: ${fn}() returns None for any value that is not a string, so ` +
+          `${alias} (${type}) drops the typed value an API client sends - ` +
+          "the same schema answers the API; hand a non-string on to the field " +
+          "(`return None if isinstance(value, str) else value` after the empty-string read)",
+      );
     }
   }
   return issues;
