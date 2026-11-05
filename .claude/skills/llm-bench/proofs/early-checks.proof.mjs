@@ -292,5 +292,30 @@ check("E1: FAIL lines are extracted, trimmed and de-duplicated; FAILED (pytest) 
   check("E36: outside a git repository nothing counts as added", mod.addedInSession("tests/a.py::test_x", "/") === false);
 }
 
+{
+  // 알림 뒤 라이브러리 설치 소스 읽기(decks/harness-history): 시간 초과 셀 둘이 알림 뒤 설치 소스 호출 16·28번.
+  // 계약: 이 세션이 더하거나 고친 테스트의 빨강을 말한 뒤 그 빨강이 남은 채 설치 소스를 읽으면 그 결과에 한 번 붙인다. 테스트마다 한 번.
+  const red = "FAILED tests/agent/test_report.py::test_flow - AssertionError\n1 failed";
+  const lib = "cat backend/.venv/lib/python3.14/site-packages/deepagents/graph.py";
+  const run = (origin) => {
+    const t = harness([], () => origin);
+    const before = t.bash(lib, "src");
+    t.bash("make test-fast t=tests/agent/test_report.py", red); t.advance(5);
+    t.bash("make test-fast t=tests/agent/test_report.py", red); t.turnEnd();
+    return { t, before, first: t.bash(lib, "src"), second: t.bash(lib, "src") };
+  };
+  const added = run("added");
+  check("E37: a library-source read after an added test's red-age advice, still red, gets one reminder",
+    /installed source/.test(added.first) && /passing sibling test/.test(added.first) && added.first.includes("tests/agent/test_report.py::test_flow"));
+  check("E37b: the reminder is once per test, and a read before any advice is untouched",
+    added.second === "src" && added.before === "src");
+  check("E37c: an untouched test's red gives no reminder", run("untouched").first === "src");
+  const cleared = harness([], () => "changed");
+  cleared.bash("make test-fast t=tests/agent/test_report.py", red); cleared.advance(5);
+  cleared.bash("make test-fast t=tests/agent/test_report.py", red); cleared.turnEnd();
+  cleared.bash("make test-fast t=tests/agent/test_report.py", "4 passed in 1.0s");
+  check("E37d: once the test is green, a library read is untouched", cleared.bash(lib, "src") === "src");
+}
+
 console.log(failures ? `\n${failures} FAILED` : "\nall green");
 process.exit(failures ? 1 : 0);

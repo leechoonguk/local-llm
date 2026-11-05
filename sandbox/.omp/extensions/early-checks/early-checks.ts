@@ -92,6 +92,16 @@ export function testLoopText(node: string, times: number, diff: string): string 
  * 문서가 이긴다고 말한다 — 검사의 "아무도 부르지 않는다/자기 클래스만 부른다" 처방이 문서가 고정한 이름을 개명시킨 세션이 있었다.
  */
 const COVERAGE_FAIL = /Required test coverage|Coverage failure|coverage of \d+% not reached/i;
+// 의존성의 설치 소스 — 파이썬 가상환경과 node_modules.
+const DEPENDENCY_SOURCE = /site-packages\/|node_modules\//;
+
+export function dependencySourceText(failure: string): string {
+  return `\`${failure.split(" ")[0].slice(0, 200)}\` is still red, and this is a library's installed source. A test here reaches a library ` +
+    "only through this project's own entry points and test doubles, the way the passing test beside it does — an assertion fitted to " +
+    "the library's internals (its graph nodes, closures, middleware attributes) checks the library, not the requirement. Open that " +
+    "passing sibling test and copy its setup instead of reading further here.";
+}
+
 export function redAgeText(failure: string, runs: number, minutes: number, origin: TestOrigin = "untouched"): string {
   const head = `\`${failure.slice(0, 200)}\` has been failing for ${minutes} minutes, across ${runs} of your verification runs. `;
   // 커버리지 문턱: 빠진 줄이 도달 가능한지부터 — 측정(decks/harness-history): 15분 빨강이던 한 줄은 바로 앞에서 스스로 예외를 던지는
@@ -208,6 +218,9 @@ export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChe
   const reds = new Map<string, { first: number; runs: number }>();
   const aged = new Set<string>();
   let owedAge: string | null = null;
+  // 빨강 나이를 말한 이 세션의 테스트 — 그 빨강이 남은 채 라이브러리 설치 소스를 읽으면 한 번 되짚는다(테스트마다 한 번).
+  const advised = new Set<string>();
+  const reminded = new Set<string>();
   // 검사가 시작된 뒤 고친 파일(이름) — 그 파일을 지목한 FAIL 줄은 이미 낡았을 수 있다. 실측(r9, 세션 6개): 알림 줄의 최대 30% 가
   // 전달 직전에 고친 파일을 가리켰고, 둘은 방금 채운 리비전에 "upgrade() 가 비었다, 지워라" 를 말했다.
   const touched = new Set<string>();
@@ -242,9 +255,23 @@ export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChe
           reds.set(key, r);
           if (!owedAge && !aged.has(key) && r.runs >= RED_AGE_RUNS && now - r.first >= RED_AGE_MS) {
             aged.add(key);
-            owedAge = redAgeText(key, r.runs, Math.round((now - r.first) / 60_000), key.includes("::") ? origin(key) : "untouched");
+            const from = key.includes("::") ? origin(key) : "untouched";
+            owedAge = redAgeText(key, r.runs, Math.round((now - r.first) / 60_000), from);
+            if (from !== "untouched") advised.add(key);
             log(`red age: ${key.slice(0, 80)} runs=${r.runs}`);
           }
+        }
+      }
+      // 알림 뒤에도 라이브러리 소스로 가는 셀이 있었다 — 알림은 한 번 앞서 오고 읽기는 그 뒤에 온다. 측정(decks/harness-history):
+      // 시간 초과한 에이전트 역할 셀 둘이 알림 뒤 설치 소스 호출 16·28번, 가장 빠른 셋은 0번이었다.
+      const target = JSON.stringify(event.input ?? {});
+      if (DEPENDENCY_SOURCE.test(target)) {
+        const key = [...advised].find((k) => reds.has(k) && !reminded.has(k));
+        if (key) {
+          reminded.add(key);
+          log(`dependency source while red: ${key.slice(0, 80)}`);
+          const content = Array.isArray(event.content) ? event.content : [];
+          return { content: [...content, { type: "text", text: dependencySourceText(key) }] };
         }
       }
       if (due(state, clock())) {
