@@ -33,7 +33,7 @@
 // @ts-expect-error — Node builtin, not project-compiled
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 // @ts-expect-error — Node builtin, not project-compiled
-import { relative } from "node:path";
+import { relative, resolve } from "node:path";
 import { requirementDocFiles, untouchedDeliverables } from "../checkpoint/checkpoint.ts";
 
 // 마감을 푸는 검증: 바뀐 단위를 덮는 명령이면 된다. 루트 전수 게이트는 작업을 넘긴 뒤 한 번 돈다.
@@ -94,13 +94,17 @@ function deliverablesText(files: string[]): string {
     "then finish. If one of them truly needs no change, say why in one line.";
 }
 
-function requirementAudit(docs: string[], reopened = false): string {
+function requirementAudit(docs: string[], reopened = false, kept: string[] = []): string {
   // 규칙마다 그 규칙만이 가르는 입력을 적게 한다 — 테스트 이름만 대고 그 규칙을 지워도 통과할 행으로 "덮었다" 한 셀이 있었다(decks/harness-history).
   // 점검은 통과한 작업 위에 단언만 더한다 — 초록 파일을 다시 쓰거나 제 셋업의 빨강을 쫓다 상한에 닿은 셀이 있었다(decks/harness-history).
   // 점검 도중 압축이 끼면 찾아 둔 어긋남이 요약에 실리지 않는다 — 다시 낼 때는 그것이 사라졌다고 말한다.
-  const head = reopened
-    ? "Your requirement audit was cut by a context compaction, so whatever it found before the cut is gone from this context. Do it once more. "
-    : "";
+  // 끊기기 전에 더한 단언은 디스크에 남는다 — 그 파일을 먼저 읽고 남은 규칙만 보게 한다. 처음부터 다시 한 점검이 상한에 닿은 셀이 있었다(decks/harness-history).
+  const files = kept.map((k) => `\`${k}\``).join(", ");
+  const head = !reopened
+    ? ""
+    : kept.length
+      ? `Your requirement audit was cut by a context compaction. What it already added is on disk in ${files}: read those test functions first and count every rule they assert as covered — do not add them again; audit only the rules none of them reaches. `
+      : "Your requirement audit was cut by a context compaction, so whatever it found before the cut is gone from this context. Do it once more. ";
   const source = docs.length
     ? `Re-read ${docs.map((d) => `\`${d}\``).join(", ")} now — the document, not your code — and go through every rule it fixes`
     : "Go through every rule the request fixes";
@@ -133,6 +137,7 @@ export function registerDiscipline(pi: any): void {
   const unverified = new Set<string>();
   const srcWritten = new Set<string>();
   const testWritten = new Set<string>();
+  const auditTests = new Set<string>();   // 점검이 열린 동안 쓴 테스트 — 압축 뒤 다시 낼 때 넘긴다
   let audited = false, auditOpen = false, auditReopened = false, deliveredChecked = false, task = "", singleChecksAfterGreen = 0;
   let untouched: string[] = [];
   let redSig: string | null = null;
@@ -164,6 +169,7 @@ export function registerDiscipline(pi: any): void {
         if (!event.isError) {
           for (const wp of shellWritePaths(cmdStr)) {
             (/(^|\/)tests?\//.test(wp) ? testWritten : srcWritten).add(wp);
+            if (auditOpen && /(^|\/)tests?\//.test(wp)) auditTests.add(wp);
             unverified.add(wp); mutatedEver = true; lastMutationAt = Date.now();
           }
         }
@@ -202,7 +208,10 @@ export function registerDiscipline(pi: any): void {
       if (!f && !event.isError && isMutating(event.toolName)) {
         mutatedEver = true;
         const path = String(event.input?.path ?? "");
-        if (path) { (/(^|\/)tests?\//.test(path) ? testWritten : srcWritten).add(path); unverified.add(path); lastMutationAt = Date.now(); }
+        if (path) {
+          (/(^|\/)tests?\//.test(path) ? testWritten : srcWritten).add(path); unverified.add(path); lastMutationAt = Date.now();
+          if (auditOpen && /(^|\/)tests?\//.test(path)) auditTests.add(path);
+        }
       }
     } catch (e) { log(`tool_result ERR ${String(e)}`); }
   });
@@ -278,7 +287,7 @@ export function registerDiscipline(pi: any): void {
           log(`DELIVERABLES-UNTOUCHED ${untouched.length}`);
         } else if (!audited && testWritten.size > 0) {
           audited = true; auditOpen = true;
-          owed = { kind: "gate", text: requirementAudit(requirementDocFiles(task, process.cwd()).map((d) => relative(process.cwd(), d.path)), reopenedAudit) };
+          owed = { kind: "gate", text: requirementAudit(requirementDocFiles(task, process.cwd()).map((d) => relative(process.cwd(), d.path)), reopenedAudit, [...auditTests].map((t) => relative(process.cwd(), resolve(process.cwd(), t)))) };
           log(reopenedAudit ? "REQUIREMENT-AUDIT (reopened)" : "REQUIREMENT-AUDIT");
         }
       }
