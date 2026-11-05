@@ -70,7 +70,7 @@ style: |
 <!-- sync: backend-service-boundary-tokens.md=b2fba2160ead87a3 -->
 <!-- sync: backend-service-injection.md=97e365c376f7b69d -->
 <!-- sync: backend-sse.md=69de863a0eaf5e50 -->
-<!-- sync: backend-table-design.md=2d7264f59164c7b6 -->
+<!-- sync: backend-table-design.md=1ca63d5df32f0e16 -->
 <!-- sync: backend-testing.md=7d08a248bd3aa4fc -->
 <!-- sync: backend-transaction.md=b8f0a188b5885e39 -->
 <!-- sync: code-layout.md=8c1eaf01a499e622 -->
@@ -137,7 +137,7 @@ style: |
 <!-- sync: check-backend-router-params.ts=a5ccaec5158a2871 -->
 <!-- sync: check-backend-service-injection.ts=3ab6ab63323b8bf6 -->
 <!-- sync: check-backend-sse.ts=f3cc51a43e2638dd -->
-<!-- sync: check-backend-table-design.ts=33d1c4503283acbf -->
+<!-- sync: check-backend-table-design.ts=c778573e0f6ebfc3 -->
 <!-- sync: check-backend-tests.ts=c48600fdc9ed94c0 -->
 <!-- sync: check-backend-transaction.ts=da802144689baab9 -->
 <!-- sync: check-code-layout.ts=2e54c6de0a73f5a7 -->
@@ -447,3 +447,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-11-05 | 18차 판 agent-role s1 TIMEOUT(60분, 레퍼런스 31/31, 서버 거절 0). 점검 시작 2분 뒤 압축이 끼었지만 모델은 압축 뒤에도 점검을 이어 단언 셋을 더하고 52.7분에 초록으로 마감했다 — 그런데 "압축이 점검을 끊었다"만 보고 점검 전체를 다시 냈고, 처음부터 훑다 상한에 닿았다. 직전 행의 파일 목록도 압축에서 수집을 멈춰 옛 문구가 나갔다. 다시 내는 조건을 원래 실측(압축 뒤 아무것도 고치지 않고 마감)으로 좁힌다: 압축 뒤 테스트를 하나라도 쓰고 마감하면 다시 내지 않고, 쓰지 않았으면 압축 전에 쓴 테스트 파일을 이름으로 넘긴다. 프루프 T4f. |
 | 2026-11-05 | 19차 판 vehicle TIMEOUT(75분, 레퍼런스 13/13, 서버 거절 0, 첫 초록 56분). 36~40분에 같은 bash(같은 2.8k 스크립트)를 19번 연달아 돌렸는데 repeat-guard 가 한 번도 막지 않았다 — 출력의 SQLAlchemy 로그 시각이 `20:59:29,221` 처럼 쉼표 밀리초라 시각 정규화가 `,221` 을 남겨 매번 다른 출력으로 보였다. 정규화가 `[.,]` 밀리초를 모두 걷는다. 실제 출력 19개가 하나로 접히는 것을 대조했다. 프루프 R21c(수정 전 FAIL). |
 | 2026-11-05 | 20차 판 agent-role TIMEOUT(60분, 레퍼런스 31/31, 서버 거절 0, 첫 초록 32.5분). 빨강 나이 알림("라이브러리에 맞춰 디버그하지 말고 통과하는 이웃 테스트에서 다시 출발")이 31.8분에 나간 바로 뒤 33~42분을 deepagents·langgraph 설치 소스를 읽으며 자기 테스트를 내부 구조에 맞췄고, 그 테스트를 다시 쓰다 상한에 닿았다. 셀 50개 대조: 설치 소스 호출은 에이전트 역할에서만 나오고 시간 초과 둘이 16·28번, 가장 빠른 셋이 0번. 알림이 행동보다 한 번 앞서 와서 묻혔다 — early-checks 가 이 세션이 더하거나 고친 테스트의 빨강을 말한 뒤 그 빨강이 남은 채 `site-packages/`·`node_modules/` 를 건드리면 그 결과에 한 번 되짚는다(테스트마다 한 번, 초록이면 조용). 프루프 E37~E37d. |
+| 2026-11-06 | 21차 판 derived 정체 종료(27분, 레퍼런스 1/13). 새 파생 모델이 `isbn` 에 `index=True` 와 `__table_args__` 의 `Index("ix_<table>_isbn")` 를 같이 두어 `create_all` 이 "index ... already exists" 로 실패했고, 그 테이블을 쓰는 테스트가 셋업에서 전부 깨졌다. 오류가 픽스처에서 나서 모델은 원인을 `drop_all` 로 보고 남은 280턴을 테스트 파일 재독으로 썼다. check-backend-table-design 이 한 컬럼을 두 번 인덱싱하는 선언(컬럼 `index=True` + 그 컬럼 하나를 덮는 `Index`)을 정적으로 짚는다 — 셀 산출 모델에서 발화, 현 트리 0건. |

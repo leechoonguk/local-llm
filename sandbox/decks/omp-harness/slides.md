@@ -73,7 +73,7 @@ style: |
 <!-- sync: backend-service-boundary-tokens.md=b2fba2160ead87a3 -->
 <!-- sync: backend-service-injection.md=97e365c376f7b69d -->
 <!-- sync: backend-sse.md=69de863a0eaf5e50 -->
-<!-- sync: backend-table-design.md=2d7264f59164c7b6 -->
+<!-- sync: backend-table-design.md=1ca63d5df32f0e16 -->
 <!-- sync: backend-testing.md=7d08a248bd3aa4fc -->
 <!-- sync: backend-transaction.md=b8f0a188b5885e39 -->
 <!-- sync: code-layout.md=8c1eaf01a499e622 -->
@@ -140,7 +140,7 @@ style: |
 <!-- sync: check-backend-router-params.ts=a5ccaec5158a2871 -->
 <!-- sync: check-backend-service-injection.ts=3ab6ab63323b8bf6 -->
 <!-- sync: check-backend-sse.ts=f3cc51a43e2638dd -->
-<!-- sync: check-backend-table-design.ts=33d1c4503283acbf -->
+<!-- sync: check-backend-table-design.ts=c778573e0f6ebfc3 -->
 <!-- sync: check-backend-tests.ts=c48600fdc9ed94c0 -->
 <!-- sync: check-backend-transaction.ts=da802144689baab9 -->
 <!-- sync: check-code-layout.ts=2e54c6de0a73f5a7 -->

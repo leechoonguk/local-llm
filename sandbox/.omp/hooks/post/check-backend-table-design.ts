@@ -11,6 +11,7 @@
  *   6. DateTime columns are timezone-aware
  *   7. Foreign keys: _id suffix, explicit ondelete=, index=True
  *   8. Closed-value-set columns carry an IN (...) check constraint
+ *   9. A column indexes once — index=True or an Index in __table_args__, not both
  *
  * This is a read-only check — it does NOT block tool calls.
  * Log issues for the user to address.
@@ -192,6 +193,28 @@ function checkModel(file: string, name: string, bases: string, body: string): st
   issues.push(...checkColumns(where, name, body));
   if (tableMatch !== null) {
     issues.push(...checkConstraintNames(where, tableMatch[1], body));
+    issues.push(...checkIndexedTwice(where, tableMatch[1], body));
+  }
+  return issues;
+}
+
+/**
+ * 컬럼 하나를 덮는 `Index(...)` 는 그 컬럼의 `index=True` 와 같은 인덱스다 — 둘 다 두면
+ * SQLAlchemy 가 `ix_<table>_<column>` 을 두 번 만들고, `create_all` 이 "index ... already exists"
+ * 로 실패해 그 테이블을 쓰는 모든 테스트의 셋업이 깨진다. 오류는 픽스처에서 나서 원인이 모델이라는
+ * 게 보이지 않는다(근거: decks/harness-history).
+ */
+function checkIndexedTwice(where: string, table: string, body: string): string[] {
+  const issues: string[] = [];
+  const indexed = new Set(parseColumns(body).filter((c) => /\bindex=True/.test(c.args)).map((c) => c.name));
+  for (const match of body.matchAll(/\bIndex\(\s*"([^"]+)"((?:\s*,\s*"[^"]+")+)/g)) {
+    const columns = [...match[2].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    if (columns.length !== 1 || !indexed.has(columns[0])) continue;
+    issues.push(
+      `${where}: ${columns[0]} is indexed twice — index=True on the column and Index("${match[1]}") ` +
+        `in __table_args__ both create ix_${table}_${columns[0]}, and create_all fails with ` +
+        '"index ... already exists"; keep one (index=True, plus unique=True for a unique key)',
+    );
   }
   return issues;
 }

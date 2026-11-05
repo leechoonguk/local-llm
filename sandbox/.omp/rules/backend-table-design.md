@@ -40,6 +40,10 @@ A column holds **one** value of **one** meaning.
 - Cascade intent lives in one place per relationship: `ondelete=` on the
   constraint plus `passive_deletes=True` on the relationship, so the database
   performs the cascade rather than the ORM loading children to delete them.
+- A column is indexed once: `index=True` on the column (with `unique=True` for a
+  unique key) or a one-column `Index(...)` in `__table_args__`, never both. Both
+  create `ix_<table>_<column>`, and `create_all` fails with "index ... already
+  exists" in every test fixture that builds the schema.
 
 ## Closed Value Sets
 
@@ -151,6 +155,7 @@ so skipping mixins would exempt `AuditMixin` from every rule below):
     argument is decoration, and concurrent writes silently overwrite
 11. A named constraint starts with `<kind>_<table>_`, unless the full name would
     pass 63 characters (then a shorter explicit name, its length noted beside it)
+12. No column carries both `index=True` and a one-column `Index(...)`
 
 Related machine checks elsewhere:
 
