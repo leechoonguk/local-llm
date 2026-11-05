@@ -12,6 +12,7 @@
  *      factory) — no dependency override.
  *   5. Every router endpoint is exercised by its api test file.
  *   6. Every batch job function is tested in tests/batch/test_<module>.py.
+ *   7. A repository/service test file is named after a module it mirrors.
  *
  * The 100% coverage gate itself is enforced by `make test`
  * (--cov-fail-under=100 in pyproject.toml) — this hook checks the
@@ -398,6 +399,33 @@ function checkBackendTestsSync(): string[] {
           );
         }
       }
+    }
+  }
+
+  // --- 8b. 테스트 파일 이름 ↔ 그것이 덮는 모듈 ---
+  // 위 두 요구는 라우터가 선 뒤에만 owed 지만, 이미 쓴 테스트 파일의 자리는 그 전에도 정해져 있다:
+  // `tests/<layer>/<d>/test_<module>.py`(한 모듈을 여러 파일로 나누면 `test_<module>_<aspect>.py`).
+  // 모듈을 가리키지 않는 이름은 읽는 사람이 모듈에서 테스트를 찾지 못하고, 나중에 라우터가 서면
+  // 같은 모듈의 테스트를 하나 더 요구받는다(근거: decks/harness-history).
+  for (const [layer, testDir] of [["repositories", repositoriesTestDir], ["services", servicesTestDir]] as const) {
+    const srcDir = join(projectRoot, "backend", "app", layer);
+    if (!existsSync(srcDir)) continue;
+    const modules = new Set(layerFiles(srcDir).map((f) => f.replace(/\.py$/, "")));
+    for (const path of walkPython(testDir)) {
+      const rel = path.slice(testDir.length + 1).replace(/\.py$/, "");
+      const parts = rel.split("/");
+      const file = parts.pop() ?? "";
+      if (!file.startsWith("test_") || parts.length === 0) continue;
+      const folder = parts.join("/");
+      const stem = file.slice("test_".length);
+      const siblings = [...modules].filter((m) => m.startsWith(`${folder}/`)).map((m) => m.slice(folder.length + 1));
+      if (siblings.length === 0) continue;
+      if (siblings.some((m) => stem === m || stem.startsWith(`${m}_`))) continue;
+      issues.push(
+        `tests/${layer}/${rel}.py names no module in app/${layer}/${folder}/ — a test file is ` +
+          `named after the module it tests: test_<module>.py, or test_<module>_<aspect>.py for a ` +
+          `split (modules there: ${siblings.join(", ")})`,
+      );
     }
   }
 

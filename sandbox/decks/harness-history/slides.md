@@ -71,7 +71,7 @@ style: |
 <!-- sync: backend-service-injection.md=97e365c376f7b69d -->
 <!-- sync: backend-sse.md=69de863a0eaf5e50 -->
 <!-- sync: backend-table-design.md=1ca63d5df32f0e16 -->
-<!-- sync: backend-testing.md=7d08a248bd3aa4fc -->
+<!-- sync: backend-testing.md=760299e9b443d655 -->
 <!-- sync: backend-transaction.md=b8f0a188b5885e39 -->
 <!-- sync: code-layout.md=8c1eaf01a499e622 -->
 <!-- sync: decks-sync.md=e003ffe7cce93087 -->
@@ -138,7 +138,7 @@ style: |
 <!-- sync: check-backend-service-injection.ts=3ab6ab63323b8bf6 -->
 <!-- sync: check-backend-sse.ts=f3cc51a43e2638dd -->
 <!-- sync: check-backend-table-design.ts=c778573e0f6ebfc3 -->
-<!-- sync: check-backend-tests.ts=c48600fdc9ed94c0 -->
+<!-- sync: check-backend-tests.ts=178a5c83da7cf100 -->
 <!-- sync: check-backend-transaction.ts=da802144689baab9 -->
 <!-- sync: check-code-layout.ts=2e54c6de0a73f5a7 -->
 <!-- sync: check-decks-sync.ts=4d36a61e7de72654 -->
@@ -448,3 +448,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-11-05 | 19차 판 vehicle TIMEOUT(75분, 레퍼런스 13/13, 서버 거절 0, 첫 초록 56분). 36~40분에 같은 bash(같은 2.8k 스크립트)를 19번 연달아 돌렸는데 repeat-guard 가 한 번도 막지 않았다 — 출력의 SQLAlchemy 로그 시각이 `20:59:29,221` 처럼 쉼표 밀리초라 시각 정규화가 `,221` 을 남겨 매번 다른 출력으로 보였다. 정규화가 `[.,]` 밀리초를 모두 걷는다. 실제 출력 19개가 하나로 접히는 것을 대조했다. 프루프 R21c(수정 전 FAIL). |
 | 2026-11-05 | 20차 판 agent-role TIMEOUT(60분, 레퍼런스 31/31, 서버 거절 0, 첫 초록 32.5분). 빨강 나이 알림("라이브러리에 맞춰 디버그하지 말고 통과하는 이웃 테스트에서 다시 출발")이 31.8분에 나간 바로 뒤 33~42분을 deepagents·langgraph 설치 소스를 읽으며 자기 테스트를 내부 구조에 맞췄고, 그 테스트를 다시 쓰다 상한에 닿았다. 셀 50개 대조: 설치 소스 호출은 에이전트 역할에서만 나오고 시간 초과 둘이 16·28번, 가장 빠른 셋이 0번. 알림이 행동보다 한 번 앞서 와서 묻혔다 — early-checks 가 이 세션이 더하거나 고친 테스트의 빨강을 말한 뒤 그 빨강이 남은 채 `site-packages/`·`node_modules/` 를 건드리면 그 결과에 한 번 되짚는다(테스트마다 한 번, 초록이면 조용). 프루프 E37~E37d. |
 | 2026-11-06 | 21차 판 derived 정체 종료(27분, 레퍼런스 1/13). 새 파생 모델이 `isbn` 에 `index=True` 와 `__table_args__` 의 `Index("ix_<table>_isbn")` 를 같이 두어 `create_all` 이 "index ... already exists" 로 실패했고, 그 테이블을 쓰는 테스트가 셋업에서 전부 깨졌다. 오류가 픽스처에서 나서 모델은 원인을 `drop_all` 로 보고 남은 280턴을 테스트 파일 재독으로 썼다. check-backend-table-design 이 한 컬럼을 두 번 인덱싱하는 선언(컬럼 `index=True` + 그 컬럼 하나를 덮는 `Index`)을 정적으로 짚는다 — 셀 산출 모델에서 발화, 현 트리 0건. |
+| 2026-11-06 | 22차 판 ledger 오답(58분, 레퍼런스 14/14, 게이트 0). 서비스 테스트를 `test_fleet_parking_contract_service.py` 로 지어 `services/fleet/parking_contract.py` 의 자리(`test_parking_contract.py`)가 비었다. 미러 요구는 라우터가 선 뒤에만 owed 라 라우터 없는 원장 도메인에선 아무 검사도 이름을 보지 않았다. check-backend-tests 가 repositories/services 테스트 파일 이름이 그 폴더의 모듈(`test_<module>.py`, 분할은 `test_<module>_<aspect>.py`)을 가리키는지 라우터와 무관하게 본다 — 셀 산출에서 발화, 현 트리·레퍼런스 7과제 0건. |
