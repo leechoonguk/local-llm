@@ -358,6 +358,44 @@ export function checkColumnLengthParity(base: string): string[] {
   return [...issues];
 }
 
+/**
+ * 테이블이 기본값을 가진 열(`mapped_column(..., default=True)`)은 만드는 요청에서도 생략할 수 있어야 한다 —
+ * Create 요청이 그 필드를 기본값 없이 선언하면, 열의 기본값이 있는데도 그 값을 빼고 만드는 호출(API·서비스·테스트)이
+ * 422/ValidationError 로 거부된다. 측정(decks/harness-history): `active` 열은 `default=True` 인데 요청이
+ * `active: bool` 이어서 `active` 없이 만드는 레퍼런스 호출이 전부 깨졌다.
+ */
+export function checkCreateDefaultParity(base: string): string[] {
+  const issues = new Set<string>();
+  const modelsDir = join(base, "models");
+  const schemasDir = join(base, "schemas");
+  if (!existsSync(modelsDir) || !existsSync(schemasDir)) return [];
+  for (const relative of layerFiles(modelsDir)) {
+    const schemaPath = join(schemasDir, relative);
+    if (!existsSync(schemaPath)) continue;
+    const model = readFileSync(join(modelsDir, relative), "utf-8");
+    const defaulted = new Set<string>();
+    for (const m of model.matchAll(/^\s{4}(\w+):\s*Mapped\[[^\]]+\]\s*=\s*mapped_column\(([\s\S]*?)\)\s*$/gm)) {
+      if (/\bdefault\s*=\s*(?!None\b)/.test(m[2])) defaulted.add(m[1]);
+    }
+    if (defaulted.size === 0) continue;
+    const schema = readFileSync(schemaPath, "utf-8");
+    for (const [field, declaration] of requestFields(schema, /\S/, /CreateRequest$/)) {
+      if (!defaulted.has(field)) continue;
+      const value = /:[^=]*=\s*([\s\S]*)$/.exec(declaration)?.[1]?.trim();
+      const required =
+        value === undefined ||
+        (/^Field\(/.test(value) && !/\bdefault(?:_factory)?\s*=/.test(value) && /^Field\(\s*(?:\.\.\.|\)|\w+\s*=)/.test(value));
+      if (!required) continue;
+      issues.add(
+        `schemas/${relative}: ${field} is required by the create request but the column has a default ` +
+          `(models/${relative}) — a caller that leaves it out, as the table allows, is refused; give the ` +
+          "field the column's default in the schema (e.g. `active: bool = True`)",
+      );
+    }
+  }
+  return [...issues];
+}
+
 interface NumericBound { column: string; op: ">=" | ">" | "<=" | "<"; value: number }
 
 /**
@@ -444,7 +482,7 @@ function resolvedConstants(source: string, base: string): Map<string, number> {
  * carries — including the fields it inherits from a base class of the same file
  * and does not redeclare, since those reach the column with no bound at all.
  */
-function requestFields(schema: string, type: RegExp): Array<[string, string]> {
+function requestFields(schema: string, type: RegExp, requests = /(?:Create|Update)Request$/): Array<[string, string]> {
   const classes = new Map<string, { bases: string[]; fields: Array<[string, string]> }>();
   for (const block of schema.matchAll(/class (\w+)\(([^)]*)\):([\s\S]*?)(?=\nclass |$(?![\s\S]))/g)) {
     classes.set(block[1], { bases: block[2].split(",").map((b: string) => b.trim()), fields: classFields(block[3], type) });
@@ -460,7 +498,7 @@ function requestFields(schema: string, type: RegExp): Array<[string, string]> {
   };
   const found: Array<[string, string]> = [];
   for (const name of classes.keys()) {
-    if (/(?:Create|Update)Request$/.test(name)) found.push(...fieldsOf(name, new Set()));
+    if (requests.test(name)) found.push(...fieldsOf(name, new Set()));
   }
   return found;
 }

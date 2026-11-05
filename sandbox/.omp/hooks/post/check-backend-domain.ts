@@ -5,7 +5,7 @@ import { existsSync, readdirSync } from "node:fs";
 // @ts-expect-error — Node builtin, not project-compiled
 import { join } from "node:path";
 import { runAstRules } from "../lib/ast-rules.ts";
-import { aggregateDomains, belongsToAggregateDomain, checkClosedVocabularyExposed, checkColumnLengthParity, checkDomainStructure, checkNoGenericStaleFinder, checkReadCarriesAudit, checkRelationshipLoading, checkSchemaSurface } from "../lib/backend-domain-structure.ts";
+import { aggregateDomains, belongsToAggregateDomain, checkClosedVocabularyExposed, checkColumnLengthParity, checkCreateDefaultParity, checkDomainStructure, checkNoGenericStaleFinder, checkReadCarriesAudit, checkRelationshipLoading, checkSchemaSurface } from "../lib/backend-domain-structure.ts";
 import { checkVocabulariesMatchTheDatabase, lastSkipReason as vocabularySkipReason } from "../lib/backend-closed-vocab.ts";
 import { layerFiles } from "../lib/backend-layout.ts";
 import { buildSafeWarning, wrapWarning, resetSuppression } from "../lib/hook-safety-guard.ts";
@@ -23,6 +23,7 @@ import { resolveProjectRoot } from "../lib/hook-project-root.ts";
  *   - lib: checkDomainStructure (5-layer existence + contents)
  *   - lib: checkSchemaSurface (the schema layer exports classes, not helpers)
  *   - lib: checkReadCarriesAudit (what to_read returns carries the audit fields)
+ *   - lib: checkCreateDefaultParity (a column with a default is optional in the create request)
  *
  * ORM ↔ DB sync lives in check-backend-migrations.ts (backend-migrations.md).
  * Auth/api-http/naming/transaction checks live in their own hooks.
@@ -103,6 +104,7 @@ function checkBackendDomainSync(): string[] {
   // constraint's presence, never the set inside it.
   issues.push(...checkVocabulariesMatchTheDatabase());
   issues.push(...checkColumnLengthParity(base));
+  issues.push(...checkCreateDefaultParity(base));
   issues.push(...checkNoGenericStaleFinder(base));
 
   // lib — 5-layer structure.

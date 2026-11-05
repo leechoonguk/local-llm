@@ -668,7 +668,9 @@ function checkWireTypesPassNonStrings(backendApp: string): string[] {
       const [, alias, type, fn] = m;
       if (/^str\b/.test(type)) continue;
       const body = new RegExp(`^def ${fn}\\([\\s\\S]*?(?=\\n(?:def |class |\\w+\\s*=)|$(?![\\s\\S]))`, "m").exec(source)?.[0] ?? "";
-      if (!/if not isinstance\(value, str\):\s*\n\s*return None\b/.test(body)) continue;
+      const guard = /if not isinstance\(value, str\):\s*\n\s*return None\b/.exec(body);
+      // 가드 앞에서 이미 비문자열을 넘겼으면(`if isinstance(value, int): return value`) 버리는 것은 그 나머지뿐이다.
+      if (guard === null || /\breturn value\b/.test(body.slice(0, guard.index))) continue;
       issues.push(
         `app/schemas/${entry.name}: ${fn}() returns None for any value that is not a string, so ` +
           `${alias} (${type}) drops the typed value an API client sends - ` +

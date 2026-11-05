@@ -136,12 +136,12 @@ style: |
 <!-- sync: check-backend-batch.ts=e04a6903ce43d5f1 -->
 <!-- sync: check-backend-contract.ts=a0462a878c8e5007 -->
 <!-- sync: check-backend-core-config.ts=80bf2b91f94b74c4 -->
-<!-- sync: check-backend-domain.ts=f18bb6dbfac36a7c -->
+<!-- sync: check-backend-domain.ts=06745fd9b4338c10 -->
 <!-- sync: check-backend-exceptions.ts=9b37d19d23d22b32 -->
 <!-- sync: check-backend-file-upload.ts=b24433ded49eb052 -->
 <!-- sync: check-backend-integration-configuration.ts=4b408258d26c231e -->
 <!-- sync: check-backend-integration.ts=ced6b4ddedab32af -->
-<!-- sync: check-backend-ledger.ts=0d5a7bbc0555a157 -->
+<!-- sync: check-backend-ledger.ts=87548ed0808c0219 -->
 <!-- sync: check-backend-middleware.ts=cf8567c4fcca47f3 -->
 <!-- sync: check-backend-migrations.ts=c6f5b17ca09d3391 -->
 <!-- sync: check-backend-model-files.ts=db139dedd0648874 -->
@@ -190,7 +190,7 @@ style: |
 <!-- sync: lib/backend-closed-vocab.ts=d51f7d4da416232b -->
 <!-- sync: lib/backend-derivations.ts=1bd767e5d98e1526 -->
 <!-- sync: lib/backend-domain-layers.ts=c966d9426fed0a28 -->
-<!-- sync: lib/backend-domain-structure.ts=8276cbfd79765f98 -->
+<!-- sync: lib/backend-domain-structure.ts=916577097721506b -->
 <!-- sync: lib/backend-exceptions.ts=1b33fee64b67b5d9 -->
 <!-- sync: lib/backend-external-api-probe.ts=455eec117779f7ea -->
 <!-- sync: lib/backend-integration-configuration.ts=7c4aeeb3fb69355f -->
