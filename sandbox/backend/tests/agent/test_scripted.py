@@ -68,3 +68,31 @@ async def test_take_transcripts_reports_each_model_that_ran_once() -> None:
     )
     assert take_transcripts() == ""
     assert unused.seen == []
+
+
+async def test_transcript_names_each_result_a_call_answers_not_the_runs_first() -> None:
+    """A call reads as the results after the last answer: name, envelope status, error code."""
+    model = ScriptedModel(replies=[Reply(pieces=["a"])])
+    asked = AIMessage(
+        content="",
+        tool_calls=[
+            {"name": "lookup", "args": {}, "id": f"call-{n}", "type": "tool_call"}
+            for n in (0, 1, 2)
+        ],
+    )
+    earlier = ToolMessage(content='{"status": "ok"}', tool_call_id="call-9", name="lookup")
+    found = ToolMessage(content='{"status": "ok"}', tool_call_id="call-0", name="lookup")
+    missing = ToolMessage(
+        content='{"status": "error", "error": {"code": "tool_id_unknown"}}',
+        tool_call_id="call-1",
+        name="lookup",
+    )
+    plain = ToolMessage(content="plain text", tool_call_id="call-2")
+
+    model.bind_tools([{"name": "lookup"}])
+    await model.ainvoke([HumanMessage("x"), asked, earlier, asked, found, missing, plain])
+
+    assert model.transcript() == (
+        "#0 role='(no system prompt)' offers=[lookup] -> (no tool call)"
+        " | answering results: lookup ok, lookup error tool_id_unknown, (unnamed tool)"
+    )

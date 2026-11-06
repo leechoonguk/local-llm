@@ -20,12 +20,17 @@ How a script is consumed - the facts a failing scripted test turns on:
 So when a scripted run fails, `print(model.transcript())` first - one line
 per call: its index, the role that made it (the first line of its system
 prompt after the lines every role's prompt shares), the tools it was offered,
-the tool calls of the `Reply` it used (or that the script had run out), and
+the tool calls of the `Reply` it used (or that the script had run out), the
+tool results it was answering (each tool's name, status and error code), and
 the refusal it was answering, in full - and read the script against those
 lines instead of counting calls by hand. A failing test prints it on its own:
 every model the test built adds a "scripted model transcript" section to the
 failure report (`tests/conftest.py`).
 `model.seen` keeps every message verbatim for the line you need in full.
+`model.seen[i]` is the whole conversation call `i` was sent, every earlier
+tool result still in it: the results call `i` answers are its `ToolMessage`s
+after its last `AIMessage` - the line's "answering" - while the first
+`ToolMessage` of `seen[i]` is the run's first result, whichever call made it.
 """
 
 from __future__ import annotations
@@ -119,7 +124,7 @@ class ScriptedModel(BaseChatModel):
         _BUILT.append(self)
 
     def transcript(self) -> str:
-        """One line per call: index, role, offers, its reply's calls, the refusal answered."""
+        """One line per call: index, role, offers, its reply's calls, the results it answered."""
         shared = _shared_head([_system(messages) for messages in self._seen])
         return "\n".join(
             _call_line(index, messages, offered, reply, shared)
@@ -215,14 +220,28 @@ def _call_line(
         if reply.error is not None:
             used += f" then raises {type(reply.error).__name__}"
     line = f"#{index} role={role!r} offers=[{', '.join(offered)}] -> {used}"
-    refusals = [
-        m
-        for m in _since_last_answer(messages)
-        if isinstance(m, ToolMessage) and m.status == "error"
-    ]
+    answered = [m for m in _since_last_answer(messages) if isinstance(m, ToolMessage)]
+    results = [m for m in answered if m.status != "error"]
+    refusals = [m for m in answered if m.status == "error"]
+    if results:
+        line += " | answering results: " + ", ".join(_result_label(m) for m in results)
     if refusals:
         line += " | answering refusal: " + " / ".join(" ".join(m.text.split()) for m in refusals)
     return line
+
+
+def _result_label(message: ToolMessage) -> str:
+    """A tool result as `name status [code]` - a body that is no envelope reads as its name."""
+    name = message.name or "(unnamed tool)"
+    try:
+        body = json.loads(message.text)
+    except ValueError:
+        return name
+    if not isinstance(body, dict) or "status" not in body:
+        return name
+    error = body.get("error")
+    code = f" {error['code']}" if isinstance(error, dict) and "code" in error else ""
+    return f"{name} {body['status']}{code}"
 
 
 def _since_last_answer(messages: list[BaseMessage]) -> list[BaseMessage]:
