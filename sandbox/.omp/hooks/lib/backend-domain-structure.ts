@@ -396,6 +396,40 @@ export function checkCreateDefaultParity(base: string): string[] {
   return [...issues];
 }
 
+/**
+ * 부분 수정은 보낸 필드만 바꾼다 — 레포지터리가 `model_dump(exclude_unset=True)` 로 적용하므로 서비스가
+ * `*UpdateInternal` 을 만들 때 요청 필드를 하나씩 옮겨 적으면(`field=data.field`) 보내지 않은 필드도 None 으로 "설정됨"이
+ * 되어 그 열을 지운다(NOT NULL 열이면 수정 자체가 깨진다). 측정(decks/harness-history): 한 필드만 보낸 수정이
+ * 나머지 열을 None 으로 덮어 NOT NULL 위반으로 실패했다 — 다른 서비스는 모두 `**data.model_dump(exclude_unset=True)` 로 넘긴다.
+ */
+export function checkUpdateKeepsUnset(base: string): string[] {
+  const issues = new Set<string>();
+  const servicesDir = join(base, "services");
+  if (!existsSync(servicesDir)) return [];
+  for (const relative of layerFiles(servicesDir)) {
+    const source = readFileSync(join(servicesDir, relative), "utf-8");
+    const params = new Set([...source.matchAll(/\b(\w+)\s*:\s*\w*UpdateRequest\b/g)].map((m) => m[1]));
+    if (params.size === 0) continue;
+    for (const call of source.matchAll(/\b(\w+UpdateInternal)\(/g)) {
+      let depth = 1, i = (call.index ?? 0) + call[0].length;
+      const start = i;
+      for (; i < source.length && depth > 0; i++) {
+        if (source[i] === "(") depth++;
+        else if (source[i] === ")") depth--;
+      }
+      const args = source.slice(start, i - 1);
+      const copied = [...args.matchAll(/\b(\w+)\s*=\s*(\w+)\.(\w+)\b(?!\s*\()/g)].filter((m) => params.has(m[2]));
+      if (copied.length === 0) continue;
+      issues.add(
+        `services/${relative}: ${call[1]}(${copied.map((m) => `${m[1]}=${m[2]}.${m[3]}`).join(", ")}) copies the update request field by field — ` +
+          "every field the caller did not send becomes an explicit None and the repository's exclude_unset update clears that column; " +
+          `pass \`**${copied[0][2]}.model_dump(exclude_unset=True)\` instead (backend-domain.md, Service: exclude_unset on update)`,
+      );
+    }
+  }
+  return [...issues];
+}
+
 interface NumericBound { column: string; op: ">=" | ">" | "<=" | "<"; value: number }
 
 /**
