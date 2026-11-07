@@ -244,7 +244,7 @@ style: |
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
 <!-- sync: extensions/checkpoint/=08c58db0fd05fa76 -->
 <!-- sync: extensions/continuity/=7d005dff9ff11481 -->
-<!-- sync: extensions/early-checks/=226341f1f60ab18c -->
+<!-- sync: extensions/early-checks/=d5a577790df42525 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=3e55f117f461c465 -->
 
@@ -462,3 +462,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-11-08 | r131 ledger 다섯 번째 판 오답(57.5분, 13/14): 세 번째 판과 같은 결함이 예외 틈으로 지나갔다 — 응답이 `created_at: str` 이고 `to_read` 가 필드마다 `.isoformat()` 으로 옮겨 지어서, 응답을 다시 `to_read` 하는 레퍼런스 호출이 str 에서 깨졌다. check-backend-domain 의 읽기 타입 검사에서 `model_validate` 전제를 걷어냈다(기준선 `to_read` 는 전부 `model_validate` 한 줄). 보관 셀 발화 5→13: 판정이 있는 9셀 중 오답 7·정답 2(r34·r58 — `.isoformat()` 판으로 통과, 형제 규약과는 어긋남), 현 트리 0건. |
 | 2026-11-08 | r131 ledger 여섯 번째 판은 레퍼런스 14/14 인데 게이트가 기준선 테스트 `test_a_paced_provider_waits_between_calls` 에서 빨강(간격 0.0393 < 0.04, 5회차에도 같은 줄이 섞여 있었다). 셀은 `core/integration.py` 를 건드리지 않았다 — 기준선에서 xdist+coverage 로 `tests/core` 를 돌리면 6회 중 5회 재현됐다. `_pace` 가 대기 끝에서 시계를 찍어, 대기와 전송 사이의 작업이 첫 호출에서 더 길면 두 전송이 간격 아래로 붙었다. 시계를 이전 전송이 돌아온 때(실패 포함 `finally`)로 옮겨 호스트 쪽 간격을 보장했다 — 같은 조건 6/6 초록. |
 | 2026-11-08 | r131 ledger 일곱 번째 판 정답(68.3분, 14/14). 이어 r131 derived 오답(22.5분, 12/13): `HOLDING_COLUMNS = ("copy_count",)` 를 스캔만 하고 합하지 않아 "행은 있어도 사본이 0/NULL 뿐인 판" 을 소장 있음으로 쳤다(명세에 그 경우가 적혀 있고, 자기 docstring 도 그렇게 말하지만 테스트는 그 경우를 짓지 않았다). check-backend-ledger 의 파생 계약이 `scan_table` 로 가져온 열이 행에서 한 번도 읽히지 않으면(`row["x"]`/`.get("x")`) 짚는다 — 열 묶음을 이름으로 따로 쓰는(복사 루프) 경우는 동적 읽기로 제외. 보관 derived 52셀 중 발화 3(r131 이 셀, r17·r7 은 읽지 않는 `available_count` — 정답 셀 0), 기준선 0건. |
+| 2026-11-08 | r131: derived 재실행 정답(21.4분), vehicle·agent-tool·probe·syncboard 정답. agent-role s2 오답(32.0분, 레퍼런스 31/31) — 자기가 더한 러너 흐름 테스트가 요약 담당의 결과를 `model.seen[4]` 에서 찾다 막혀(그 결과는 7번 호출에 온다) 막힘 판정으로 끝났다. 빨강 나이 알림("가장 가까운 기존 테스트를 열어라")을 받고도 형제를 열지 않고 디버그 출력을 넣었다. 보관 기록: 막힘 판정 13셀 중 레퍼런스 전부 통과 9, 그중 8이 agent-role 의 자기 흐름 테스트. early-checks 의 알림이 더한 테스트에 대해 같은 파일의 커밋된 판에서 이름 낱말이 가장 많이 겹치는 기존 테스트를 `이름 (경로:줄)` 로 짚는다(이 셀은 `test_a_report_plans_delegates_the_reading_and_stores_its_screen_with_its_data`, 레퍼런스의 같은 시나리오 테스트가 그 형제의 방식으로 통과한다). 프루프 E38a–c. |

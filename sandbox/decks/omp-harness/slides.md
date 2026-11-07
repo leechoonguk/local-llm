@@ -247,7 +247,7 @@ style: |
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
 <!-- sync: extensions/checkpoint/=08c58db0fd05fa76 -->
 <!-- sync: extensions/continuity/=7d005dff9ff11481 -->
-<!-- sync: extensions/early-checks/=226341f1f60ab18c -->
+<!-- sync: extensions/early-checks/=d5a577790df42525 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=3e55f117f461c465 -->
 

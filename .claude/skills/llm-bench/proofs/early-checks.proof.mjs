@@ -317,5 +317,14 @@ check("E1: FAIL lines are extracted, trimmed and de-duplicated; FAILED (pytest) 
   check("E37d: once the test is green, a library read is untouched", cleared.bash(lib, "src") === "src");
 }
 
+// 더한 테스트의 빨강 알림은 같은 파일의 가장 가까운 기존 테스트를 이름으로 짚는다 — 이름이 없으면 일반형.
+{
+  const named = mod.redAgeText("tests/a.py::test_x", 8, 14, "added", "test_y (tests/a.py:12)");
+  const plain = mod.redAgeText("tests/a.py::test_x", 8, 14, "added", null);
+  check("E38a: an added test's red-age notice names the nearest existing test", named.includes("`test_y (tests/a.py:12)`") && !named.includes("nearest existing test"));
+  check("E38b: without a sibling it falls back to the general wording", plain.includes("nearest existing test") && plain.includes("keep it"));
+  check("E38c: a file absent at HEAD gives no sibling", mod.nearestPassingTest("tests/nope_never.py::test_x", REPO) === null);
+}
+
 console.log(failures ? `\n${failures} FAILED` : "\nall green");
 process.exit(failures ? 1 : 0);

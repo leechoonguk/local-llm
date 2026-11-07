@@ -24,7 +24,9 @@
 // @ts-expect-error — Node builtin, not project-compiled
 import { spawn, spawnSync } from "node:child_process";
 // @ts-expect-error — Node builtin, not project-compiled
-import { appendFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
+// @ts-expect-error — Node builtin, not project-compiled
+import { join } from "node:path";
 import { FILE_EDIT_TOOLS } from "../../hooks/lib/hook-mutating-tools.ts";
 import { hostEnv, resolveProjectRoot } from "../../hooks/lib/hook-project-root.ts";
 
@@ -102,7 +104,7 @@ export function dependencySourceText(failure: string): string {
     "passing sibling test and copy its setup instead of reading further here.";
 }
 
-export function redAgeText(failure: string, runs: number, minutes: number, origin: TestOrigin = "untouched"): string {
+export function redAgeText(failure: string, runs: number, minutes: number, origin: TestOrigin = "untouched", sibling: string | null = null): string {
   const head = `\`${failure.slice(0, 200)}\` has been failing for ${minutes} minutes, across ${runs} of your verification runs. `;
   // 커버리지 문턱: 빠진 줄이 도달 가능한지부터 — 측정(decks/harness-history): 15분 빨강이던 한 줄은 바로 앞에서 스스로 예외를 던지는
   // 함수 뒤의 분기였다. 그런 줄을 덮으려고 테스트를 거듭 늘렸다.
@@ -123,9 +125,11 @@ export function redAgeText(failure: string, runs: number, minutes: number, origi
   // 요구서가 시킨 테스트를 통째로 지웠다 — 지우지 말고 몸통만 이웃에서 다시 짜라고 말한다.
   const fresh = origin === "added"
     ? "This test is one you added — keep it, the requirement asks for what it checks; do not delete it or weaken its assertions. " +
-      "Stop debugging its body against the code or its libraries: open the nearest existing test that already passes against the same " +
-      "code (same file, or the sibling test file), copy its setup and the way it reaches the code, and change only what the requirement " +
-      "changes — its fixtures and scripted replies already match how the code behaves. "
+      "Stop debugging its body against the code or its libraries: open " +
+      (sibling ? `\`${sibling}\` — the existing test in that file that already passes against the same code and is closest to this one — ` :
+        "the nearest existing test that already passes against the same code (same file, or the sibling test file), ") +
+      "copy its setup, the way it reaches the code and the way it asserts, " +
+      "and change only what the requirement changes — its fixtures and scripted replies already match how the code behaves. "
     : origin === "changed" ? changedText(failure.split("::")[0]) : "";
   return head + fresh + "Work from the facts closest to the cause, not the symptom: recount the expected value from the requirement document, " +
     "read the full failure message (including the inputs the test helpers recorded), and look at the diff of the files this " +
@@ -196,6 +200,36 @@ export function addedInSession(failure: string, root = resolveProjectRoot()): bo
   return !new RegExp(`def ${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\(`).test(shown.stdout);
 }
 
+/**
+ * 이 세션이 더한 실패 테스트에 가장 가까운 기존 테스트 — 같은 파일의 커밋된 판(HEAD)에 있던 `def test_*` 중 이름 낱말이 가장 많이 겹치는 것을
+ * `이름 (경로:줄)` 로 준다. 측정(decks/harness-history): "가장 가까운 기존 테스트를 열어라" 를 받은 agent-role 셀이 형제를 열지 않고
+ * 기록된 호출 위치(`model.seen[4]`)를 디버그 출력으로 쫓다 막혔다 — 레퍼런스의 같은 시나리오 테스트는 형제처럼 저장된 단계를 읽어 그 코드에서 통과했다.
+ * 같은 파일이 HEAD 에 없거나 git 을 못 부르면 null(문구는 일반형).
+ */
+export function nearestPassingTest(failure: string, root = resolveProjectRoot()): string | null {
+  const [path, ...rest] = failure.split("::");
+  const name = (rest.pop() ?? "").replace(/\[.*$/, "");
+  if (!path || !name) return null;
+  const shown = spawnSync("git", ["show", `HEAD:./backend/${path}`], { cwd: root, encoding: "utf-8" });
+  if (shown.error || shown.status !== 0) return null;
+  const words = (n: string) => new Set(n.replace(/^test_/, "").split("_").filter((w) => w.length > 2));
+  const want = words(name);
+  let best: string | null = null;
+  let score = 0;
+  for (const m of String(shown.stdout).matchAll(/^(?:async )?def (test_\w+)\(/gm)) {
+    const got = [...words(m[1])].filter((w) => want.has(w)).length;
+    if (got > score) { score = got; best = m[1]; }
+  }
+  if (best === null) return null;
+  let line = "";
+  try {
+    const now = readFileSync(join(root, "backend", path), "utf-8").split("\n");
+    const at = now.findIndex((l: string) => new RegExp(`def ${best}\\(`).test(l));
+    if (at >= 0) line = `:${at + 1}`;
+  } catch {}
+  return `${best} (${path}${line})`;
+}
+
 /** 실패 노드의 출처 — 이 세션이 더한 테스트, 원래 있던 것을 이 세션이 고친 테스트(작업 트리의 파일이 HEAD 와 다르다), 그 밖. */
 export type TestOrigin = "added" | "changed" | "untouched";
 export function testOrigin(failure: string, root = resolveProjectRoot()): TestOrigin {
@@ -207,7 +241,7 @@ export function testOrigin(failure: string, root = resolveProjectRoot()): TestOr
 }
 
 export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChecks, clock: () => number = Date.now,
-  origin: (failure: string) => TestOrigin = testOrigin): void {
+  origin: (failure: string) => TestOrigin = testOrigin, sibling: (failure: string) => string | null = nearestPassingTest): void {
   const logPath = process.env.STUCK_RESET_LOG || "";
   const log = (s: string) => { if (logPath) { try { appendFileSync(logPath, `[early-checks] ${s}\n`); } catch {} } };
   const edits = new Set<string>(FILE_EDIT_TOOLS);
@@ -256,7 +290,7 @@ export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChe
           if (!owedAge && !aged.has(key) && r.runs >= RED_AGE_RUNS && now - r.first >= RED_AGE_MS) {
             aged.add(key);
             const from = key.includes("::") ? origin(key) : "untouched";
-            owedAge = redAgeText(key, r.runs, Math.round((now - r.first) / 60_000), from);
+            owedAge = redAgeText(key, r.runs, Math.round((now - r.first) / 60_000), from, from === "added" ? sibling(key) : null);
             if (from !== "untouched") advised.add(key);
             log(`red age: ${key.slice(0, 80)} runs=${r.runs}`);
           }
