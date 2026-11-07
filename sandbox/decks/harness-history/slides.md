@@ -242,8 +242,8 @@ style: |
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=6efd03b4c2013d56 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/checkpoint/=c4f6492f1376b4cb -->
-<!-- sync: extensions/continuity/=23423c2a7565694c -->
+<!-- sync: extensions/checkpoint/=08c58db0fd05fa76 -->
+<!-- sync: extensions/continuity/=7d005dff9ff11481 -->
 <!-- sync: extensions/early-checks/=226341f1f60ab18c -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=3e55f117f461c465 -->
@@ -456,3 +456,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-11-07 | 요구 규칙 점검 제거. 점검을 받은 셀 67개를 점검이 열린 순간의 트리로 되돌려(git archive + 셀 패치, 점검 뒤 편집 역적용) 레퍼런스를 다시 돌렸다: 점검 시작 때 이미 정답 60개, 점검이 오답을 정답으로 바꾼 셀 1개(r82 ledger `active: bool` 기본값 누락 — 지금은 check-backend-domain 의 Create 기본값 검사가 정적으로 잡는다), 점검 중 상한·빨강으로 정답을 잃은 셀 4개(r74·r86 agent-role, r90 vehicle, r62 probe), 점검이 쓴 시간 579/2572분(23%, 중위 ledger 13.5분·agent-role 7.4분). 초록 마감 뒤 이어가기와 압축 재개(AUDIT-CUT/REOPEN)를 걷어내고 산출물 확인만 남긴다. |
 | 2026-11-07 | 점검 제거 첫 판 ledger 오답(44분, 레퍼런스 13/14). 서비스가 `*UpdateInternal` 을 요청 필드를 하나씩 옮겨 적어(`active=request.active` …) 만들어, `active` 만 보낸 수정이 나머지 열을 None 으로 "설정됨"으로 넘겼고 레포지터리의 `exclude_unset` 적용이 NOT NULL 열을 지웠다. 기존 서비스는 모두 `**data.model_dump(exclude_unset=True)` 로 넘긴다. check-backend-domain 이 수정 요청 매개변수의 속성을 `*UpdateInternal(...)` 인자로 옮겨 적는 호출을 짚는다 — 보관 셀 128개 중 발화 3(r46·r90·r130 ledger, 모두 같은 결함, r90 은 당시 레퍼런스가 단언하지 않아 통과), 현 트리 0건. |
 | 2026-11-07 | r130 8셀 전부 정답(합 172분). r131 ledger 오답(59분, 레퍼런스 11/14): 폴더 도메인 레포지터리가 `get/update/delete(self, id: str)` 로 받아 안에서 `uuid.UUID(id)` 로 바꿔, `created.id`(UUID)를 넘긴 레퍼런스 호출 셋이 `'UUID' object has no attribute 'replace'` 로 깨졌다. `<name>_id: UUID`·`exclude_unset` 검사는 평면 도메인만 보고 `repositories/<domain>/<leaf>.py` 를 건너뛰었다(r130 의 필드 복사 결함도 그래서 샜다). check-backend-domain 이 모든 레포지터리의 `get`/`update`/`delete` 가 `id`·`*_id` 키를 `str`/`int` 로 받는 것을 짚는다 — 자연 키(`isbn: str`)와 행을 받는 메서드는 제외, 보관 셀 105개 중 발화 1(r131), 현 트리 0건. |
+| 2026-11-07 | r131 ledger 재실행 오답(43.5분, 13/14): 공용 `app/core/ledger.py` 의 `floor=0` 을 "전부 거부"로 뒤집고 그 기존 테스트(`tests/core/test_ledger.py`)의 단언을 `floor=None` 으로 바꿔 게이트를 초록으로 만들었다 — `floor=0` 을 넘기는 레퍼런스가 깨졌다. 보관 셀 전체에서 산출물에 없는 공용 기반(`app/core/*`·`models/base.py`)을 고친 셀 12개 중 10개가 오답(배선 파일 main·dependencies 는 정상 작업이라 제외, 기존 테스트 단언 변경은 derived 의 정상 수정 19건과 섞여 신호가 못 됐다). 새 게이트 대신 마감 1회 산출물 확인에 합쳐, 산출물이 아닌 이미 있던 공용 기반 파일이 바뀌었으면 이름을 대고 요구서가 묻지 않은 변경을 되돌리고 제 코드를 그 동작에 맞추라고 한 번 짚는다. |

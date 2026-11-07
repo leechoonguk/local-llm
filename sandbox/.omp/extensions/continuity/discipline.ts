@@ -31,7 +31,7 @@
  */
 // @ts-expect-error — Node builtin, not project-compiled
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { untouchedDeliverables } from "../checkpoint/checkpoint.ts";
+import { sharedBaseEdits, untouchedDeliverables } from "../checkpoint/checkpoint.ts";
 
 // 마감을 푸는 검증: 바뀐 단위를 덮는 명령이면 된다. 루트 전수 게이트는 작업을 넘긴 뒤 한 번 돈다.
 // 매 작업 끝에 전수 게이트를 요구하면 한 번이 수 분에서 십수 분이었고 작업 하나에 서너 번 돌았다 —
@@ -80,10 +80,18 @@ const SINGLE_CHECKS_NOTE =
   "[checks] `make check-changed` already ran every check whose scope covers your changes, and it is green since your last edit. " +
   "Running the checks one by one adds nothing; the full set runs once after you hand the work off. Finish, or go back to an " +
   "unmet requirement.";
-function deliverablesText(files: string[]): string {
-  return `You are finishing, but the requirement document lists deliverables you have not changed yet: ${files.slice(0, 20).map((f) => `\`${f}\``).join(", ")}. ` +
-    "Re-read what the document asks of each one and make that change (a test file listed there gets the tests it describes), verify it, " +
-    "then finish. If one of them truly needs no change, say why in one line.";
+function deliverablesText(files: string[], shared: string[]): string {
+  const missing = files.length
+    ? `the requirement document lists deliverables you have not changed yet: ${files.slice(0, 20).map((f) => `\`${f}\``).join(", ")}. ` +
+      "Re-read what the document asks of each one and make that change (a test file listed there gets the tests it describes), verify it. " +
+      "If one of them truly needs no change, say why in one line. "
+    : "";
+  const base = shared.length
+    ? `you changed shared base code the document does not list as a deliverable: ${shared.map((f) => `\`${f}\``).join(", ")}. ` +
+      "Every domain relies on it, and its existing tests and callers pin what it does — run `git diff` on it, put back what the requirement " +
+      "does not ask for, fit your own code to the behaviour it already has (do not edit its existing tests to agree), and re-run the checks covering your changes. "
+    : "";
+  return `You are finishing, but ${missing}${missing && base ? "Also, " : ""}${base}Then finish.`;
 }
 
 export function registerDiscipline(pi: any): void {
@@ -100,7 +108,7 @@ export function registerDiscipline(pi: any): void {
   let lastMutationAt = 0;
   const unverified = new Set<string>();
   let deliveredChecked = false, task = "", singleChecksAfterGreen = 0;
-  let untouched: string[] = [];
+  let untouched: string[] = [], shared: string[] = [];
   let redSig: string | null = null;
   let redCmdTk: Set<string> | null = null;
   log(`loaded discipline. endGate=${END_GATE_MAX} (context management belongs to omp)`);
@@ -238,11 +246,13 @@ export function registerDiscipline(pi: any): void {
           if (gateBlocks >= 3) bmsg += unitMissing ? ` The single next action is exactly: run the tests covering the files you changed` : ` The single next action is exactly: run \`make check-changed\``;
           owed = { kind: "gate", text: bmsg };
           log(`FINISH-BLOCK #${gateBlocks}`);
-        } else if (!deliveredChecked && (deliveredChecked = true) && (untouched = untouchedDeliverables(task, process.cwd())).length > 0) {
+        } else if (!deliveredChecked && (deliveredChecked = true) &&
+            (untouched = untouchedDeliverables(task, process.cwd())).length + (shared = sharedBaseEdits(task, process.cwd())).length > 0) {
           // 요구서가 산출물로 적은 파일 중 손대지 않은 것이 남은 마감 — 한 번 짚는다. 측정(decks/harness-history): 레퍼런스가 채점하는
           // 테스트 파일을 통째로 건너뛴 셀 5/110(에이전트 역할 4), 그 목록은 리셋 요약에만 있어 리셋 없이 끝난 셀은 못 봤다.
-          owed = { kind: "gate", text: deliverablesText(untouched) };
-          log(`DELIVERABLES-UNTOUCHED ${untouched.length}`);
+          // 산출물이 아닌 공용 기반을 고친 마감도 같은 자리에서 한 번 짚는다(checkpoint.ts SHARED_BASE_RE 의 측정).
+          owed = { kind: "gate", text: deliverablesText(untouched, shared) };
+          log(`DELIVERABLES-UNTOUCHED ${untouched.length} SHARED-BASE ${shared.length}`);
         }
       }
     } catch (e2) { log(`turn_end ERR ${String(e2)}`); }

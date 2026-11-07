@@ -513,6 +513,18 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
     now += 30_000; editOk(handlers, "app/a.py"); editOk(handlers, "tests/test_a.py");
     green(handlers); handlers.turn_end({}, ctx);
     check("V3: every listed deliverable changed -> silent", sent.length === 0); }
+  { // 산출물이 아닌 공용 기반(app/core·models/base)을 고친 마감 — 같은 자리에서 한 번 짚는다(2026-11-07, 그런 셀 12개 중 10개 오답).
+    mk(join(GIT, "app/core"), { recursive: true }); wf(join(GIT, "app/core/ledger.py"), "FLOOR = 0\n"); wf(join(GIT, "app/main.py"), "x = 1\n");
+    for (const a of [["add", "-A"], ["-c", "user.email=p@x", "-c", "user.name=p", "commit", "-qm", "core"]]) ex("git", a, { cwd: GIT });
+    wf(join(GIT, "app/core/ledger.py"), "FLOOR = 1\n"); wf(join(GIT, "app/main.py"), "x = 2\n"); mk(join(GIT, "app/core"), { recursive: true }); wf(join(GIT, "app/core/new.py"), "y = 1\n");
+    const { handlers, sent } = makePi();
+    handlers.before_agent_start?.({ prompt: "Implement the requirement in docs/spec.md." });
+    now += 30_000; editOk(handlers, "app/core/ledger.py"); green(handlers); handlers.turn_end({}, ctx);
+    check("V4: an existing shared base file changed outside the deliverables is named once; wiring files and new files are not",
+      sent.length === 1 && /shared base code the document does not list as a deliverable: `app\/core\/ledger\.py`\./.test(sent[0] ?? "") &&
+      !/main\.py|new\.py/.test(sent[0] ?? ""));
+    handlers.turn_end({}, ctx);
+    check("V5: the shared-base note is not repeated", sent.length === 1); }
   process.chdir(STATEROOT);
 }
 

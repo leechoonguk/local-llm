@@ -25,6 +25,8 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 // @ts-expect-error — Node builtin, not project-compiled
 import { relative, resolve } from "node:path";
+// @ts-expect-error — Node builtin, not project-compiled
+import { spawnSync } from "node:child_process";
 import { changedFiles } from "../../hooks/lib/hook-changed-checks.ts";
 
 const NUDGE_AT = 0.35;      // todo 항목을 끝낸 자리에서 이 비율을 넘었으면 checkpoint 를 권한다
@@ -473,6 +475,19 @@ export function untouchedDeliverables(task: string, cwd: string): string[] {
   const changed = changedFiles(cwd);
   if (!changed) return [];
   return deliverablesOf(requirementDocFiles(task, cwd)).filter((p) => !changed.some((f) => patternRe(p).test(f)));
+}
+// 모든 도메인이 기대는 공용 기반 — 산출물로 적히지 않았는데 바뀌면 다른 도메인의 테스트·호출이 고정한 동작이 바뀐다.
+// 측정(decks/harness-history): 산출물에 없는 `app/core/*`·`models/base.py` 를 고친 셀 12개 중 10개가 오답이었고(한 셀은 공용
+// 원장의 `floor=0` 의미를 뒤집고 그 기존 테스트의 단언을 맞춰 고쳐 게이트를 초록으로 만들었다), 배선 파일(main·dependencies)은 정상 작업이다.
+const SHARED_BASE_RE = /(?:^|\/)app\/(?:core\/[^/]+|models\/base)\.py$/;
+/**
+ * 과제 문구가 이름 붙인 요구서의 산출물에 없는데 작업 트리에서 바뀐 공용 기반 파일(이미 있던 파일만) — 마감 게이트가 산출물 확인과 함께 한 번 짚는다.
+ */
+export function sharedBaseEdits(task: string, cwd: string): string[] {
+  const r = spawnSync("git", ["diff", "--name-only", "--relative", "HEAD"], { cwd, encoding: "utf-8" });
+  if (r.status !== 0) return [];
+  const patterns = deliverablesOf(requirementDocFiles(task, cwd));
+  return String(r.stdout).split("\n").filter((f) => SHARED_BASE_RE.test(f) && !patterns.some((p) => patternRe(p).test(f)));
 }
 /** 리셋 요약의 산출물 대조 두 줄 — `changed` 는 리셋 시점의 작업 트리 변경. 산출물이 없으면 빈 문자열. */
 export function deliverableState(patterns: string[], changed: string[]): string {
