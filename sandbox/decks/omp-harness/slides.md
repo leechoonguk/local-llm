@@ -176,7 +176,7 @@ style: |
 <!-- sync: lib/backend-closed-vocab.ts=d51f7d4da416232b -->
 <!-- sync: lib/backend-derivations.ts=1bd767e5d98e1526 -->
 <!-- sync: lib/backend-domain-layers.ts=c966d9426fed0a28 -->
-<!-- sync: lib/backend-domain-structure.ts=334d194c768533d3 -->
+<!-- sync: lib/backend-domain-structure.ts=13a247403479dcec -->
 <!-- sync: lib/backend-exceptions.ts=1b33fee64b67b5d9 -->
 <!-- sync: lib/backend-external-api-probe.ts=455eec117779f7ea -->
 <!-- sync: lib/backend-integration-configuration.ts=7c4aeeb3fb69355f -->
