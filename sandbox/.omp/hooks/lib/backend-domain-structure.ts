@@ -430,6 +430,30 @@ export function checkUpdateKeepsUnset(base: string): string[] {
   return [...issues];
 }
 
+/**
+ * 레포지터리의 `get`/`update`/`delete` 가 받는 키는 테이블의 기본 키(UUID)다 — `str` 로 받고 안에서 `uuid.UUID(id)` 로
+ * 바꾸면 UUID 를 넘기는 호출(서비스·라우터·테스트, 그리고 `created.id`)이 전부 깨진다. 평면 도메인만 보던 `<name>_id: UUID`
+ * 검사가 폴더 도메인(`repositories/<domain>/<leaf>.py`)을 건너뛰었다. 측정(decks/harness-history): 폴더 도메인 레포지터리가
+ * `get(self, id: str)` 로 받아 `created.id` 를 넘긴 레퍼런스 호출 셋이 `'UUID' object has no attribute 'replace'` 로 깨졌다.
+ * 행 자체를 받는 메서드(`update(self, provider: Integration, ...)`)와 자연 키로 찾는 `get(self, isbn: str)` 은 대상이 아니다 —
+ * 이름이 `id`·`*_id` 인 키만 본다.
+ */
+export function checkRepositoryKeyIsUuid(base: string): string[] {
+  const issues = new Set<string>();
+  const repoDir = join(base, "repositories");
+  if (!existsSync(repoDir)) return [];
+  for (const relative of layerFiles(repoDir)) {
+    const source = readFileSync(join(repoDir, relative), "utf-8");
+    for (const m of source.matchAll(/async def (get|update|delete)\(\s*self,\s*((?:\w+_)?id)\s*:\s*(str|int)\b/g)) {
+      issues.add(
+        `repositories/${relative}: ${m[1]}(self, ${m[2]}: ${m[3]}) — the key is the table's UUID primary key; ` +
+          `type it \`${m[2]}: UUID\` and pass it to session.get as is (callers hand over \`row.id\`, a UUID) (backend-domain.md, Repository)`,
+      );
+    }
+  }
+  return [...issues];
+}
+
 interface NumericBound { column: string; op: ">=" | ">" | "<=" | "<"; value: number }
 
 /**
