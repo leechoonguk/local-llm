@@ -461,6 +461,8 @@ export function checkRepositoryKeyIsUuid(base: string): string[] {
  * `str` 이면 행을 읽는 모든 호출이 ValidationError 로 깨진다. 응답을 문자열로 직접 만드는 자기 테스트는 이것을 못 본다.
  * 믹스인 열(`AuditMixin` 의 `created_at`·`updated_at`·`version`)도 대조한다. 측정(decks/harness-history): `created_at: str` 인 응답이
  * 행을 읽는 레퍼런스 호출을 전부 깨뜨렸고, 그 셀의 테스트는 응답을 `created_at="2026-01-01T00:00:00"` 으로 지어 초록이었다.
+ * 필드마다 `.isoformat()` 으로 옮겨 짓는 `to_read` 도 같은 틈이다(r131 5회차 — 응답을 다시 `to_read` 하는 호출이 str 에서 깨졌다) —
+ * 기준선의 `to_read` 는 전부 `model_validate` 한 줄이라 예외를 두지 않는다.
  */
 export function checkReadTypeParity(base: string): string[] {
   const issues = new Set<string>();
@@ -483,8 +485,6 @@ export function checkReadTypeParity(base: string): string[] {
     const columns = columnsOf(model);
     if (/\bAuditMixin\b/.test(model)) for (const [k, v] of mixin) if (!columns.has(k)) columns.set(k, v);
     const schema = readFileSync(schemaPath, "utf-8");
-    // 행을 직접 검증하는 응답만 본다 — 필드마다 `.isoformat()` 으로 옮겨 짓는 `to_read` 는 문자열 필드가 맞다.
-    if (!/\bmodel_validate\(/.test(schema)) continue;
     for (const [field, declaration] of requestFields(schema, /\S/, /ReadResponse$/)) {
       const column = columns.get(field);
       if (column === undefined) continue;
@@ -495,7 +495,8 @@ export function checkReadTypeParity(base: string): string[] {
       if (got.length === 1 && got[0] === "str") {
         issues.add(
           `schemas/${relative}: ${field}: str in the read response, but the column is Mapped[${column}] (models/${relative}) — ` +
-            `the response is built from the row (model_validate), so every read fails validation; type it \`${field}: ${want[0]}\``,
+            `the sibling responses validate the row as-is (\`to_read = ReadResponse.model_validate\`) and callers re-read a response with to_read, ` +
+            `so a str field (or an .isoformat() copy) breaks those reads; type it \`${field}: ${want[0]}\` and build with model_validate`,
         );
       }
     }
