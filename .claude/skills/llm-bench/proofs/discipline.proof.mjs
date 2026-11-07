@@ -242,7 +242,7 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
   writeFileSync(FIX + "/backend/tests/conftest.py", "x = 1\n");
   handlers.tool_result({ toolName: "bash", isError: false, input: { command: "sed -i '' 'd' backend/tests/conftest.py" }, content: [{ type: "text", text: "ok" }] }, ctx);
   check("P4: bash sed loss on conftest -> silent", sent.length === 0);
-  process.chdir(REPO);
+  process.chdir(STATEROOT);
 }
 
 { // P5: REG-WATCH content-based trigger — no input path, file named only in the result text
@@ -259,7 +259,7 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
   writeFileSync(FIX + "/backend/alembic/env.py", "run()\n");
   handlers.tool_result({ toolName: "edit", isError: false, input: {}, content: [{ type: "text", text: "[backend/alembic/env.py#AB12] applied" }] }, ctx);
   check("P5: content-only trigger -> silent", sent.length === 0);
-  process.chdir(REPO);
+  process.chdir(STATEROOT);
 }
 
 { // Q1: full-gate success clears red regardless of Jaccard (stale-redSig fix)
@@ -374,7 +374,7 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
     "NoticeServiceDep = Annotated[NoticeService, Depends(get_notice_service)]\n");
   handlers.tool_result({ toolName: "edit", isError: false, input: { path: "backend/app/dependencies/services.py" }, content: [{ type: "text", text: "ok" }] }, ctx);
   check("P6: Dep-alias replacement in services.py -> silent", sent.length === 0);
-  process.chdir(REPO);
+  process.chdir(STATEROOT);
 }
 
 { // R3: 규모가 큰 변경도 단위 검증 + check-changed 로 마감한다 — 전수 게이트는 작업을 넘긴 뒤 한 번 돈다
