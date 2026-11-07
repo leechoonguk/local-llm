@@ -454,6 +454,53 @@ export function checkRepositoryKeyIsUuid(base: string): string[] {
   return [...issues];
 }
 
+/**
+ * 읽기 응답은 행에서 `model_validate(row)` 로 만든다 — 같은 이름 열이 `Mapped[datetime]`(UUID·int·bool·date…)인데 응답 필드가
+ * `str` 이면 행을 읽는 모든 호출이 ValidationError 로 깨진다. 응답을 문자열로 직접 만드는 자기 테스트는 이것을 못 본다.
+ * 믹스인 열(`AuditMixin` 의 `created_at`·`updated_at`·`version`)도 대조한다. 측정(decks/harness-history): `created_at: str` 인 응답이
+ * 행을 읽는 레퍼런스 호출을 전부 깨뜨렸고, 그 셀의 테스트는 응답을 `created_at="2026-01-01T00:00:00"` 으로 지어 초록이었다.
+ */
+export function checkReadTypeParity(base: string): string[] {
+  const issues = new Set<string>();
+  const modelsDir = join(base, "models");
+  const schemasDir = join(base, "schemas");
+  if (!existsSync(modelsDir) || !existsSync(schemasDir)) return [];
+  const columnsOf = (source: string): Map<string, string> => {
+    const columns = new Map<string, string>();
+    for (const m of source.matchAll(/^\s{4}(\w+):\s*Mapped\[([^\]]+)\]/gm)) columns.set(m[1], m[2]);
+    return columns;
+  };
+  const basePath = join(modelsDir, "base.py");
+  const mixin = existsSync(basePath) ? columnsOf(/class AuditMixin[^\n]*:\n((?:[ \t].*\n|\n)*)/.exec(readFileSync(basePath, "utf-8"))?.[1] ?? "") : new Map<string, string>();
+  const strict = /^(?:datetime|date|UUID|uuid\.UUID|int|bool|float|Decimal)$/;
+  const parts = (t: string) => t.split("|").map((x) => x.trim()).filter((x) => x && x !== "None");
+  for (const relative of layerFiles(modelsDir)) {
+    const schemaPath = join(schemasDir, relative);
+    if (relative === "base.py" || !existsSync(schemaPath)) continue;
+    const model = readFileSync(join(modelsDir, relative), "utf-8");
+    const columns = columnsOf(model);
+    if (/\bAuditMixin\b/.test(model)) for (const [k, v] of mixin) if (!columns.has(k)) columns.set(k, v);
+    const schema = readFileSync(schemaPath, "utf-8");
+    // 행을 직접 검증하는 응답만 본다 — 필드마다 `.isoformat()` 으로 옮겨 짓는 `to_read` 는 문자열 필드가 맞다.
+    if (!/\bmodel_validate\(/.test(schema)) continue;
+    for (const [field, declaration] of requestFields(schema, /\S/, /ReadResponse$/)) {
+      const column = columns.get(field);
+      if (column === undefined) continue;
+      const want = parts(column);
+      if (want.length !== 1 || !strict.test(want[0])) continue;
+      const annotation = /^\s*\w+\s*:\s*([^=]+?)\s*(?:=|$)/.exec(declaration)?.[1] ?? "";
+      const got = parts(annotation);
+      if (got.length === 1 && got[0] === "str") {
+        issues.add(
+          `schemas/${relative}: ${field}: str in the read response, but the column is Mapped[${column}] (models/${relative}) — ` +
+            `the response is built from the row (model_validate), so every read fails validation; type it \`${field}: ${want[0]}\``,
+        );
+      }
+    }
+  }
+  return [...issues];
+}
+
 interface NumericBound { column: string; op: ">=" | ">" | "<=" | "<"; value: number }
 
 /**

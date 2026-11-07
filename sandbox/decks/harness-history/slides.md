@@ -119,7 +119,7 @@ style: |
 <!-- sync: check-backend-batch.ts=e04a6903ce43d5f1 -->
 <!-- sync: check-backend-contract.ts=a0462a878c8e5007 -->
 <!-- sync: check-backend-core-config.ts=80bf2b91f94b74c4 -->
-<!-- sync: check-backend-domain.ts=52c6530fb7be6d5f -->
+<!-- sync: check-backend-domain.ts=4b6c1ef022117fae -->
 <!-- sync: check-backend-exceptions.ts=9b37d19d23d22b32 -->
 <!-- sync: check-backend-file-upload.ts=b24433ded49eb052 -->
 <!-- sync: check-backend-integration-configuration.ts=4b408258d26c231e -->
@@ -173,7 +173,7 @@ style: |
 <!-- sync: lib/backend-closed-vocab.ts=d51f7d4da416232b -->
 <!-- sync: lib/backend-derivations.ts=1bd767e5d98e1526 -->
 <!-- sync: lib/backend-domain-layers.ts=c966d9426fed0a28 -->
-<!-- sync: lib/backend-domain-structure.ts=60c9a8627dbf7140 -->
+<!-- sync: lib/backend-domain-structure.ts=d117dbe7c29a4ea1 -->
 <!-- sync: lib/backend-exceptions.ts=1b33fee64b67b5d9 -->
 <!-- sync: lib/backend-external-api-probe.ts=455eec117779f7ea -->
 <!-- sync: lib/backend-integration-configuration.ts=7c4aeeb3fb69355f -->
@@ -457,3 +457,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-11-07 | 점검 제거 첫 판 ledger 오답(44분, 레퍼런스 13/14). 서비스가 `*UpdateInternal` 을 요청 필드를 하나씩 옮겨 적어(`active=request.active` …) 만들어, `active` 만 보낸 수정이 나머지 열을 None 으로 "설정됨"으로 넘겼고 레포지터리의 `exclude_unset` 적용이 NOT NULL 열을 지웠다. 기존 서비스는 모두 `**data.model_dump(exclude_unset=True)` 로 넘긴다. check-backend-domain 이 수정 요청 매개변수의 속성을 `*UpdateInternal(...)` 인자로 옮겨 적는 호출을 짚는다 — 보관 셀 128개 중 발화 3(r46·r90·r130 ledger, 모두 같은 결함, r90 은 당시 레퍼런스가 단언하지 않아 통과), 현 트리 0건. |
 | 2026-11-07 | r130 8셀 전부 정답(합 172분). r131 ledger 오답(59분, 레퍼런스 11/14): 폴더 도메인 레포지터리가 `get/update/delete(self, id: str)` 로 받아 안에서 `uuid.UUID(id)` 로 바꿔, `created.id`(UUID)를 넘긴 레퍼런스 호출 셋이 `'UUID' object has no attribute 'replace'` 로 깨졌다. `<name>_id: UUID`·`exclude_unset` 검사는 평면 도메인만 보고 `repositories/<domain>/<leaf>.py` 를 건너뛰었다(r130 의 필드 복사 결함도 그래서 샜다). check-backend-domain 이 모든 레포지터리의 `get`/`update`/`delete` 가 `id`·`*_id` 키를 `str`/`int` 로 받는 것을 짚는다 — 자연 키(`isbn: str`)와 행을 받는 메서드는 제외, 보관 셀 105개 중 발화 1(r131), 현 트리 0건. |
 | 2026-11-07 | r131 ledger 재실행 오답(43.5분, 13/14): 공용 `app/core/ledger.py` 의 `floor=0` 을 "전부 거부"로 뒤집고 그 기존 테스트(`tests/core/test_ledger.py`)의 단언을 `floor=None` 으로 바꿔 게이트를 초록으로 만들었다 — `floor=0` 을 넘기는 레퍼런스가 깨졌다. 보관 셀 전체에서 산출물에 없는 공용 기반(`app/core/*`·`models/base.py`)을 고친 셀 12개 중 10개가 오답(배선 파일 main·dependencies 는 정상 작업이라 제외, 기존 테스트 단언 변경은 derived 의 정상 수정 19건과 섞여 신호가 못 됐다). 새 게이트 대신 마감 1회 산출물 확인에 합쳐, 산출물이 아닌 이미 있던 공용 기반 파일이 바뀌었으면 이름을 대고 요구서가 묻지 않은 변경을 되돌리고 제 코드를 그 동작에 맞추라고 한 번 짚는다. |
+| 2026-11-07 | r131 ledger 세 번째 판 오답(46.8분, 13/14): 읽기 응답이 `created_at: str`·`updated_at: str` 인데 `to_read` 는 `model_validate(row)` 라 행을 읽는 레퍼런스 호출이 ValidationError 로 깨졌다. 자기 테스트는 응답을 문자열로 직접 지어 초록이었다. check-backend-domain 이 행을 검증하는 읽기 응답에서 같은 이름 열(믹스인 열 포함)이 `Mapped[datetime/UUID/int/bool…]` 인데 필드가 `str` 인 것을 짚는다 — `.isoformat()` 으로 옮겨 짓는 `to_read` 는 제외, 보관 셀 107개 중 발화 5(전부 같은 결함, r58 은 레퍼런스가 그 읽기를 거치지 않아 통과), 현 트리 0건. |
