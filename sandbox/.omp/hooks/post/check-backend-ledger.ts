@@ -715,11 +715,55 @@ function checkDerivationContract(derivations: Derivation[]): string[] {
       }
     }
 
+    issues.push(...unreadScannedColumns(label, content));
+
     const signature = new RegExp(`^    async def ${d.rebuild}\\(self, synced_by: str\\) -> int:`, "m");
     if (!signature.test(content)) {
       issues.push(
         `${label}: no \`async def ${d.rebuild}(self, synced_by: str) -> int\` - the derive job calls ` +
           "every rebuild the same way, and a method spelled otherwise fails in the executor",
+      );
+    }
+  }
+  return issues;
+}
+
+/**
+ * 파생 서비스가 `scan_table(..., COLUMNS, ...)` 로 원장에서 가져온 열은 행에서 읽혀야 한다 — 가져만 오고
+ * `row["x"]`/`row.get("x")` 로 읽지 않는 열은 그 열에 걸린 요구(합계·조건)가 빠졌다는 뜻이다. 열 묶음을
+ * 이름으로 다른 데서도 쓰면(복사 루프 `for column in COLUMNS`) 동적으로 읽는 것이라 보지 않는다.
+ * 측정(decks/harness-history): r131 derived 가 `HOLDING_COLUMNS = ("copy_count",)` 를 스캔만 하고 합하지 않아
+ * "행은 있어도 사본이 0/NULL 뿐인 판" 을 소장 있음으로 쳤다 — 자기 테스트는 그 경우를 짓지 않아 초록이었다.
+ */
+function unreadScannedColumns(label: string, content: string): string[] {
+  const issues: string[] = [];
+  const code = content.replace(/^\s*#.*$/gm, "").replace(/"""[\s\S]*?"""/g, "");
+  const scanned = [...code.matchAll(/scan_table\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g)].map(
+    (call) => call[1].split(/,(?![^()]*\))/).map((a) => a.trim()).filter(Boolean)[3],
+  );
+  for (const arg of scanned) {
+    if (arg === undefined) continue;
+    let columns: string[];
+    let name = "";
+    if (/^[A-Z_][A-Z0-9_]*$/.test(arg)) {
+      name = arg;
+      const def = new RegExp(`^${name}\\s*(?::[^=]+)?=\\s*\\(([^)]*)\\)`, "m").exec(code);
+      if (def === null) continue;
+      // 정의·스캔 인자 말고 다른 자리에서도 이름을 쓰면 동적으로 읽는다.
+      const uses = [...code.matchAll(new RegExp(`\\b${name}\\b`, "g"))].length;
+      const scans = scanned.filter((a) => a === name).length;
+      if (uses > 1 + scans) continue;
+      columns = [...def[1].matchAll(/"([a-z_][a-z0-9_]*)"/g)].map((m) => m[1]);
+    } else if (arg.startsWith("(")) {
+      columns = [...arg.matchAll(/"([a-z_][a-z0-9_]*)"/g)].map((m) => m[1]);
+    } else continue;
+    for (const column of columns) {
+      const read = new RegExp(`\\[\\s*"${column}"\\s*\\]|\\.get\\(\\s*"${column}"`);
+      if (read.test(code)) continue;
+      issues.push(
+        `${label}: scans "${column}" from the ledger (${name || "scan_table"}) but never reads it off a row - ` +
+          "a column fetched and not read is a requirement dropped (a sum, a condition); " +
+          `read it (row["${column}"]) where the rule that names it is computed, or stop scanning it`,
       );
     }
   }

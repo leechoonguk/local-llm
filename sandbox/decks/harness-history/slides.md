@@ -124,7 +124,7 @@ style: |
 <!-- sync: check-backend-file-upload.ts=b24433ded49eb052 -->
 <!-- sync: check-backend-integration-configuration.ts=4b408258d26c231e -->
 <!-- sync: check-backend-integration.ts=ced6b4ddedab32af -->
-<!-- sync: check-backend-ledger.ts=235eaddfa9af5885 -->
+<!-- sync: check-backend-ledger.ts=fb8f32fcd1d1e9ff -->
 <!-- sync: check-backend-middleware.ts=cf8567c4fcca47f3 -->
 <!-- sync: check-backend-migrations.ts=c6f5b17ca09d3391 -->
 <!-- sync: check-backend-model-files.ts=db139dedd0648874 -->
@@ -461,3 +461,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-11-07 | r131 ledger 네 번째 판 오답(42.7분, 12/14), 두 결함. ① 요청은 `active: bool = True` 인데 레포지터리가 받는 `CreateInternal` 이 따로 `active: bool` 을 선언해 `active` 없이 레포지터리를 부르는 레퍼런스가 깨졌다 — check-backend-domain 의 Create 기본값 검사가 CreateRequest 가 있는 파일의 CreateInternal 도 본다(요청 없는 내부 전용 테이블은 제외, 새 발화 2: r131·r27 vehicle 둘 다 레포지터리 레퍼런스 실패). ② 포털 방언의 `_text` 가 비문자열을 `str(value)` 로 받아 `1234` 를 `'1234'` 로 읽었다(형제 방언은 None) — check-backend-ledger 의 와이어 타입 검사가 비문자열 필드에 더해 그 짝(문자열 필드가 비문자열을 str() 로 바꿈)을 같은 루프에서 짚는다, 보관 ledger 셀 발화 1(r131). 두 검사 모두 현 트리 0건. |
 | 2026-11-08 | r131 ledger 다섯 번째 판 오답(57.5분, 13/14): 세 번째 판과 같은 결함이 예외 틈으로 지나갔다 — 응답이 `created_at: str` 이고 `to_read` 가 필드마다 `.isoformat()` 으로 옮겨 지어서, 응답을 다시 `to_read` 하는 레퍼런스 호출이 str 에서 깨졌다. check-backend-domain 의 읽기 타입 검사에서 `model_validate` 전제를 걷어냈다(기준선 `to_read` 는 전부 `model_validate` 한 줄). 보관 셀 발화 5→13: 판정이 있는 9셀 중 오답 7·정답 2(r34·r58 — `.isoformat()` 판으로 통과, 형제 규약과는 어긋남), 현 트리 0건. |
 | 2026-11-08 | r131 ledger 여섯 번째 판은 레퍼런스 14/14 인데 게이트가 기준선 테스트 `test_a_paced_provider_waits_between_calls` 에서 빨강(간격 0.0393 < 0.04, 5회차에도 같은 줄이 섞여 있었다). 셀은 `core/integration.py` 를 건드리지 않았다 — 기준선에서 xdist+coverage 로 `tests/core` 를 돌리면 6회 중 5회 재현됐다. `_pace` 가 대기 끝에서 시계를 찍어, 대기와 전송 사이의 작업이 첫 호출에서 더 길면 두 전송이 간격 아래로 붙었다. 시계를 이전 전송이 돌아온 때(실패 포함 `finally`)로 옮겨 호스트 쪽 간격을 보장했다 — 같은 조건 6/6 초록. |
+| 2026-11-08 | r131 ledger 일곱 번째 판 정답(68.3분, 14/14). 이어 r131 derived 오답(22.5분, 12/13): `HOLDING_COLUMNS = ("copy_count",)` 를 스캔만 하고 합하지 않아 "행은 있어도 사본이 0/NULL 뿐인 판" 을 소장 있음으로 쳤다(명세에 그 경우가 적혀 있고, 자기 docstring 도 그렇게 말하지만 테스트는 그 경우를 짓지 않았다). check-backend-ledger 의 파생 계약이 `scan_table` 로 가져온 열이 행에서 한 번도 읽히지 않으면(`row["x"]`/`.get("x")`) 짚는다 — 열 묶음을 이름으로 따로 쓰는(복사 루프) 경우는 동적 읽기로 제외. 보관 derived 52셀 중 발화 3(r131 이 셀, r17·r7 은 읽지 않는 `available_count` — 정답 셀 0), 기준선 0건. |
