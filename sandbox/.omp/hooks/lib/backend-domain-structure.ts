@@ -362,7 +362,9 @@ export function checkColumnLengthParity(base: string): string[] {
  * 테이블이 기본값을 가진 열(`mapped_column(..., default=True)`)은 만드는 요청에서도 생략할 수 있어야 한다 —
  * Create 요청이 그 필드를 기본값 없이 선언하면, 열의 기본값이 있는데도 그 값을 빼고 만드는 호출(API·서비스·테스트)이
  * 422/ValidationError 로 거부된다. 측정(decks/harness-history): `active` 열은 `default=True` 인데 요청이
- * `active: bool` 이어서 `active` 없이 만드는 레퍼런스 호출이 전부 깨졌다.
+ * `active: bool` 이어서 `active` 없이 만드는 레퍼런스 호출이 전부 깨졌다. 레포지터리가 받는 `CreateInternal` 도 같다 —
+ * 요청은 고쳤는데 Internal 이 따로 `active: bool` 을 선언해 레포지터리를 직접 부르는 호출이 깨진 셀이 있었다(decks/harness-history).
+ * 요청이 없는 내부 전용 테이블(서비스가 값을 다 채우는 `IntegrationCallCreateInternal`)의 Internal 은 대상이 아니다.
  */
 export function checkCreateDefaultParity(base: string): string[] {
   const issues = new Set<string>();
@@ -379,7 +381,7 @@ export function checkCreateDefaultParity(base: string): string[] {
     }
     if (defaulted.size === 0) continue;
     const schema = readFileSync(schemaPath, "utf-8");
-    for (const [field, declaration] of requestFields(schema, /\S/, /CreateRequest$/)) {
+    for (const [field, declaration] of requestFields(schema, /\S/, /\bclass \w+CreateRequest\b/.test(schema) ? /Create(?:Request|Internal)$/ : /CreateRequest$/)) {
       if (!defaulted.has(field)) continue;
       const value = /:[^=]*=\s*([\s\S]*)$/.exec(declaration)?.[1]?.trim();
       const required =
@@ -387,7 +389,7 @@ export function checkCreateDefaultParity(base: string): string[] {
         (/^Field\(/.test(value) && !/\bdefault(?:_factory)?\s*=/.test(value) && /^Field\(\s*(?:\.\.\.|\)|\w+\s*=)/.test(value));
       if (!required) continue;
       issues.add(
-        `schemas/${relative}: ${field} is required by the create request but the column has a default ` +
+        `schemas/${relative}: ${field} is required by the create request (or the CreateInternal the repository takes) but the column has a default ` +
           `(models/${relative}) — a caller that leaves it out, as the table allows, is refused; give the ` +
           "field the column's default in the schema (e.g. `active: bool = True`)",
       );

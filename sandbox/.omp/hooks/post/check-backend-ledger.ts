@@ -38,7 +38,7 @@ import { listDerivations, type Derivation } from "../lib/backend-derivations.ts"
  *      its own service; a derivation reads ledgers only and its rebuild has
  *      the one signature the job calls.
  *   7. A wire type for a non-string field passes a value that is not a portal
- *      string on to the field.
+ *      string on to the field; a text wire type reads it as absent, not as its str().
  *
  * The job shape itself (module = function = registry key = seeded row, steps,
  * knobs, the schedule table) is check-backend-batch.
@@ -666,9 +666,20 @@ function checkWireTypesPassNonStrings(backendApp: string): string[] {
     const source = readFileSync(join(dir, entry.name), "utf-8");
     for (const m of source.matchAll(/^(\w+)\s*=\s*Annotated\[\s*([^,\]]+?)\s*,\s*BeforeValidator\((\w+)\)/gm)) {
       const [, alias, type, fn] = m;
-      if (/^str\b/.test(type)) continue;
       const body = new RegExp(`^def ${fn}\\([\\s\\S]*?(?=\\n(?:def |class |\\w+\\s*=)|$(?![\\s\\S]))`, "m").exec(source)?.[0] ?? "";
       const guard = /if not isinstance\(value, str\):\s*\n\s*return None\b/.exec(body);
+      // 짝: 문자열 필드는 거꾸로다 — 포털이 문자열 열에 보낸 숫자는 깨진 값이라 None 으로 읽는다(형제 방언 `_text` 의 첫 줄).
+      // `str(value)` 로 바꿔 받으면 `1234` 가 `'1234'` 로 열에 들어간다(근거: decks/harness-history).
+      if (/^str\b/.test(type)) {
+        if (guard === null && /\bstr\(value\)/.test(body)) {
+          issues.push(
+            `app/schemas/${entry.name}: ${fn}() turns a value that is not a string into its str(), so ${alias} (${type}) ` +
+              "stores a portal number as text - a non-string in a text column is a malformed value and reads as absent; " +
+              "start the validator with `if not isinstance(value, str): return None`, as the sibling dialect's `_text` does",
+          );
+        }
+        continue;
+      }
       // 가드 앞에서 이미 비문자열을 넘겼으면(`if isinstance(value, int): return value`) 버리는 것은 그 나머지뿐이다.
       if (guard === null || /\breturn value\b/.test(body.slice(0, guard.index))) continue;
       issues.push(
