@@ -243,7 +243,7 @@ style: |
 <!-- sync: ast-grep/rules/transaction-manual/=6efd03b4c2013d56 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
 <!-- sync: extensions/checkpoint/=c4f6492f1376b4cb -->
-<!-- sync: extensions/continuity/=29f308406301121a -->
+<!-- sync: extensions/continuity/=23423c2a7565694c -->
 <!-- sync: extensions/early-checks/=226341f1f60ab18c -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=3e55f117f461c465 -->
@@ -453,3 +453,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-11-06 | 24차 판 ledger 오답(52분, 레퍼런스 13/14). 읽기 응답 `FleetParkingContractReadResponse` 에 감사 필드가 없어 `created.created_by` 가 깨졌다 — 바로 이것을 보는 검사(to_read 가 내놓는 클래스의 감사 필드)가 있었지만 대상을 `return X.model_validate(` 로만 찾았고, 셀은 `to_read` 를 생성자 `X(id=..., ...)` 로 지어 검사 밖에 있었다. 대상 탐지가 생성자도 읽는다 — 셀 산출에서 발화, 현 트리 0건. |
 | 2026-11-06 | 종합 재생: 과거 오답 원장 셀 6개(r54·r74·r78·r106·r110·r114)의 산출을 트리 사본에 얹어 현 하네스와 레퍼런스 테스트를 다시 돌렸다. 레퍼런스 실패 원인 8건 중 7건을 지금의 검사가 짚고, 남은 1건(r54)은 만드는 요청이 기본값 있는 열(`active`, `default=True`)을 기본값 없이 요구해 그 값을 뺀 생성이 전부 거부된 것이었다 — check-backend-domain 이 Create 요청의 그런 필드를 짚는다(r54 에서만 발화, 현 트리 0건). 같은 재생에서 23차의 비문자열 검증기 검사가 가드 앞에서 정수를 이미 넘기는 `_count`(r106, 레퍼런스 통과)를 오탐해, 가드 앞의 `return value` 를 보면 넘긴다. |
 | 2026-11-06 | 25차 판 agent-tool 정체(30분, 레퍼런스 4/4, 자기 테스트 빨강). ScriptedModel 턴 테스트에서 두 번째 호출의 결과를 `model.seen[2]` 의 첫 `ToolMessage` 로 읽었는데, `seen[i]` 는 그 호출이 받은 대화 전체라 첫 결과는 앞 호출의 ok 였다 — 17분을 라이브러리 내부를 뒤지며 썼다. 실패 보고의 transcript 가 호출마다 그 호출이 답하는 결과(툴 이름·status·오류 코드)를 적고(`answering results: library_get_title error tool_id_unknown`), 도우미 문서가 `seen[i]` 가 누적임을 밝힌다. |
+| 2026-11-07 | 요구 규칙 점검 제거. 점검을 받은 셀 67개를 점검이 열린 순간의 트리로 되돌려(git archive + 셀 패치, 점검 뒤 편집 역적용) 레퍼런스를 다시 돌렸다: 점검 시작 때 이미 정답 60개, 점검이 오답을 정답으로 바꾼 셀 1개(r82 ledger `active: bool` 기본값 누락 — 지금은 check-backend-domain 의 Create 기본값 검사가 정적으로 잡는다), 점검 중 상한·빨강으로 정답을 잃은 셀 4개(r74·r86 agent-role, r90 vehicle, r62 probe), 점검이 쓴 시간 579/2572분(23%, 중위 ledger 13.5분·agent-role 7.4분). 초록 마감 뒤 이어가기와 압축 재개(AUDIT-CUT/REOPEN)를 걷어내고 산출물 확인만 남긴다. |

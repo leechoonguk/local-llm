@@ -18,23 +18,20 @@
  *  5. Destruction is blocked, not advised (strict-* pre hooks + the verify
  *     gate). This module only nudges and cuts; it never blocks.
  *
- * 남은 신호는 마감 게이트 하나다. 건강한 세션이 받는 메시지는 테스트를 썼을 때의 요구 규칙 점검 한 번뿐이다(요구서가 적은
- * 산출물을 다 바꿨다면 — 남았으면 그 목록이 그 앞에 한 번 온다).
+ * 남은 신호는 마감 게이트 하나다. 건강한 세션은 메시지를 받지 않는다 — 요구서가 적은 산출물이 손대지 않은 채 남았으면
+ * 그 목록이 마감에 한 번 온다.
  * 배선 줄 소실 알림(REG-WATCH)은 걷어냈다 — 오래 발화 0 이었고(측정 이력: `decks/harness-history`), 사라진 등록 줄은
  * additive 가드와 check-* 가 잡는다.
  *
  *  - 마감 게이트  변경 이후 그 변경을 덮는 검증(단위 테스트·lint·typecheck·check-*)이 성공하지 않았는데
  *    세션이 끝나려 하면 막는다. 루트 `make verify` 전수 검증은 작업을 넘긴 뒤 한 번 돈다.
  *    빨간 검증 위에서 "끝났다"고 선언하는 것을 잡는 장치다(END_GATE_MAX 만큼 재구동).
- *    검증이 다 초록인 첫 마감에는, 테스트를 썼다면, 요구서의 규칙마다 그것을 단언하는 테스트가 있는지 한 번 묻는다.
  *
  * 이 모듈은 밀기만 하고 막지 않는다. 컨텍스트 조작은 하지 않는다 — 창 관리는 omp 소관이다.
  */
 // @ts-expect-error — Node builtin, not project-compiled
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-// @ts-expect-error — Node builtin, not project-compiled
-import { relative, resolve } from "node:path";
-import { requirementDocFiles, untouchedDeliverables } from "../checkpoint/checkpoint.ts";
+import { untouchedDeliverables } from "../checkpoint/checkpoint.ts";
 
 // 마감을 푸는 검증: 바뀐 단위를 덮는 명령이면 된다. 루트 전수 게이트는 작업을 넘긴 뒤 한 번 돈다.
 // 매 작업 끝에 전수 게이트를 요구하면 한 번이 수 분에서 십수 분이었고 작업 하나에 서너 번 돌았다 —
@@ -83,43 +80,10 @@ const SINGLE_CHECKS_NOTE =
   "[checks] `make check-changed` already ran every check whose scope covers your changes, and it is green since your last edit. " +
   "Running the checks one by one adds nothing; the full set runs once after you hand the work off. Finish, or go back to an " +
   "unmet requirement.";
-// 요구 규칙 점검(마감 1회): 테스트를 쓴 세션이 처음 깨끗하게 마감할 때 한 번 낸다. 실측(decks/harness-history):
-// 게이트 초록인데 레퍼런스에서 떨어진 셀 넷이 전부 요구서가 고정한 규칙 하나를 자기 테스트가 단언하지 않은 경우였다
-// (수요 > 0 조건, 기본 순서 대 명시 정렬, 쓰기의 트랜잭션, 값의 하한). 제품 코드가 그 규칙을 놓쳐도 잡을 단언이 없었다.
-// 점검은 요구서를 다시 읽게 한다 — 경로를 짚지 않은 첫 판에서 모델은 자기 코드·테스트만 다시 읽고 "다 있다"고 끝냈고,
-// 요구서가 고정한 기본값(`grounded: bool = False`)을 어긴 스키마가 그대로 남았다(decks/harness-history).
 function deliverablesText(files: string[]): string {
   return `You are finishing, but the requirement document lists deliverables you have not changed yet: ${files.slice(0, 20).map((f) => `\`${f}\``).join(", ")}. ` +
     "Re-read what the document asks of each one and make that change (a test file listed there gets the tests it describes), verify it, " +
     "then finish. If one of them truly needs no change, say why in one line.";
-}
-
-function requirementAudit(docs: string[], reopened = false, kept: string[] = []): string {
-  // 규칙마다 그 규칙만이 가르는 입력을 적게 한다 — 테스트 이름만 대고 그 규칙을 지워도 통과할 행으로 "덮었다" 한 셀이 있었다(decks/harness-history).
-  // 점검은 통과한 작업 위에 단언만 더한다 — 초록 파일을 다시 쓰거나 제 셋업의 빨강을 쫓다 상한에 닿은 셀이 있었다(decks/harness-history).
-  // 점검 도중 압축이 끼면 찾아 둔 어긋남이 요약에 실리지 않는다 — 다시 낼 때는 그것이 사라졌다고 말한다.
-  // 끊기기 전에 더한 단언은 디스크에 남는다 — 그 파일을 먼저 읽고 남은 규칙만 보게 한다. 처음부터 다시 한 점검이 상한에 닿은 셀이 있었다(decks/harness-history).
-  const files = kept.map((k) => `\`${k}\``).join(", ");
-  const head = !reopened
-    ? ""
-    : kept.length
-      ? `Your requirement audit was cut by a context compaction. What it already added is on disk in ${files}: read those test functions first and count every rule they assert as covered — do not add them again; audit only the rules none of them reaches. `
-      : "Your requirement audit was cut by a context compaction, so whatever it found before the cut is gone from this context. Do it once more. ";
-  const source = docs.length
-    ? `Re-read ${docs.map((d) => `\`${d}\``).join(", ")} now — the document, not your code — and go through every rule it fixes`
-    : "Go through every rule the request fixes";
-  return head + "Before you finish, audit your tests against the requirement once. " + source +
-    " row by row — every table row and list item that fixes a name, a signature, a column, a default, a condition or threshold, " +
-    "an exclusion, an order and what overrides it, a boundary or an empty case. For each one, name the assertion that would fail " +
-    "if the code dropped or inverted that rule, and the input only that rule decides — the seeded row the rule alone keeps out or " +
-    "lets in (for a threshold, a row exactly at it), the call that omits the defaulted value. A test name with no such input does not " +
-    "cover the rule: a test whose rows would pass with the rule deleted asserts nothing about it. Your tests must reach the code the way the document shows it — the public names and the exact call shapes it " +
-    "writes out — not a shortcut that builds the row another way or opens the transaction for the code. Add the assertions that are " +
-    "missing as new test functions beside the passing ones — edit, never rewrite a test file that passes — run them, fix the code where " +
-    "they fail, and re-run the checks covering your changes. When an added assertion stays red, read the code against the document: " +
-    "if the code breaks the rule, fix the code; if the code follows it, the assertion's own setup is wrong — fix that setup once, and " +
-    "if it is still red, delete that one assertion and finish with the rest green. If every rule already has its assertion, say so " +
-    "in one line and finish.";
 }
 
 export function registerDiscipline(pi: any): void {
@@ -135,22 +99,16 @@ export function registerDiscipline(pi: any): void {
   let lastGateAt = persisted.lastGateAt ?? 0, lastHarnessAt = persisted.lastHarnessAt ?? 0, lastNoticeAt = persisted.lastNoticeAt ?? 0, gateBlocks = 0, turnCount = 0;
   let lastMutationAt = 0;
   const unverified = new Set<string>();
-  const srcWritten = new Set<string>();
-  const testWritten = new Set<string>();
-  const auditTests = new Set<string>();   // 점검이 열린 뒤 압축 전까지 쓴 테스트 — 다시 낼 때 넘긴다
-  let auditCut = false, auditResumed = false;   // 점검 중 압축이 끼었는지, 그 뒤에도 테스트를 썼는지
-  const noteAuditTest = (p: string) => {
-    if (!auditOpen || !/(^|\/)tests?\//.test(p)) return;
-    if (auditCut) auditResumed = true; else auditTests.add(p);
-  };
-  let audited = false, auditOpen = false, auditReopened = false, deliveredChecked = false, task = "", singleChecksAfterGreen = 0;
+  let deliveredChecked = false, task = "", singleChecksAfterGreen = 0;
   let untouched: string[] = [];
   let redSig: string | null = null;
   let redCmdTk: Set<string> | null = null;
   log(`loaded discipline. endGate=${END_GATE_MAX} (context management belongs to omp)`);
 
 
-  // 요구 규칙 점검이 짚을 요구서 — 과제 문구가 이름 붙인 .md(checkpoint 와 같은 판정).
+  // 산출물 확인이 짚을 요구서 — 과제 문구가 이름 붙인 .md(checkpoint 와 같은 판정).
+  // 초록 마감 뒤의 요구 규칙 점검은 걷어냈다 — 점검을 받은 셀 67개를 점검 직전으로 되돌려 재채점하니 이미 60개가 정답이었고,
+  // 점검이 살린 결함 하나는 정적 검사가 잡으며, 점검 중 상한·빨강으로 정답을 잃은 셀이 넷, 비용은 그 셀 시간의 23%였다(decks/harness-history).
   pi.on("before_agent_start", (event: any) => {
     try { if (!task && String(event?.prompt ?? "").trim()) task = String(event.prompt); } catch { /* 던지지 않는다 */ }
   });
@@ -173,8 +131,6 @@ export function registerDiscipline(pi: any): void {
         const harness = !truncated && isHarnessVerification(cmdStr);
         if (!event.isError) {
           for (const wp of shellWritePaths(cmdStr)) {
-            (/(^|\/)tests?\//.test(wp) ? testWritten : srcWritten).add(wp);
-            noteAuditTest(wp);
             unverified.add(wp); mutatedEver = true; lastMutationAt = Date.now();
           }
         }
@@ -214,8 +170,7 @@ export function registerDiscipline(pi: any): void {
         mutatedEver = true;
         const path = String(event.input?.path ?? "");
         if (path) {
-          (/(^|\/)tests?\//.test(path) ? testWritten : srcWritten).add(path); unverified.add(path); lastMutationAt = Date.now();
-          noteAuditTest(path);
+          unverified.add(path); lastMutationAt = Date.now();
         }
       }
     } catch (e) { log(`tool_result ERR ${String(e)}`); }
@@ -255,14 +210,6 @@ export function registerDiscipline(pi: any): void {
 
       const prose = !(e.toolResults && e.toolResults.length);
       if (prose && endGateSends < END_GATE_MAX) {
-        // 끊긴 점검은 압축 뒤 아무 테스트도 쓰지 않고 마감할 때만 다시 낸다 — 압축 뒤에도 단언을 더하고 마감한 셀에
-        // 점검 전체를 다시 내자 처음부터 규칙을 훑다 상한에 닿았다(decks/harness-history).
-        if (auditOpen && auditCut && !auditReopened) {
-          if (auditResumed) log("AUDIT resumed after the cut — not reopened");
-          else { auditReopened = true; audited = false; log("AUDIT-REOPEN (cut, nothing written after)"); }
-        }
-        const reopenedAudit = auditReopened && !audited;
-        auditOpen = false;   // 마감 하나가 점검을 닫는다 — 그 뒤의 압축은 점검을 끊지 않는다
         if (redSig) {
           endGateSends++;
           owed = { kind: "gate", text: `You just finished your answer, but the last observed verification result was failing:\n${redSig.slice(0, 300)}\nRe-run the verification to confirm it actually passes, and finish the remaining failures if any are left.` };
@@ -296,10 +243,6 @@ export function registerDiscipline(pi: any): void {
           // 테스트 파일을 통째로 건너뛴 셀 5/110(에이전트 역할 4), 그 목록은 리셋 요약에만 있어 리셋 없이 끝난 셀은 못 봤다.
           owed = { kind: "gate", text: deliverablesText(untouched) };
           log(`DELIVERABLES-UNTOUCHED ${untouched.length}`);
-        } else if (!audited && testWritten.size > 0) {
-          audited = true; auditOpen = true;
-          owed = { kind: "gate", text: requirementAudit(requirementDocFiles(task, process.cwd()).map((d) => relative(process.cwd(), d.path)), reopenedAudit, [...auditTests].map((t) => relative(process.cwd(), resolve(process.cwd(), t)))) };
-          log(reopenedAudit ? "REQUIREMENT-AUDIT (reopened)" : "REQUIREMENT-AUDIT");
         }
       }
     } catch (e2) { log(`turn_end ERR ${String(e2)}`); }
@@ -310,14 +253,6 @@ export function registerDiscipline(pi: any): void {
   // 비동기로 steer 큐에 들어가 루프가 먼저 닫히면 버려진다 — 실측: 최근 셀 열 개(과제 여섯)에서 FINISH-BLOCK 이
   // 로그에만 남고 세션 기록에는 없이 그대로 끝났고(한 셀은 FAIL 22 · 캡 150분 중 29분), 서버 500 으로 끊긴 세션
   // 다섯 개(과제 셋)는 오류 재개가 같은 식으로 버려졌다. 가짜 서버 재현에서 session_stop 이어가기는 매번 다음 요청을 냈다.
-  // 점검이 열린 채 압축되면 한 번 다시 낸다. 측정(decks/harness-history): 점검 중에 요구서의 기본값 어긋남을
-  // 짚은 직후 압축이 점검 전 메모로 요약했고, 깨어난 모델은 초록 검사를 보고 고치지 않은 채 마감했다.
-  pi.on("session_compact", () => {
-    try {
-      if (auditOpen && !auditReopened && !auditCut) { auditCut = true; log("AUDIT-CUT (compacted mid-audit)"); }
-    } catch { /* 던지지 않는다 */ }
-  });
-
   pi.on("session_stop", () => {
     if (!owed) return undefined;
     const { kind, text } = owed;

@@ -462,66 +462,33 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
   check("OMP2: a nearly full window produces no message", sent.length === 0);
 }
 
-{ // T: 요구 규칙 점검 — 테스트를 쓴 세션의 첫 깨끗한 마감에 한 번(2026-11-03, 게이트 초록·레퍼런스 탈락 셀 넷의 공통 구멍).
+{ // T: 초록 마감 뒤에는 이어가기가 없다 — 요구 규칙 점검을 걷어냈다(2026-11-07, 점검 셀 67개 재채점: 살린 정답 0·잃은 정답 4·시간 23%).
   const green = (h) => { now += 10_000; bash(h, "make -C backend test-fast t=\"tests/services/test_a.py\"", "3 passed"); now += 5_000; bash(h, "make check-changed", "PASS"); };
   { const { handlers, sent } = makePi();
     now += 30_000; editOk(handlers, "app/services/a.py"); editOk(handlers, "tests/services/test_a.py");
     green(handlers); handlers.turn_end({}, ctx);
-    check("T1: tests written + every check green + prose finish -> one requirement audit",
-      sent.length === 1 && /audit your tests against the requirement/.test(sent[0] ?? ""));
-    handlers.turn_end({}, ctx);
-    check("T2: the audit is sent once — the next finish is silent", sent.length === 1);
+    check("T1: tests written + every check green + prose finish -> silent, no requirement audit",
+      sent.length === 0 && !sent.some((m) => /audit your tests/.test(m)));
     now += 30_000; editOk(handlers, "tests/services/test_a.py"); handlers.turn_end({}, ctx);
-    check("T3: an assertion added after the audit is a change — the finish gate holds it until verified",
-      sent.length === 2 && /nothing has verified your last change/.test(sent[1] ?? ""));
+    check("T3: a change after a green finish is still held by the finish gate until verified",
+      sent.length === 1 && /nothing has verified your last change/.test(sent[0] ?? ""));
     green(handlers); handlers.turn_end({}, ctx);
-    check("T4: verified after the audit -> finish is silent", sent.length === 2); }
+    check("T4: verified again -> finish is silent", sent.length === 1); }
   { const { handlers, sent } = makePi();
     now += 30_000; editOk(handlers, "app/services/a.py"); editOk(handlers, "tests/services/test_a.py");
-    green(handlers); handlers.turn_end({}, ctx);
-    handlers.session_compact?.({}); handlers.turn_end({}, ctx);
-    check("T4b: a compaction while the audit is open -> the next finish re-sends it, saying the cut lost its findings",
-      sent.length === 2 && /audit was cut by a context compaction/.test(sent[1] ?? "") && /audit your tests/.test(sent[1] ?? ""));
-    handlers.session_compact?.({}); handlers.turn_end({}, ctx);
-    check("T4c: the audit is re-sent once — a second compaction does not reopen it", sent.length === 2); }
-  { const { handlers, sent } = makePi();
-    now += 30_000; editOk(handlers, "app/services/a.py"); editOk(handlers, "tests/services/test_a.py");
-    green(handlers); handlers.turn_end({}, ctx);
-    now += 30_000; editOk(handlers, "tests/services/test_b.py"); green(handlers);
-    handlers.session_compact?.({}); handlers.turn_end({}, ctx);
-    check("T4e: a reopened audit names the tests the cut audit already wrote and asks only for the rules left",
-      sent.length === 2 && /tests\/services\/test_b\.py/.test(sent[1] ?? "") && !/test_a\.py/.test(sent[1] ?? "") &&
-      /audit only the rules none of them reaches/.test(sent[1] ?? "") && !/Do it once more/.test(sent[1] ?? "")); }
-  { const { handlers, sent } = makePi();
-    now += 30_000; editOk(handlers, "app/services/a.py"); editOk(handlers, "tests/services/test_a.py");
-    green(handlers); handlers.turn_end({}, ctx);
-    handlers.session_compact?.({}); now += 30_000; editOk(handlers, "tests/services/test_c.py"); green(handlers);
-    handlers.turn_end({}, ctx);
-    check("T4f: an audit the model carried on past the cut (a test written after it) is not re-sent", sent.length === 1); }
-  { const { handlers, sent } = makePi();
-    now += 30_000; editOk(handlers, "app/services/a.py"); editOk(handlers, "tests/services/test_a.py");
-    green(handlers); handlers.turn_end({}, ctx); handlers.turn_end({}, ctx);
-    handlers.session_compact?.({}); handlers.turn_end({}, ctx);
-    check("T4d: a compaction after a finish closed the audit does not reopen it", sent.length === 1); }
+    green(handlers); handlers.session_compact?.({}); handlers.turn_end({}, ctx);
+    check("T4b: a compaction before a green finish sends nothing", sent.length === 0); }
   { const { handlers, sent } = makePi();
     now += 30_000; editOk(handlers, "app/services/a.py"); editOk(handlers, "tests/services/test_a.py");
     redFail(handlers, "make -C backend test-fast t=\"tests/services/test_a.py\""); handlers.turn_end({}, ctx);
-    check("T5: a red finish is re-driven, not audited", sent.length === 1 && /verification result was failing/.test(sent[0] ?? "")); }
+    check("T5: a red finish is re-driven", sent.length === 1 && /verification result was failing/.test(sent[0] ?? "")); }
   { const { handlers, sent } = makePi();
     now += 30_000; editOk(handlers, "app/services/a.py"); green(handlers); handlers.turn_end({}, ctx);
-    check("T6: no test written -> no audit (nothing to hold the rules)", sent.length === 0); }
-  { const { mkdirSync: mk, writeFileSync: wf } = await import("node:fs");
-    mk("docs", { recursive: true }); wf("docs/spec.md", "# Requirement\n- `grounded: bool = False`\n");
-    const { handlers, sent } = makePi();
-    handlers.before_agent_start?.({ prompt: "Implement the requirement in docs/spec.md." });
-    now += 30_000; editOk(handlers, "app/services/a.py"); editOk(handlers, "tests/services/test_a.py");
-    green(handlers); handlers.turn_end({}, ctx);
-    check("T7: the audit names the requirement document the task named, to be re-read rather than the code",
-      sent.length === 1 && /Re-read `docs\/spec\.md` now — the document, not your code/.test(sent[0] ?? "")); }
+    check("T6: no test written, green finish -> silent", sent.length === 0); }
 }
 
-{ // V: 요구서가 산출물로 적은 파일 중 손대지 않은 것이 남은 깨끗한 마감 — 한 번 짚고, 다음 깨끗한 마감은 요구 규칙 점검으로 간다
-  // (2026-11-04, 레퍼런스가 채점하는 테스트 파일을 통째로 건너뛴 셀 5/110). git 이 없는 트리는 판정하지 않는다(T1~T7 이 그 경우).
+{ // V: 요구서가 산출물로 적은 파일 중 손대지 않은 것이 남은 깨끗한 마감 — 한 번 짚고, 다음 깨끗한 마감은 조용하다
+  // (2026-11-04, 레퍼런스가 채점하는 테스트 파일을 통째로 건너뛴 셀 5/110). git 이 없는 트리는 판정하지 않는다(T1~T6 이 그 경우).
   const { mkdirSync: mk, writeFileSync: wf, rmSync: rm } = await import("node:fs");
   const { execFileSync: ex } = await import("node:child_process");
   const GIT = join(tmpdir(), "llm-bench-proof-deliverables");
@@ -536,17 +503,16 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
     wf(join(GIT, "app.py"), "x = 1\n"); mk(join(GIT, "app"), { recursive: true }); wf(join(GIT, "app/a.py"), "x = 1\n");
     now += 30_000; editOk(handlers, "app/a.py"); editOk(handlers, "tests/test_b.py");
     green(handlers); handlers.turn_end({}, ctx);
-    check("V1: a clean finish with a listed deliverable unchanged names it once, before the audit",
+    check("V1: a clean finish with a listed deliverable unchanged names it once",
       sent.length === 1 && /deliverables you have not changed yet: `tests\/test_a\.py`/.test(sent[0] ?? "") && !/app\/a\.py/.test(sent[0] ?? ""));
     handlers.turn_end({}, ctx);
-    check("V2: the next clean finish goes on to the requirement audit, the deliverables note is not repeated",
-      sent.length === 2 && /audit your tests against the requirement/.test(sent[1] ?? "")); }
+    check("V2: the next clean finish is silent, the deliverables note is not repeated", sent.length === 1); }
   { const { handlers, sent } = makePi();
     handlers.before_agent_start?.({ prompt: "Implement the requirement in docs/spec.md." });
     wf(join(GIT, "tests/test_a.py"), "def test_old():\n    pass\n\ndef test_new():\n    pass\n");
     now += 30_000; editOk(handlers, "app/a.py"); editOk(handlers, "tests/test_a.py");
     green(handlers); handlers.turn_end({}, ctx);
-    check("V3: every listed deliverable changed -> straight to the audit", sent.length === 1 && /audit your tests/.test(sent[0] ?? "")); }
+    check("V3: every listed deliverable changed -> silent", sent.length === 0); }
   process.chdir(STATEROOT);
 }
 
