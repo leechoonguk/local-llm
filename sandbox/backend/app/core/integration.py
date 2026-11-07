@@ -334,10 +334,11 @@ class IntegrationClient:
         # be handed back without the credential it echoed. Per client, cleared at
         # the start of every execute.
         self._sent_secrets: set[str] = set()
-        # When this client last sent a request, for a provider that has to be
-        # paced. Per client, which is per pass: the interval is only a rate if
-        # one client makes the calls (`IntegrationOperationService` hands its
-        # walk one), and a client per call would pace nothing.
+        # When this client last got an answer back (or gave up on a send), for
+        # a provider that has to be paced. Per client, which is per pass: the
+        # interval is only a rate if one client makes the calls
+        # (`IntegrationOperationService` hands its walk one), and a client per
+        # call would pace nothing.
         self._last_sent: float | None = None
         # The last exchange this client performed, for a caller that stores it.
         self._exchange: IntegrationExchange | None = None
@@ -424,14 +425,17 @@ class IntegrationClient:
         while True:
             started = perf_counter()
             try:
-                response = await self._client.request(
-                    self.operation.method,
-                    url,
-                    params=params,
-                    headers=headers,
-                    timeout=timeout,
-                    **self._body_kwargs(body),
-                )
+                try:
+                    response = await self._client.request(
+                        self.operation.method,
+                        url,
+                        params=params,
+                        headers=headers,
+                        timeout=timeout,
+                        **self._body_kwargs(body),
+                    )
+                finally:
+                    self._last_sent = perf_counter()
             except httpx2.TimeoutException as exc:
                 self._log("integration_timeout", started, attempt, exc=exc)
                 if self.operation.idempotent and attempt < self.operation.max_retries:
@@ -558,7 +562,10 @@ class IntegrationClient:
                 request = self._client.build_request(
                     self.operation.method, url, params=params, headers=headers, timeout=timeout
                 )
-                response = await self._client.send(request, stream=True)
+                try:
+                    response = await self._client.send(request, stream=True)
+                finally:
+                    self._last_sent = perf_counter()
             except httpx2.TimeoutException as exc:
                 self._log("integration_timeout", started, attempt, exc=exc)
                 if self.operation.idempotent and attempt < self.operation.max_retries:
@@ -844,6 +851,13 @@ class IntegrationClient:
         screen the nightly job reads - was refused for the next ~15 minutes. So
         the interval is a property of the host, not of one operation, and it is
         enforced here rather than in a job, where the next job would forget it.
+
+        The clock starts when the previous send returns, not when this wait
+        ends: what runs between the wait and the wire differs call to call (the
+        first call builds more), and timing from the wait let two sends land
+        under the interval - the paced test failed 5 runs in 6 under xdist with
+        coverage (2026-11-08). The previous answer comes after its send, so
+        timing from it holds the interval on the host's side.
         """
         interval = self.operation.provider.min_interval_ms / 1000
         if interval <= 0:
@@ -852,7 +866,6 @@ class IntegrationClient:
             wait = interval - (perf_counter() - self._last_sent)
             if wait > 0:
                 await asyncio.sleep(wait)
-        self._last_sent = perf_counter()
 
     def _reset_session(self) -> None:
         """Drop the jar so the next call bootstraps again."""
