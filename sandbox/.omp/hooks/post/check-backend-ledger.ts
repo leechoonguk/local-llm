@@ -377,6 +377,25 @@ function checkLedgerReadsTheContract(feed: LedgerFeed): string[] {
     [...(/^UNSTORED_KEYS\s*=\s*frozenset\(\{([^}]*)\}\)/m.exec(schema)?.[1] ?? "").matchAll(/"([a-z0-9_]+)"/g)]
       .map((m) => m[1]),
   );
+  // 필드 키 = 원장 열: 시드의 키가 곧 레코드의 키이자 모델 열이다(형제는 전부 `"copy_count": record.get("copy_count")`).
+  // 측정(decks/harness-history): r133 ledger 가 시드 키를 와이어 이름(`pklt_cd`)으로 지어 `"parking_lot_code": key_text(record.get("pklt_cd"))`
+  // 로 옮겼다 — 시드와 from_record 는 서로 맞아 위 대조를 통과했지만, 정식 키로 레코드를 넘기는 호출은 키를 못 읽어 전량을 건너뛰었다.
+  const viaVariable = new Map(
+    [...schema.matchAll(/^\s+(\w+)\s*=\s*[\w.]*\(?\s*record\.get\("([a-z0-9_]+)"\)/gm)].map((m) => [m[1], m[2]]),
+  );
+  const renamed: string[] = [];
+  for (const m of schema.matchAll(/^\s+"([a-z0-9_]+)":\s*(?:[\w.]*\(\s*)?(?:record\.get\("([a-z0-9_]+)"\)|(\w+)\s*[,)])/gm)) {
+    const key = m[2] ?? viaVariable.get(m[3] ?? "");
+    if (key !== undefined && key !== m[1]) renamed.push(`"${key}" -> "${m[1]}"`);
+  }
+  if (renamed.length > 0) {
+    issues.push(
+      `${label}: from_record stores record keys under other column names (${renamed.join(", ")}) - the field key is the ledger ` +
+        "column (the RESPONSE field seed's key, the record's key and the model column are one name, as in the sibling ledgers), " +
+        "so a caller that hands a record keyed by the column is read as missing it; rename each seed key to its column and " +
+        "read record.get(\"<column>\")",
+    );
+  }
   // 두 문구는 고치는 길을 말한다 — 결과만 말하던 문구에 세션이 고칠 곳을 찾지 못하고 같은 위반을 되풀이했다.
   for (const key of read) {
     if (seeded.includes(key)) continue;
