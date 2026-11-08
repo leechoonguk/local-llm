@@ -67,6 +67,19 @@ check("C1: green checks fold, the FAIL is kept and counted at the end",
   check("V4: the uncovered file is named in a test-cov command to iterate on it alone",
     ctx[2].startsWith("iterate on one module: make -C backend test-cov t=<the test file> m=app/services/lot.py (shows its missing lines, no threshold).") &&
     /do not add a router or a screen/.test(ctx[2]));
+  // 2026-11-09(r133 파생 53분): 빠진 줄이 가드 뒤의 한 줄일 때 모델은 그 줄에 닿는 조건을 25분 동안 찾았다.
+  // 계약: 빠진 줄에 그것을 감싼 분기·루프와, 같은 함수에서 먼저 빠져나가는 가드를 붙인다. 가드가 없는 줄에는 아무것도 붙이지 않는다.
+  writeFileSync(`${be}/app/services/walk.py`, [
+    "def build(demand, rows):", "    out = []", "    if not demand:", "        return out", "    for row in rows(", "        1,", "    ):",
+    "        if row not in demand:", "            continue", "        out.append(row)", "    return out", "", "",
+    "def plain(x):", "    return x", ""].join("\n"));
+  writeFileSync(`${be}/tests/test_walk.py`, "from app.services.walk import build, plain\n");
+  const reach = coverageContext(["app/services/walk.py      10      2    80%   9, 15"], be);
+  check("V5: an uncovered line names the branch and loop around it and the guard that leaves before it",
+    reach[0].startsWith("app/services/walk.py:9: continue — in build(); reached only under line 8 `if row not in demand:` inside line 5 `for row in rows(`") &&
+    reach[0].endsWith("and only when line 3 `if not demand:` did not leave first"));
+  check("V6: a line with no branch around it and no guard before it gets no reach text",
+    reach[1] === "app/services/walk.py:15: return x — in plain()");
   check("V3: rows without missing lines and non-coverage lines add nothing",
     coverageContext(["TOTAL  10  0  100%", "FAILED tests/x.py::t - assert 1"], be).length === 0);
 }

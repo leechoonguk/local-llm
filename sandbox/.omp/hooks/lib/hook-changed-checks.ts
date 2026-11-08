@@ -214,7 +214,7 @@ export function coverageContext(diagnostics: string[], backendDir: string, maxLi
       let def = "";
       for (let i = n - 1; i >= 0; i--) { const d = /^\s*(?:async\s+)?def\s+(\w+)/.exec(src[i] ?? ""); if (d) { def = d[1]; break; } }
       const callers = def ? referencesOf(def, backendDir) : -1;
-      const note = def ? (callers === 0 ? ` — in ${def}(), which nothing calls: delete it rather than test it` : ` — in ${def}()`) : "";
+      const note = def ? (callers === 0 ? ` — in ${def}(), which nothing calls: delete it rather than test it` : ` — in ${def}()${reachOf(src, n)}`) : "";
       out.push(`${m[1]}:${n}: ${(src[n - 1] ?? "").trim()}${note}`);
     }
   }
@@ -225,6 +225,52 @@ export function coverageContext(diagnostics: string[], backendDir: string, maxLi
   // 요청에 없던 라우터를 만들었다. 레퍼런스는 그 함수를 서비스·스키마 테스트에서 직접 부른다.
   if (first) out.push(`${ITERATE_HINT} make -C backend test-cov t=<the test file> m=${first} (shows its missing lines, no threshold). Cover them from a test of that layer that calls the function directly — do not add a router or a screen to reach them`);
   return out;
+}
+
+/**
+ * 빠진 줄에 닿는 길 — 그 줄을 감싼 분기·루프의 머리줄과, 같은 함수에서 그 줄보다 먼저 빠져나가는 가드(`if …: return|raise|continue|break`).
+ * 실측(decks/harness-history, r133 파생 53분): 빠진 줄은 `if isbn not in demand: continue` 의 `continue` 한 줄이었고, 모델은 수요가 없는
+ * 판 하나만 심은 테스트를 써 놓고 25분 동안 "덮었는데 안 덮인다" 를 조사했다 — 수요가 비면 함수가 그 위의 `if latest_period is None: return`
+ * 에서 먼저 끝난다는 것은 줄 번호와 함수 이름만으로는 보이지 않았다. 들여쓰기로만 읽는다(여는 괄호의 닫는 줄은 건너뛴다).
+ */
+const BLOCK_HEAD = /^(?:if|elif|else|for|async for|while|try|except|finally|with|async with|match|case)\b/;
+export function reachOf(src: string[], n: number): string {
+  const indentOf = (i: number) => (src[i] ?? "").length - (src[i] ?? "").trimStart().length;
+  const skip = (i: number) => { const t = (src[i] ?? "").trim(); return !t || t.startsWith("#") || /^[)\]}]/.test(t); };
+  const quote = (i: number) => { const t = (src[i] ?? "").trim(); return `line ${i + 1} \`${t.length > 70 ? `${t.slice(0, 67)}…` : t}\``; };
+  /** i 줄을 감싼 머리줄들(안쪽부터)과 함수 정의 줄 — 함수 밖이면 def 는 -1. */
+  const ancestors = (i: number): { heads: number[]; def: number } => {
+    const heads: number[] = [];
+    let cur = indentOf(i);
+    for (let j = i - 1; j >= 0; j--) {
+      if (skip(j) || indentOf(j) >= cur) continue;
+      const t = src[j].trim();
+      if (/^(?:async\s+)?def\s/.test(t)) return { heads, def: j };
+      if (/^class\s/.test(t)) break;
+      if (BLOCK_HEAD.test(t)) heads.push(j);
+      cur = indentOf(j);
+    }
+    return { heads, def: -1 };
+  };
+  const target = n - 1;
+  const { heads, def } = ancestors(target);
+  if (def < 0) return "";
+  const inside = heads.slice(0, 2).map(quote);
+  // 먼저 빠져나가는 가드: 빠진 줄 앞의 `return|raise|continue|break` 중, 그것을 감싼 `if` 가 빠진 줄의 조상이 아니고
+  // 그 `if` 의 부모 블록이 빠진 줄의 조상(또는 함수 본문)인 것 — 그 `if` 가 참이면 빠진 줄에 닿기 전에 흐름이 떠난다.
+  const onPath = new Set([def, ...heads]);
+  const exits: number[] = [];
+  for (let j = target - 1; j > def && exits.length < 2; j--) {
+    if (skip(j) || !/^(?:return|raise|continue|break)\b/.test(src[j].trim())) continue;
+    const guard = ancestors(j);
+    const g = guard.heads[0];
+    if (g === undefined || onPath.has(g) || exits.includes(g) || !/^(?:if|elif)\b/.test(src[g].trim())) continue;
+    const parent = guard.heads[1] ?? guard.def;
+    if (onPath.has(parent)) exits.push(g);
+  }
+  if (!inside.length && !exits.length) return "";
+  return `; reached only ${inside.length ? `under ${inside.join(" inside ")}` : "in the function body"}` +
+    `${exits.length ? `, and only when ${exits.map(quote).join(" and ")} did not leave first` : ""}`;
 }
 
 /** app/·tests/ 에서 이름이 정의 밖에 나오는 횟수(정의 줄 제외). */
