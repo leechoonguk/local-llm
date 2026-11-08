@@ -119,7 +119,7 @@ style: |
 <!-- sync: check-backend-batch.ts=e04a6903ce43d5f1 -->
 <!-- sync: check-backend-contract.ts=a0462a878c8e5007 -->
 <!-- sync: check-backend-core-config.ts=80bf2b91f94b74c4 -->
-<!-- sync: check-backend-domain.ts=4b6c1ef022117fae -->
+<!-- sync: check-backend-domain.ts=81e8cc0d4a49b681 -->
 <!-- sync: check-backend-exceptions.ts=9b37d19d23d22b32 -->
 <!-- sync: check-backend-file-upload.ts=b24433ded49eb052 -->
 <!-- sync: check-backend-integration-configuration.ts=4b408258d26c231e -->
@@ -173,7 +173,7 @@ style: |
 <!-- sync: lib/backend-closed-vocab.ts=d51f7d4da416232b -->
 <!-- sync: lib/backend-derivations.ts=1bd767e5d98e1526 -->
 <!-- sync: lib/backend-domain-layers.ts=c966d9426fed0a28 -->
-<!-- sync: lib/backend-domain-structure.ts=13a247403479dcec -->
+<!-- sync: lib/backend-domain-structure.ts=a064dd7732149d8e -->
 <!-- sync: lib/backend-exceptions.ts=1b33fee64b67b5d9 -->
 <!-- sync: lib/backend-external-api-probe.ts=455eec117779f7ea -->
 <!-- sync: lib/backend-integration-configuration.ts=7c4aeeb3fb69355f -->
@@ -464,3 +464,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-11-08 | r131 ledger 일곱 번째 판 정답(68.3분, 14/14). 이어 r131 derived 오답(22.5분, 12/13): `HOLDING_COLUMNS = ("copy_count",)` 를 스캔만 하고 합하지 않아 "행은 있어도 사본이 0/NULL 뿐인 판" 을 소장 있음으로 쳤다(명세에 그 경우가 적혀 있고, 자기 docstring 도 그렇게 말하지만 테스트는 그 경우를 짓지 않았다). check-backend-ledger 의 파생 계약이 `scan_table` 로 가져온 열이 행에서 한 번도 읽히지 않으면(`row["x"]`/`.get("x")`) 짚는다 — 열 묶음을 이름으로 따로 쓰는(복사 루프) 경우는 동적 읽기로 제외. 보관 derived 52셀 중 발화 3(r131 이 셀, r17·r7 은 읽지 않는 `available_count` — 정답 셀 0), 기준선 0건. |
 | 2026-11-08 | r131: derived 재실행 정답(21.4분), vehicle·agent-tool·probe·syncboard 정답. agent-role s2 오답(32.0분, 레퍼런스 31/31) — 자기가 더한 러너 흐름 테스트가 요약 담당의 결과를 `model.seen[4]` 에서 찾다 막혀(그 결과는 7번 호출에 온다) 막힘 판정으로 끝났다. 빨강 나이 알림("가장 가까운 기존 테스트를 열어라")을 받고도 형제를 열지 않고 디버그 출력을 넣었다. 보관 기록: 막힘 판정 13셀 중 레퍼런스 전부 통과 9, 그중 8이 agent-role 의 자기 흐름 테스트. early-checks 의 알림이 더한 테스트에 대해 같은 파일의 커밋된 판에서 이름 낱말이 가장 많이 겹치는 기존 테스트를 `이름 (경로:줄)` 로 짚는다(이 셀은 `test_a_report_plans_delegates_the_reading_and_stores_its_screen_with_its_data`, 레퍼런스의 같은 시나리오 테스트가 그 형제의 방식으로 통과한다). 프루프 E38a–c. |
 | 2026-11-08 | 형제 테스트 지목 뒤 r131 agent-role s2 정답(21.0분), r132 8셀 전부 정답(합 ~184분), r133 agent-role 정답(30.9분). r133 ledger 오답(57.0분, 11/14): 필드 시드 키를 와이어 이름(`pklt_cd`…)으로 짓고 from_record 가 `"parking_lot_code": key_text(record.get("pklt_cd"))` 로 옮겼다 — 시드와 from_record 가 서로 맞아 기존 대조를 통과했지만 정식 키로 레코드를 넘기는 레퍼런스 호출은 키를 못 읽어 전량을 건너뛰고 바닥에 걸렸다. 명세는 "필드 키 = 원장 열" 을 고정하고 형제 원장은 전부 같은 이름이다. check-backend-ledger 가 from_record 가 레코드 키를 다른 열 이름으로 옮기면(직접 또는 `key_text` 변수 경유) 짚는다 — 보관 원장 56셀 중 발화 5(정답 셀 0), 현 트리 0건. |
+| 2026-11-08 | r133 ledger 두 번째 판 오답(46.5분, 11/14), 두 결함. ① 계약 표의 `UpdateRequest` 가 `active` 를 빠뜨려 `extra="forbid"` 로 끄는 수정이 422 — check-backend-domain 이 `active` 열이 있는 표의 수정 요청이 `active` 를 받는지 본다(기준선 llm·agent_prompt 가 그렇다, 보관 53셀 중 발화 2 둘 다 오답, `active` 를 받은 정답 셀 15, 현 트리 0건). ② 포털 수치 타입이 `"1,024"` 를 None 으로 읽었다(명세는 1024 로 고정, 자기 docstring 은 "이 포털엔 천 단위 구분이 없다" 고 반대로 적었다) — 형제 방언에 수치 타입이 없어 정적 대조 근거가 없다, 미조치(명세 조항↔자기 테스트 누락 계열로 기록). |

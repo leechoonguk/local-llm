@@ -5,7 +5,7 @@ import { existsSync, readdirSync } from "node:fs";
 // @ts-expect-error — Node builtin, not project-compiled
 import { join } from "node:path";
 import { runAstRules } from "../lib/ast-rules.ts";
-import { aggregateDomains, belongsToAggregateDomain, checkClosedVocabularyExposed, checkColumnLengthParity, checkCreateDefaultParity, checkDomainStructure, checkNoGenericStaleFinder, checkReadCarriesAudit, checkReadTypeParity, checkRelationshipLoading, checkRepositoryKeyIsUuid, checkSchemaSurface, checkUpdateKeepsUnset } from "../lib/backend-domain-structure.ts";
+import { aggregateDomains, belongsToAggregateDomain, checkClosedVocabularyExposed, checkColumnLengthParity, checkCreateDefaultParity, checkDomainStructure, checkNoGenericStaleFinder, checkReadCarriesAudit, checkReadTypeParity, checkRelationshipLoading, checkRepositoryKeyIsUuid, checkSchemaSurface, checkUpdateCarriesActive, checkUpdateKeepsUnset } from "../lib/backend-domain-structure.ts";
 import { checkVocabulariesMatchTheDatabase, lastSkipReason as vocabularySkipReason } from "../lib/backend-closed-vocab.ts";
 import { layerFiles } from "../lib/backend-layout.ts";
 import { buildSafeWarning, wrapWarning, resetSuppression } from "../lib/hook-safety-guard.ts";
@@ -26,6 +26,7 @@ import { resolveProjectRoot } from "../lib/hook-project-root.ts";
  *   - lib: checkCreateDefaultParity (a column with a default is optional in the create request)
  *   - lib: checkUpdateKeepsUnset (a service passes only the sent fields of an update request)
  *   - lib: checkReadTypeParity (a read response field is not str where its column is datetime/UUID/int/bool)
+ *   - lib: checkUpdateCarriesActive (a table with an active column takes active in its update request)
  *   - lib: checkRepositoryKeyIsUuid (a repository get/update/delete takes the UUID key, in folder domains too)
  *
  * ORM ↔ DB sync lives in check-backend-migrations.ts (backend-migrations.md).
@@ -111,6 +112,7 @@ function checkBackendDomainSync(): string[] {
   issues.push(...checkUpdateKeepsUnset(base));
   issues.push(...checkRepositoryKeyIsUuid(base));
   issues.push(...checkReadTypeParity(base));
+  issues.push(...checkUpdateCarriesActive(base));
   issues.push(...checkNoGenericStaleFinder(base));
 
   // lib — 5-layer structure.

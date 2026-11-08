@@ -399,6 +399,33 @@ export function checkCreateDefaultParity(base: string): string[] {
 }
 
 /**
+ * `active` 열(행을 끄고 켜는 스위치)이 있는 표의 `*UpdateRequest` 는 `active` 를 받는다 — 받지 않으면 API 로는 행을 끌 수 없고,
+ * `extra="forbid"` 라 `{"active": false}` 수정은 422 로 거부된다. 기준선의 두 표(llm·agent_prompt)가 그렇다.
+ * 측정(decks/harness-history): r133 ledger 의 계약 표가 수정 요청에서 `active` 를 빠뜨려 끄는 수정이 전부 깨졌다 — 보관 53셀 중
+ * 발화 2(둘 다 오답), `active` 를 받은 정답 셀 15.
+ */
+export function checkUpdateCarriesActive(base: string): string[] {
+  const issues: string[] = [];
+  const modelsDir = join(base, "models");
+  const schemasDir = join(base, "schemas");
+  if (!existsSync(modelsDir) || !existsSync(schemasDir)) return issues;
+  for (const relative of layerFiles(modelsDir)) {
+    const schemaPath = join(schemasDir, relative);
+    if (!existsSync(schemaPath)) continue;
+    if (!/^\s{4}active:\s*Mapped\[/m.test(readFileSync(join(modelsDir, relative), "utf-8"))) continue;
+    const schema = readFileSync(schemaPath, "utf-8");
+    if (!/\bclass \w+UpdateRequest\b/.test(schema)) continue;
+    if (requestFields(schema, /\S/, /UpdateRequest$/).some(([field]) => field === "active")) continue;
+    issues.push(
+      `schemas/${relative}: the *UpdateRequest has no \`active\`, but models/${relative} has an active column - ` +
+        "with extra=\"forbid\" an update that switches the row off is refused, and nothing else can; add " +
+        "`active: bool | None = None` as the sibling update requests do",
+    );
+  }
+  return issues;
+}
+
+/**
  * 부분 수정은 보낸 필드만 바꾼다 — 레포지터리가 `model_dump(exclude_unset=True)` 로 적용하므로 서비스가
  * `*UpdateInternal` 을 만들 때 요청 필드를 하나씩 옮겨 적으면(`field=data.field`) 보내지 않은 필드도 None 으로 "설정됨"이
  * 되어 그 열을 지운다(NOT NULL 열이면 수정 자체가 깨진다). 측정(decks/harness-history): 한 필드만 보낸 수정이
