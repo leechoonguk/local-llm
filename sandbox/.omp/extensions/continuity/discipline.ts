@@ -87,9 +87,9 @@ function deliverablesText(files: string[], shared: string[]): string {
       "If one of them truly needs no change, say why in one line. "
     : "";
   const base = shared.length
-    ? `you changed shared base code the document does not list as a deliverable: ${shared.map((f) => `\`${f}\``).join(", ")}. ` +
-      "Every domain relies on it, and its existing tests and callers pin what it does — run `git diff` on it, put back what the requirement " +
-      "does not ask for, fit your own code to the behaviour it already has (do not edit its existing tests to agree), and re-run the checks covering your changes. "
+    ? `you rewrote existing code that neither the request nor its requirement document names: ${shared.map((f) => `\`${f}\``).join(", ")}. ` +
+      "Its other callers and its existing tests pin what it does — run `git diff` on it, put back what the requirement does not ask for, " +
+      "fit your own code and your own tests to the behaviour it already has (do not edit its existing tests to agree), and re-run the checks covering your changes. "
     : "";
   return `You are finishing, but ${missing}${missing && base ? "Also, " : ""}${base}Then finish.`;
 }
@@ -250,7 +250,7 @@ export function registerDiscipline(pi: any): void {
             (untouched = untouchedDeliverables(task, process.cwd())).length + (shared = sharedBaseEdits(task, process.cwd())).length > 0) {
           // 요구서가 산출물로 적은 파일 중 손대지 않은 것이 남은 마감 — 한 번 짚는다. 측정(decks/harness-history): 레퍼런스가 채점하는
           // 테스트 파일을 통째로 건너뛴 셀 5/110(에이전트 역할 4), 그 목록은 리셋 요약에만 있어 리셋 없이 끝난 셀은 못 봤다.
-          // 산출물이 아닌 공용 기반을 고친 마감도 같은 자리에서 한 번 짚는다(checkpoint.ts SHARED_BASE_RE 의 측정).
+          // 요청이 이름 붙이지 않은 기존 코드를 고쳐 쓴 마감도 같은 자리에서 한 번 짚는다(checkpoint.ts sharedBaseEdits 의 측정).
           owed = { kind: "gate", text: deliverablesText(untouched, shared) };
           log(`DELIVERABLES-UNTOUCHED ${untouched.length} SHARED-BASE ${shared.length}`);
         }

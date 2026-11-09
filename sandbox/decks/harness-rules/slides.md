@@ -259,8 +259,8 @@ style: |
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=6efd03b4c2013d56 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/checkpoint/=08c58db0fd05fa76 -->
-<!-- sync: extensions/continuity/=7d005dff9ff11481 -->
+<!-- sync: extensions/checkpoint/=cd3204b285bb1bf3 -->
+<!-- sync: extensions/continuity/=2b79d21df52f94e1 -->
 <!-- sync: extensions/early-checks/=d5a577790df42525 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=a543725a975dee25 -->

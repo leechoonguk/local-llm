@@ -513,18 +513,27 @@ const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`
     now += 30_000; editOk(handlers, "app/a.py"); editOk(handlers, "tests/test_a.py");
     green(handlers); handlers.turn_end({}, ctx);
     check("V3: every listed deliverable changed -> silent", sent.length === 0); }
-  { // 산출물이 아닌 공용 기반(app/core·models/base)을 고친 마감 — 같은 자리에서 한 번 짚는다(2026-11-07, 그런 셀 12개 중 10개 오답).
-    mk(join(GIT, "app/core"), { recursive: true }); wf(join(GIT, "app/core/ledger.py"), "FLOOR = 0\n"); wf(join(GIT, "app/main.py"), "x = 1\n");
+  { // 요청이 이름 붙이지 않은 기존 코드를 고쳐 쓴 마감 — 같은 자리에서 한 번 짚는다(2026-11-07 경로 두 곳 → 2026-11-09 측정된 정의:
+    // 그런 셀 5개 전부 오답·정답 73셀 0. 경로로 꼽던 판은 에이전트 읽기 실행기를 못 봤다).
+    // 계약: 기존 줄을 고쳐 쓴 app 파일만, 어느 폴더든. 줄만 더한 배선 파일·새 파일·과제 문구가 이름 붙인 파일은 아니다.
+    mk(join(GIT, "app/core"), { recursive: true }); mk(join(GIT, "app/agent/reads"), { recursive: true });
+    wf(join(GIT, "app/core/ledger.py"), "FLOOR = 0\n"); wf(join(GIT, "app/main.py"), "x = 1\n");
+    wf(join(GIT, "app/agent/reads/executor.py"), "def read_answer(envelope, called):\n    return view\n"); wf(join(GIT, "app/registry.py"), "ITEMS = [\n    one,\n]\n");
+    wf(join(GIT, "app/glossary.py"), "WORDS = 1\n");
     for (const a of [["add", "-A"], ["-c", "user.email=p@x", "-c", "user.name=p", "commit", "-qm", "core"]]) ex("git", a, { cwd: GIT });
-    wf(join(GIT, "app/core/ledger.py"), "FLOOR = 1\n"); wf(join(GIT, "app/main.py"), "x = 2\n"); mk(join(GIT, "app/core"), { recursive: true }); wf(join(GIT, "app/core/new.py"), "y = 1\n");
+    wf(join(GIT, "app/core/ledger.py"), "FLOOR = 1\n"); wf(join(GIT, "app/main.py"), "x = 1\ny = 2\n"); wf(join(GIT, "app/core/new.py"), "y = 1\n");
+    wf(join(GIT, "app/agent/reads/executor.py"), "def read_answer(envelope, called, kind):\n    return view\n"); wf(join(GIT, "app/registry.py"), "ITEMS = [\n    one,\n    two,\n]\n");
+    wf(join(GIT, "app/glossary.py"), "WORDS = 2\n");
     const { handlers, sent } = makePi();
-    handlers.before_agent_start?.({ prompt: "Implement the requirement in docs/spec.md." });
+    handlers.before_agent_start?.({ prompt: "Implement the requirement in docs/spec.md. The glossary is app/glossary.py." });
     now += 30_000; editOk(handlers, "app/core/ledger.py"); green(handlers); handlers.turn_end({}, ctx);
-    check("V4: an existing shared base file changed outside the deliverables is named once; wiring files and new files are not",
-      sent.length === 1 && /shared base code the document does not list as a deliverable: `app\/core\/ledger\.py`\./.test(sent[0] ?? "") &&
-      !/main\.py|new\.py/.test(sent[0] ?? ""));
+    check("V4: existing app code rewritten outside what the request names is named once, whatever its folder",
+      sent.length === 1 && /rewrote existing code that neither the request nor its requirement document names: /.test(sent[0] ?? "") &&
+      /`app\/core\/ledger\.py`/.test(sent[0] ?? "") && /`app\/agent\/reads\/executor\.py`/.test(sent[0] ?? ""));
+    check("V4b: a file that only gained lines, a new file and a file the request names are not",
+      !/main\.py|new\.py|registry\.py|glossary\.py/.test(sent[0] ?? ""));
     handlers.turn_end({}, ctx);
-    check("V5: the shared-base note is not repeated", sent.length === 1); }
+    check("V5: the note is not repeated", sent.length === 1); }
   process.chdir(STATEROOT);
 }
 

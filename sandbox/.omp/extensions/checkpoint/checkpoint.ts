@@ -476,18 +476,38 @@ export function untouchedDeliverables(task: string, cwd: string): string[] {
   if (!changed) return [];
   return deliverablesOf(requirementDocFiles(task, cwd)).filter((p) => !changed.some((f) => patternRe(p).test(f)));
 }
-// 모든 도메인이 기대는 공용 기반 — 산출물로 적히지 않았는데 바뀌면 다른 도메인의 테스트·호출이 고정한 동작이 바뀐다.
-// 측정(decks/harness-history): 산출물에 없는 `app/core/*`·`models/base.py` 를 고친 셀 12개 중 10개가 오답이었고(한 셀은 공용
-// 원장의 `floor=0` 의미를 뒤집고 그 기존 테스트의 단언을 맞춰 고쳐 게이트를 초록으로 만들었다), 배선 파일(main·dependencies)은 정상 작업이다.
-const SHARED_BASE_RE = /(?:^|\/)app\/(?:core\/[^/]+|models\/base)\.py$/;
+// 요청이 이름 붙이지 않은 기존 코드 — 과제 문구에도 요구서에도 없는 기존 `app/` 파일의 줄을 고쳐 쓰면, 다른 호출자와 기존 테스트가
+// 고정한 동작이 바뀐다. 측정(decks/harness-history): 그런 셀 5개가 전부 오답이었고 정답 73셀과 레퍼런스 7개에는 없었다 — 공용 원장의
+// `floor` 의미, 감사 믹스인의 열, 연동 클라이언트의 수 읽기, 에이전트 읽기 실행기의 답 모양을 자기 테스트에 맞춰 바꾼 것들이다.
+// 경로로 꼽던 판(`app/core/*`·`models/base.py`)은 에이전트 실행기를 못 봤다. 배선 파일(main·dependencies·레지스트리)은 줄을
+// 더할 뿐 고쳐 쓰지 않으므로 걸리지 않는다.
+const EXISTING_APP_RE = /(?:^|\/)app\/.+\.py$/;
 /**
- * 과제 문구가 이름 붙인 요구서의 산출물에 없는데 작업 트리에서 바뀐 공용 기반 파일(이미 있던 파일만) — 마감 게이트가 산출물 확인과 함께 한 번 짚는다.
+ * 과제 문구·요구서가 이름 붙이지 않았는데 기존 줄이 고쳐 쓰인 `app/` 파일(이미 있던 파일만) — 마감 게이트가 산출물 확인과 함께 한 번 짚는다.
  */
 export function sharedBaseEdits(task: string, cwd: string): string[] {
-  const r = spawnSync("git", ["diff", "--name-only", "--relative", "HEAD"], { cwd, encoding: "utf-8" });
+  const r = spawnSync("git", ["diff", "--name-only", "--diff-filter=M", "--relative", "HEAD"], { cwd, encoding: "utf-8" });
   if (r.status !== 0) return [];
-  const patterns = deliverablesOf(requirementDocFiles(task, cwd));
-  return String(r.stdout).split("\n").filter((f) => SHARED_BASE_RE.test(f) && !patterns.some((p) => patternRe(p).test(f)));
+  const docs = requirementDocFiles(task, cwd);
+  const patterns = deliverablesOf(docs);
+  const said = [task, ...docs.map((d) => d.text)].join("\n");
+  return String(r.stdout).split("\n").filter((f) =>
+    EXISTING_APP_RE.test(f) && !patterns.some((p) => patternRe(p).test(f)) && !namedIn(said, f) && rewritesExisting(f, cwd));
+}
+/** 글이 그 파일을 이름으로 부르는가 — 전체 경로, `app/` 부터, 또는 `app/` 아래 경로 어느 것으로든. */
+function namedIn(said: string, file: string): boolean {
+  const under = file.split(/(?:^|\/)app\//)[1] ?? file;
+  return said.includes(file) || said.includes(`app/${under}`) || said.includes(under);
+}
+/** 있던 코드 줄이 사라졌는가 — import·주석·독스트링 줄, 더한 줄에 그대로 다시 나오는 줄(옮김·줄바꿈), 목록의 낱 항목은 세지 않는다. */
+function rewritesExisting(file: string, cwd: string): boolean {
+  const r = spawnSync("git", ["diff", "-U0", "--relative", "HEAD", "--", file], { cwd, encoding: "utf-8" });
+  if (r.status !== 0) return false;
+  const body = String(r.stdout).split("\n").filter((l) => !/^(?:---|\+\+\+) /.test(l));
+  const bare = (l: string) => l.slice(1).trim().replace(/,$/, "");
+  const added = new Set(body.filter((l) => l.startsWith("+")).map(bare));
+  return body.some((l) => l.startsWith("-") && bare(l) !== "" && !/^(?:#|import |from |"""|''')/.test(bare(l)) &&
+    !/^[\w."']+$/.test(bare(l)) && !added.has(bare(l)));
 }
 /** 리셋 요약의 산출물 대조 두 줄 — `changed` 는 리셋 시점의 작업 트리 변경. 산출물이 없으면 빈 문자열. */
 export function deliverableState(patterns: string[], changed: string[]): string {
