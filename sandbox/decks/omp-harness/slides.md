@@ -39,7 +39,7 @@ style: |
   }
 ---
 <!-- sync: backend-agent-contract.md=b3f36a5cc5ff9985 -->
-<!-- sync: backend-agent.md=bf089a17f5bd6f24 -->
+<!-- sync: backend-agent.md=9a44fa2269d3e702 -->
 <!-- sync: backend-api-http.md=a61b8615a3650606 -->
 <!-- sync: backend-api-keys.md=240f10d0c15e7197 -->
 <!-- sync: backend-app-forbidden-tokens.md=8b80f9d9fabee937 -->
@@ -74,7 +74,7 @@ style: |
 <!-- sync: backend-service-injection.md=97e365c376f7b69d -->
 <!-- sync: backend-sse.md=69de863a0eaf5e50 -->
 <!-- sync: backend-table-design.md=1ca63d5df32f0e16 -->
-<!-- sync: backend-testing.md=760299e9b443d655 -->
+<!-- sync: backend-testing.md=0222625cd4704505 -->
 <!-- sync: backend-transaction.md=b8f0a188b5885e39 -->
 <!-- sync: code-layout.md=8c1eaf01a499e622 -->
 <!-- sync: decks-sync.md=e003ffe7cce93087 -->
@@ -247,7 +247,7 @@ style: |
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
 <!-- sync: extensions/checkpoint/=cd3204b285bb1bf3 -->
 <!-- sync: extensions/continuity/=2b79d21df52f94e1 -->
-<!-- sync: extensions/early-checks/=d5a577790df42525 -->
+<!-- sync: extensions/early-checks/=7ca036a1feef0fb0 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=a543725a975dee25 -->
 

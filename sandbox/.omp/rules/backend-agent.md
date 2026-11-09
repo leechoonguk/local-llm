@@ -1068,7 +1068,13 @@ a departure is a decision with a reason, not a gap.
    a seed revision) holding only what the role does differently; what the
    role does is described by the tool that calls it.
 4. Its test in `tests/agent/` drives it with `ScriptedModel` and asserts what
-   it was offered (`model.offers`) — verify with `make -C backend test`, then
+   it was offered (`model.offers`). What its constructor mounts - the
+   subagents, in order, each with its tools and prompt - is asserted on what
+   the constructor hands `deep_agent`: the test wraps the role module's own
+   `deep_agent` name (`monkeypatch.setattr(<role module>, "deep_agent", ...)`
+   with a function that keeps its keyword arguments and calls the real one).
+   The compiled graph does not give them back, so nothing is read off it or
+   off `deepagents` — verify with `make -C backend test`, then
    `make check-backend-agent`.
 
 ## Adding A Control Tool

@@ -94,14 +94,34 @@ export function testLoopText(node: string, times: number, diff: string): string 
  * 문서가 이긴다고 말한다 — 검사의 "아무도 부르지 않는다/자기 클래스만 부른다" 처방이 문서가 고정한 이름을 개명시킨 세션이 있었다.
  */
 const COVERAGE_FAIL = /Required test coverage|Coverage failure|coverage of \d+% not reached/i;
-// 의존성의 설치 소스 — 파이썬 가상환경과 node_modules.
-const DEPENDENCY_SOURCE = /site-packages\/|node_modules\//;
+// 라이브러리 안을 들여다보는 호출 — 설치 소스(파이썬 가상환경·node_modules 의 패키지, 점으로 시작하는 캐시·bin 은 아니다)를 읽거나
+// `python -c` 로 객체의 속성을 캔다. 측정(decks/harness-history): 보관 420셀에서 세 번 이상은 에이전트 역할 102셀 중 47, 나머지 318셀 중
+// 9 였고, 에이전트 역할의 최근 13셀은 세 번 미만 3셀이 평균 16분, 이상 10셀이 29분이었다 — 전부 "우리 코드가 라이브러리에 무엇을
+// 넘겼는가" 를 컴파일된 객체에서 찾던 구간이다.
+const LIBRARY_SOURCE = /site-packages\/|node_modules\/(?!\.)/;
+const OBJECT_PROBE = /python[0-9.]*["']? -c[\s\S]*(?:\b(?:dir|help|vars)\(|inspect\.|__dict__|__closure__)/;
+export const LIBRARY_READS_FIRST = 3;
+export const LIBRARY_READS_EVERY = 12;
 
-export function dependencySourceText(failure: string): string {
-  return `\`${failure.split(" ")[0].slice(0, 200)}\` is still red, and this is a library's installed source. A test here reaches a library ` +
-    "only through this project's own entry points and test doubles, the way the passing test beside it does — an assertion fitted to " +
-    "the library's internals (its graph nodes, closures, middleware attributes) checks the library, not the requirement. Open that " +
-    "passing sibling test and copy its setup instead of reading further here.";
+export function readsLibrary(tool: string, input: string): boolean {
+  return LIBRARY_SOURCE.test(input) || (tool === "bash" && OBJECT_PROBE.test(input));
+}
+
+/**
+ * 라이브러리 안을 거듭 들여다볼 때 그 결과에 붙이는 말. 하지 말라는 말만으로는 모자랐다 — 측정(decks/harness-history): 빨간 테스트가 있을
+ * 때만, 통과하는 형제를 복사하라고만 말하던 판에서 형제가 없는 단언(함수가 빌더에 넘기는 것)을 쓰던 셀이 테스트를 지워 빨강을 없앤 뒤
+ * 다시 설치 소스로 돌아가 막힘 판정까지 갔다. 그래서 빨강과 묶지 않고 횟수로 세고, 대신할 방법 둘(더블이 본 것, 모듈의 이름을 감싸 기록한
+ * 인자)을 말한다.
+ */
+export function dependencySourceText(count: number): string {
+  return `\n\n[library internals] This session has now read a library's installed source or probed its objects ${count} times. ` +
+    "If that is to write a test: a test here reaches a library only through this project's own entry points and test doubles — an " +
+    "assertion fitted to the library's internals (its graph nodes, closures, middleware attributes) checks the library, not the " +
+    "requirement, and its compiled objects do not give back what this project handed them. Assert it where this project makes the " +
+    "call instead: drive the code through its test double and read what the double was offered, the way the passing tests beside it " +
+    "do; or, for what a function hands a builder, wrap the name the module under test calls — `monkeypatch.setattr(<that module>, " +
+    '"<name>", <a function that records its arguments and calls the real one>)` — and assert on the recorded arguments. ' +
+    "Stop reading here and write the test that way.";
 }
 
 export function redAgeText(failure: string, runs: number, minutes: number, origin: TestOrigin = "untouched", sibling: string | null = null): string {
@@ -252,9 +272,8 @@ export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChe
   const reds = new Map<string, { first: number; runs: number }>();
   const aged = new Set<string>();
   let owedAge: string | null = null;
-  // 빨강 나이를 말한 이 세션의 테스트 — 그 빨강이 남은 채 라이브러리 설치 소스를 읽으면 한 번 되짚는다(테스트마다 한 번).
-  const advised = new Set<string>();
-  const reminded = new Set<string>();
+  // 라이브러리 안을 들여다본 호출 수 — 세 번째에, 그 뒤로는 열두 번마다 방법을 말한다(압축 뒤에도 다시 닿게).
+  let libraryReads = 0;
   // 검사가 시작된 뒤 고친 파일(이름) — 그 파일을 지목한 FAIL 줄은 이미 낡았을 수 있다. 실측(r9, 세션 6개): 알림 줄의 최대 30% 가
   // 전달 직전에 고친 파일을 가리켰고, 둘은 방금 채운 리비전에 "upgrade() 가 비었다, 지워라" 를 말했다.
   const touched = new Set<string>();
@@ -291,21 +310,16 @@ export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChe
             aged.add(key);
             const from = key.includes("::") ? origin(key) : "untouched";
             owedAge = redAgeText(key, r.runs, Math.round((now - r.first) / 60_000), from, from === "added" ? sibling(key) : null);
-            if (from !== "untouched") advised.add(key);
             log(`red age: ${key.slice(0, 80)} runs=${r.runs}`);
           }
         }
       }
-      // 알림 뒤에도 라이브러리 소스로 가는 셀이 있었다 — 알림은 한 번 앞서 오고 읽기는 그 뒤에 온다. 측정(decks/harness-history):
-      // 시간 초과한 에이전트 역할 셀 둘이 알림 뒤 설치 소스 호출 16·28번, 가장 빠른 셋은 0번이었다.
-      const target = JSON.stringify(event.input ?? {});
-      if (DEPENDENCY_SOURCE.test(target)) {
-        const key = [...advised].find((k) => reds.has(k) && !reminded.has(k));
-        if (key) {
-          reminded.add(key);
-          log(`dependency source while red: ${key.slice(0, 80)}`);
+      if (readsLibrary(name, JSON.stringify(event.input ?? {}))) {
+        libraryReads++;
+        if (libraryReads >= LIBRARY_READS_FIRST && (libraryReads - LIBRARY_READS_FIRST) % LIBRARY_READS_EVERY === 0) {
+          log(`library reads: ${libraryReads}`);
           const content = Array.isArray(event.content) ? event.content : [];
-          return { content: [...content, { type: "text", text: dependencySourceText(key) }] };
+          return { content: [...content, { type: "text", text: dependencySourceText(libraryReads) }] };
         }
       }
       if (due(state, clock())) {

@@ -293,28 +293,35 @@ check("E1: FAIL lines are extracted, trimmed and de-duplicated; FAILED (pytest) 
 }
 
 {
-  // 알림 뒤 라이브러리 설치 소스 읽기(decks/harness-history): 시간 초과 셀 둘이 알림 뒤 설치 소스 호출 16·28번.
-  // 계약: 이 세션이 더하거나 고친 테스트의 빨강을 말한 뒤 그 빨강이 남은 채 설치 소스를 읽으면 그 결과에 한 번 붙인다. 테스트마다 한 번.
+  // 라이브러리 안 들여다보기(decks/harness-history): 첫 판은 이 세션이 더하거나 고친 테스트의 빨강을 말한 뒤 그 빨강이 남은 채 설치 소스를
+  // 읽을 때만 테스트마다 한 번 되짚었다. 기대 변경 — 빨강과 묶지 않고 횟수로 센다: 테스트를 지워 빨강을 없앤 셀이 다시 설치 소스로 돌아가
+  // 막힘 판정까지 갔다. 계약: 설치 소스 읽기와 `python -c` 속성 캐기를 함께 세어 세 번째에, 그 뒤 열두 번마다 방법 둘을 말한다.
   const red = "FAILED tests/agent/test_report.py::test_flow - AssertionError\n1 failed";
   const lib = "cat backend/.venv/lib/python3.14/site-packages/deepagents/graph.py";
+  const probe = "cd backend && .venv/bin/python -c \"from deepagents import x; print(dir(x))\"";
   const run = (origin) => {
     const t = harness([], () => origin);
     const before = t.bash(lib, "src");
     t.bash("make test-fast t=tests/agent/test_report.py", red); t.advance(5);
     t.bash("make test-fast t=tests/agent/test_report.py", red); t.turnEnd();
-    return { t, before, first: t.bash(lib, "src"), second: t.bash(lib, "src") };
+    return { t, before, second: t.bash(probe, "src"), third: t.bash(lib, "src"), fourth: t.bash(lib, "src") };
   };
   const added = run("added");
-  check("E37: a library-source read after an added test's red-age advice, still red, gets one reminder",
-    /installed source/.test(added.first) && /passing sibling test/.test(added.first) && added.first.includes("tests/agent/test_report.py::test_flow"));
-  check("E37b: the reminder is once per test, and a read before any advice is untouched",
-    added.second === "src" && added.before === "src");
-  check("E37c: an untouched test's red gives no reminder", run("untouched").first === "src");
-  const cleared = harness([], () => "changed");
-  cleared.bash("make test-fast t=tests/agent/test_report.py", red); cleared.advance(5);
-  cleared.bash("make test-fast t=tests/agent/test_report.py", red); cleared.turnEnd();
-  cleared.bash("make test-fast t=tests/agent/test_report.py", "4 passed in 1.0s");
-  check("E37d: once the test is green, a library read is untouched", cleared.bash(lib, "src") === "src");
+  check("E37: the third look inside a library gets the reminder, and it names both ways to assert at this project's own call",
+    /\[library internals\]/.test(added.third) && /3 times/.test(added.third) && /what the double was offered/.test(added.third) &&
+    /monkeypatch\.setattr/.test(added.third) && /recorded arguments/.test(added.third));
+  check("E37b: the first two looks and the one after the reminder are untouched",
+    added.before === "src" && added.second === "src" && added.fourth === "src");
+  check("E37c: the reminder does not wait for a red test of this session's own", /\[library internals\]/.test(run("untouched").third));
+  const quiet = harness([], () => "added");
+  for (let i = 0; i < 3; i++) quiet.bash(lib, "src");
+  const between = Array.from({ length: 11 }, () => quiet.bash(lib, "src"));
+  check("E37d: after the first reminder it comes back every twelfth look, not in between",
+    between.every((text) => text === "src") && /15 times/.test(quiet.bash(lib, "src")));
+  check("E37e: a cache directory under node_modules, a project import and a plain python -c are not looks inside a library",
+    !mod.readsLibrary("bash", "rm -rf node_modules/.vite && make typecheck") && !mod.readsLibrary("bash", ".venv/bin/python -c \"import app.main\"") &&
+    !mod.readsLibrary("read", "backend/app/agent/roles/report.py") && mod.readsLibrary("read", "frontend/node_modules/i18next/index.d.ts") &&
+    mod.readsLibrary("bash", "python -c \"import inspect, x; print(inspect.getsource(x))\""));
 }
 
 // 더한 테스트의 빨강 알림은 같은 파일의 가장 가까운 기존 테스트를 이름으로 짚는다 — 이름이 없으면 일반형.

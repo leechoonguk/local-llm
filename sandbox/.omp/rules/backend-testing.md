@@ -201,6 +201,15 @@ Deriving the names from the model means a new field cannot reintroduce the leak.
   controls — primary keys are `uuid4`, so creation order is not row order and
   the test passes or fails by chance (a self-written list test went red only in
   the grading run, twice). Order by a column the test sets, or compare as sets
+- Fit an assertion to a library's internals (a compiled graph's nodes, a
+  closure, a middleware attribute) or to the subject's source text — neither is
+  the contract, and a library's compiled object does not give back what our
+  code handed it. Assert at our own call: drive the code through its test
+  double and read what the double was offered, or wrap the name the module
+  under test calls (`monkeypatch.setattr(<module>, "<name>", ...)` with a
+  function that records its arguments and calls the real one) and assert on
+  what was recorded. `early-checks` says so on the third look inside an
+  installed package, and every twelfth after
 - Add a router endpoint without a test hitting that path — `check-backend-tests`
   flags any `@router.<method>` without a matching path reference in the api test
 - Add a batch job function without a test in `tests/batch/test_<module>.py` — the
