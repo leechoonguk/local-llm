@@ -151,11 +151,11 @@ style: |
 <!-- sync: check-backend-redis-cache.ts=e6d84753c9616e41 -->
 <!-- sync: check-backend-relations.ts=5839cc44e1cd71cb -->
 <!-- sync: check-backend-repository-files.ts=1e0f1787cf35cc59 -->
-<!-- sync: check-backend-router-params.ts=a5ccaec5158a2871 -->
+<!-- sync: check-backend-router-params.ts=5a87108e51cdbd95 -->
 <!-- sync: check-backend-service-injection.ts=3ab6ab63323b8bf6 -->
 <!-- sync: check-backend-sse.ts=f3cc51a43e2638dd -->
 <!-- sync: check-backend-table-design.ts=c778573e0f6ebfc3 -->
-<!-- sync: check-backend-tests.ts=178a5c83da7cf100 -->
+<!-- sync: check-backend-tests.ts=dd0d801a280c25c7 -->
 <!-- sync: check-backend-transaction.ts=da802144689baab9 -->
 <!-- sync: check-code-layout.ts=2e54c6de0a73f5a7 -->
 <!-- sync: check-decks-sync.ts=4d36a61e7de72654 -->
@@ -183,22 +183,22 @@ style: |
 <!-- sync: lib/ast-rules.ts=7d8313da1927a4d5 -->
 <!-- sync: lib/backend-agent-contract.ts=7464ece9b6921fae -->
 <!-- sync: lib/backend-agent-trace.ts=79823bf6a7eeb24c -->
-<!-- sync: lib/backend-agent.ts=eccae1a8c9a87101 -->
+<!-- sync: lib/backend-agent.ts=feb13e56eb590174 -->
 <!-- sync: lib/backend-api-flow.ts=a46af7c94155916f -->
-<!-- sync: lib/backend-api-http.ts=c5ddcd7e6f1f2405 -->
+<!-- sync: lib/backend-api-http.ts=eef5e791af88f75d -->
 <!-- sync: lib/backend-auth.ts=37171f1e127f8dfb -->
 <!-- sync: lib/backend-closed-vocab.ts=d51f7d4da416232b -->
 <!-- sync: lib/backend-derivations.ts=1bd767e5d98e1526 -->
 <!-- sync: lib/backend-domain-layers.ts=c966d9426fed0a28 -->
-<!-- sync: lib/backend-domain-structure.ts=a064dd7732149d8e -->
+<!-- sync: lib/backend-domain-structure.ts=bb6d946e154797ed -->
 <!-- sync: lib/backend-exceptions.ts=1b33fee64b67b5d9 -->
 <!-- sync: lib/backend-external-api-probe.ts=455eec117779f7ea -->
 <!-- sync: lib/backend-integration-configuration.ts=7c4aeeb3fb69355f -->
-<!-- sync: lib/backend-layout.ts=d573613d056e5a22 -->
+<!-- sync: lib/backend-layout.ts=f153774cf358e1af -->
 <!-- sync: lib/backend-ledger-feeds.ts=bd01d6cb84d7eca5 -->
 <!-- sync: lib/backend-migration-policy.ts=df292e3b0eef4aec -->
 <!-- sync: lib/backend-model-files.ts=850424f4ca8939b5 -->
-<!-- sync: lib/backend-naming.ts=a0ba5f5b09d8d733 -->
+<!-- sync: lib/backend-naming.ts=9985e261135d4cb1 -->
 <!-- sync: lib/backend-orm-sync.ts=5413d3f4944c9192 -->
 <!-- sync: lib/backend-reachability.ts=925ae5bfab4c7396 -->
 <!-- sync: lib/backend-relations.ts=d3039d56b241ab22 -->
@@ -206,12 +206,12 @@ style: |
 <!-- sync: lib/backend-service-injection.ts=0e1da6ba8c23de8e -->
 <!-- sync: lib/frontend-agent-ui.ts=fbd594364e6693d6 -->
 <!-- sync: lib/frontend-component-split.ts=1dd21be763173f9c -->
-<!-- sync: lib/frontend-contract.ts=9537515564ce46e0 -->
+<!-- sync: lib/frontend-contract.ts=692857a317f71071 -->
 <!-- sync: lib/frontend-grid-width.ts=cf98169dbb7b4454 -->
 <!-- sync: lib/frontend-i18n.ts=6d311e5592da6d1f -->
 <!-- sync: lib/frontend-record-dialog.ts=66528fadd2e4b4fa -->
 <!-- sync: lib/frontend-request-contract.ts=2686edaea1005aa5 -->
-<!-- sync: lib/frontend-routes.ts=10b050230f07945f -->
+<!-- sync: lib/frontend-routes.ts=a00b990734d57163 -->
 <!-- sync: lib/frontend-screen-probe.ts=7812dffbc3e11bb0 -->
 <!-- sync: lib/frontend-source.ts=15398f35008f4fd9 -->
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
@@ -263,7 +263,7 @@ style: |
 <!-- sync: extensions/continuity/=7d005dff9ff11481 -->
 <!-- sync: extensions/early-checks/=d5a577790df42525 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
-<!-- sync: extensions/repeat-guard/=3e55f117f461c465 -->
+<!-- sync: extensions/repeat-guard/=a543725a975dee25 -->
 
 # 하네스 룰 & 훅 아키텍처
 

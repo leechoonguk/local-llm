@@ -134,11 +134,11 @@ style: |
 <!-- sync: check-backend-redis-cache.ts=e6d84753c9616e41 -->
 <!-- sync: check-backend-relations.ts=5839cc44e1cd71cb -->
 <!-- sync: check-backend-repository-files.ts=1e0f1787cf35cc59 -->
-<!-- sync: check-backend-router-params.ts=a5ccaec5158a2871 -->
+<!-- sync: check-backend-router-params.ts=5a87108e51cdbd95 -->
 <!-- sync: check-backend-service-injection.ts=3ab6ab63323b8bf6 -->
 <!-- sync: check-backend-sse.ts=f3cc51a43e2638dd -->
 <!-- sync: check-backend-table-design.ts=c778573e0f6ebfc3 -->
-<!-- sync: check-backend-tests.ts=178a5c83da7cf100 -->
+<!-- sync: check-backend-tests.ts=dd0d801a280c25c7 -->
 <!-- sync: check-backend-transaction.ts=da802144689baab9 -->
 <!-- sync: check-code-layout.ts=2e54c6de0a73f5a7 -->
 <!-- sync: check-decks-sync.ts=4d36a61e7de72654 -->
@@ -166,22 +166,22 @@ style: |
 <!-- sync: lib/ast-rules.ts=7d8313da1927a4d5 -->
 <!-- sync: lib/backend-agent-contract.ts=7464ece9b6921fae -->
 <!-- sync: lib/backend-agent-trace.ts=79823bf6a7eeb24c -->
-<!-- sync: lib/backend-agent.ts=eccae1a8c9a87101 -->
+<!-- sync: lib/backend-agent.ts=feb13e56eb590174 -->
 <!-- sync: lib/backend-api-flow.ts=a46af7c94155916f -->
-<!-- sync: lib/backend-api-http.ts=c5ddcd7e6f1f2405 -->
+<!-- sync: lib/backend-api-http.ts=eef5e791af88f75d -->
 <!-- sync: lib/backend-auth.ts=37171f1e127f8dfb -->
 <!-- sync: lib/backend-closed-vocab.ts=d51f7d4da416232b -->
 <!-- sync: lib/backend-derivations.ts=1bd767e5d98e1526 -->
 <!-- sync: lib/backend-domain-layers.ts=c966d9426fed0a28 -->
-<!-- sync: lib/backend-domain-structure.ts=a064dd7732149d8e -->
+<!-- sync: lib/backend-domain-structure.ts=bb6d946e154797ed -->
 <!-- sync: lib/backend-exceptions.ts=1b33fee64b67b5d9 -->
 <!-- sync: lib/backend-external-api-probe.ts=455eec117779f7ea -->
 <!-- sync: lib/backend-integration-configuration.ts=7c4aeeb3fb69355f -->
-<!-- sync: lib/backend-layout.ts=d573613d056e5a22 -->
+<!-- sync: lib/backend-layout.ts=f153774cf358e1af -->
 <!-- sync: lib/backend-ledger-feeds.ts=bd01d6cb84d7eca5 -->
 <!-- sync: lib/backend-migration-policy.ts=df292e3b0eef4aec -->
 <!-- sync: lib/backend-model-files.ts=850424f4ca8939b5 -->
-<!-- sync: lib/backend-naming.ts=a0ba5f5b09d8d733 -->
+<!-- sync: lib/backend-naming.ts=9985e261135d4cb1 -->
 <!-- sync: lib/backend-orm-sync.ts=5413d3f4944c9192 -->
 <!-- sync: lib/backend-reachability.ts=925ae5bfab4c7396 -->
 <!-- sync: lib/backend-relations.ts=d3039d56b241ab22 -->
@@ -189,12 +189,12 @@ style: |
 <!-- sync: lib/backend-service-injection.ts=0e1da6ba8c23de8e -->
 <!-- sync: lib/frontend-agent-ui.ts=fbd594364e6693d6 -->
 <!-- sync: lib/frontend-component-split.ts=1dd21be763173f9c -->
-<!-- sync: lib/frontend-contract.ts=9537515564ce46e0 -->
+<!-- sync: lib/frontend-contract.ts=692857a317f71071 -->
 <!-- sync: lib/frontend-grid-width.ts=cf98169dbb7b4454 -->
 <!-- sync: lib/frontend-i18n.ts=6d311e5592da6d1f -->
 <!-- sync: lib/frontend-record-dialog.ts=66528fadd2e4b4fa -->
 <!-- sync: lib/frontend-request-contract.ts=2686edaea1005aa5 -->
-<!-- sync: lib/frontend-routes.ts=10b050230f07945f -->
+<!-- sync: lib/frontend-routes.ts=a00b990734d57163 -->
 <!-- sync: lib/frontend-screen-probe.ts=7812dffbc3e11bb0 -->
 <!-- sync: lib/frontend-source.ts=15398f35008f4fd9 -->
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
@@ -246,7 +246,7 @@ style: |
 <!-- sync: extensions/continuity/=7d005dff9ff11481 -->
 <!-- sync: extensions/early-checks/=d5a577790df42525 -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
-<!-- sync: extensions/repeat-guard/=3e55f117f461c465 -->
+<!-- sync: extensions/repeat-guard/=a543725a975dee25 -->
 
 # 하네스 실측 & 판단 이력
 
@@ -467,3 +467,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-11-08 | r133 ledger 두 번째 판 오답(46.5분, 11/14), 두 결함. ① 계약 표의 `UpdateRequest` 가 `active` 를 빠뜨려 `extra="forbid"` 로 끄는 수정이 422 — check-backend-domain 이 `active` 열이 있는 표의 수정 요청이 `active` 를 받는지 본다(기준선 llm·agent_prompt 가 그렇다, 보관 53셀 중 발화 2 둘 다 오답, `active` 를 받은 정답 셀 15, 현 트리 0건). ② 포털 수치 타입이 `"1,024"` 를 None 으로 읽었다(명세는 1024 로 고정, 자기 docstring 은 "이 포털엔 천 단위 구분이 없다" 고 반대로 적었다) — 형제 방언에 수치 타입이 없어 정적 대조 근거가 없다, 미조치(명세 조항↔자기 테스트 누락 계열로 기록). |
 | 2026-11-09 | r130~r133 45셀(8과제 × 4판 + 재실행 13) 시간 구조 재측정. 셀 시간의 ~90% 가 모델 생성·툴 실행 ~10%(r21 과 같다). 생성 1,202분 중 프리필(TTFT 합) 548분(45%)·디코드 654분. 프리필 입력 9.19M 토큰의 출처: read 결과 40%·**직전 턴 자기 출력의 재프리필 27%(189분)**·압축 뒤 재적재 13.5%·edit 결과 4%·테스트 출력 3%. 출력 2.88M 토큰 중 추론 33%. 프리필 속도는 컨텍스트 15k 미만 536 → 60k 이상 220 tok/s, 디코드 85 → 66 tok/s. 자기 출력 재프리필은 서버 쪽 한계다 — oMLX 서버 로그 `storing 60001/60120 tokens (tail terminal)`: 이 모델은 잘라 쓸 수 없는 순환 상태 층이 있어 캐시를 프롬프트 끝 또는 4096 토큰 경계 스냅샷으로만 저장하고 생성이 끝난 자리의 스냅샷은 없다. 요청에 `chat_template_kwargs.preserve_thinking` 을 실어도 적중 토큰은 같았다(3턴 실측, 직전 프롬프트 − 5). 턴 종류별 생성 시간: edit 27%·write 13%·처음 읽기 13%·같은 구간 안 다시 읽기 9%·압축 뒤 다시 읽기 5%·progress_note 4%·todo 2.4%; 포맷만 바꾸는 편집(줄바꿈·import 삭제·정렬)과 lint 실행은 합쳐 ~3.5%. 압축 131회: 이음매 메모(32회, 압축 때 메모 나이 중위 3.4분)가 보류 메모(91회)보다 압축 뒤 조회가 많지 않았다(다음 15콜 중 5.5 대 7.6). **느린 셀은 커버리지 빨강 구간이 길다** — 원장 68~75분 셀 24~34분·파생 53.5분 셀 29분, 빠른 원장(30·44분) 6~7분. 파생 53.5분 셀: 빠진 줄은 `if isbn not in demand: continue` 의 `continue` 하나였고, 수요가 비면 그 위 `if latest_period is None: return` 에서 먼저 끝난다는 것을 못 찾아 25분(생각 예산 소진 15회·루프 알림 4회·리셋 3회)을 썼다. r90~r133 65셀 2,276분 중 **오답으로 끝난 셀이 994분(44%)**, 그중 원장이 635분(정답 7/19) — 가장 자주 깨진 레퍼런스 테스트는 계약 CRUD(`test_parking_contract_service_crud` 6회)로 원인은 매번 달랐다 | `coverageContext`: 빠진 줄에 닿는 길을 붙인다(`reachOf` — 감싼 분기·루프 머리줄 둘과, 같은 함수에서 먼저 빠져나가는 `if …: return/raise/continue/break` 가드 둘; 가드 없는 줄·아무도 안 부르는 함수는 그대로, 프루프 V5·V6). 손대지 않은 것: 압축 문턱·이음매 메모(근거 없음), 게이트의 자동 포맷(이득 ≤3.5%, 판 사이 편차 ±15% 안), 서버 캐시(설정 키 없음) |
 | 2026-11-09 | r134 원장 13/14(32분, 게이트 초록): 계약 `ReadResponse` 가 `updated_by: str` 인데 열은 nullable — 갓 만든 행을 `to_read` 가 거절했다(정적 검사 0건). 계약 CRUD 레퍼런스 테스트가 깨진 보관 셀은 이것까지 18개이고 원인은 매번 달랐다. 서비스·리포지토리를 요청이 도는 대로(단계마다 새 세션) 실행하는 왕복 테스트를 보관 셀에 돌려 대조했다(원장 40셀·차량 18셀, 패치가 안 붙는 옛 셀 제외): **정답 28셀 적발 0**, 계약 테스트가 깨진 원장 18셀 중 9셀 적발 — 커밋 누락(r21·r35), 부분 수정의 NOT NULL 위반(r54·r130), `to_read` 예외 3셀(r131 둘·r134), id 를 문자열로 다룬 r131, `*CreateInternal` 을 받지 않는 리포지토리(r17). r21·r35·r134 는 지금의 정적 검사가 못 잡는다. 못 잡은 9셀은 이름 불일치 2·요청 검증 2·기본값 있는 열을 필수로 요구 2·감사 필드 누락 2·수정 요청에 `active` 없음 1 — 이름 둘을 뺀 일곱은 정적 검사가 잡는다. 차량 오답 6셀은 0건(원인이 정렬·라우팅). 열에서 끌어낸 구조 규칙(기본값·폭·타입·감사 필드)까지 넣은 시작품은 13/17 이었지만 11셀이 정적 검사와 겹쳤고, 시간대를 뗀 SQLite 값 비교로 차량 정답 16셀 전부에 오탐을 냈다 — 그래서 실행해야만 보이는 것만 남겼다. 레퍼런스 7과제 전부 통과 | 피험자 트리에 `backend/tests/test_crud_round_trip.py`(별도 커밋): `create_/get_/update_/delete_<명사>` 가족을 가진 서비스와 네 메서드를 가진 리포지토리를 찾아 스키마에서 만든 요청으로 생성 → 새 세션 조회·`to_read` → 목록 → 필드 하나씩 수정(스위치 먼저, 나머지 불변·`updated_by`) → 없는 id → 삭제 뒤 조회를 돈다. 합성 요청을 도메인 검증이 거절하면 이름을 대고 건너뛴다(기준선: 서비스 1·리포지토리 7 통과, 8 건너뜀). 커버리지 바닥에는 세지 않는다(pytest-cov 컨트롤러를 멈춘다 — `no_cover` 마커는 `--no-cov` 에서 죽는다) |
+| 2026-11-09 | r134 차량 75분 시간 초과(12/13, 게이트 FAIL 25). 원인 사슬 셋. ① 라우트 경로 `"{vehicle_id}"` 에 앞 슬래시가 없어 프리픽스와 붙은 `/vehicle{vehicle_id}` 가 됐고 `GET /vehicle/<id>` 는 라우팅 404 였다 — 모델은 20→65분을 세션·트랜잭션 쪽에서 찾았다. ② 그 데코레이터 넷이 `responses=` 를 달아 여러 줄이었는데, 하네스의 라우트 판독 아홉 곳이 `@router\.(get|…)\("…"` 를 한 줄 꼴로만 읽었다: 핸들러 넷은 "아무 모듈도 참조하지 않는 함수 — `_` 를 붙여라"(틀린 FAIL, 끝까지 남음), 프런트 호출 넷은 "어느 라우터도 서빙하지 않음"(틀린 FAIL)이었고, `.http` 동기·테스트 경로·응답 타입 검사는 그 라우트를 보지 못해 슬래시 없는 경로를 아무도 짚지 않았다. ③ 디버그 스크립트 출력이 uuid4 와 객체 주소만 달라 repeat-guard 의 같은 출력 비교를 빠져나갔다 — 같은 bash 19회(6·6·7연속), 생성 13분. 고친 것: 라우트 데코레이터를 `backend-layout.ts` 의 `routeHeads()` 하나가 괄호 짝으로 읽고(경로·핸들러·인자·반환형) 열 곳이 그것을 쓴다 — 각자의 정규식 아홉 개를 지웠다. repeat-guard 는 출력 비교에서 uuid·`0x` 주소를 뺀다(맨 숫자는 남긴다). 대조: 같은 보관 셀에 옛 하네스·새 하네스를 돌리면 틀린 FAIL 8줄이 사라지고 가려졌던 진짜 FAIL 3줄(삭제 응답 `None` 을 `OkResponse` 로 읽음 — 레퍼런스 테스트가 깨진 바로 그 자리 — 과 409 절 순서 2)이 나온다. 슬래시를 뺀 경로를 다시 심으면 세 검사가 `GET /vehicle{vehicle_id}` 를 글자 그대로 짚는다. r131~r134 정답 27셀(7과제)은 FAIL 줄 차이 0. 세션 1,349개 중 여러 줄 라우트 데코레이터는 5개, 슬래시 없는 경로는 이 하나였다 — 슬래시 규칙은 새로 넣지 않았다(읽을 수 있게 된 기존 검사가 짚는다). repeat-guard 를 이 세션에 다시 대면 13회(생성 9.1분)를 막는다. 프루프 `http-sections` H4~H6·`repeat-guard` R21d·R21e. 같은 판의 원장 재실행은 14/14(41.2분)였고 왕복 테스트는 빨강 없이 지나갔다. |

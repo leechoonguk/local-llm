@@ -9,6 +9,7 @@ import { guarded } from "../lib/hook-visibility.ts";
 import { printRuleHint } from "../lib/hook-rule-hint.ts";
 import { MUTATING_TOOLS } from "../lib/hook-mutating-tools.ts";
 import { resolveProjectRoot } from "../lib/hook-project-root.ts";
+import { routeHeads } from "../lib/backend-layout.ts";
 
 /**
  * Check-Backend-Router-Params Post Hook
@@ -43,13 +44,6 @@ declare const process: {
 const projectRoot = resolveProjectRoot();
 const routerDir = join(projectRoot, "backend", "app", "routers");
 const queryModule = join(projectRoot, "backend", "app", "dependencies", "query.py");
-
-/**
- * `@router.<method>("<path>", …)`, any further decorators, then the signature.
- * The return annotation is captured because a list endpoint is defined by it.
- */
-const ENDPOINT =
-  /@router\.(get|post|put|patch|delete)\(\s*"([^"]*)"[^)]*\)\s*\n(?:\s*@[^\n]+\n)*async def (\w+)\(([\s\S]*?)\)\s*->\s*([^\n:]+):/g;
 
 const PATH_PARAM = /\{(\w+)\}/g;
 const WRITE_METHODS: Record<string, true> = { post: true, put: true, patch: true };
@@ -728,15 +722,16 @@ function mappedColumns(): Set<string> {
 
 function parseEndpoints(source: string): Endpoint[] {
   const endpoints: Endpoint[] = [];
-  for (const match of source.matchAll(ENDPOINT)) {
-    const path = match[2];
-    const pathNames = [...path.matchAll(PATH_PARAM)].map((name) => name[1]);
+  // The return annotation is read because a list endpoint is defined by it; a handler without one is not an endpoint here.
+  for (const head of routeHeads(source)) {
+    if (head.returns === "") continue;
+    const pathNames = [...head.path.matchAll(PATH_PARAM)].map((name) => name[1]);
     endpoints.push({
-      method: match[1],
-      path,
-      name: match[3],
-      returns: match[5],
-      parameters: splitParameters(match[4]).map((parameter) => classify(parameter, pathNames)),
+      method: head.verb,
+      path: head.path,
+      name: head.name,
+      returns: head.returns,
+      parameters: splitParameters(head.params).map((parameter) => classify(parameter, pathNames)),
     });
   }
   return endpoints;

@@ -22,6 +22,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 // @ts-expect-error — Node builtin, not project-compiled
 import { join } from "node:path";
+import { routeHeads } from "./backend-layout.ts";
 import { normalisePath } from "./frontend-contract.ts";
 export interface RouteEntry {
   /** `GET /user/{}` — verb and normalised path, the pair a request must match. */
@@ -35,8 +36,6 @@ export interface RouteEntry {
   /** The handler reads a form body (`OAuth2PasswordRequestForm`, `Form(...)`). */
   form: boolean;
 }
-
-const ROUTE_DECORATOR = /^@router\.(get|post|put|patch|delete)\("([^"]*)"/gm;
 
 const ROUTER_PREFIX = /prefix="([^"]+)"/;
 
@@ -78,12 +77,11 @@ export function collectRoutes(projectRoot: string): RouteEntry[] {
   for (const file of listPython(directory)) {
     const source = readFileSync(join(directory, file), "utf-8");
     const prefix = ROUTER_PREFIX.exec(source)?.[1] ?? "";
-    ROUTE_DECORATOR.lastIndex = 0;
-    for (const match of source.matchAll(ROUTE_DECORATOR)) {
-      const path = `${prefix}${match[2]}`;
-      const handler = handlerAfter(source, match.index ?? 0);
+    for (const head of routeHeads(source)) {
+      const path = `${prefix}${head.path}`;
+      const handler = handlerAfter(source, head.index);
       routes.push({
-        signature: `${match[1].toUpperCase()} ${normalisePath(path)}`,
+        signature: `${head.verb.toUpperCase()} ${normalisePath(path)}`,
         source: `backend/app/routers/${file}`,
         returns: RETURN_ANNOTATION.exec(handler)?.[1].trim() ?? "",
         parameters: (path.match(/\{[^}]+\}/g) ?? []).length,

@@ -112,3 +112,48 @@ export function balanced(content: string, open: number): string {
   }
   return content.slice(open + 1);
 }
+
+/** One `@router.<verb>("<path>", …)` and the handler it decorates. */
+export interface RouteHead {
+  verb: string;
+  /** The decorator's first argument, as written. */
+  path: string;
+  /** Everything between the decorator's brackets. */
+  args: string;
+  /** Where the decorator starts in the source. */
+  index: number;
+  /** The handler's name, parameter list and return annotation ("" when it declares none). */
+  name: string;
+  params: string;
+  returns: string;
+}
+
+/**
+ * Every route a router module declares, however the decorator is laid out.
+ *
+ * `ruff format` breaks a decorator that carries more than its path over
+ * several lines, and nine readers each spelled their own
+ * `@router\.(get|…)\("…"` — the bracket and the path on one line. Measured on
+ * a router whose four decorators carried `responses=` (decks/harness-history):
+ * the handlers were reported as functions nothing references,
+ * the `.http` sync saw no item route, and the session spent 45 of its 75
+ * minutes on a 404 no check named. So the decorator is read once, here, with
+ * the bracket matched rather than the line.
+ */
+export function routeHeads(source: string): RouteHead[] {
+  const heads: RouteHead[] = [];
+  for (const hit of source.matchAll(/^@router\.(get|post|put|patch|delete)\(/gm)) {
+    const index = hit.index ?? 0;
+    const open = index + hit[0].length - 1;
+    const args = balanced(source, open);
+    const path = /^\s*"([^"]*)"/.exec(args);
+    if (path === null) continue;
+    const after = open + args.length + 2;
+    const def = /^(?:async\s+)?def\s+(\w+)\(/m.exec(source.slice(after));
+    const paren = def === null ? -1 : after + def.index + def[0].length - 1;
+    const params = paren === -1 ? "" : balanced(source, paren);
+    const returns = paren === -1 ? null : /^\)\s*->\s*([^\n:]+):/.exec(source.slice(paren + params.length + 1));
+    heads.push({ verb: hit[1], path: path[1], args, index, name: def?.[1] ?? "", params, returns: returns?.[1].trim() ?? "" });
+  }
+  return heads;
+}

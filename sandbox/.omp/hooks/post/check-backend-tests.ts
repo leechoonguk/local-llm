@@ -26,7 +26,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildSafeWarning, wrapWarning, resetSuppression } from "../lib/hook-safety-guard.ts";
 import { aggregateDomains, belongsToAggregateDomain } from "../lib/backend-domain-structure.ts";
-import { layerFiles } from "../lib/backend-layout.ts";
+import { layerFiles, routeHeads } from "../lib/backend-layout.ts";
 import { hasLayer } from "../lib/backend-domain-layers.ts";
 import { touchesPath } from "../lib/hook-scope.ts";
 import { guarded } from "../lib/hook-visibility.ts";
@@ -296,9 +296,9 @@ function checkBackendTestsSync(): string[] {
       const testContent = readFileSync(testPath, "utf-8");
       const prefixMatch = routerContent.match(/prefix\s*=\s*"([^"]+)"/);
       const prefix = prefixMatch ? prefixMatch[1] : `/${name}`;
-      for (const m of routerContent.matchAll(/@router\.(get|post|put|delete)\("([^"]*)"\)/g)) {
-        const method = m[1].toUpperCase();
-        const path = m[2] === "/" ? `${prefix}/` : `${prefix}${m[2]}`;
+      for (const route of routeHeads(routerContent)) {
+        const method = route.verb.toUpperCase();
+        const path = `${prefix}${route.path}`;
         // A parameterised path is exercised through an f-string that carries the
         // literal head up to its first `{`: `/user/{user_id}` as `f"/api/v1/user/{`,
         // and `/library/title/{library_title_id}` as

@@ -15,6 +15,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 // @ts-expect-error — Node builtin, not project-compiled
 import { join } from "node:path";
+import { routeHeads } from "./backend-layout.ts";
 
 export interface TypeShape {
   name: string;
@@ -33,8 +34,6 @@ const TS_FIELD = /^ {2}(\w+)\??\s*:\s*.+/;
 const TS_INTERFACE = /^export interface\s+(\w+)(?:\s+extends\s+([\w,\s]+))?\s*\{/;
 
 const ROUTER_PREFIX = /prefix="([^"]+)"/;
-
-const ROUTE_DECORATOR = /^@router\.(get|post|put|patch|delete)\("([^"]*)"/;
 
 /**
  * Pydantic classes in one module, with their declared fields.
@@ -364,11 +363,7 @@ export function parseRoutePaths(source: string): Set<string> {
   const prefixMatch = ROUTER_PREFIX.exec(source);
   const prefix = prefixMatch === null ? "" : prefixMatch[1];
   const paths = new Set<string>();
-  for (const line of source.split("\n")) {
-    const routeMatch = ROUTE_DECORATOR.exec(line);
-    if (routeMatch === null) continue;
-    paths.add(normalisePath(`${prefix}${routeMatch[2]}`));
-  }
+  for (const head of routeHeads(source)) paths.add(normalisePath(`${prefix}${head.path}`));
   return paths;
 }
 

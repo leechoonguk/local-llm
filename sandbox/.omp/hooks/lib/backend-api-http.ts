@@ -1,6 +1,7 @@
 // @ts-expect-error — Node builtin, not project-compiled
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { isMounted } from "./backend-domain-layers.ts";
+import { routeHeads } from "./backend-layout.ts";
 // @ts-expect-error — Node builtin, not project-compiled
 import { join } from "node:path";
 import { backendHostPort, resolveProjectRoot } from "./hook-project-root.ts";
@@ -449,10 +450,7 @@ export function parseSections(http: string): HttpSection[] {
 function parseEndpoints(router: string): Array<{ method: string; path: string }> {
   const prefixMatch = router.match(/prefix="([^"]*)"/);
   const prefix = prefixMatch === null ? "" : prefixMatch[1];
-  return [...router.matchAll(/@router\.(get|post|put|patch|delete)\("([^"]*)"/g)].map((m) => ({
-    method: m[1].toUpperCase(),
-    path: `${prefix}${m[2]}`,
-  }));
+  return routeHeads(router).map((head) => ({ method: head.verb.toUpperCase(), path: `${prefix}${head.path}` }));
 }
 
 /** Reduces an .http request target to the router-relative path. */
@@ -1371,12 +1369,9 @@ function listCookieAuthenticatedRequests(): { method: string; path: string }[] {
       if (!file.endsWith(".py")) continue;
       const src = readFileSync(join(routerDir, file), "utf-8");
       const prefix = /APIRouter\([^)]*prefix="([^"]+)"/.exec(src)?.[1] ?? "";
-      const handlers = src.matchAll(
-        /@router\.(get|post|put|patch|delete)\("([^"]*)"[^)]*\)\s*\nasync def \w+\(([\s\S]*?)\)\s*->/g,
-      );
-      for (const handler of handlers) {
-        if (!handler[3].includes("RefreshCookieDep")) continue;
-        out.push({ method: handler[1].toUpperCase(), path: `${prefix}${handler[2]}` });
+      for (const head of routeHeads(src)) {
+        if (!head.params.includes("RefreshCookieDep")) continue;
+        out.push({ method: head.verb.toUpperCase(), path: `${prefix}${head.path}` });
       }
     }
   }

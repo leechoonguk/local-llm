@@ -1,6 +1,6 @@
 // @ts-expect-error — Node builtin, not project-compiled
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { balanced, layerFiles } from "./backend-layout.ts";
+import { balanced, layerFiles, routeHeads } from "./backend-layout.ts";
 import { ledgerTablesOf } from "./backend-ledger-feeds.ts";
 import { derivedTablesOf } from "./backend-derivations.ts";
 // @ts-expect-error — Node builtin, not project-compiled
@@ -1307,19 +1307,19 @@ export function checkDomainStructure(): string[] {
         // table refuses the write verbs, since the derive job rewrites it
         // whole every night.
         const derived = derivedTablesOf(base, name);
-        for (const route of routerContent.matchAll(/@router\.(get|post|patch|put|delete)\("([^"]*)"/g)) {
-          const leaf = route[2].split("/").filter((p: string) => p !== "" && !p.startsWith("{"))[0];
+        for (const route of routeHeads(routerContent)) {
+          const leaf = route.path.split("/").filter((p: string) => p !== "" && !p.startsWith("{"))[0];
           const table = leaf === undefined ? name : leaf.replace(/-/g, "_");
           if (ledgerTables.includes(table)) {
             issues.push(
-              `${name}: ${route[1].toUpperCase()} ${route[2]} serves the ${table} ledger - a ledger is ` +
+              `${name}: ${route.verb.toUpperCase()} ${route.path} serves the ${table} ledger - a ledger is ` +
                 "the provider's copy and has no route; the API reads the derived table rebuilt off it",
             );
             continue;
           }
-          if (route[1] !== "get" && derived.includes(table)) {
+          if (route.verb !== "get" && derived.includes(table)) {
             issues.push(
-              `${name}: ${route[1].toUpperCase()} ${route[2]} writes the derived ${table} table - the ` +
+              `${name}: ${route.verb.toUpperCase()} ${route.path} writes the derived ${table} table - the ` +
                 "derive job rewrites it whole every night and a hand-written row is gone by morning",
             );
           }
@@ -1346,7 +1346,7 @@ export function checkDomainStructure(): string[] {
       const idParam = new RegExp(`\\b${name}(?:_[a-z0-9_]+)?_id: UUID`);
       // Only where a path carries an id: a ledger that publishes its page and
       // nothing by id has no parameter to type.
-      const hasIdPath = /@router\.\w+\("[^"]*\{/.test(routerContent);
+      const hasIdPath = routeHeads(routerContent).some((head) => head.path.includes("{"));
       if (hasIdPath && !idParam.test(routerContent)) {
         issues.push(
           `${name}: router path params must be typed UUID (${name}_id: UUID, or ` +

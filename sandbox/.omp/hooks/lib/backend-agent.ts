@@ -97,7 +97,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 // @ts-expect-error — Node builtin, not project-compiled
 import { join } from "node:path";
 import { isPushedMigration } from "./backend-migration-policy.ts";
-import { APP_LAYERS, layerFiles } from "./backend-layout.ts";
+import { APP_LAYERS, layerFiles, routeHeads } from "./backend-layout.ts";
 import { dormant } from "./hook-dormancy.ts";
 import { queryDatabase } from "./hook-postgres.ts";
 import { hostEnv, resolveProjectRoot } from "./hook-project-root.ts";
@@ -1110,19 +1110,19 @@ export function declaredTools(content: string): DeclaredTool[] {
 /** Every GET route a router serves: `GET /<prefix><path>`, its inputs, sort alias and answer. */
 export function getRoutes(router: string): GetRoute[] {
   const prefix = /APIRouter\(\s*prefix="([^"]*)"/.exec(router)?.[1] ?? "";
-  return [...router.matchAll(/@router\.get\("([^"]*)"\)\nasync def \w+\(([\s\S]*?)\)\s*->\s*([^:]+):/g)].map((m) => {
-    const parameters = splitTopLevel(m[2])
+  return routeHeads(router).filter((head) => head.verb === "get" && head.returns !== "").map((head) => {
+    const parameters = splitTopLevel(head.params)
       .map((part) => /^(\w+)\s*:\s*([^=]+?)\s*(?:=.*)?$/s.exec(part.trim()))
       .filter((hit): hit is RegExpExecArray => hit !== null)
       .map((hit) => ({ name: hit[1], type: hit[2].trim() }));
     return {
-      signature: `GET ${prefix}${m[1]}`,
+      signature: `GET ${prefix}${head.path}`,
       inputs: parameters
         .filter((p) => !NOT_INPUT.test(p.type) && !PAGING_PARAMS.has(p.name) && p.name !== "sort")
         .map((p) => p.name)
         .sort(),
       sort: parameters.find((p) => p.name === "sort")?.type ?? null,
-      returns: m[3].trim(),
+      returns: head.returns,
     };
   });
 }

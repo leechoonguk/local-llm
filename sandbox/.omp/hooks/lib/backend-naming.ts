@@ -1,6 +1,6 @@
 // @ts-expect-error — Node builtin, not project-compiled
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { layerFiles } from "./backend-layout.ts";
+import { layerFiles, routeHeads } from "./backend-layout.ts";
 // @ts-expect-error — Node builtin, not project-compiled
 import { join } from "node:path";
 import { resolveProjectRoot } from "./hook-project-root.ts";
@@ -212,7 +212,10 @@ function checkPrivateImports(base: string): string[] {
  *   - imports it (`from app.x import NAME`, or `import app.x` + `app.x.NAME`)
  *   - references it via `Depends(NAME)` (DI factory)
  *   - or the function itself is registered via a decorator (`@router.`, `@app.`)
- *     — FastAPI routes are public endpoints without imports.
+ *     — FastAPI routes are public endpoints without imports. A route decorator
+ *     broken over lines is still one (`routeHeads`): the line above the `def`
+ *     is then a lone `)`, and four handlers were reported as unreferenced
+ *     (decks/harness-history).
  */
 function checkModulePrivateFunctions(base: string): string[] {
   const issues: string[] = [];
@@ -233,11 +236,12 @@ function checkModulePrivateFunctions(base: string): string[] {
     // Module-level function definitions (no indentation), with their decorators.
     // Decorator line: @router.post("/", status_code=...) — capture the whole line.
     const defs = [...content.matchAll(/^(?:(@\S[^\n]*)\s*\n)?(async\s+)?def\s+(\w+)\s*\(/gm)];
+    const routed = new Set(routeHeads(content).map((head) => head.name));
     for (const m of defs) {
       const decorator = m[1] ?? "";
       const name = m[3];
       if (name.startsWith("_") || name.startsWith("__")) continue; // already private or dunder
-      if (decorator.startsWith("@router.") || decorator.startsWith("@app.")) continue; // FastAPI route
+      if (decorator.startsWith("@router.") || decorator.startsWith("@app.") || routed.has(name)) continue; // FastAPI route
 
       // Public if ANY other module references it: import, module.name, Depends().
       // Also public if the SAME module wires it into DI (Depends(NAME)) — DI

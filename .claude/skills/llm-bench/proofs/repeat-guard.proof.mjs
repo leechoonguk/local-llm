@@ -157,6 +157,27 @@ const W = { path: "a.py", i: "service" };
 }
 
 {
+  // 임의 식별자(decks/harness-history, r134 vehicle): 출력의 uuid4 와 객체 주소만 달라 같은 디버그 스크립트 19회(6·6·7연속)가 막히지 않았다.
+  // 계약: 출력 비교는 uuid 와 0x 주소도 뺀다. 개수 같은 맨 숫자가 다르면 다른 출력이다.
+  const h = {};
+  mod.registerRepeatGuard({ on: (e, f) => { h[e] = f; } });
+  const B = { command: "python -c 'probe()'" };
+  const run = (id, text) => { const r = h.tool_call({ toolName: "bash", toolCallId: id, input: B });
+    if (!r) h.tool_result({ toolName: "bash", toolCallId: id, input: B, isError: false, content: [{ type: "text", text }] });
+    h.turn_end(); return r; };
+  const out = (id, addr, n) => `Created row id: ${id}\nGot row: <app.models.x.X object at 0x${addr}>\n${n} passed`;
+  run("u1", out("bcb2b555-d4b9-484d-ad8d-6d22545d6dd7", "10764bed0", 3)); run("u2", out("3ab4d217-772b-4695-ab0d-a5c0dea7ff9e", "107807ed0", 3));
+  check("R21d: an output differing only in a uuid and an object address is the same output — the third is blocked", run("u3", out("f7854f9c-ecd3-4d72-8aa3-627cb7e4538b", "105627ed0", 3))?.block === true);
+  const g = {};
+  mod.registerRepeatGuard({ on: (e, f) => { g[e] = f; } });
+  const count = (id, n) => { const r = g.tool_call({ toolName: "bash", toolCallId: id, input: B });
+    if (!r) g.tool_result({ toolName: "bash", toolCallId: id, input: B, isError: false, content: [{ type: "text", text: out("bcb2b555-d4b9-484d-ad8d-6d22545d6dd7", "10764bed0", n) }] });
+    g.turn_end(); return r; };
+  count("n1", 3); count("n2", 4);
+  check("R21e: an output whose count differs is a different output — the third runs", count("n3", 5) === undefined);
+}
+
+{
   // 막힌 호출만 되풀이하는 고리(decks/harness-history): 같은 호출 하나만 든 턴이 23·38번 막히며 리셋을 넘어 이어졌다.
   // 계약: 다른 호출이 끝나기 전에 같은 호출을 세 번째 막으면 턴 끝에 사용자 역할로 한 번 말한다. 같은 호출은 다시 말하지 않는다.
   const h = {}; const sent = [];

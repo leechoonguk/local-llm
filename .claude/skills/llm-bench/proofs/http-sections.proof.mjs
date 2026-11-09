@@ -20,5 +20,18 @@ check("H2: it is reported as out of sequence instead", renum.some((l) => /out of
 const dup = issues([[1, "목록 — 200"], [2, "상세 — 200"], [3, "상세 — 200"]]);
 check("H3: the same title twice is a duplicated block to delete", dup.some((l) => /duplicated section block\(s\): "3\. 상세 — 200".*Delete the duplicate/.test(l)));
 
+{
+  // 여러 줄 라우트 데코레이터(decks/harness-history, r134 vehicle): `responses=` 를 단 데코레이터 넷이 줄을 넘자 판독기 아홉 곳이
+  // 라우트를 못 봤다 — 핸들러는 "아무도 참조하지 않는 함수", 프런트 호출은 "어느 라우터도 서빙하지 않음"으로 보고됐다.
+  // 계약: 라우트는 괄호 짝으로 한 곳(routeHeads)에서 읽는다 — 한 줄 꼴과 여러 줄 꼴이 같은 경로·핸들러·반환형을 낸다.
+  const { routeHeads } = await import(pathToFileURL(`${REPO}/${SANDBOX_DIR}/.omp/hooks/lib/backend-layout.ts`).href);
+  const oneLine = `@router.get("/{x_id}")\nasync def get_x(\n    x_id: UUID,\n    current_user: CurrentUserDep,\n) -> XReadResponse:\n    return 1\n`;
+  const broken = `@router.get(\n    "/{x_id}",\n    responses={status.HTTP_404_NOT_FOUND: {"description": "Not found (gone)"}},\n    dependencies=[Depends(limit)],\n)\nasync def get_x(\n    x_id: UUID,\n    current_user: CurrentUserDep,\n) -> XReadResponse:\n    return 1\n`;
+  const pick = (src) => routeHeads(src).map((h) => [h.verb, h.path, h.name, h.returns, /x_id: UUID/.test(h.params)].join("|"));
+  check("H4: a one-line route decorator is read with its handler and return type", pick(oneLine).join() === "get|/{x_id}|get_x|XReadResponse|true");
+  check("H5: the same route broken over lines reads the same", pick(broken).join() === pick(oneLine).join());
+  check("H6: two routes in one module are two heads, each with its own handler", routeHeads(`${broken}\n\n@router.delete("/{x_id}")\nasync def delete_x(x_id: UUID) -> OkResponse:\n    return 1\n`).map((h) => h.name).join() === "get_x,delete_x");
+}
+
 console.log(failures ? `\n${failures} FAILED` : "\nall green");
 process.exit(failures ? 1 : 0);
