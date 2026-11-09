@@ -403,10 +403,15 @@ proves the shape and the signature.
 
 ### 5. Tests, then the live run
 
-`tests/services/<domain>/test_<table>.py`: the rebuild copies what it should and
+`tests/services/<domain>/test_<table>.py`: the rebuild keeps what it should and
 a rerun replaces (same count twice), and one test per edge that a consumer
 observes - a resolved row, an unresolved one, a list where the data has
-several. `make -C backend test-fast t="tests/services/<domain>/test_<table>.py
+several. Where the table filters, every condition the requirement states has
+its own ledger row in the fixture: a row that only that condition drops, and
+where a sum decides, a row each term carries alone (the other terms zero or
+NULL). The expected count is read off the requirement, never off what the
+rebuild returned - six rebuilds that kept or dropped the wrong rows passed
+their own tests, five of them for want of that one row. `make -C backend test-fast t="tests/services/<domain>/test_<table>.py
 tests/batch/test_derive_<domain>_tables.py"` (the job test counts every
 derivation's rows; it grows by the new table's fixture row).
 
