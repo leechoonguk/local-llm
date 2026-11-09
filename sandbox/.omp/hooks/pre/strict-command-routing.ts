@@ -17,8 +17,8 @@ import { resolveProjectRoot } from "../lib/hook-project-root.ts";
  *     타깃으로 바꿔 실행한다. 맨 python 은 backend 가상환경의 python 으로 바꾼다.
  *  2. `make <타깃>` 이 그 디렉터리의 Makefile 에 없고 다른 Makefile 한 곳에만 있으면 그쪽에서 실행한다.
  *     `make test t=…` 는 인자를 무시하고 스위트 전체를 돌리므로 `test-fast` 로 바꾼다.
- *     커버리지를 보려는 pytest(`--cov…`)는 `test-cov` 로 보낸다 — `test-fast` 는 `--no-cov` 를 붙여 `--cov` 를 말없이
- *     지운다. 실측(r7): 두 세션이 사라진 커버리지 표를 별칭·래퍼 탓으로 보고 strace 까지 25분을 썼다.
+ *     커버리지를 보려는 pytest(`--cov=<모듈>`)는 그 모듈을 `test-fast` 의 `m=` 으로 옮긴다 — `t=` 안에 둔 `--cov` 는
+ *     타깃의 커버리지 설정과 겹쳐 표가 사라진다. 실측(r7): 두 세션이 사라진 커버리지 표를 별칭·래퍼 탓으로 보고 strace 까지 25분을 썼다.
  *  3. 파이프로 걸러 보는 make 실행은 출력을 모은 뒤 거르고 make 의 종료코드를 돌려준다. `set -o pipefail` 만 붙이던
  *     시절에는 `| head` 가 앞 명령을 SIGPIPE 로 끊어 초록 실행이 141 로 끝났다(세션 17개 42건).
  * 막는 것: DB 리비전 표를 손으로 고치는 alembic 하위 명령(`stamp` 등)과 docker/psql 직접 실행 — 출구는 `make db-query`·
@@ -180,7 +180,7 @@ function routeMake(h: string, cwd: string, root: string, redir: string): Routed 
   return { command: ["make", "-C", use ? `${root}/${use}` : root, name, ...(vs ? [vs] : [])].join(" ") + redir };
 }
 
-/** pytest 인자 → test-fast, 또는 `--cov` 가 있으면 커버리지 표를 내는 test-cov(대상 모듈은 m=). */
+/** pytest 인자 → test-fast. `--cov…` 는 t= 에서 떼고, 모듈을 댔으면 m= 으로 옮긴다(안 댔으면 `--cov` 의 기본 범위인 app). */
 function testTarget(args: string, be: string, redir: string): Routed {
   const cov = [...args.matchAll(/--cov=(\S+)/g)].map((c) => c[1]);
   const wantsCov = /--cov\b/.test(args);
@@ -188,11 +188,11 @@ function testTarget(args: string, be: string, redir: string): Routed {
   // 스위트 전체(`tests/`, `-q` 뿐)는 t 없이 보낸다 — Makefile 은 t 가 비어야 병렬로 돈다. 실측(decks/harness-history): 라우팅된
   // `pytest tests/ -q` 가 `t="tests/ -q"` 로 넘어가 직렬(~37초)로 돌았다.
   if (/^(?:(?:\.\/)?tests\/?|-q)(?:\s+(?:(?:\.\/)?tests\/?|-q))*$/.test(rest)) rest = "";
-  if (rest === "") return { command: `make -C ${be} ${wantsCov ? "test-cov" : "test-fast"}${cov.length ? ` m="${cov.join(" ")}"` : ""}${redir}` };
+  const m = cov.length ? ` m="${cov.join(" ")}"` : wantsCov ? ` m="app"` : "";
+  if (rest === "") return { command: `make -C ${be} test-fast${m}${redir}` };
   const q = quote(rest);
   if (q === null) return { block: `The pytest arguments mix both quote kinds and cannot be passed through. Run \`make -C backend test-fast t="<test paths and -k/-x flags>"\` with one kind of quotes.` };
-  if (!wantsCov) return { command: `make -C ${be} test-fast t=${q}${redir}` };
-  return { command: `make -C ${be} test-cov t=${q}${cov.length ? ` m="${cov.join(" ")}"` : ""}${redir}` };
+  return { command: `make -C ${be} test-fast t=${q}${m}${redir}` };
 }
 
 /** eval 본문에서 프로젝트 도구를 실행하는 우회 — 셸로 실행할 같은 뜻의 명령을 댄다. */

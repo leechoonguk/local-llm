@@ -218,12 +218,12 @@ export function coverageContext(diagnostics: string[], backendDir: string, maxLi
       out.push(`${m[1]}:${n}: ${(src[n - 1] ?? "").trim()}${note}`);
     }
   }
-  // 스위트를 다시 돌리지 않고 한 모듈의 커버리지를 보는 길 — 실측(r8): 첫 커버리지 빨강부터 test-cov 를 찾기까지 27분 걸린 세션이
+  // 스위트를 다시 돌리지 않고 한 모듈의 커버리지를 보는 길 — 실측(r8): 첫 커버리지 빨강부터 모듈 하나의 커버리지 표를 찾기까지 27분 걸린 세션이
   // 그동안 스위트 전체를 거듭 돌렸다.
   const first = diagnostics.map((r) => /^(\S+\.py)\s+\d+\s+[1-9]\d*\s+\d+%/.exec(r)?.[1]).find(Boolean);
   // 그 층의 테스트로 덮으라고 말한다 — 실측(decks/harness-history, 4판): 스키마 변환 함수의 빠진 줄을 보고 "호출자가 없어서" 라며
   // 요청에 없던 라우터를 만들었다. 레퍼런스는 그 함수를 서비스·스키마 테스트에서 직접 부른다.
-  if (first) out.push(`${ITERATE_HINT} make -C backend test-cov t=<the test file> m=${first} (shows its missing lines, no threshold). Cover them from a test of that layer that calls the function directly — do not add a router or a screen to reach them`);
+  if (first) out.push(`${ITERATE_HINT} make -C backend test-fast t=<the test file> m=${first} (lists its unreached lines, no threshold). Cover them from a test of that layer that calls the function directly — do not add a router or a screen to reach them`);
   return out;
 }
 
@@ -388,7 +388,7 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
     for (const red of stageReds) writeSync(1, `check-changed: RED — ${red} (see its output above)\n`);
     // 빨간 단계의 진단 줄(실패한 테스트·타입 오류·커버리지 빠진 줄)을 끝에 다시 — 스위트 출력은 길어서 가운데가
     // 생략되고, 실패 테스트 하나가 "커버리지 99%" 로만 보여 50분을 커버리지 탓으로 쓴 세션이 있었다.
-    // 다음 동작 안내(test-cov 명령)는 상한 밖에 둔다 — 마지막 줄이라 상한·생략에 잘려 커버리지 빨강 4회 중 1회만 보였다(r9).
+    // 다음 동작 안내(test-fast m= 명령)는 상한 밖에 둔다 — 마지막 줄이라 상한·생략에 잘려 커버리지 빨강 4회 중 1회만 보였다(r9).
     const all = [...new Set(stageDiagnostics)];
     const hints = all.filter((l) => l.startsWith(ITERATE_HINT));
     const shown = all.filter((l) => !l.startsWith(ITERATE_HINT));

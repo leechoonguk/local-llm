@@ -135,9 +135,11 @@ check("R23 a heredoc body is not rewritten", routeCommand("cat > x.py <<'EOF'\np
 check("R24 ruff/pyright/npx tsc become their make targets", routeCommand("ruff check app --fix", SB)?.command === `make -C ${SB}/backend fix` &&
   routeCommand("npx tsc --noEmit", SB)?.command === `make -C ${SB}/frontend typecheck`);
 // 2026-10-31(r7): --cov 를 test-fast(--no-cov)로 보내 커버리지 표가 사라졌고, 두 세션이 25분을 래퍼 탐색에 썼다.
-check("R25 pytest with --cov goes to test-cov with the module", routeCommand("cd backend && .venv/bin/pytest tests/x.py --cov=app/services/a.py --cov-report=term-missing -q", SB)?.command ===
-  `cd backend && make -C ${SB}/backend test-cov t="tests/x.py -q" m="app/services/a.py"`);
-check("R26 make test-fast with --cov in t= goes to test-cov", routeCommand('make -C backend test-fast t="tests/x.py --cov=app.a"', SB)?.command === `make -C ${SB}/backend test-cov t="tests/x.py" m="app.a"`);
+// 2026-11-10 기대 변경(R25·R26): 커버리지 표 타깃이 test-fast 로 합쳐졌다 — `--cov` 의 모듈은 test-fast 의 m= 으로 간다.
+check("R25 pytest with --cov goes to test-fast with the module in m=", routeCommand("cd backend && .venv/bin/pytest tests/x.py --cov=app/services/a.py --cov-report=term-missing -q", SB)?.command ===
+  `cd backend && make -C ${SB}/backend test-fast t="tests/x.py -q" m="app/services/a.py"`);
+check("R26 make test-fast with --cov in t= moves the module to m=", routeCommand('make -C backend test-fast t="tests/x.py --cov=app.a"', SB)?.command === `make -C ${SB}/backend test-fast t="tests/x.py" m="app.a"`);
+check("R26b pytest with a bare --cov measures the whole app", routeCommand("cd backend && .venv/bin/pytest tests/x.py --cov", SB)?.command === `cd backend && make -C ${SB}/backend test-fast t="tests/x.py" m="app"`);
 check("R27 a multi-line python -c becomes the venv python", routeCommand('python -c "\nimport a\nprint(a)"', SB)?.command?.startsWith(`(cd ${SB}/backend && .venv/bin/python -c`));
 check("R28 relative .venv/bin/python from the root uses the backend venv", routeCommand(".venv/bin/python -c 'print(1)'", SB)?.command === `(cd ${SB}/backend && .venv/bin/python -c 'print(1)')`);
 check("R32 a script path keeps the caller's cwd", routeCommand("python backend/x.py", SB)?.command === `${SB}/backend/.venv/bin/python backend/x.py`);

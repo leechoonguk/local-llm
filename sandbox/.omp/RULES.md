@@ -36,9 +36,9 @@
 
 Every shell call starts at the project root. The targets live in three Makefiles — use the one named here:
 
-- One test file or test: `make -C backend test-fast t="tests/<path>.py::<name> -x"` (no coverage, no gate).
-  Coverage of some files: `make -C backend test-cov t="tests/<path>.py" m="app/<module>.py"` (the table with
-  missing lines, no threshold). `make -C backend test` runs the whole suite under the 100% coverage floor and ignores `t=`.
+- One test file or test: `make -C backend test-fast t="tests/<path>.py::<name> -x"` (no gate). A whole test
+  file that passes also lists the lines it does not reach in the changed modules of the same name; `m="app/<module>.py"`
+  names the modules instead. `make -C backend test` runs the whole suite under the 100% coverage floor and ignores `t=`.
 - Backend lint / auto-fix / types: `make -C backend lint`, `make -C backend fix`, `make -C backend typecheck`.
   Frontend: `make -C frontend lint`, `make -C frontend typecheck`, `make -C frontend build`.
 - Changed-file gate (root): `make check-changed`.

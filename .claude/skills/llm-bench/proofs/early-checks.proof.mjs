@@ -195,17 +195,18 @@ check("E1: FAIL lines are extracted, trimmed and de-duplicated; FAILED (pytest) 
 }
 {
   // 커버리지 문턱은 전수 실행만 다시 보인다(decks/harness-history): 첫 문턱 빨강 뒤 부분 실행 30여 회 동안 셈이 1 에 머물렀다.
-  // 계약: 문턱 빨강을 본 뒤의 부분 검증(test-cov m=·단일 노드)도 못 지운 실행으로 세고, check-changed 초록은 지운다.
+  // 계약: 문턱 빨강을 본 뒤의 부분 검증(test-fast m=·단일 노드)도 못 지운 실행으로 세고, check-changed 초록은 지운다.
   const cc = "==> check-verify\n  FAIL Required test coverage of 100% not reached. Total coverage: 99.99%\n";
   const part = "1 passed in 2.1s\napp/agent/roles/runner.py   90   1   99%   212\n";
   { const t = harness([]);
     t.bash("make check-changed", cc); t.advance(5);
-    t.bash("make -C backend test-cov t=\"tests/agent/roles/test_runner.py::test_x\" m=\"app/agent/roles/runner.py\"", part); t.turnEnd();
+    // 2026-11-10 기대 변경: 커버리지 표 타깃이 test-fast 로 합쳐졌다 — 부분 실행은 `test-fast … m=` 이다(E28d·E28e).
+    t.bash("make -C backend test-fast t=\"tests/agent/roles/test_runner.py::test_x\" m=\"app/agent/roles/runner.py\"", part); t.turnEnd();
     check("E28d: a partial run after a coverage FAIL ages it — told without a second check-changed",
       t.sent.length === 1 && /can be reached at all/.test(t.sent[0] ?? "")); }
   { const t = harness([]);
     t.bash("make check-changed", cc); t.advance(1); t.bash("make check-changed", "==> check-verify\n    PASS\n");
-    t.advance(5); t.bash("make -C backend test-cov t=\"tests/a.py\" m=\"app/a.py\"", part); t.turnEnd();
+    t.advance(5); t.bash("make -C backend test-fast t=\"tests/a.py\" m=\"app/a.py\"", part); t.turnEnd();
     check("E28e: a green check-changed clears the coverage FAIL — later partial runs do not age it", t.sent.length === 0); }
 }
 {

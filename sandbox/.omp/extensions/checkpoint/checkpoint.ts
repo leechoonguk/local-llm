@@ -213,7 +213,7 @@ function reply(text: string, isError: boolean) {
 
 /** 셸 래퍼(라우팅의 버퍼링·cd·절대 경로)를 벗긴, 모델이 뜻한 검증 명령 — 래퍼째 자르면 테스트 대상이 잘려 나간다. */
 export function intentOf(command: string): string {
-  const m = /\bmake\s+(?:-C\s+(\S+)\s+)?(test-fast|test-cov|test|lint|typecheck|fix)\b((?:\s+[a-z]+=(?:"[^"]*"|'[^']*'|\S+))*)/.exec(command);
+  const m = /\bmake\s+(?:-C\s+(\S+)\s+)?(test-fast|test|lint|typecheck|fix)\b((?:\s+[a-z]+=(?:"[^"]*"|'[^']*'|\S+))*)/.exec(command);
   if (!m) return command.slice(0, 200);
   const dir = m[1] ? ` -C ${m[1].replace(/^.*\/(backend|frontend)$/, "$1")}` : "";
   return `make${dir} ${m[2]}${m[3]}`.slice(0, 300);

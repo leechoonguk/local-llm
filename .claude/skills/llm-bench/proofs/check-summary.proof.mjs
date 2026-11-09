@@ -64,8 +64,9 @@ check("C1: green checks fold, the FAIL is kept and counted at the end",
     ctx.length === 3 && ctx[0].startsWith("app/services/lot.py:6: if x:") && ctx[0].includes("dead()"));
   check("V2: a function nothing calls is named as code to delete", ctx[0].includes("nothing calls: delete it"));
   // 2026-11-01 기대 변경: 안내 끝에 "그 층의 테스트로 직접 부르고, 라우터·화면을 만들지 말라" 가 붙는다(빠진 줄을 보고 금지 라우터를 만든 판).
-  check("V4: the uncovered file is named in a test-cov command to iterate on it alone",
-    ctx[2].startsWith("iterate on one module: make -C backend test-cov t=<the test file> m=app/services/lot.py (shows its missing lines, no threshold).") &&
+  // 2026-11-10 기대 변경: 커버리지 표 타깃이 test-fast 로 합쳐졌다 — 안내는 `test-fast t=… m=…` 을 댄다.
+  check("V4: the uncovered file is named in a test-fast m= command to iterate on it alone",
+    ctx[2].startsWith("iterate on one module: make -C backend test-fast t=<the test file> m=app/services/lot.py (lists its unreached lines, no threshold).") &&
     /do not add a router or a screen/.test(ctx[2]));
   // 2026-11-09(r133 파생 53분): 빠진 줄이 가드 뒤의 한 줄일 때 모델은 그 줄에 닿는 조건을 25분 동안 찾았다.
   // 계약: 빠진 줄에 그것을 감싼 분기·루프와, 같은 함수에서 먼저 빠져나가는 가드를 붙인다. 가드가 없는 줄에는 아무것도 붙이지 않는다.

@@ -155,7 +155,7 @@ function harness() {
     "==> check-backend-agent", "    FAIL: report.py: offered tools empty",
     "tests/agent/test_a.py ....  [100%]", "1 failed, 220 passed",
     "check-changed: 1 FAIL in 1 check (40 checks green)",
-    "  iterate on one module: make -C backend test-cov t=<the test file> m=app/agent/roles/runner.py (shows its missing lines, no threshold).",
+    "  iterate on one module: make -C backend test-fast t=<the test file> m=app/agent/roles/runner.py (lists its unreached lines, no threshold).",
     "  FAILED tests/agent/roles/test_runner.py::test_flow - AssertionError",
     "  FAIL Required test coverage of 100% not reached. Total coverage: 99.99%",
     "  app/agent/roles/runner.py    120      1    99%   211",

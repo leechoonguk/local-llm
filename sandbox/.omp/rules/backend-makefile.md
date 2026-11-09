@@ -29,8 +29,7 @@ enforces it on the root, backend, frontend and decks Makefiles.
 | `make verify` | `lint + typecheck + test` | Full quality gate (fail-fast) |
 | `make down` | `lsof -ti:$(BACKEND_PORT)` + `xargs kill -9` | Stop backend (kill uvicorn on the same port `dev` used) |
 | `make test` | `pytest -q -n auto` | Run tests (100% coverage gate; xdist workers — 545 tests, 36s → 12.6s measured) |
-| `make test-fast` | `pytest -q --no-cov $(t)` | Tests without the coverage gate; `t="tests/..."` scopes to one file. Stays serial — worker startup outweighs the win on a single file |
-| `make test-cov` | `pytest -q -o addopts= --cov=<m> --cov-report=term-missing:skip-covered $(t)` | Some tests plus the coverage table of `m=` (paths or dotted modules, default `app`), no threshold — see which lines those tests miss |
+| `make test-fast` | `pytest -q -o addopts= --cov=<modules> --cov-report= $(t)` + `coverage report` | Tests without the coverage gate; `t="tests/..."` scopes to one file. Stays serial — worker startup outweighs the win on a single file. A passing run lists the lines it did not reach: in `m=` (paths or dotted modules), or without `m=` in the modules this working tree changed that a whole test file in `t=` is named after (`test_<module>.py`; every changed module when `t=` is empty). A run narrowed to a node or `-k`, or one with no such module, runs with `--no-cov` |
 | `make fix` | `ruff check --fix` (app alembic tests — same scope as lint) + `ruff format` (app tests — alembic excluded) | Auto-fix lint findings and formatting; existing migrations already pass lint so the fix leaves them alone, and the formatter never touches them (immutable artifacts) |
 | `make lint` | `ruff check app alembic tests` | Lint Python code (incl. tests) |
 | `make typecheck` | `pyright` | Type-check Python code (incl. tests) |

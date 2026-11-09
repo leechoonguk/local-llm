@@ -42,8 +42,8 @@ const DIFF_LINES = 60;
 // 돌려 같은 빨강을 다시 볼 실행이 없었다(decks/harness-history).
 const RED_AGE_RUNS = 2;
 const RED_AGE_MS = 5 * 60_000;
-// 모델이 돌린 검증 명령 — 테스트(make test·test-fast·test-cov·pytest·vitest)와 check-changed.
-const VERIFY_CMD_RE = /\b(?:test-fast|test-cov|pytest|vitest|check-changed)\b|\bmake\b[^|;&]*\btest\b/;
+// 모델이 돌린 검증 명령 — 테스트(make test·test-fast·pytest·vitest)와 check-changed.
+const VERIFY_CMD_RE = /\b(?:test-fast|pytest|vitest|check-changed)\b|\bmake\b[^|;&]*\btest\b/;
 
 /** 검사 출력에서 FAIL 줄(앞뒤 공백 제거, 중복 제거, 순서 유지). */
 export function failLines(output: string): string[] {
@@ -132,7 +132,7 @@ export function redAgeText(failure: string, runs: number, minutes: number, origi
     return head + "Start from whether each missing line can be reached at all — the `path:line` lines at the end of the " +
       "`make check-changed` output name them and the function around them. If nothing calls that function, or the code before the " +
       "line raises on its own so the branch never runs, delete the branch instead of adding tests; if it can be reached, call it " +
-      "directly from a test of that layer (`make -C backend test-cov t=<the test file> m=<the module>`).";
+      "directly from a test of that layer (`make -C backend test-fast t=<the test file> m=<the module>` lists the lines still unreached).";
   }
   if (!failure.includes("::")) {
     return head + "The same check FAIL has persisted: open the file and the rule section the FAIL sentence points at, and fix it the way " +
@@ -299,7 +299,7 @@ export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChe
         const now = clock();
         const failing = new Set([...failedNodes(text), ...(/\bcheck-changed\b/.test(command) ? failLines(text) : [])]);
         if (cleanRun(text, !!event.isError, command)) for (const key of [...reds.keys()]) if (!failing.has(key) && clears(key, command)) reds.delete(key);
-        // 커버리지 문턱은 전수 실행만 다시 보인다 — 그 사이의 부분 실행(`test-cov m=`·단일 노드)도 빨강을 못 지운 실행으로 센다. 측정
+        // 커버리지 문턱은 전수 실행만 다시 보인다 — 그 사이의 부분 실행(`test-fast m=`·단일 노드)도 빨강을 못 지운 실행으로 센다. 측정
         // (decks/harness-history): 문턱 빨강을 처음 본 뒤 부분 실행 30여 회 동안 셈이 1 에 머물러 알림이 27분 뒤 막힘 판정 직전에야 나갔다.
         for (const key of reds.keys()) if (COVERAGE_FAIL.test(key) && !failing.has(key)) failing.add(key);
         for (const key of failing) {

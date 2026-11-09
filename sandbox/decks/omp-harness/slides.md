@@ -58,7 +58,7 @@ style: |
 <!-- sync: backend-integration-configuration.md=7d4bf026ad5eec07 -->
 <!-- sync: backend-integration.md=44f89e3261744814 -->
 <!-- sync: backend-ledger.md=ded8611c6ef73c39 -->
-<!-- sync: backend-makefile.md=da8082df2284bbbc -->
+<!-- sync: backend-makefile.md=9cde06e753e04292 -->
 <!-- sync: backend-middleware.md=fcadfdcdcc9ae677 -->
 <!-- sync: backend-migrations.md=5bdf998cc496742f -->
 <!-- sync: backend-model-files.md=b2c5f76dc38e3ed2 -->
@@ -104,7 +104,7 @@ style: |
 <!-- sync: strict-additive-writes.ts=d8f78f03eaad8cbf -->
 <!-- sync: strict-backend-app-structure.ts=78a545055f47d91c -->
 <!-- sync: strict-backend-migrations.ts=7500a9a131c153ac -->
-<!-- sync: strict-command-routing.ts=cfefc44be8df4f95 -->
+<!-- sync: strict-command-routing.ts=42ee81b864dab2dc -->
 <!-- sync: strict-frontend-app-structure.ts=ff3bfbaaae973a76 -->
 <!-- sync: strict-no-subagents.ts=442ea25cec44fa09 -->
 <!-- sync: strict-no-vcs-publish.ts=c6cb7db7ffd231f8 -->
@@ -203,7 +203,7 @@ style: |
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
-<!-- sync: lib/hook-changed-checks.ts=afa5bd0bdfc90c75 -->
+<!-- sync: lib/hook-changed-checks.ts=76a03f6e4d26b668 -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
 <!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->
@@ -245,9 +245,9 @@ style: |
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=6efd03b4c2013d56 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/checkpoint/=cd3204b285bb1bf3 -->
+<!-- sync: extensions/checkpoint/=31706e9bbf4e04cc -->
 <!-- sync: extensions/continuity/=2b79d21df52f94e1 -->
-<!-- sync: extensions/early-checks/=7ca036a1feef0fb0 -->
+<!-- sync: extensions/early-checks/=8789728a17de627d -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=a543725a975dee25 -->
 

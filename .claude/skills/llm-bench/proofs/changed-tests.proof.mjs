@@ -33,8 +33,9 @@ check("T5: no git (unknown change set) runs it", mod.runsBackendSuite(null));
   check("S2: a backend test-only change does not select them", !mod.selectChecks(["backend/tests/api/test_x.py"]).includes("check-frontend-contract"));
 }
 const src = readFileSync(path, "utf-8");
+// 2026-11-10 기대 변경: 커버리지 안내문이 `test-fast … m=` 을 대므로 소스에 그 이름이 있다 — 실행 인자(argv)로 쓰지 않는 것만 본다.
 check("T6: the suite runs through `make -C <subtree> test` (coverage gate) for the backend only, not the no-cov target",
-  /"-C", d, "test"\]/.test(src) && /d === "backend" && runsBackendSuite/.test(src) && !/test-fast/.test(src));
+  /"-C", d, "test"\]/.test(src) && /d === "backend" && runsBackendSuite/.test(src) && !/"test-fast"/.test(src));
 check("T7: only a green result is remembered — a red one forgets the subtree's key",
   /if \(!ok\) \{[^}]*delete green\[d\]/.test(src) && /else if \(key !== null\) green\[d\] = key/.test(src));
 

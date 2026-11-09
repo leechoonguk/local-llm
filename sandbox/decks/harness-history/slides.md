@@ -55,7 +55,7 @@ style: |
 <!-- sync: backend-integration-configuration.md=7d4bf026ad5eec07 -->
 <!-- sync: backend-integration.md=44f89e3261744814 -->
 <!-- sync: backend-ledger.md=ded8611c6ef73c39 -->
-<!-- sync: backend-makefile.md=da8082df2284bbbc -->
+<!-- sync: backend-makefile.md=9cde06e753e04292 -->
 <!-- sync: backend-middleware.md=fcadfdcdcc9ae677 -->
 <!-- sync: backend-migrations.md=5bdf998cc496742f -->
 <!-- sync: backend-model-files.md=b2c5f76dc38e3ed2 -->
@@ -101,7 +101,7 @@ style: |
 <!-- sync: strict-additive-writes.ts=d8f78f03eaad8cbf -->
 <!-- sync: strict-backend-app-structure.ts=78a545055f47d91c -->
 <!-- sync: strict-backend-migrations.ts=7500a9a131c153ac -->
-<!-- sync: strict-command-routing.ts=cfefc44be8df4f95 -->
+<!-- sync: strict-command-routing.ts=42ee81b864dab2dc -->
 <!-- sync: strict-frontend-app-structure.ts=ff3bfbaaae973a76 -->
 <!-- sync: strict-no-subagents.ts=442ea25cec44fa09 -->
 <!-- sync: strict-no-vcs-publish.ts=c6cb7db7ffd231f8 -->
@@ -200,7 +200,7 @@ style: |
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
-<!-- sync: lib/hook-changed-checks.ts=afa5bd0bdfc90c75 -->
+<!-- sync: lib/hook-changed-checks.ts=76a03f6e4d26b668 -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
 <!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->
@@ -242,9 +242,9 @@ style: |
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=6efd03b4c2013d56 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/checkpoint/=cd3204b285bb1bf3 -->
+<!-- sync: extensions/checkpoint/=31706e9bbf4e04cc -->
 <!-- sync: extensions/continuity/=2b79d21df52f94e1 -->
-<!-- sync: extensions/early-checks/=7ca036a1feef0fb0 -->
+<!-- sync: extensions/early-checks/=8789728a17de627d -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
 <!-- sync: extensions/repeat-guard/=a543725a975dee25 -->
 
@@ -472,3 +472,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-11-09 | r134 는 재실행 포함 전 과제 정답으로 끝났다(에이전트 툴 재실행 12.7분). r135 원장 81.6분 9/14(게이트 초록). 모델은 열을 요구서대로 `parking_lot_code`… 로 지어 놓고, 필드 시드만 `("PKLT_CD", "/PKLT_CD", …)` — 큰따옴표에 와이어 이름 키 — 로 썼다. 하네스의 시드 행 리더 넷이 `\(\s*'([a-z0-9_]+)'…` 한 꼴만 읽어서 28분 시점 FAIL 8줄이 전부 틀렸다: "seeds no paging keys"(행이 있었다), "answers no RESPONSE rows"(여덟 행이 있었다), "placeholder that no PATH field fills", "sends paging input(s) … seeds none" 다섯. 세션은 검사 정규식을 `node -e` 로 재현하는 데 2.5분을 쓰고, 안내의 예(`'item_code'`, not `'ITEM_CODE'`)대로 키를 소문자로만 바꾼 뒤 "키 = 열" 을 맞추려고 **맞게 써 둔 열 이름을 `pklt_cd`… 로 돌렸다**(마이그레이션 둘 추가) — 요구서가 쓰지 말라고 적은 이름이다. 같은 "no RESPONSE rows" 를 본 40 세션 가운데 17 이 대문자 키, 5 가 큰따옴표였고, 이 문구는 이미 두 번 고쳐 쓴 것이었다(r7·r133). 문구가 아니라 리더를 고쳤다: 행 튜플을 따옴표·대소문자와 무관하게 읽는 `seedTuples` 하나(주석·문자열 속 괄호는 건너뛴다)와 "연산별 최신 필드 시드" 순회 하나(`newestFieldSeeds`)를 `backend-migration-policy.ts` 에 두고 **네 곳이 그것을 쓴다 — 정규식 넷과 같은 순회 넷을 지웠다**. `from_record` 쪽 판독도 키를 쓴 그대로 읽는다. 형식을 요구하던 문구(작은따옴표·소문자)는 뺐다. 와이어 이름 키 판정(`listWireNamedCallerKeys` → `listWireNamedSeedKeys`)은 CALLER 입력 전부와 RESPONSE 행으로 넓혔다 — 규칙서가 이미 "키는 설명에서 온다"고 적고 필터에만 강제하던 것이다; 한 단어 포인터(`isbn`←`/ISBN`)는 판정하지 않는다. 대조 — 28분 시점 복원: 옛 하네스 틀린 FAIL 8줄 → 새 하네스 진짜 FAIL 3줄(`from_record` 가 `"PKLT_CD" -> "parking_lot_code"` 여덟 쌍을 들고 "시드 키를 열 이름으로"라고 말한다). 그 셀의 최종 산출: 옛 0줄 → 새 2줄. 레퍼런스 정답: 차이 0. r131~r135 비-원장 정답 29셀: 차이 0. **r100 이후 원장 정답 7셀 중 6셀에서 가려져 있던 진짜 FAIL 3줄이 드러난다** — 선택 필터를 `('PKLT_KND', 'PKLT_KND', 'PATH', 'CALLER', …)` 로 심어 경로 자리가 없어 전송되지 않고(5셀), 200 블록이 없고, 키가 와이어 이름이다. 레퍼런스 테스트는 필터를 재지 않아 정답으로 채점돼 왔다 — 원장 게이트는 이만큼 엄격해진다(세 줄이 한 번에 나오게 위치 조건을 뺐다). 같은 세 문구를 본 과거 세션은 중앙값 1회 표시로 넘어갔다. 프루프 H7~H13(`http-sections.proof.mjs`). 고친 곳: `hooks/lib/backend-migration-policy.ts`, `hooks/lib/backend-integration-configuration.ts`, `hooks/post/check-backend-ledger.ts`, `rules/backend-integration-configuration.md`. |
 | 2026-11-09 | r135 원장 재실행 14/14(59.8분) — 새 시드 판독이 낸 진짜 FAIL 을 모델이 풀고 끝났다. 파생 17.7·차량 30.0·에이전트 툴 16.4·프로브 6.6·동기화 보드 11.3분 정답. r135 에이전트 역할 2회차는 막힘 판정 42분(레퍼런스 31/31, 게이트 초록): 요구서가 시킨 `test_report.py` 테스트(`report_agent` 가 서브에이전트 둘을 순서대로 단다)를 컴파일된 그래프의 `get_subgraphs()` 로 쓰다 10분 빨강, "지우지 말라" 알림 뒤 압축을 넘기며 테스트를 지웠고, 31분 마감에서 "그 파일을 안 바꿨다" 를 받자 deepagents·langgraph 설치 소스와 `python -c` 속성 캐기로 돌아가 10분 뒤 판정에 걸렸다. 되짚는 알림은 이 세션이 더한 테스트가 빨간 동안에만 울리게 묶여 있어 두 번째 구간(빨강 없음)에 조용했고, 문구는 "통과하는 형제를 복사하라" 뿐이었는데 이 단언에는 형제가 없다. 보관 420셀 재생: 설치 소스 읽기·속성 캐기 세 번 이상은 에이전트 역할 102셀 중 47, 나머지 318셀 중 9. 에이전트 역할 최근 13셀은 세 번 미만 3셀이 평균 16분, 이상 10셀이 29분. 같은 13셀의 `test_report.py` 테스트는 한 번도 빌더에 넘긴 인자를 재지 못했다 — 손으로 다시 만든 dict, 소스 문자열 포함 여부(`"subagents=[reader, summarizer_agent]" in source`), 상수 존재. 고친 곳: `extensions/early-checks/early-checks.ts` — 되짚기를 빨강에서 떼어 횟수로 센다(세 번째, 그 뒤 열두 번마다. `node_modules/.vite` 같은 캐시는 세지 않는다). 문구는 대신할 방법 둘을 말한다: 테스트 더블이 제안받은 것을 읽거나, 시험 대상 모듈이 부르는 이름을 `monkeypatch.setattr` 로 감싸 기록한 인자를 단언한다. `advised`·`reminded` 집합은 지웠다. `rules/backend-agent.md` "Adding A Role" 4단계와 `rules/backend-testing.md` "Never Do These" 가 같은 방법을 적는다. 프루프 E37~E37e(기대 변경) |
 | 2026-11-10 | r135 에이전트 역할 2회차 재실행 정답(22.7분), r136 은 8셀 전부 첫 판 정답(합 190.8분). 횟수로 세는 라이브러리 내부 알림 뒤 에이전트 역할 4셀: 두 셀이 세 번째 읽기에서 알림을 받고 그 뒤 읽기 0회, `test_report.py` 가 빌더에 넘긴 인자를 기록해 단언한 셀 3/4(앞선 13셀 0). r137 에이전트 역할 막힘 판정(31.0분, 레퍼런스 31/31): 자기 흐름 테스트가 수집 담당의 결과를 요약 담당의 것으로 읽었고, 받은 값은 테스트 자신의 대본 문자열이었다. "받은 값이 이 테스트 파일의 리터럴" 알림을 보관 조언 82건에 재생하니 단언이 잡힌 25건 중 일치 6, 그중 4가 상태 리터럴(`'FAILED'`)이라 실질 2건 — 만들지 않았다. 재실행 정답(22.8분), 원장 정답(60.4분). r137 파생 오답(23.9분, 10/13, 게이트 초록): 수요를 `loan_count + reservation_count == 0` 으로 걸러 놓고 마지막 추림은 `loan_count > 0` 으로 써서 예약만 있는 판이 빠졌다. 보관 파생 62셀에서 남김·버림 레퍼런스 테스트가 깨진 것은 6셀이고 원인은 넷이다 — 수요 0 행을 수요로 침(r22·r70·r133), 판별 최근 달(r18), 0/NULL 사본(r131), 예약만(r137). 6셀 중 5셀은 자기 테스트에 그 조건 하나만 가르는 원장 행이 없었고, r70 은 행을 두고 기대값을 코드 출력에 맞췄다. 그 행의 유무를 검사로 만들면(읽는 수치 열마다 혼자 양수인 행 + 전부 0 인 행) 채점 정답 19셀 중 16셀이 걸려 변별력이 없다 — 검사는 넣지 않았다(초록 마감 뒤 요구 점검은 이미 측정으로 걷어냈다). 고친 곳: `skills/ledger/SKILL.md` 파생 5단계 — "복사할 것을 복사한다" 뿐이던 테스트 문장을, 걸러내는 표는 요구서가 적은 조건마다 그 조건만 버리는 원장 행을 두고 합이 판정하면 항마다 혼자 선 행을 두며 기대 행 수는 요구서에서 읽는다로 고쳐 썼다. |
+| 2026-11-10 | r130~r137 재검토. 실패한 시도까지 넣은 판당 총 시간은 평균 334분(r130~r133) → 258분(r134~r137)으로 줄었고, 정답 셀만 더한 시간은 145 → 182분으로 늘었다 — 원장이 예전에 조용히 틀리던 일을 끝까지 한다. 원장 정답 셀의 마감 꼬리(첫 `check-changed` 뒤)는 중앙값 25분이고 그 가운데 커버리지 문턱이 셀당 평균 9분이다. 커버리지 없는 실행(`test-fast`)이 셀당 중앙값 18회, 커버리지 표(`test-cov`)는 1.5회였다. 83셀에서 마감 게이트가 처음 알린 "절반 넘게 덮였지만 빠진 줄이 남은 모듈" 68건(스키마 검증기 한두 줄, 저장소·서비스 한 줄) 가운데 28건은 같은 이름의 테스트 파일(`test_<모듈>.py`)이 중앙값 8.8분 앞서 통째로 통과하고 있었고, 30건은 그 전에 통째로 통과한 실행이 없었다. 고친 곳: `backend/Makefile` — `test-cov` 를 지우고 `test-fast` 하나로 합쳤다. 통과한 실행은 닿지 않은 줄을 낸다: `m=` 모듈, `m=` 이 없으면 이 작업 트리가 바꾼 app 모듈 가운데 `t=` 가 통째로 고른 테스트 파일과 이름이 같은 것(`t=` 도 없으면 바꾼 모듈 전부). 노드·`-k` 로 좁힌 실행과 빨간 실행은 표를 내지 않는다(일부만 돈 실행의 빠진 줄은 뜻이 없다). 실행당 +0.4초(2.8 → 3.2초, 3회). `backend/pyproject.toml` — 병렬 워커의 "No data was collected" 경고를 끈다. `hooks/pre/strict-command-routing.ts`(`--cov` 의 모듈은 `test-fast` 의 `m=` 으로), `hooks/lib/hook-changed-checks.ts`·`extensions/early-checks/early-checks.ts`(안내 명령), `extensions/checkpoint/checkpoint.ts`, `RULES.md`, `rules/backend-makefile.md`. 판정 기준을 먼저 적는다: 원장 여섯 셀에서 커버리지 문턱 꼬리가 셀당 9분에서 6분 아래로 내려가지 않으면 되돌린다. 읽기 툴에 경로 여럿을 받게 하는 안은 다시 만들지 않았다 — 같은 안내가 869턴에서 0회 쓰였던 기록이 있다. |
