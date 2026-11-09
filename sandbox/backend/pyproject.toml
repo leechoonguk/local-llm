@@ -175,6 +175,9 @@ omit = [
     # is `memory/state.py`'s checkpoint_conninfo, tested.
     "app/agent/memory/checkpoint.py",
 ]
+# `make test-fast` measures only the changed modules; an xdist worker whose tests
+# import none of them would print this warning into the progress line.
+disable_warnings = ["no-data-collected"]
 
 [tool.coverage.report]
 show_missing = true

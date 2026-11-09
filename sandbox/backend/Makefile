@@ -1,4 +1,4 @@
-.PHONY: help install dev down migrate migrate-gen migrate-down verify test test-fast test-cov fix lint typecheck clean
+.PHONY: help install dev down migrate migrate-gen migrate-down verify test test-fast fix lint typecheck clean
 
 UV := uv
 
@@ -75,13 +75,25 @@ XDIST := -n $(or $(shell sysctl -n hw.perflevel0.physicalcpu 2>/dev/null),auto) 
 test: ## Run tests (pytest, xdist 워커 병렬 — 스위트 전체는 병렬이 모두 이득이다)
 	.venv/bin/pytest -q $(XDIST)
 
-test-fast: ## Run tests without the coverage gate (usage: make test-fast t="tests/api/test_x.py")
-	.venv/bin/pytest -q --no-cov $(if $(t),,$(XDIST)) $(t)
+# 이 작업 트리가 HEAD 대비 고치거나 새로 쓴 app 모듈(지운 파일 제외) — git 밖이면 빈다.
+CHANGED_APP = { git diff --name-only --relative --diff-filter=d HEAD -- app; git ls-files -o --exclude-standard -- app; } 2>/dev/null | grep '\.py$$'
+# t= 가 통째로 고른 테스트 파일의 줄기(test_<줄기>.py). 노드(::)·-k 로 좁힌 실행은 파일의 일부만 돌아 빠진 줄이 뜻이 없다 — 비운다.
+TEST_STEMS = $(if $(or $(findstring ::,$(t)),$(filter -k%,$(t))),,$(patsubst test_%.py,%,$(filter test_%.py,$(notdir $(t)))))
 
-# 몇 파일만 돌리고 커버리지 표를 본다 — 문턱 없이, m= 모듈(기본 app)의 빠진 줄을 보여 준다. 경로·점 표기 모두 받는다.
-# t 가 비면 스위트 전체라 test 처럼 병렬로 돈다(test-fast 도 같다) — 실측(세션 4개, 12회): 직렬 회당 ~37초, 병렬 test 는 ~24초.
-test-cov: ## Run some tests and print the coverage table (usage: make test-cov t="tests/x.py" m="app/services/x.py")
-	.venv/bin/pytest -q -o addopts= $(if $(t),,$(XDIST)) $(foreach c,$(or $(m),app),--cov=$(subst /,.,$(patsubst %.py,%,$(patsubst %/,%,$(c))))) --cov-report=term-missing:skip-covered $(t)
+# 문턱 없이 돌리고, 통과하면 이 실행이 닿지 않은 줄을 보여 준다 — m= 모듈(경로·점 표기), m 이 없으면 이 작업 트리가 바꾼 app 모듈
+# 가운데 t= 의 테스트 파일과 이름이 같은 것(t 도 없으면 바꾼 모듈 전부, 스위트 전체라 병렬). 볼 모듈이 없으면 커버리지 없이 돈다.
+# 측정(decks/harness-history): 커버리지 없는 실행이 셀당 중앙값 18회, 커버리지 표는 1.5회였고, 빠진 줄 몇 개는 마감 게이트에서
+# 33~43분에야 처음 보였다 — 그 68건 중 28건은 같은 이름의 테스트 파일이 중앙값 8.8분 앞서 통과하고 있었다.
+test-fast: ## Run tests without the coverage gate, then list unreached lines of the changed modules they are named after (usage: make test-fast t="tests/api/test_x.py" [m="app/services/x.py"])
+	@mods="$(m)"; stems=" $(TEST_STEMS) "; \
+	if [ -z "$$mods" ]; then for f in $$($(CHANGED_APP)); do \
+	  if [ -z "$(strip $(t))" ] || [ "$${stems#* $$(basename "$$f" .py) }" != "$$stems" ]; then mods="$$mods $$f"; fi; done; fi; \
+	if [ -z "$$mods" ]; then exec .venv/bin/pytest -q --no-cov $(if $(t),,$(XDIST)) $(t); fi; \
+	cov=$$(for c in $$mods; do printf -- '--cov=%s ' "$$(printf '%s' "$$c" | sed -e 's|/$$||' -e 's|\.py$$||' -e 's|/|.|g')"; done); \
+	.venv/bin/pytest -q -o addopts= $(if $(t),,$(XDIST)) $$cov --cov-report= $(t) || exit $$?; \
+	rows=$$(.venv/bin/coverage report 2>/dev/null | grep -E '^app/.* [0-9]+%'); \
+	if [ -n "$$rows" ]; then echo "lines this run did not reach - the closing suite must reach each from some test (file, statements, missed, cover, missing lines):"; echo "$$rows"; \
+	else echo "coverage: this run reaches every line of$$(printf ' %s' $$mods)"; fi
 
 # lint 자동수정은 lint 와 같은 범위(alembic 포함) — 기존 마이그레이션은 lint 초록이라 바뀌지 않고, 세션이 고친 env.py·새 리비전만
 # 고쳐진다. 범위가 lint 보다 좁으면 alembic 의 I001 을 고칠 경로가 없어 한 셀이 fix·lint 를 번갈아 40여 회 돌다 마감 차단 8회로
