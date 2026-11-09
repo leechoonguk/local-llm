@@ -360,31 +360,29 @@ function checkLedgerReadsTheContract(feed: LedgerFeed): string[] {
     // defect, not a pass: measured on the first screen feed, whose selectors
     // matched no pointer pattern, so every key it read went unchecked.
     // 예전 문구("or the reader is wrong")는 검사를 고치라는 말로 읽혔다 — 시드가 가져야 할 형태를 말한다.
-    // 목록이 있는데 키가 대문자라 하나도 안 읽힌 경우(r7, 9분 — 모델이 검사 정규식을 node -e 로 재현했다)도 말한다.
+    // 따옴표 종류와 키 대소문자는 이제 리더가 가리지 않는다(seedTuples) — 그 둘을 요구하던 문구는 뺐다.
     return [
       `${label}: the field seed of ${feed.operation} reads as answering no RESPONSE rows - ` +
         "a walked feed has columns; the operation's *_integration_field.py migration (the one " +
         "whose OPERATION_ID = uuid5(…) names this operation) must declare a module-level " +
         "`RESPONSE_ROWS = [` list, closed by `]` at column 0, of one " +
-        "`('<snake_key>', '<wire path or selector>', …)` tuple per answered column with " +
-        "single-quoted strings, as the existing field seeds do. If that list is already there, its tuples did not " +
-        "read: the first element must be a lower-case snake_case key (`'item_code'`, not `'ITEM_CODE'`) in single quotes",
+        "`('<key>', '<wire path or selector>', …)` tuple per answered column, as the existing field seeds do",
     ];
   }
 
-  const read = new Set([...schema.matchAll(/record\.get\("([a-z0-9_]+)"\)/g)].map((m) => m[1]));
+  const read = new Set([...schema.matchAll(/record\.get\("([^"]+)"\)/g)].map((m) => m[1]));
   const unstored = new Set(
-    [...(/^UNSTORED_KEYS\s*=\s*frozenset\(\{([^}]*)\}\)/m.exec(schema)?.[1] ?? "").matchAll(/"([a-z0-9_]+)"/g)]
+    [...(/^UNSTORED_KEYS\s*=\s*frozenset\(\{([^}]*)\}\)/m.exec(schema)?.[1] ?? "").matchAll(/"([^"]+)"/g)]
       .map((m) => m[1]),
   );
   // 필드 키 = 원장 열: 시드의 키가 곧 레코드의 키이자 모델 열이다(형제는 전부 `"copy_count": record.get("copy_count")`).
   // 측정(decks/harness-history): r133 ledger 가 시드 키를 와이어 이름(`pklt_cd`)으로 지어 `"parking_lot_code": key_text(record.get("pklt_cd"))`
   // 로 옮겼다 — 시드와 from_record 는 서로 맞아 위 대조를 통과했지만, 정식 키로 레코드를 넘기는 호출은 키를 못 읽어 전량을 건너뛰었다.
   const viaVariable = new Map(
-    [...schema.matchAll(/^\s+(\w+)\s*=\s*[\w.]*\(?\s*record\.get\("([a-z0-9_]+)"\)/gm)].map((m) => [m[1], m[2]]),
+    [...schema.matchAll(/^\s+(\w+)\s*=\s*[\w.]*\(?\s*record\.get\("([^"]+)"\)/gm)].map((m) => [m[1], m[2]]),
   );
   const renamed: string[] = [];
-  for (const m of schema.matchAll(/^\s+"([a-z0-9_]+)":\s*(?:[\w.]*\(\s*)?(?:record\.get\("([a-z0-9_]+)"\)|(\w+)\s*[,)])/gm)) {
+  for (const m of schema.matchAll(/^\s+"([a-z0-9_]+)":\s*(?:[\w.]*\(\s*)?(?:record\.get\("([^"]+)"\)|(\w+)\s*[,)])/gm)) {
     const key = m[2] ?? viaVariable.get(m[3] ?? "");
     if (key !== undefined && key !== m[1]) renamed.push(`"${key}" -> "${m[1]}"`);
   }

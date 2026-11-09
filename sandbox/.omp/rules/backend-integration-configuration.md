@@ -521,8 +521,10 @@ Configuration mirrors the provider's published spec, not a hand-picked subset:
     answer to two names in the same contract.
   - The keys are only as good as their audit: the migration keeps `key`, `wire_path`
     and `description` on one line so a wrong pairing is visible where it is written,
-    and `listWireNamedCallerKeys()` fails the gate when a `CALLER` filter key is
-    nothing but its upper-case wire name lower-cased. That guard exists because the
+    and `listWireNamedSeedKeys()` fails the gate when a `CALLER` input key or a
+    `RESPONSE` key is nothing but its upper-case wire name, lower-cased or as written
+    (`pklt_cd`/`PKLT_CD`). A response pointer that ends in one word the description
+    itself uses (`isbn` for `/ISBN`) is not judged. That guard exists because the
     convention was stated here and enforced nowhere: a benchmarked run seeded
     `chng_dt`/`CHNG_DT`, `prdt_nm`/`PRDT_NM` and `brcd_no`/`BRCD_NO` and passed every
     hook and all 150 tests. Path parameters are exempt by construction — their

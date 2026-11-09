@@ -19,7 +19,7 @@ import {
   listIntegrationOperationCodes,
   listMisnamedSeedFiles,
   listUnknownSeedColumns,
-  listWireNamedCallerKeys,
+  listWireNamedSeedKeys,
 } from "./backend-migration-policy.ts";
 import { listDomainLayerFiles, readLayerSource } from "./backend-domain-structure.ts";
 
@@ -451,7 +451,7 @@ export function checkIntegrationConfiguration(): string[] {
 
   // The caller-facing key is the contract; the wire name is the provider's. A run
   // that seeds `chng_dt` for `CHNG_DT` passed every other hook and all 150 tests.
-  issues.push(...listWireNamedCallerKeys());
+  issues.push(...listWireNamedSeedKeys());
 
   // A fixture is only worth having if it carries the measured halves. `path` is
   // singled out because a placeholder there passes every other check while

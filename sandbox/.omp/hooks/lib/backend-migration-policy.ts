@@ -645,6 +645,98 @@ function resolvedCodes(content: string, body: string): string[] {
 }
 
 /**
+ * The leading string elements of every tuple a seed module writes.
+ *
+ * A field seed lists its rows as positional tuples, and four readers each
+ * spelled their own `\(\s*'([a-z0-9_]+)'\s*,\s*'…'` — single quotes and a
+ * lower-case key. A seed written with double quotes, or keyed by the wire name
+ * in upper case, read as empty, and the checks reported what was not there.
+ * 측정(decks/harness-history): r135 ledger 의 시드가 `("PKLT_CD", "/PKLT_CD", …)` 였다 — "seeds no paging
+ * keys"(행은 있었다)와 "answers no RESPONSE rows"(여덟 행이 있었다)가 났고, 세션은 검사 정규식을 node -e 로
+ * 재현하는 데 2.5분을 쓴 뒤 키를 소문자로만 바꿔, 맞게 써 둔 열 이름을 와이어 약어로 돌렸다(81.6분, 9/14).
+ * 같은 "no RESPONSE rows" 를 본 40 세션 가운데 17 이 대문자 키, 5 가 큰따옴표였다.
+ *
+ * Comments and string contents are skipped, so a bracket inside a description
+ * (`'자연키 (String(14))'`) opens no row. A row ends at its first element that
+ * is not a string literal; fewer than two strings is not a seed row.
+ */
+export function seedTuples(source: string): string[][] {
+  const literal = /'''[\s\S]*?'''|"""[\s\S]*?"""|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/y;
+  const element = /\s*(?:'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)")\s*(?=[,)])/y;
+  const rows: string[][] = [];
+  for (let at = 0; at < source.length; at += 1) {
+    const character = source[at];
+    if (character === "#") {
+      const end = source.indexOf("\n", at);
+      if (end < 0) break;
+      at = end;
+    } else if (character === "'" || character === '"') {
+      literal.lastIndex = at;
+      if (literal.exec(source) !== null) at = literal.lastIndex - 1;
+    } else if (character === "(") {
+      const row: string[] = [];
+      for (let next = at + 1; ; next = element.lastIndex + 1) {
+        element.lastIndex = next;
+        const read = element.exec(source);
+        if (read === null) break;
+        row.push(read[1] ?? read[2]);
+        if (source[element.lastIndex] !== ",") break;
+      }
+      if (row.length >= 2) rows.push(row);
+    }
+  }
+  return rows;
+}
+
+/**
+ * One value per operation seed, read from the newest revision that seeds its fields.
+ *
+ * Only the newest counts: a `_replace_` deletes the operation's rows before
+ * inserting its own, so unioning every revision resurrects keys that no longer
+ * exist — renaming `maker_nm` to `maker_name` demanded a 200 block for both, one
+ * of which the API would reject. `read` returning `undefined` passes a revision over.
+ */
+function newestFieldSeeds<T>(read: (content: string, filename: string) => T | undefined): Map<string, T> {
+  const bySeed = new Map<string, { revision: number; value: T }>();
+  if (!existsSync(versionsDir)) return new Map();
+  for (const filename of readdirSync(versionsDir).filter((f: string) => f.endsWith(".py")).sort()) {
+    const content = readFileSync(join(versionsDir, filename), "utf-8");
+    const { tables } = tableBindings(content);
+    const seed = OPERATION_SEED.exec(content)?.[1] ?? null;
+    if (!tables.has(FIELD_TABLE) || seed === null) continue;
+    const revision = Number.parseInt(filename.split("_")[0], 10);
+    if (Number.isNaN(revision)) continue;
+    const previous = bySeed.get(seed);
+    if (previous !== undefined && previous.revision > revision) continue;
+    const value = read(content, filename);
+    if (value !== undefined) bySeed.set(seed, { revision, value });
+  }
+  return new Map([...bySeed].map(([seed, { value }]) => [seed, value]));
+}
+
+/** The same, keyed by operation code. */
+function perOperation<T>(bySeed: Map<string, T>): Map<string, T> {
+  const byCode = new Map<string, T>();
+  for (const operation of listIntegrationOperations()) {
+    if (operation.seed === null) continue;
+    const seeded = bySeed.get(operation.seed);
+    if (seeded !== undefined) byCode.set(operation.code, seeded);
+  }
+  return byCode;
+}
+
+/** A REQUEST row the caller supplies — with or without a location column between the wire name and the source. */
+function fromCaller(row: string[]): boolean {
+  return row[2] === "CALLER" || (/^[A-Z_]+$/.test(row[2] ?? "") && row[3] === "CALLER");
+}
+
+/** The tuples of a seed's module-level `RESPONSE_ROWS = [` list, or `undefined` when it declares none. */
+function responseRows(content: string): string[][] | undefined {
+  const block = /^RESPONSE_ROWS\s*=\s*\[([\s\S]*?)^\]/m.exec(content)?.[1];
+  return block === undefined ? undefined : seedTuples(block);
+}
+
+/**
  * Record keys per operation code - the RESPONSE rows relative to one element of
  * the response root, from the newest field seed. Envelope rows (`result_code`,
  * `total_count`) live in a separate `ENVELOPE_ROWS` list and are not records.
@@ -655,35 +747,11 @@ function resolvedCodes(content: string, body: string): string[] {
  * answers that it neither reads nor declines is data dropped on the floor.
  */
 export function listIntegrationResponseKeys(): Map<string, string[]> {
-  const bySeed = new Map<string, { revision: number; keys: string[] }>();
-  if (existsSync(versionsDir)) {
-    for (const filename of readdirSync(versionsDir).filter((f: string) => f.endsWith(".py")).sort()) {
-      const content = readFileSync(join(versionsDir, filename), "utf-8");
-      const { tables } = tableBindings(content);
-      const seed = OPERATION_SEED.exec(content)?.[1] ?? null;
-      if (!tables.has(FIELD_TABLE) || seed === null) continue;
-      const block = /^RESPONSE_ROWS\s*=\s*\[([\s\S]*?)^\]/m.exec(content)?.[1];
-      if (block === undefined) continue;
-      const revision = Number.parseInt(filename.split("_")[0], 10);
-      if (Number.isNaN(revision)) continue;
-      const previous = bySeed.get(seed);
-      if (previous !== undefined && previous.revision > revision) continue;
-      const keys: string[] = [];
-      // The second element is the wire path whatever the locator: a JSON pointer
-      // (`'/item/prdlstNm'`) or an HTML selector (`'td:nth-child(3)'`, `'a@href'`).
-      // Reading pointers only made the first screen feed's key list empty, and an
-      // empty list passed the from_record diff by having nothing to diff.
-      for (const tuple of block.matchAll(/\(\s*'([a-z0-9_]+)'\s*,\s*'[^']+'/g)) keys.push(tuple[1]);
-      bySeed.set(seed, { revision, keys });
-    }
-  }
-  const byCode = new Map<string, string[]>();
-  for (const operation of listIntegrationOperations()) {
-    if (operation.seed === null) continue;
-    const seeded = bySeed.get(operation.seed);
-    if (seeded !== undefined) byCode.set(operation.code, seeded.keys);
-  }
-  return byCode;
+  // The second element is the wire path whatever the locator: a JSON pointer
+  // (`'/item/prdlstNm'`) or an HTML selector (`'td:nth-child(3)'`, `'a@href'`).
+  // Reading pointers only made the first screen feed's key list empty, and an
+  // empty list passed the from_record diff by having nothing to diff.
+  return perOperation(newestFieldSeeds((content) => responseRows(content)?.map((row) => row[0])));
 }
 
 export function listIntegrationOperationCodes(): string[] {
@@ -722,42 +790,20 @@ function seededLiteral(content: string, scope: string, pattern: RegExp): string 
  * LITERAL fields are excluded: the caller does not supply them. Measured: a reader
  * that assumed the source was always the third element saw none of a located
  * operation's inputs, so its paging keys read as "the operation seeds none".
- *
- * Only the **newest** revision that seeds the field table counts. A `_replace_`
- * deletes the operation's rows before inserting its own, so unioning every
- * revision resurrects keys that no longer exist: renaming `maker_nm` to
- * `maker_name` demanded a 200 block for both, one of which the API would reject.
  */
 export function listIntegrationCallerInputs(): Map<string, string[]> {
-  const bySeed = new Map<string, { revision: number; keys: string[] }>();
-  if (existsSync(versionsDir)) {
-    for (const filename of readdirSync(versionsDir).filter((f: string) => f.endsWith(".py")).sort()) {
-      const content = readFileSync(join(versionsDir, filename), "utf-8");
-      const { tables } = tableBindings(content);
-      const seed = OPERATION_SEED.exec(content)?.[1] ?? null;
-      if (!tables.has(FIELD_TABLE) || seed === null) continue;
-      const revision = Number.parseInt(filename.split("_")[0], 10);
-      if (Number.isNaN(revision)) continue;
-      const previous = bySeed.get(seed);
-      if (previous !== undefined && previous.revision > revision) continue;
+  return perOperation(
+    newestFieldSeeds((content) => {
       const keys = new Set<string>();
-      const callerTuple = /\(\s*'([a-z0-9_]+)'\s*,\s*'[^']*'\s*(?:,\s*'[A-Z_]+'\s*)?,\s*'CALLER'/g;
-      for (const tuple of content.matchAll(callerTuple)) {
-        keys.add(tuple[1]);
+      for (const row of seedTuples(content)) {
+        if (fromCaller(row)) keys.add(row[0]);
       }
       for (const entry of content.matchAll(/"key":\s*"([a-z0-9_]+)"[\s\S]{0,240}?"value_source":\s*"CALLER"/g)) {
         keys.add(entry[1]);
       }
-      bySeed.set(seed, { revision, keys: [...keys] });
-    }
-  }
-  const byCode = new Map<string, string[]>();
-  for (const operation of listIntegrationOperations()) {
-    if (operation.seed === null) continue;
-    const seeded = bySeed.get(operation.seed);
-    if (seeded !== undefined) byCode.set(operation.code, [...seeded.keys].sort());
-  }
-  return byCode;
+      return [...keys].sort();
+    }),
+  );
 }
 
 /**
@@ -769,20 +815,11 @@ export function listIntegrationCallerInputs(): Map<string, string[]> {
  * append their own segment.
  */
 export function listIntegrationPathFields(): Map<string, string[]> {
-  const bySeed = new Map<string, { revision: number; wires: string[] }>();
-  if (existsSync(versionsDir)) {
-    for (const filename of readdirSync(versionsDir).filter((f: string) => f.endsWith(".py")).sort()) {
-      const content = readFileSync(join(versionsDir, filename), "utf-8");
-      const { tables } = tableBindings(content);
-      const seed = OPERATION_SEED.exec(content)?.[1] ?? null;
-      if (!tables.has(FIELD_TABLE) || seed === null) continue;
-      const revision = Number.parseInt(filename.split("_")[0], 10);
-      if (Number.isNaN(revision)) continue;
-      const previous = bySeed.get(seed);
-      if (previous !== undefined && previous.revision > revision) continue;
+  return perOperation(
+    newestFieldSeeds((content) => {
       const wires = new Set<string>();
-      for (const tuple of content.matchAll(/\(\s*'[a-z0-9_]+'\s*,\s*'([^']+)'\s*,\s*'PATH'/g)) {
-        wires.add(tuple[1]);
+      for (const row of seedTuples(content)) {
+        if (row[2] === "PATH" && row[1] !== "") wires.add(row[1]);
       }
       for (const entry of content.matchAll(/"wire_path":\s*"([^"]+)"[\s\S]{0,240}?"location":\s*"PATH"/g)) {
         wires.add(entry[1]);
@@ -790,67 +827,72 @@ export function listIntegrationPathFields(): Map<string, string[]> {
       for (const entry of content.matchAll(/"location":\s*"PATH"[\s\S]{0,240}?"wire_path":\s*"([^"]+)"/g)) {
         wires.add(entry[1]);
       }
-      bySeed.set(seed, { revision, wires: [...wires] });
-    }
-  }
-  const byCode = new Map<string, string[]>();
-  for (const operation of listIntegrationOperations()) {
-    if (operation.seed === null) continue;
-    const seeded = bySeed.get(operation.seed);
-    if (seeded !== undefined) byCode.set(operation.code, [...seeded.wires].sort());
-  }
-  return byCode;
+      return [...wires].sort();
+    }),
+  );
 }
 
 /**
- * CALLER filter keys that are nothing but the provider's wire name, lower-cased.
+ * Seed keys that are nothing but the provider's wire name.
  *
  * `skill://integration` takes the key from the column's documented description, not
- * from the wire name: the key is the caller-facing contract, and a key that is just
- * the provider's spelling lower-cased publishes that spelling to every caller, so
- * swapping provider breaks them. A measured run keyed all four of an operation's
- * filters that way and passed every hook and all 150 tests (measured) — the
- * convention was stated in three places and enforced in none.
+ * from the wire name: the key is the contract our side reads — a caller's filter, a
+ * record's key, a ledger column — and a key that is just the provider's spelling
+ * publishes that spelling to everything that reads it, so swapping provider breaks
+ * them. A measured run keyed all four of an operation's filters that way and passed
+ * every hook and all 150 tests (measured) — the convention was stated in three
+ * places and enforced in none.
  *
- * Only filters are judged. A provider wire name is upper-case here, and the pattern
- * requires that, so path parameters never match: their `wire_path` is already the
- * caller's word (`service_key`, `range_start`) and lower-case. Verified against every
- * field seed in the tree: no false positive.
+ * Two kinds of row are judged, and a provider wire name is upper-case in both:
+ * - CALLER inputs, wherever the row locates them — 측정: 정답 ledger 7셀 중 5셀이 필터를 `('PKLT_KND', 'PKLT_KND',
+ *   'PATH', …)` 로 심었다; 위치를 고친 뒤에야 키를 짚으면 같은 행을 두 번 고친다. A path parameter never
+ *   matches: its `wire_path` is already the caller's word (`service_key`, `range_start`), lower-case.
+ * - RESPONSE rows whose pointer ends in an underscore-joined abbreviation
+ *   (`/PKLT_CD`). A single word the description itself uses (`isbn` for `/ISBN`)
+ *   is not the provider's spelling. 측정(decks/harness-history): r135 ledger 가 응답 키를
+ *   `pklt_cd`·`tot_pklt_cnt` 로 지어 모델 열·스키마·테스트까지 그 이름으로 맞췄다 — 시드·from_record·열이
+ *   서로 맞아 게이트는 초록이었고 정식 키로 레코드를 만드는 테스트 다섯이 깨졌다.
+ *
+ * The key is compared without case, so the wire name written as it is (`'PKLT_KND'`)
+ * is judged like its lower-cased form. Verified against every field seed in the
+ * tree: no false positive.
  *
  * Newest seed per owner, like every other reader in this module — a `_replace_`
  * supersedes the keys it replaced.
  */
-export function listWireNamedCallerKeys(): string[] {
-  const bySeed = new Map<string, { revision: number; filename: string; bad: string[] }>();
-  if (!existsSync(versionsDir)) return [];
-  for (const filename of readdirSync(versionsDir).filter((f: string) => f.endsWith(".py")).sort()) {
-    const content = readFileSync(join(versionsDir, filename), "utf-8");
-    const { tables } = tableBindings(content);
-    const seed = OPERATION_SEED.exec(content)?.[1] ?? null;
-    if (!tables.has(FIELD_TABLE) || seed === null) continue;
-    const revision = Number.parseInt(filename.split("_")[0], 10);
-    if (Number.isNaN(revision)) continue;
-    const previous = bySeed.get(seed);
-    if (previous !== undefined && previous.revision > revision) continue;
-    const bad: string[] = [];
-    const tuple = /\(\s*'([a-z0-9_]+)'\s*,\s*'([A-Z0-9_]+)'\s*,\s*'(?:PATH_QUERY|QUERY)'\s*,\s*'CALLER'/g;
-    for (const match of content.matchAll(tuple)) {
-      if (match[1] === match[2].toLowerCase()) bad.push(`${match[1]} (wire ${match[2]})`);
+export function wireNamedKeys(content: string): string[] {
+  const bad: string[] = [];
+  for (const row of seedTuples(content)) {
+    if (fromCaller(row) && /^[A-Z][A-Z0-9_]*$/.test(row[1]) && row[0].toLowerCase() === row[1].toLowerCase()) {
+      bad.push(`${row[0]} (wire ${row[1]})`);
     }
-    const dict =
-      /"key":\s*"([a-z0-9_]+)"[\s\S]{0,240}?"wire_path":\s*"([A-Z0-9_]+)"[\s\S]{0,240}?"location":\s*"(?:PATH_QUERY|QUERY)"/g;
-    for (const match of content.matchAll(dict)) {
-      if (match[1] === match[2].toLowerCase()) bad.push(`${match[1]} (wire ${match[2]})`);
-    }
-    bySeed.set(seed, { revision, filename, bad });
   }
+  for (const row of responseRows(content) ?? []) {
+    const wire = row[1].split("/").pop() ?? "";
+    if (/^[A-Z0-9]+(?:_[A-Z0-9]+)+$/.test(wire) && row[0].toLowerCase() === wire.toLowerCase()) {
+      bad.push(`${row[0]} (wire ${row[1]})`);
+    }
+  }
+  const dict =
+    /"key":\s*"([a-z0-9_]+)"[\s\S]{0,240}?"wire_path":\s*"([A-Z0-9_]+)"[\s\S]{0,240}?"location":\s*"(?:PATH_QUERY|QUERY)"/g;
+  for (const match of content.matchAll(dict)) {
+    if (match[1] === match[2].toLowerCase()) bad.push(`${match[1]} (wire ${match[2]})`);
+  }
+  return bad;
+}
+
+/** The same judgement over every operation's newest field seed, as check issues. */
+export function listWireNamedSeedKeys(): string[] {
+  const named = newestFieldSeeds((content, filename) => ({ filename, bad: wireNamedKeys(content) }));
   const issues: string[] = [];
-  for (const { filename, bad } of bySeed.values()) {
+  for (const { filename, bad } of named.values()) {
     if (bad.length === 0) continue;
     issues.push(
-      `alembic/versions/${filename}: CALLER filter key(s) are the wire name lower-cased — ` +
-        `${bad.join(", ")}. The key is the caller-facing name and comes from the column's ` +
-        "documented description; a wire-named key publishes the provider's spelling to every caller",
+      `alembic/versions/${filename}: field key(s) are the provider's wire name — ` +
+        `${bad.join(", ")}. The key is our side's name for the field — what a caller passes, what the record ` +
+        "carries and what a ledger column is called — and comes from the field's documented description " +
+        "(the requirement's own name for it where it gives one); the wire name stays in the row's second " +
+        "element. A wire-named key publishes the provider's spelling to everything that reads it",
     );
   }
   return issues;

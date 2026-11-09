@@ -52,7 +52,7 @@ style: |
 <!-- sync: backend-exceptions.md=7af23ee91247b2e3 -->
 <!-- sync: backend-file-upload.md=417dc0174bf98a36 -->
 <!-- sync: backend-identity-tokens.md=e3d64c5cb15a48f5 -->
-<!-- sync: backend-integration-configuration.md=dfc7fc81a4778a35 -->
+<!-- sync: backend-integration-configuration.md=7d4bf026ad5eec07 -->
 <!-- sync: backend-integration.md=44f89e3261744814 -->
 <!-- sync: backend-ledger.md=ded8611c6ef73c39 -->
 <!-- sync: backend-makefile.md=da8082df2284bbbc -->
@@ -124,7 +124,7 @@ style: |
 <!-- sync: check-backend-file-upload.ts=b24433ded49eb052 -->
 <!-- sync: check-backend-integration-configuration.ts=4b408258d26c231e -->
 <!-- sync: check-backend-integration.ts=ced6b4ddedab32af -->
-<!-- sync: check-backend-ledger.ts=91b387dd139372de -->
+<!-- sync: check-backend-ledger.ts=02fac1d334cae6ef -->
 <!-- sync: check-backend-middleware.ts=cf8567c4fcca47f3 -->
 <!-- sync: check-backend-migrations.ts=c6f5b17ca09d3391 -->
 <!-- sync: check-backend-model-files.ts=db139dedd0648874 -->
@@ -176,10 +176,10 @@ style: |
 <!-- sync: lib/backend-domain-structure.ts=bb6d946e154797ed -->
 <!-- sync: lib/backend-exceptions.ts=1b33fee64b67b5d9 -->
 <!-- sync: lib/backend-external-api-probe.ts=455eec117779f7ea -->
-<!-- sync: lib/backend-integration-configuration.ts=7c4aeeb3fb69355f -->
+<!-- sync: lib/backend-integration-configuration.ts=cd20bbb8991be903 -->
 <!-- sync: lib/backend-layout.ts=f153774cf358e1af -->
 <!-- sync: lib/backend-ledger-feeds.ts=bd01d6cb84d7eca5 -->
-<!-- sync: lib/backend-migration-policy.ts=df292e3b0eef4aec -->
+<!-- sync: lib/backend-migration-policy.ts=3f247e8d273f7c23 -->
 <!-- sync: lib/backend-model-files.ts=850424f4ca8939b5 -->
 <!-- sync: lib/backend-naming.ts=9985e261135d4cb1 -->
 <!-- sync: lib/backend-orm-sync.ts=5413d3f4944c9192 -->
@@ -469,3 +469,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-11-09 | r134 원장 13/14(32분, 게이트 초록): 계약 `ReadResponse` 가 `updated_by: str` 인데 열은 nullable — 갓 만든 행을 `to_read` 가 거절했다(정적 검사 0건). 계약 CRUD 레퍼런스 테스트가 깨진 보관 셀은 이것까지 18개이고 원인은 매번 달랐다. 서비스·리포지토리를 요청이 도는 대로(단계마다 새 세션) 실행하는 왕복 테스트를 보관 셀에 돌려 대조했다(원장 40셀·차량 18셀, 패치가 안 붙는 옛 셀 제외): **정답 28셀 적발 0**, 계약 테스트가 깨진 원장 18셀 중 9셀 적발 — 커밋 누락(r21·r35), 부분 수정의 NOT NULL 위반(r54·r130), `to_read` 예외 3셀(r131 둘·r134), id 를 문자열로 다룬 r131, `*CreateInternal` 을 받지 않는 리포지토리(r17). r21·r35·r134 는 지금의 정적 검사가 못 잡는다. 못 잡은 9셀은 이름 불일치 2·요청 검증 2·기본값 있는 열을 필수로 요구 2·감사 필드 누락 2·수정 요청에 `active` 없음 1 — 이름 둘을 뺀 일곱은 정적 검사가 잡는다. 차량 오답 6셀은 0건(원인이 정렬·라우팅). 열에서 끌어낸 구조 규칙(기본값·폭·타입·감사 필드)까지 넣은 시작품은 13/17 이었지만 11셀이 정적 검사와 겹쳤고, 시간대를 뗀 SQLite 값 비교로 차량 정답 16셀 전부에 오탐을 냈다 — 그래서 실행해야만 보이는 것만 남겼다. 레퍼런스 7과제 전부 통과 | 피험자 트리에 `backend/tests/test_crud_round_trip.py`(별도 커밋): `create_/get_/update_/delete_<명사>` 가족을 가진 서비스와 네 메서드를 가진 리포지토리를 찾아 스키마에서 만든 요청으로 생성 → 새 세션 조회·`to_read` → 목록 → 필드 하나씩 수정(스위치 먼저, 나머지 불변·`updated_by`) → 없는 id → 삭제 뒤 조회를 돈다. 합성 요청을 도메인 검증이 거절하면 이름을 대고 건너뛴다(기준선: 서비스 1·리포지토리 7 통과, 8 건너뜀). 커버리지 바닥에는 세지 않는다(pytest-cov 컨트롤러를 멈춘다 — `no_cover` 마커는 `--no-cov` 에서 죽는다) |
 | 2026-11-09 | r134 차량 75분 시간 초과(12/13, 게이트 FAIL 25). 원인 사슬 셋. ① 라우트 경로 `"{vehicle_id}"` 에 앞 슬래시가 없어 프리픽스와 붙은 `/vehicle{vehicle_id}` 가 됐고 `GET /vehicle/<id>` 는 라우팅 404 였다 — 모델은 20→65분을 세션·트랜잭션 쪽에서 찾았다. ② 그 데코레이터 넷이 `responses=` 를 달아 여러 줄이었는데, 하네스의 라우트 판독 아홉 곳이 `@router\.(get|…)\("…"` 를 한 줄 꼴로만 읽었다: 핸들러 넷은 "아무 모듈도 참조하지 않는 함수 — `_` 를 붙여라"(틀린 FAIL, 끝까지 남음), 프런트 호출 넷은 "어느 라우터도 서빙하지 않음"(틀린 FAIL)이었고, `.http` 동기·테스트 경로·응답 타입 검사는 그 라우트를 보지 못해 슬래시 없는 경로를 아무도 짚지 않았다. ③ 디버그 스크립트 출력이 uuid4 와 객체 주소만 달라 repeat-guard 의 같은 출력 비교를 빠져나갔다 — 같은 bash 19회(6·6·7연속), 생성 13분. 고친 것: 라우트 데코레이터를 `backend-layout.ts` 의 `routeHeads()` 하나가 괄호 짝으로 읽고(경로·핸들러·인자·반환형) 열 곳이 그것을 쓴다 — 각자의 정규식 아홉 개를 지웠다. repeat-guard 는 출력 비교에서 uuid·`0x` 주소를 뺀다(맨 숫자는 남긴다). 대조: 같은 보관 셀에 옛 하네스·새 하네스를 돌리면 틀린 FAIL 8줄이 사라지고 가려졌던 진짜 FAIL 3줄(삭제 응답 `None` 을 `OkResponse` 로 읽음 — 레퍼런스 테스트가 깨진 바로 그 자리 — 과 409 절 순서 2)이 나온다. 슬래시를 뺀 경로를 다시 심으면 세 검사가 `GET /vehicle{vehicle_id}` 를 글자 그대로 짚는다. r131~r134 정답 27셀(7과제)은 FAIL 줄 차이 0. 세션 1,349개 중 여러 줄 라우트 데코레이터는 5개, 슬래시 없는 경로는 이 하나였다 — 슬래시 규칙은 새로 넣지 않았다(읽을 수 있게 된 기존 검사가 짚는다). repeat-guard 를 이 세션에 다시 대면 13회(생성 9.1분)를 막는다. 프루프 `http-sections` H4~H6·`repeat-guard` R21d·R21e. 같은 판의 원장 재실행은 14/14(41.2분)였고 왕복 테스트는 빨강 없이 지나갔다. |
 | 2026-11-09 | r134 차량 재실행 13/13(27.6분). r134 에이전트 툴 3/4(18.3분, 게이트 초록): 모델이 자기 테스트(`result` 가 객체 하나)에 맞춰 에이전트 읽기 실행기 `agent/reads/executor.py` 의 `read_answer` 가 상세 한 건을 `items` 에서 꺼내 주도록 고쳤다 — 요구서는 `result.items` 라고 적고 `backend/app/agent/reads/` 는 고치지 않는다고 적는다. 마감 알림 "공용 기반을 고쳤다"는 경로 두 곳(`app/core/*`·`models/base.py`)만 꼽아서 발화하지 않았다. 정의를 측정으로 바꿨다: **과제 문구에도 요구서에도 이름이 없는 기존 `app/` 파일의 줄을 고쳐 쓴 것**(줄을 더하기만 한 배선·레지스트리, 새 파일, import·주석 줄, 옮긴 줄은 아니다). r60 이후 108셀에 실제 함수를 돌리면 5셀이 걸리고 전부 오답이다 — 공용 원장의 `floor` 의미(r106·r131), 감사 믹스인의 열(r110), 연동 클라이언트의 수 읽기(r114), 이번 실행기(r134); 합쳐 223분. 정답 73셀과 레퍼런스 7개는 0건. 경로로 꼽던 판은 같은 108셀에서 오답 4·정답 1(줄만 더한 r83)을 짚고 r134 를 놓쳤다. 프런트(`src/`)는 같은 정의로 정답 1셀만 걸려 넣지 않았다. 알림 문구는 "요청도 요구서도 이름 붙이지 않은 기존 코드를 고쳐 썼다 — 되돌리고 자기 코드·자기 테스트를 있는 동작에 맞춰라"로 바꿨다. 프루프 `discipline` V4·V4b·V5. |
+| 2026-11-09 | r134 는 재실행 포함 전 과제 정답으로 끝났다(에이전트 툴 재실행 12.7분). r135 원장 81.6분 9/14(게이트 초록). 모델은 열을 요구서대로 `parking_lot_code`… 로 지어 놓고, 필드 시드만 `("PKLT_CD", "/PKLT_CD", …)` — 큰따옴표에 와이어 이름 키 — 로 썼다. 하네스의 시드 행 리더 넷이 `\(\s*'([a-z0-9_]+)'…` 한 꼴만 읽어서 28분 시점 FAIL 8줄이 전부 틀렸다: "seeds no paging keys"(행이 있었다), "answers no RESPONSE rows"(여덟 행이 있었다), "placeholder that no PATH field fills", "sends paging input(s) … seeds none" 다섯. 세션은 검사 정규식을 `node -e` 로 재현하는 데 2.5분을 쓰고, 안내의 예(`'item_code'`, not `'ITEM_CODE'`)대로 키를 소문자로만 바꾼 뒤 "키 = 열" 을 맞추려고 **맞게 써 둔 열 이름을 `pklt_cd`… 로 돌렸다**(마이그레이션 둘 추가) — 요구서가 쓰지 말라고 적은 이름이다. 같은 "no RESPONSE rows" 를 본 40 세션 가운데 17 이 대문자 키, 5 가 큰따옴표였고, 이 문구는 이미 두 번 고쳐 쓴 것이었다(r7·r133). 문구가 아니라 리더를 고쳤다: 행 튜플을 따옴표·대소문자와 무관하게 읽는 `seedTuples` 하나(주석·문자열 속 괄호는 건너뛴다)와 "연산별 최신 필드 시드" 순회 하나(`newestFieldSeeds`)를 `backend-migration-policy.ts` 에 두고 **네 곳이 그것을 쓴다 — 정규식 넷과 같은 순회 넷을 지웠다**. `from_record` 쪽 판독도 키를 쓴 그대로 읽는다. 형식을 요구하던 문구(작은따옴표·소문자)는 뺐다. 와이어 이름 키 판정(`listWireNamedCallerKeys` → `listWireNamedSeedKeys`)은 CALLER 입력 전부와 RESPONSE 행으로 넓혔다 — 규칙서가 이미 "키는 설명에서 온다"고 적고 필터에만 강제하던 것이다; 한 단어 포인터(`isbn`←`/ISBN`)는 판정하지 않는다. 대조 — 28분 시점 복원: 옛 하네스 틀린 FAIL 8줄 → 새 하네스 진짜 FAIL 3줄(`from_record` 가 `"PKLT_CD" -> "parking_lot_code"` 여덟 쌍을 들고 "시드 키를 열 이름으로"라고 말한다). 그 셀의 최종 산출: 옛 0줄 → 새 2줄. 레퍼런스 정답: 차이 0. r131~r135 비-원장 정답 29셀: 차이 0. **r100 이후 원장 정답 7셀 중 6셀에서 가려져 있던 진짜 FAIL 3줄이 드러난다** — 선택 필터를 `('PKLT_KND', 'PKLT_KND', 'PATH', 'CALLER', …)` 로 심어 경로 자리가 없어 전송되지 않고(5셀), 200 블록이 없고, 키가 와이어 이름이다. 레퍼런스 테스트는 필터를 재지 않아 정답으로 채점돼 왔다 — 원장 게이트는 이만큼 엄격해진다(세 줄이 한 번에 나오게 위치 조건을 뺐다). 같은 세 문구를 본 과거 세션은 중앙값 1회 표시로 넘어갔다. 프루프 H7~H13(`http-sections.proof.mjs`). 고친 곳: `hooks/lib/backend-migration-policy.ts`, `hooks/lib/backend-integration-configuration.ts`, `hooks/post/check-backend-ledger.ts`, `rules/backend-integration-configuration.md`. |
