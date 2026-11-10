@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 
 from app.core.exceptions import LlmUnavailableError, NotFoundError
-from app.schemas.llm import LlmCreateRequest, LlmUpdateRequest
+from app.schemas.llm import LlmCreateRequest, LlmUpdateRequest, to_read, to_read_list
 from app.services.llm import LlmService
 
 
@@ -23,16 +23,19 @@ async def test_llm_service_crud(factory) -> None:
     """Each step runs in its own session, as a request would.
 
     A single shared session would let the identity map answer reads that never
-    reached the database.
+    reached the database. The create leaves the optional fields to their
+    defaults, the read goes through the response conversion, and the update
+    must leave what it did not send as it was.
     """
     async with factory() as session:
         created = await LlmService(session).create_llm(_request("a-m"), "system")
         llm_id = created.id
+        assert (created.provider, created.timeout_ms) == ("OPENAI_COMPATIBLE", 180_000)
 
     async with factory() as session:
         svc = LlmService(session)
-        assert (await svc.get_llm(llm_id)).code == "a-m"
-        assert [llm.code for llm in await svc.list_llms()] == ["a-m"]
+        assert to_read(await svc.get_llm(llm_id)).code == "a-m"
+        assert [read.code for read in to_read_list(await svc.list_llms())] == ["a-m"]
         assert await svc.count_llms() == 1
 
     async with factory() as session:
@@ -43,6 +46,8 @@ async def test_llm_service_crud(factory) -> None:
         )
         assert updated.timeout_ms == 1000
         assert (updated.reasoning_effort, updated.max_output_tokens) == ("MEDIUM", 900)
+        assert (updated.model, updated.thinking_mode) == ("m", "DEFAULT")
+        assert updated.updated_by == "system"
 
     async with factory() as session:
         await LlmService(session).delete_llm(llm_id)

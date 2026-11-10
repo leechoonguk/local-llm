@@ -7,7 +7,12 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from app.core.exceptions import NotFoundError
 from app.models.batch.schedule import BatchSchedule
-from app.schemas.batch.schedule import BatchCreateRequest, BatchUpdateRequest
+from app.schemas.batch.schedule import (
+    BatchCreateRequest,
+    BatchUpdateRequest,
+    to_read,
+    to_read_list,
+)
 from app.services.batch.schedule import BatchScheduleService
 
 
@@ -24,6 +29,11 @@ async def test_batch_service_crud(factory) -> None:
 
     Reusing one session would hide identity-map effects: an object still cached
     from the create makes a later read pass without touching the database.
+
+    The create sends only what the request requires, so the row shows the
+    defaults; the read goes through the response conversion, which is where a
+    column the response forgot fails; the update sends one field, and the
+    other must still hold what it held.
     """
     async with factory() as session:
         created = await BatchScheduleService(session).create_batch(
@@ -31,19 +41,21 @@ async def test_batch_service_crud(factory) -> None:
         )
         item_id = created.id
         assert created.code == JOB_CODE
+        assert created.enabled is True
         assert created.created_by == "tester"
 
     async with factory() as session:
         svc = BatchScheduleService(session)
         got = await svc.get_batch(item_id)
-        assert got.id == item_id
-        assert len(await svc.list_batches()) == 1
+        assert to_read(got).id == item_id
+        assert [read.id for read in to_read_list(await svc.list_batches())] == [item_id]
 
     async with factory() as session:
         updated = await BatchScheduleService(session).update_batch(
-            item_id, BatchUpdateRequest(cron="30 4 * * *"), "tester"
+            item_id, BatchUpdateRequest(enabled=False), "editor"
         )
-        assert updated.cron == "30 4 * * *"
+        assert (updated.enabled, updated.cron) == (False, CRON)
+        assert updated.updated_by == "editor"
 
     async with factory() as session:
         await BatchScheduleService(session).delete_batch(item_id)

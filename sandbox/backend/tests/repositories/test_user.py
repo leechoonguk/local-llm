@@ -1,5 +1,7 @@
 """UserRepository tests — CRUD + get_by_username/email."""
 
+from uuid import UUID
+
 import pytest
 
 from app.models.user import User
@@ -11,7 +13,8 @@ from app.schemas.user import UserCreateInternal, UserUpdateInternal
 async def test_user_repository_crud(factory) -> None:
     """The five operations in sequence, ending with a second delete.
 
-    The repeated delete answering `False` is what the service turns into 404.
+    The repeated delete answering `False` is what the service turns into 404;
+    an update of an id that is not there answers `None` for the same reason.
     """
     async with factory() as session:
         repo = UserRepository(session)
@@ -34,6 +37,7 @@ async def test_user_repository_crud(factory) -> None:
         )
         assert updated is not None
         assert updated.email == "new@example.com"
+        assert await repo.update(UUID(int=0), UserUpdateInternal(updated_by="tester")) is None
 
         assert await repo.delete(user_id) is True
         await session.commit()

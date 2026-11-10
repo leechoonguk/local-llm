@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 
 from app.core.exceptions import AuthenticationError, ConflictError, NotFoundError
-from app.schemas.user import UserCreateRequest, UserUpdateRequest
+from app.schemas.user import UserCreateRequest, UserUpdateRequest, to_read, to_read_list
 from app.services.user import UserService
 
 
@@ -17,7 +17,8 @@ async def test_user_service_crud(factory) -> None:
     """Each step runs in its own session, as a request would.
 
     A single shared session would let the identity map answer reads that never
-    reached the database.
+    reached the database. The read goes through the response conversion, and
+    the update must leave what it did not send as it was.
     """
     async with factory() as session:
         created = await UserService(session).create_user(
@@ -30,8 +31,8 @@ async def test_user_service_crud(factory) -> None:
     async with factory() as session:
         svc = UserService(session)
         got = await svc.get_user(user_id)
-        assert got.id == user_id
-        assert len(await svc.list_users()) == 1
+        assert to_read(got).id == user_id
+        assert [read.id for read in to_read_list(await svc.list_users())] == [user_id]
         by_name = await svc.get_by_username("alice")
         assert by_name is not None
         assert await svc.get_by_username("missing") is None
@@ -40,7 +41,8 @@ async def test_user_service_crud(factory) -> None:
         updated = await UserService(session).update_user(
             user_id, UserUpdateRequest(email="new@example.com"), "system"
         )
-        assert updated.email == "new@example.com"
+        assert (updated.email, updated.username) == ("new@example.com", "alice")
+        assert updated.updated_by == "system"
 
     async with factory() as session:
         await UserService(session).delete_user(user_id)

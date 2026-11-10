@@ -1,5 +1,7 @@
 """BatchScheduleRepository tests — CRUD and the scheduler's enabled read."""
 
+from uuid import UUID
+
 import pytest
 
 from app.models.batch.schedule import BatchSchedule
@@ -17,7 +19,8 @@ async def test_batch_repository_crud(factory) -> None:
     """The five operations in sequence, ending with a second delete.
 
     Deleting twice is the interesting part: the repository reports `False`
-    instead of raising, which is what lets the service answer 404.
+    instead of raising, which is what lets the service answer 404. An update
+    of an id that is not there answers `None` the same way, whatever it carries.
     """
     async with factory() as session:
         repo = BatchScheduleRepository(session)
@@ -38,6 +41,7 @@ async def test_batch_repository_crud(factory) -> None:
         )
         assert updated is not None
         assert updated.cron == "30 4 * * *"
+        assert await repo.update(UUID(int=0), BatchUpdateInternal(updated_by="tester")) is None
 
         assert await repo.delete(item_id) is True
         await session.commit()

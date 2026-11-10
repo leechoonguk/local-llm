@@ -6,7 +6,7 @@ import pytest
 
 from app.core.exceptions import ComponentError, NotFoundError
 from app.models.component import Component
-from app.schemas.component import ComponentCreateRequest, ComponentUpdateRequest
+from app.schemas.component import ComponentCreateRequest, ComponentUpdateRequest, to_read
 from app.services.component import ComponentService
 
 
@@ -38,20 +38,27 @@ def _composite(element_type: str) -> ComponentCreateRequest:
 
 @pytest.mark.asyncio
 async def test_component_service_crud(factory) -> None:
-    """Each step runs in its own session, as a request would."""
+    """Each step runs in its own session, as a request would.
+
+    The create leaves the optional fields to their defaults, the read goes
+    through the response conversion, and the update must leave what it did
+    not send as it was.
+    """
     await _seed_primitive(factory, "Text")
     async with factory() as session:
         created = await ComponentService(session).create_component(_composite("Text"), "system")
+        assert (created.enabled, created.slots) == (True, [])
     async with factory() as session:
         svc = ComponentService(session)
-        assert (await svc.get_component(created.id)).code == "Box"
+        assert to_read(await svc.get_component(created.id)).code == "Box"
         assert [c.code for c in await svc.list_components(sort="code")] == ["Box", "Text"]
         assert await svc.count_components() == 2
     async with factory() as session:
         updated = await ComponentService(session).update_component(
             created.id, ComponentUpdateRequest(description="본문"), "system"
         )
-        assert updated.description == "본문"
+        assert (updated.description, updated.kind) == ("본문", "COMPOSITE")
+        assert updated.updated_by == "system"
     async with factory() as session:
         await ComponentService(session).delete_component(created.id)
     async with factory() as session:
