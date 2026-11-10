@@ -48,7 +48,7 @@ style: |
 <!-- sync: backend-code-conventions.md=0bf48fdb99b9c4f1 -->
 <!-- sync: backend-contract.md=9972041ca942f822 -->
 <!-- sync: backend-core-config.md=2df96e9e761e6fea -->
-<!-- sync: backend-domain.md=0ce519ecc822724d -->
+<!-- sync: backend-domain.md=00b9dfb35ad78f54 -->
 <!-- sync: backend-exceptions.md=7af23ee91247b2e3 -->
 <!-- sync: backend-file-upload.md=417dc0174bf98a36 -->
 <!-- sync: backend-identity-tokens.md=e3d64c5cb15a48f5 -->
@@ -173,13 +173,13 @@ style: |
 <!-- sync: lib/backend-closed-vocab.ts=d51f7d4da416232b -->
 <!-- sync: lib/backend-derivations.ts=1bd767e5d98e1526 -->
 <!-- sync: lib/backend-domain-layers.ts=c966d9426fed0a28 -->
-<!-- sync: lib/backend-domain-structure.ts=bb6d946e154797ed -->
+<!-- sync: lib/backend-domain-structure.ts=34134097533b215b -->
 <!-- sync: lib/backend-exceptions.ts=1b33fee64b67b5d9 -->
 <!-- sync: lib/backend-external-api-probe.ts=455eec117779f7ea -->
 <!-- sync: lib/backend-integration-configuration.ts=cd20bbb8991be903 -->
 <!-- sync: lib/backend-layout.ts=f153774cf358e1af -->
 <!-- sync: lib/backend-ledger-feeds.ts=bd01d6cb84d7eca5 -->
-<!-- sync: lib/backend-migration-policy.ts=76aa453f66501851 -->
+<!-- sync: lib/backend-migration-policy.ts=41e0aab54141d192 -->
 <!-- sync: lib/backend-model-files.ts=850424f4ca8939b5 -->
 <!-- sync: lib/backend-naming.ts=9985e261135d4cb1 -->
 <!-- sync: lib/backend-orm-sync.ts=5413d3f4944c9192 -->
@@ -478,3 +478,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-11-10 | 거절된 호출 전수 점검(r120~r137 89셀): 거절된 호출의 생성 시간은 셀당 1.11분이고 가장 큰 줄기가 수기 리비전 차단이었다 — 54셀 108회 24.1분, 원장은 20셀 전부에서 71회(셀당 3.6회·0.9분, 한 턴에 4~7개를 쓴 턴 7개). 108회 중 105회는 파일명 번호·`revision`·`down_revision` 이 사슬과 맞았고, 67회가 데이터 시드·22회가 CHECK 제약 교체였다 — 둘 다 `migrate-gen` 이 빈 파일을 돌려주는 경우라 통째로 생성한 파일을 버리고 같은 내용을 다시 썼다. 스킬 문서의 "손으로 쓰면 거절된다" 문장은 발생을 줄이지 못했다. 가드는 이제 금지 대신 판정한다: 사슬을 잇고 autogenerate 가 못 쓰는 것만 든 리비전은 통과, 테이블·컬럼·인덱스 호출이 있으면 `migrate-gen` 으로, 번호가 어긋나면 통과할 파일명·`revision`·`down_revision` 을 이름 붙여 거절. 훅은 한 턴의 모든 호출을 실행 전에 받으므로(포크 `agent-loop` 확인) 방금 허용한 번호를 30초 동안 자리로 친다. 기대: 원장 셀당 수기 리비전 거절 3.6회 → 1회 미만. 고친 곳: `hooks/pre/strict-backend-migrations.ts`, `hooks/lib/backend-migration-policy.ts`, `rules/backend-migrations.md`, `rules/omp-hooks.md`, `skills/integration/SKILL.md`, `skills/ledger/SKILL.md`, `extensions/checkpoint/checkpoint.ts`, 프루프 `migration-guard` M7·M7e~M7o. |
 | 2026-11-10 | 검토하고 만들지 않은 것 셋. 여러 경로를 받는 읽기 툴: 포크에서 이미 해 봤고 869턴에서 사용 0회. 에이전트 흐름 테스트의 한 번 비교: 실패한 대본 테스트는 이미 호출별 대본(`model.transcript()`)을 통째로 찍는다 — r137 막힘은 정보가 없어서가 아니라 수집 담당의 결과를 요약 담당의 것으로 읽어서였다. 첫 테스트가 늦는 것(원장 중앙값 27.8분): 한 의존 사슬의 파일 36개가 먼저 와야 해서이고, 첫 실행 뒤 형제에 되풀이된 수정은 0에 가깝다 — 병리가 아니다. |
 | 2026-11-10 | r138(커버리지 표를 `test-fast` 에 합친 판) 8셀: 원장 3/3 정답(34.2·32.9·58.9분 — r130~r137 은 8/19 정답, 정답 중앙값 56~60분), derived·vehicle·probe·syncboard 정답, agent-tool 막힘으로 중단. 커버리지만 빨간 마감 뒤에 쓴 시간은 원장 셀당 9.0 → 0.9분(n=3, 기준 6분 미만 충족). agent-tool 은 5분에 구현을 끝내고 제 대화 테스트에서 막혔다: 없는 id 턴의 대본에 턴을 닫는 답 응답이 없었고, 대본이 찍은 `(script exhausted -> empty)` 아홉 줄을 '모델이 오류 뒤에 다시 시도한다' 로 읽어 같은 툴 호출 응답 아홉 개를 더 넣은 뒤 하네스 내부를 읽다 끝났다. 바로 위 행의 '정보가 없어서가 아니다' 는 고친다 — 정보는 있었지만 그 줄의 말이 두 판 연속 잘못 읽혔다. r120~r137 에서 대본 소진·답 없음 빨강은 agent-role 21셀 중 6셀·agent-tool 10셀 중 5셀이고, '제 대본 테스트 빨강 뒤 하네스 내부 읽기' 꼴의 막힘이 약 32셀 중 5셀이다. 대본은 이제 소진 뒤 호출을 첫 줄만 남기고 한 줄로 접으며, 그 줄이 뜻(응답이 남지 않아 빈 답을 받았다)과 끝내는 법(실행을 끝내는 응답으로 대본을 닫는다)을 말한다. 기대: 대본 소진 빨강은 다음 실행에서 풀리고, 이 꼴의 막힘 0. 고친 곳: `backend/tests/agent/scripted.py`, `backend/tests/agent/test_scripted.py`. |
+| 2026-11-10 | r139(판정 가드·접은 대본·형제 CRUD 테스트 판) 7셀, vehicle 오답으로 중단: agent-tool·agent-role·derived 정답(23.9·19.7·16.2분), 원장 2/3 정답(63.7·32.9분, 오답 58.9분), vehicle 오답(33.9분). 대본 소진 빨강과 그 꼴의 막힘은 에이전트 2셀에서 0(기대대로, n 작음). 수기 리비전 가드의 기대(원장 셀당 거절 1회 미만)는 못 맞췄다 — 셀당 2·3·9회. 시드 거절은 3.9 → 0.3회로 사라졌지만, 시드가 통과하자 테이블 리비전도 손으로 써서 그 거절이 0.6 → 2.3회로 늘었고(모델보다 리비전을 먼저 써서 거절문이 가리킨 `migrate-gen` 도 빈 파일을 돌려준다), 생성된 리비전을 한 칸 뒤로 개명해 빈 번호가 생긴 셀에서는 그 번호를 채우는 시드가 '끝 번호 다음' 만 받던 판정에 일곱 번 거절되고 33분 뒤 셸로 돌아 들어갔다. 리비전 턴 시간은 셀당 평균 7.2 → 6.0분(n=3)이라 되돌리지 않고 두 결함을 고친다: 사슬 가운데 빈 번호는 이을 자리로 받고 거절문도 그 번호를 이름 붙이며, 테이블 거절문은 순서(모델을 쓰고 등록한 뒤 생성)를 말한다. 기대: 번호 거절 0, 원장 셀당 거절 2회 이하. 못 맞추면 판정 가드를 되돌린다. vehicle 오답: 요구 문서가 생성과 수정 둘 다라고 적은 번호판 중복을 생성에서만 막았다 — 형제 user 서비스가 생성에서만 막고 수정은 DB 제약의 일반 409 에 맡기고 있었다(r100 이후 vehicle 12셀 중 이 테스트 오답은 처음). 형제를 고쳤다: 수정도 남이 가진 username·email 을 제 코드로 거절하고 제 값은 통과시키며, 형제 테스트가 둘 다 단언한다. 원장 오답: `to_read_list(items, total) -> <X>ReadList` — 헬퍼가 총계를 받아 봉투를 돌려주고 서비스가 응답 모델을 돌려주는 판. 보관 스키마 53개 중 2개가 이 꼴이고 둘 다 service_crud 오답이었다. 헬퍼 검사는 이름만 보다가 이제 반환 모양(`list[<X>ReadResponse]`)까지 본다. 기대: 이 꼴의 오답 0. 원장 63.7분 셀의 꼬리 24분은 제 테스트의 틀린 기대값(둘째 판에 그대로 보낸 값을 None 으로 단언)을 13분 쫓은 구간이고, 그 사이 공용 `core/ledger.py` 를 고쳤다 되돌렸다 — r130~r139 원장 25셀 중 4셀이 공용 원장 엔진을 고쳤다 되돌렸고 전부 46~68분 셀이다. 이번에는 기록만 한다. 고친 곳: `hooks/lib/backend-migration-policy.ts`, `hooks/lib/backend-domain-structure.ts`, `rules/backend-domain.md`, `backend/app/services/user.py`, `backend/tests/services/test_user.py`, 프루프 `migration-guard` M7i·M7p·M7q. |

@@ -74,6 +74,8 @@ const GENERATED_OPS = new Set([
  * 측정(decks/harness-history): 수기 리비전을 전부 거절하던 동안 89셀 중 54셀에서 108회 거절이 났고, 105회는
  * 파일명 번호·revision·down_revision 이 사슬과 맞았다. 67회가 데이터 시드, 22회가 CHECK 제약 교체였다 — 둘 다
  * `migrate-gen` 이 빈 파일을 돌려주는 경우라, 통째로 생성한 파일을 버리고 같은 내용을 다시 썼다.
+ * 사슬 가운데 빈 번호도 이을 자리다 — 측정(decks/harness-history): 생성된 리비전을 한 칸 뒤로 개명해 빈 번호가 생긴
+ * 셀에서, 그 번호를 채우는 시드가 "끝 번호 다음" 만 받던 판정에 일곱 번 거절되고 33분 뒤 셸로 돌아 들어갔다.
  *
  * `claimed` is the ids this session was just allowed to write and that may not
  * be on disk yet: the hook runs for every call of a turn before the first one
@@ -85,7 +87,8 @@ export function handWrittenRevisionProblem(filename: string, body: string, claim
   if (generated) {
     return (
       `a revision that creates or changes a table, column or index (\`op.${generated}\`) is generated from the models, ` +
-      "not written - run `make -C backend migrate-gen m=\"<message>\"` and adjust the generated file if it needs it. " +
+      "not written - write the model and register it first, then run `make -C backend migrate-gen m=\"<message>\"` " +
+      "and adjust the generated file if it needs it. " +
       "Only what autogenerate cannot write (a data seed, a CHECK constraint's body) may be written as a new file."
     );
   }
@@ -96,11 +99,17 @@ export function handWrittenRevisionProblem(filename: string, body: string, claim
   const known: string[] = [...onDisk, ...claimed.filter((id: string) => Number(id) > diskMax)];
   const last = known.reduce((a: string, b: string) => (Number(b) > Number(a) ? b : a), "0");
   const id = /^(\d+)_[^/]+\.py$/.exec(filename)?.[1];
-  // A number already claimed may be written again (the first write may not have landed); the one before it must exist.
-  const previous = id === undefined ? undefined : known.find((k: string) => Number(k) === Number(id) - 1);
-  const numbered = id !== undefined && Number(id) > diskMax && (previous !== undefined || (Number(id) === 1 && known.length === 0));
-  const next = String(Number(last) + 1).padStart(last === "0" ? 1 : last.length, "0");
-  const expect = numbered ? { id: id as string, down: previous } : { id: next, down: known.length === 0 ? undefined : last };
+  const taken = (n: number): string | undefined => known.find((k: string) => Number(k) === n);
+  // A number is free when no file holds it - one already claimed may be written again (the first write may not
+  // have landed), and so may a hole a rename left in the chain; the one before it must exist.
+  const previous = id === undefined ? undefined : taken(Number(id) - 1);
+  const free = id !== undefined && !onDisk.some((k: string) => Number(k) === Number(id));
+  const numbered = free && (previous !== undefined || (Number(id) === 1 && known.length === 0));
+  // The number to name is the first one the chain is missing: a hole before the end, else the one after it.
+  let open = known.length === 0 ? 1 : Math.min(...known.map(Number));
+  while (taken(open) !== undefined) open += 1;
+  const next = String(open).padStart(last === "0" ? 1 : last.length, "0");
+  const expect = numbered ? { id: id as string, down: previous } : { id: next, down: taken(open - 1) };
   const revision = /^revision\b[^=\n]*=\s*["']([^"']+)["']/m.exec(body)?.[1];
   const down = /^down_revision\b[^=\n]*=\s*(?:["']([^"']+)["']|None\b)/m.exec(body);
   const chained = down !== null && down[1] === expect.down;

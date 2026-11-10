@@ -88,8 +88,8 @@ check("M7g revision 이 파일명 번호와 다르면 BLOCK",
   blocked(call("write", { path: `${V}/0009_seed_notice_rows.py`, content: seed("0010", "0008") })));
 check("M7h down_revision 이 직전 리비전이 아니면 BLOCK",
   blocked(call("write", { path: `${V}/0009_seed_notice_rows.py`, content: seed("0009", "0007") })));
-check("M7i 테이블을 만드는 수기 리비전은 번호가 맞아도 BLOCK — migrate-gen 을 가리킨다",
-  /op\.create_table.*migrate-gen/.test(reason(call("write", { path: `${V}/0009_add_notice_table.py`, content: seed("0009", "0008", 'op.create_table("notice")') }))));
+check("M7i 테이블을 만드는 수기 리비전은 번호가 맞아도 BLOCK — 모델 먼저, 그다음 migrate-gen 을 가리킨다",
+  /op\.create_table.*model.*first.*migrate-gen/.test(reason(call("write", { path: `${V}/0009_add_notice_table.py`, content: seed("0009", "0008", 'op.create_table("notice")') }))));
 check("M7j 사슬을 잇는 데이터 시드는 통과",
   !blocked(call("write", { path: `${V}/0009_seed_notice_rows.py`, content: seed("0009", "0008") })));
 check("M7k 한 턴의 다음 시드도 통과 — 훅은 앞 호출이 실행되기 전에 불리므로 방금 허용한 번호를 잇는다",
@@ -108,6 +108,19 @@ check("M7o CHECK 제약 교체는 autogenerate 가 못 쓰는 변경이라 사�
     !blocked(call("write", { path: `${V}/0009_seed_notice_rows.py`, content: seed("0009", "0008") })) &&
     blocked(call("write", { path: `${V}/0011_seed_x.py`, content: seed("0011", "0010") })));
   Date.now = real;
+}
+{
+  // 2026-11-10 기대 추가(M7p·M7q): 사슬 가운데 빈 번호는 이을 자리다 — 생성된 리비전을 한 칸 뒤로 개명해 0009 가 빈
+  // 셀에서 그 번호를 채우는 시드가 일곱 번 거절됐다(r139 원장). 빈 번호가 있으면 거절문도 그 번호를 이름 붙인다.
+  writeFileSync(join(WORK, V, "0010_add_notice_table.py"), 'revision = "0010"\ndown_revision = "0009"\n');
+  const real = Date.now;
+  Date.now = () => real() + 120_000;
+  check("M7q 빈 번호가 있으면 거절문은 끝 번호 다음이 아니라 그 번호를 이름 붙인다",
+    /`0009_<what_it_does>\.py`.*down_revision = "0008"/.test(reason(call("write", { path: `${V}/0012_seed_x.py`, content: seed("0012", "0011") }))));
+  check("M7p 사슬 가운데 빈 번호를 채우는 시드는 통과",
+    !blocked(call("write", { path: `${V}/0009_seed_notice_rows.py`, content: seed("0009", "0008") })));
+  Date.now = real;
+  rmSync(join(WORK, V, "0010_add_notice_table.py"));
 }
 // --- pi-hashline-edit-pro 편집 툴(2026-09-01): 평문 input.path 만 싣는다 — 우회 실측 후 고정 ---
 check("M7a 플러그인 replace 로 푸시된 리비전 편집은 BLOCK",

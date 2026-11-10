@@ -290,7 +290,8 @@ Rules (all machine-checked by `check-backend-domain.ts`):
 
 All schemas: `extra="forbid"`.
 Read schemas: `from_attributes=True`.
-Helper functions: `to_read()` and `to_read_list()` using `model_validate`.
+Helper functions: `to_read()` and `to_read_list()` using `model_validate` — a row in, its `ReadResponse` out;
+rows in, `list[<X>ReadResponse]` out. The page and its total are the router's, not the helper's.
 
 **Those two are the layer's whole public function surface** (machine-checked by
 `check-backend-domain.ts`). A schema module exports Pydantic classes; anything

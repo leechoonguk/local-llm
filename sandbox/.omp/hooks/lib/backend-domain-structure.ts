@@ -1238,6 +1238,14 @@ export function checkDomainStructure(): string[] {
             "`def to_read(row: <Model>) -> <X>ReadResponse` and " +
             "`def to_read_list(rows: list[<Model>]) -> list[<X>ReadResponse]` at the end of the schema file",
         );
+      } else if (!/def to_read_list\([^)]*\)\s*->\s*list\[/.test(schemaContent)) {
+        // 헬퍼의 모양까지 본다 — 측정(decks/harness-history): 이름만 보던 동안 `to_read_list(items, total) -> <X>ReadList` 처럼
+        // 총계를 받아 봉투를 돌려주는 판이 통과했고, 그 셀은 서비스까지 응답 모델을 돌려주게 바뀌어 오답이 됐다(보관 셀 둘).
+        issues.push(
+          `${name}: schema to_read_list() does not return \`list[<X>ReadResponse]\` — its shape is ` +
+            "`def to_read_list(rows: list[<Model>]) -> list[<X>ReadResponse]`: the rows the service returned go in, one " +
+            "ReadResponse each comes out. The page and its total are the router's (`Page(items=to_read_list(...), total=...)`)",
+        );
       }
       if (!schemaContent.includes("id: UUID")) {
         issues.push(`${name}: schema Read missing id: UUID — add the field line \`id: UUID\` to the ReadResponse`);
