@@ -121,6 +121,11 @@ One file per source module in `app/repositories/` — CRUD +
 domain-specific lookups (`get_by_username`/`get_by_email` for user). Uses the
 shared `engine`/`factory` fixtures from conftest.
 
+The CRUD test runs the five operations in one sequence and ends on the two
+misses the service turns into 404: an update of an id that is not there
+answers `None` (sent with `updated_by` alone - every other field of the
+update schema is optional), and a second delete answers `False`.
+
 ## Service Test Standard (`tests/services/test_<module>.py`)
 
 One file per source module in `app/services/`. Every public method of the
@@ -141,6 +146,30 @@ Each method is tested for:
 Each request step runs in its **own session** (mirroring the router's
 `get_session()` lifecycle) — a read autobegins a transaction, and the next
 write's `session.begin()` would collide on the same session.
+
+The CRUD case of a service test shows the three things a copied domain gets
+wrong while its own test stays green (measured: domains whose own tests
+passed still shipped a default left off, a response field left off, or an
+update that blanked what it was not sent — a different cause almost every
+time, so no single check names them):
+
+- **create with only the required fields**, and assert a default the request
+  did not send — a default declared on the request but not on the column, or
+  the reverse, shows here and nowhere else
+- **read through the response conversion** (`to_read`, `to_read_list`) in a
+  fresh session — a column the read response forgot or typed differently
+  fails in the conversion, not in the service
+- **update one field**, and assert that another still holds what it held and
+  that `updated_by` is the actor — an update that writes the unsent fields as
+  `None` passes any test that reads back only the field it sent
+
+A ledger's service test (`tests/services/<domain>/test_ledger_<table>.py`)
+shows what a pass does instead: a second pass is the ledger, a row the feed
+stopped sending is dropped — refused under the floor until the caller passes
+`floor=0`, and an empty pass refused at any floor — and a keyless record is
+skipped. Records are written in the canonical keys the operation's fields map
+to, the ones `from_record` reads; a record in the wire's keys stages nothing
+and the pass is refused as empty.
 
 Machine-checked by `check-backend-tests.ts` (check 8 — every service module
 has a test file and every **public** method is referenced there). A `_`-prefixed

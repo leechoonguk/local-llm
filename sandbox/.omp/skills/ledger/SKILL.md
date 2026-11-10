@@ -303,7 +303,7 @@ Three files, and they answer different questions:
 | File | Proves |
 |---|---|
 | `tests/core/test_<convention>.py` | the wire readings (timezone, sparse columns) |
-| `tests/services/<domain>/test_<table>.py` | the replace: the ledger equals the pass, a keyless record is skipped |
+| `tests/services/<domain>/test_<table>.py` | the replace: the ledger equals the pass, a row the feed stopped sending is dropped (a pass under the floor is refused until the caller passes `floor=0`; an empty pass is refused at any floor), a keyless record is skipped |
 | `tests/batch/test_<job_code>.py` | one step per window, the floor is caught, the run contract |
 
 The batch test scripts `IntegrationOperationService.execute_operation` against an
