@@ -433,9 +433,8 @@ moved.
 
 - **Take the first page's widths as the contract.** Two bounds were chosen that
   way and both were exceeded further down the feed.
-- **Hand-write a table's revision.** `make -C backend migrate-gen m="<real message>"`,
-  then edit the generated body. (A data seed may be written as the next
-  numbered file - `rule://backend-migrations`, Generate.)
+- **Hand-write a revision.** `make -C backend migrate-gen m="<real message>"`,
+  then edit the generated body.
 - **Leave a dead intermediate revision unpushed.** Widening 200 → 1000 → `Text`
   is one decision; unpushed, it collapses into one revision. Schema history
   should not record a bound that was never right.

@@ -70,7 +70,7 @@ traces as the agent's flow.
 | `backend-router-params.md` | — | `check-backend-router-params.ts` |
 | `backend-naming.md` | — | `check-backend-naming.ts` |
 | `backend-transaction.md` | — | `check-backend-transaction.ts` |
-| `backend-migrations.md` | `strict-backend-migrations.ts` — upstream immutability + a hand-written revision lands only when it continues the chain and holds nothing autogenerate writes (table, column and index changes go to `make migrate-gen`) | `check-backend-migrations.ts` — ORM/DB sync, one-table unpushed revisions, and upstream immutability |
+| `backend-migrations.md` | `strict-backend-migrations.ts` — upstream immutability + hand-created revisions blocked toward `make migrate-gen` | `check-backend-migrations.ts` — ORM/DB sync, one-table unpushed revisions, and upstream immutability |
 | `backend-table-design.md` | — | `check-backend-table-design.ts` |
 | `backend-model-files.md` | — | `check-backend-model-files.ts` |
 | `backend-repository-files.md` | — | `check-backend-repository-files.ts` |
@@ -155,8 +155,8 @@ command matched `alembic|migrat|downgrade|revision`. Measured (`decks/harness-hi
 put the whole ~19.5k-character rule into the context each time and stayed there for the rest of the session, and
 hand-created revisions did not drop after it — they rose. So it is a rulebook rule with `globs` like the others:
 read it by section (`rule://backend-migrations`, the section list comes from `strict-rule-sections`). The
-invariants are still owned by the hooks in the table above — `strict-backend-migrations.ts` blocks upstream
-revisions and hand-written table-changing or off-chain revisions and points at `make migrate-gen`, `check-backend-migrations.ts` grades sync and
+invariants are still owned by the hooks in the table above — `strict-backend-migrations.ts` blocks hand-created
+and upstream revisions and points at `make migrate-gen`, `check-backend-migrations.ts` grades sync and
 immutability.
 
 **Splitting workflow** (when a rule/hook grows beyond one domain):

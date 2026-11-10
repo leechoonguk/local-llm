@@ -67,20 +67,12 @@ make -C backend migrate-gen m="add <name> table"
   unapplied empty revision exists; once applied, deleting it leaves the database at a revision with no file).
   Three cases:
   - **data seed** (rows, no schema): the starting point — fill `upgrade()` with
-    `op.bulk_insert(sa.table("<table>", …), [...])` over one table and `downgrade()` with the matching delete
-    (or write the seed as a new file yourself — see below);
+    `op.bulk_insert(sa.table("<table>", …), [...])` over one table and `downgrade()` with the matching delete;
   - **a change autogenerate cannot compare** (a CHECK body, a server default, an enum value): keep the file
     and write the `op.*` calls into `upgrade()` and `downgrade()` yourself;
   - **schema change whose model is not written or registered yet**: delete the revision now, fix the model,
     generate again.
   An empty upgrade left as is fails the check.
-- **What autogenerate cannot write may be written as a new file directly** — a data seed, a CHECK
-  constraint's body: the cases above where the generated file comes back empty. The file continues the chain:
-  it is `<next>_<what_it_does>.py`, `revision` is that number and `down_revision` the last revision's. A write
-  that does not is turned back with the three values that would land; several written in one turn number
-  themselves after each other. A revision that creates or changes a table, column or index
-  (`op.create_table`, `op.add_column`, `op.create_index`, …) is never written by hand — the models are its
-  source, so it is generated.
 - **Never change or delete a revision file that exists at HEAD** — the committed chain is what every other
   database was built from. A schema change goes in a new revision.
 - **You edited a revision you had already applied** (the ORM/DB sync check now disagrees):
