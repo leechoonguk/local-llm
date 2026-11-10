@@ -101,6 +101,18 @@ class UserService:
     async def update_user(self, user_id: UUID, data: UserUpdateRequest, updated_by: str) -> User:
         internal = UserUpdateInternal(**data.model_dump(exclude_unset=True), updated_by=updated_by)
         async with self.session.begin():
+            # A rename is refused like a create: the name another row holds is taken,
+            # the row's own name is not.
+            if data.username is not None:
+                holder = await self.user_repository.get_by_username(data.username)
+                if holder is not None and holder.id != user_id:
+                    raise ConflictError(
+                        f"Username '{data.username}' already exists", USERNAME_TAKEN_CODE
+                    )
+            if data.email is not None:
+                holder = await self.user_repository.get_by_email(data.email)
+                if holder is not None and holder.id != user_id:
+                    raise ConflictError(f"Email '{data.email}' already exists", EMAIL_TAKEN_CODE)
             user = await self.user_repository.update(user_id, internal)
             if user is None:
                 raise NotFoundError(user_id)

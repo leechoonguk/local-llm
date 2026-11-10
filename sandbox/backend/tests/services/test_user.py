@@ -6,7 +6,7 @@ import pytest
 
 from app.core.exceptions import AuthenticationError, ConflictError, NotFoundError
 from app.schemas.user import UserCreateRequest, UserUpdateRequest, to_read, to_read_list
-from app.services.user import UserService
+from app.services.user import EMAIL_TAKEN_CODE, USERNAME_TAKEN_CODE, UserService
 
 
 MISSING_UUID = uuid4()
@@ -97,6 +97,38 @@ async def test_user_service_conflicts(factory) -> None:
                 UserCreateRequest(username="other", email="a@example.com", password="secret-pass"),
                 "system",
             )
+
+
+@pytest.mark.asyncio
+async def test_user_service_update_conflicts(factory) -> None:
+    """An update to another user's username or email is refused; a user's own values are not."""
+    async with factory() as session:
+        await UserService(session).create_user(
+            UserCreateRequest(username="held", email="held@example.com", password="secret-pass"),
+            "system",
+        )
+    async with factory() as session:
+        mover = await UserService(session).create_user(
+            UserCreateRequest(username="mover", email="mover@example.com", password="secret-pass"),
+            "system",
+        )
+    async with factory() as session:
+        with pytest.raises(ConflictError) as taken:
+            await UserService(session).update_user(
+                mover.id, UserUpdateRequest(username="held"), "system"
+            )
+        assert taken.value.code == USERNAME_TAKEN_CODE
+    async with factory() as session:
+        with pytest.raises(ConflictError) as taken:
+            await UserService(session).update_user(
+                mover.id, UserUpdateRequest(email="held@example.com"), "system"
+            )
+        assert taken.value.code == EMAIL_TAKEN_CODE
+    async with factory() as session:
+        kept = await UserService(session).update_user(
+            mover.id, UserUpdateRequest(username="mover", email="mover@example.com"), "system"
+        )
+        assert (kept.username, kept.email) == ("mover", "mover@example.com")
 
 
 @pytest.mark.asyncio
