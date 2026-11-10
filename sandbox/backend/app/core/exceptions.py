@@ -462,9 +462,18 @@ class LedgerFloorError(ConflictError):
     """
 
     def __init__(self, table: str, staged: int, live: int, floor: float) -> None:
+        # An empty pass is refused at any floor, so naming the floor would send
+        # the reader to the wrong number: what an empty stage means is that no
+        # record reached it.
+        reason = (
+            f"under the floor of {floor:.0%}"
+            if staged
+            else "an empty pass is refused at any floor: the feed answered no rows, "
+            "or every record was dropped before the stage (`from_record` returned None)"
+        )
         super().__init__(
             f"{table}: the pass staged {staged} rows against {live} live, "
-            f"under the floor of {floor:.0%} — ledger left untouched"
+            f"{reason} — ledger left untouched"
         )
         self.table = table
         self.staged = staged

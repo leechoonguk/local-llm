@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from app.core.exceptions import LedgerFloorError
 from app.models.library.ledger_title import LibraryLedgerTitle
 from app.services.library.ledger_title import LibraryLedgerTitleService
 from tests.services.ledger_helpers import ledger_rows, pages
@@ -70,3 +71,33 @@ async def test_title_skips_records_without_a_key(factory, pinned) -> None:
 
     async with factory() as session:
         assert len(await ledger_rows(session, LibraryLedgerTitle)) == 1
+
+
+@pytest.mark.asyncio
+async def test_title_pass_drops_what_the_portal_stopped_publishing(factory, pinned) -> None:
+    """The fill is an overwrite: a title missing from the pass stops being a row.
+
+    A pass under half the live rows is refused first and the ledger keeps what
+    it had; `floor=0` is the caller vouching for the short pass. An empty pass
+    is refused at any floor, so there is no clearing a ledger through its feed.
+    """
+    async with pinned() as session:
+        await LibraryLedgerTitleService(session).replace_title_ledger(
+            pages([_record(), _record(isbn="9788900000024"), _record(isbn="9788900000031")]),
+            SYNCED_BY,
+        )
+    async with pinned() as session:
+        with pytest.raises(LedgerFloorError):
+            await LibraryLedgerTitleService(session).replace_title_ledger(
+                pages([_record()]), SYNCED_BY
+            )
+    async with factory() as session:
+        assert len(await ledger_rows(session, LibraryLedgerTitle)) == 3
+
+    async with pinned() as session:
+        assert await LibraryLedgerTitleService(session).replace_title_ledger(
+            pages([_record()]), SYNCED_BY, floor=0
+        ) == (1, 1)
+    async with factory() as session:
+        (row,) = await ledger_rows(session, LibraryLedgerTitle)
+        assert row.isbn == _record()["isbn"]

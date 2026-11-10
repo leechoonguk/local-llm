@@ -2,6 +2,7 @@
 
 import pytest
 
+from app.core.exceptions import LedgerFloorError
 from app.models.library.ledger_holding import LibraryLedgerHolding
 from app.services.library.ledger_holding import LibraryLedgerHoldingService
 from tests.services.ledger_helpers import ledger_rows, pages
@@ -54,3 +55,32 @@ async def test_holding_skips_records_without_a_key(factory, pinned) -> None:
 
     async with factory() as session:
         assert len(await ledger_rows(session, LibraryLedgerHolding)) == 1
+
+
+@pytest.mark.asyncio
+async def test_holding_pass_drops_what_the_portal_stopped_publishing(factory, pinned) -> None:
+    """The fill is an overwrite: a holding missing from the pass stops being a row.
+
+    A pass under half the live rows is refused first and the ledger keeps what
+    it had; `floor=0` is the caller vouching for the short pass. An empty pass
+    is refused at any floor, so there is no clearing a ledger through its feed.
+    """
+    async with pinned() as session:
+        await LibraryLedgerHoldingService(session).replace_holding_ledger(
+            pages([_record(), _record(branch_code="B002"), _record(branch_code="B003")]), SYNCED_BY
+        )
+    async with pinned() as session:
+        with pytest.raises(LedgerFloorError):
+            await LibraryLedgerHoldingService(session).replace_holding_ledger(
+                pages([_record()]), SYNCED_BY
+            )
+    async with factory() as session:
+        assert len(await ledger_rows(session, LibraryLedgerHolding)) == 3
+
+    async with pinned() as session:
+        assert await LibraryLedgerHoldingService(session).replace_holding_ledger(
+            pages([_record()]), SYNCED_BY, floor=0
+        ) == (1, 1)
+    async with factory() as session:
+        (row,) = await ledger_rows(session, LibraryLedgerHolding)
+        assert row.branch_code == _record()["branch_code"]

@@ -220,9 +220,16 @@ async def test_an_empty_ledger_has_no_floor(engine) -> None:
 
 @pytest.mark.asyncio
 async def test_an_empty_pass_is_refused_even_into_an_empty_ledger(engine) -> None:
-    """A feed that answered nothing is a window past the ceiling, not a first load."""
+    """A feed that answered nothing is a window past the ceiling, not a first load.
+
+    The refusal says so instead of naming the floor: no floor lets an empty
+    pass in, and a reader sent to the number would lower it and be refused again.
+    """
     async with _pinned(engine) as session:
-        with pytest.raises(LedgerFloorError, match="staged 0 rows against 0 live"):
+        with pytest.raises(
+            LedgerFloorError,
+            match="staged 0 rows against 0 live, an empty pass is refused at any floor",
+        ):
             await _replace(session, [], actor="t")
         assert await _ledger(session) == {}
 
