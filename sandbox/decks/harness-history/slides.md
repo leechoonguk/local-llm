@@ -57,7 +57,7 @@ style: |
 <!-- sync: backend-ledger.md=ded8611c6ef73c39 -->
 <!-- sync: backend-makefile.md=9cde06e753e04292 -->
 <!-- sync: backend-middleware.md=fcadfdcdcc9ae677 -->
-<!-- sync: backend-migrations.md=5bdf998cc496742f -->
+<!-- sync: backend-migrations.md=b623a701cbd97694 -->
 <!-- sync: backend-model-files.md=b2c5f76dc38e3ed2 -->
 <!-- sync: backend-naming.md=03330c0adc5c321f -->
 <!-- sync: backend-ownership.md=9ca5c8030acd972c -->
@@ -91,7 +91,7 @@ style: |
 <!-- sync: omp-ast-rules.md=0c012436afb7797a -->
 <!-- sync: omp-conventions.md=272f3e54b2a0ab4c -->
 <!-- sync: omp-hook-crash-guard.md=a738e96b64572770 -->
-<!-- sync: omp-hooks.md=7b7bffc08d80e7c8 -->
+<!-- sync: omp-hooks.md=b2667e760e01b6cd -->
 <!-- sync: omp-naming-consistency.md=0517ece90d59ff30 -->
 <!-- sync: omp-skills.md=565606e45030ad9c -->
 <!-- sync: product-areas.md=daf6251211cf9e2a -->
@@ -100,7 +100,7 @@ style: |
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
 <!-- sync: strict-additive-writes.ts=d8f78f03eaad8cbf -->
 <!-- sync: strict-backend-app-structure.ts=78a545055f47d91c -->
-<!-- sync: strict-backend-migrations.ts=7500a9a131c153ac -->
+<!-- sync: strict-backend-migrations.ts=62a1a891f950020f -->
 <!-- sync: strict-command-routing.ts=42ee81b864dab2dc -->
 <!-- sync: strict-frontend-app-structure.ts=ff3bfbaaae973a76 -->
 <!-- sync: strict-no-subagents.ts=442ea25cec44fa09 -->
@@ -179,7 +179,7 @@ style: |
 <!-- sync: lib/backend-integration-configuration.ts=cd20bbb8991be903 -->
 <!-- sync: lib/backend-layout.ts=f153774cf358e1af -->
 <!-- sync: lib/backend-ledger-feeds.ts=bd01d6cb84d7eca5 -->
-<!-- sync: lib/backend-migration-policy.ts=3f247e8d273f7c23 -->
+<!-- sync: lib/backend-migration-policy.ts=76aa453f66501851 -->
 <!-- sync: lib/backend-model-files.ts=850424f4ca8939b5 -->
 <!-- sync: lib/backend-naming.ts=9985e261135d4cb1 -->
 <!-- sync: lib/backend-orm-sync.ts=5413d3f4944c9192 -->
@@ -242,7 +242,7 @@ style: |
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=6efd03b4c2013d56 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/checkpoint/=31706e9bbf4e04cc -->
+<!-- sync: extensions/checkpoint/=1c592a128e580788 -->
 <!-- sync: extensions/continuity/=2b79d21df52f94e1 -->
 <!-- sync: extensions/early-checks/=8789728a17de627d -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
@@ -475,3 +475,5 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-11-10 | r130~r137 재검토. 실패한 시도까지 넣은 판당 총 시간은 평균 334분(r130~r133) → 258분(r134~r137)으로 줄었고, 정답 셀만 더한 시간은 145 → 182분으로 늘었다 — 원장이 예전에 조용히 틀리던 일을 끝까지 한다. 원장 정답 셀의 마감 꼬리(첫 `check-changed` 뒤)는 중앙값 25분이고 그 가운데 커버리지 문턱이 셀당 평균 9분이다. 커버리지 없는 실행(`test-fast`)이 셀당 중앙값 18회, 커버리지 표(`test-cov`)는 1.5회였다. 83셀에서 마감 게이트가 처음 알린 "절반 넘게 덮였지만 빠진 줄이 남은 모듈" 68건(스키마 검증기 한두 줄, 저장소·서비스 한 줄) 가운데 28건은 같은 이름의 테스트 파일(`test_<모듈>.py`)이 중앙값 8.8분 앞서 통째로 통과하고 있었고, 30건은 그 전에 통째로 통과한 실행이 없었다. 고친 곳: `backend/Makefile` — `test-cov` 를 지우고 `test-fast` 하나로 합쳤다. 통과한 실행은 닿지 않은 줄을 낸다: `m=` 모듈, `m=` 이 없으면 이 작업 트리가 바꾼 app 모듈 가운데 `t=` 가 통째로 고른 테스트 파일과 이름이 같은 것(`t=` 도 없으면 바꾼 모듈 전부). 노드·`-k` 로 좁힌 실행과 빨간 실행은 표를 내지 않는다(일부만 돈 실행의 빠진 줄은 뜻이 없다). 실행당 +0.4초(2.8 → 3.2초, 3회). `backend/pyproject.toml` — 병렬 워커의 "No data was collected" 경고를 끈다. `hooks/pre/strict-command-routing.ts`(`--cov` 의 모듈은 `test-fast` 의 `m=` 으로), `hooks/lib/hook-changed-checks.ts`·`extensions/early-checks/early-checks.ts`(안내 명령), `extensions/checkpoint/checkpoint.ts`, `RULES.md`, `rules/backend-makefile.md`. 판정 기준을 먼저 적는다: 원장 여섯 셀에서 커버리지 문턱 꼬리가 셀당 9분에서 6분 아래로 내려가지 않으면 되돌린다. 읽기 툴에 경로 여럿을 받게 하는 안은 다시 만들지 않았다 — 같은 안내가 869턴에서 0회 쓰였던 기록이 있다. |
 | 2026-11-10 | r130~r137 원장 오답 11행의 레퍼런스 실패를 세니 서비스 CRUD 테스트 7행·저장소 CRUD 3행·원장 서비스 테스트 3행·방언 2행이었다. 자기 테스트는 초록인데 채점 테스트가 빨강인 원인은 거의 매번 달랐다(요청에 없는 기본값, 읽기 응답에서 빠진 필드, 안 보낸 필드를 비우는 갱신) — 형제 서비스 테스트가 그 세 지점을 단언하지 않아 베낀 테스트도 단언하지 않았다. 형제 서비스 CRUD 테스트 4개(배치 일정·LLM·사용자·컴포넌트)를 한 표준으로 맞췄다: 필수 필드만으로 만들고 기본값을 단언, 새 세션에서 `to_read`/`to_read_list` 로 읽기, 한 필드만 고친 뒤 다른 필드와 `updated_by` 단언. 저장소 형제 2개에 없는 id 갱신이 `None` 인 단언을 더했다(나머지 2개는 이미 있었다). 표준은 규칙 문서에 적었다 — 레퍼런스가 아니라 문서가 출처다. 기대: 원장 오답 행의 서비스 CRUD 레퍼런스 실패 7/11 → 절반 아래. 고친 곳: `backend/tests/services/{batch/test_schedule,test_llm,test_user,test_component}.py`, `backend/tests/repositories/{batch/test_schedule,test_user}.py`, `rules/backend-testing.md`. |
 | 2026-11-10 | 같은 구간 원장 19셀의 자기 테스트에서 `LedgerFloorError` 빨강 52회. 39회(10셀)는 빈 패스였다(0행 적재 — 테스트 레코드를 포털 원문 키로 썼거나 `from_record` 가 전부 버림). 메시지는 "under the floor of 50%" 라 바닥 비율을 가리켰고 회복에 0.2~20분, 한 셀은 끝내 못 풀었다. 13회(8셀)는 형제에 없는 '사라진 행' 테스트를 지어 쓰다 난 짧은 패스였다. 빈 패스 거절은 이제 제 뜻을 말한다("an empty pass is refused at any floor: the feed answered no rows, or every record was dropped before the stage"). 원장 형제 테스트 3개가 '포털이 그만 내보낸 행은 빠진다 — 절반 아래 패스는 먼저 거절되고 `floor=0` 이 호출자의 보증' 을 보이고, 규칙 문서가 원장 서비스 테스트의 표준(둘째 패스가 원장, 빠진 행, 키 없는 레코드, 정본 키로 쓴 레코드)을 적는다. 기대: 원장 셀당 바닥 오류 빨강 2.7회 → 1회 미만. 고친 곳: `backend/app/core/exceptions.py`, `backend/tests/core/test_ledger.py`, `backend/tests/services/library/test_ledger_{title,holding,loan_stat}.py`, `rules/backend-testing.md`, `skills/ledger/SKILL.md`. |
+| 2026-11-10 | 거절된 호출 전수 점검(r120~r137 89셀): 거절된 호출의 생성 시간은 셀당 1.11분이고 가장 큰 줄기가 수기 리비전 차단이었다 — 54셀 108회 24.1분, 원장은 20셀 전부에서 71회(셀당 3.6회·0.9분, 한 턴에 4~7개를 쓴 턴 7개). 108회 중 105회는 파일명 번호·`revision`·`down_revision` 이 사슬과 맞았고, 67회가 데이터 시드·22회가 CHECK 제약 교체였다 — 둘 다 `migrate-gen` 이 빈 파일을 돌려주는 경우라 통째로 생성한 파일을 버리고 같은 내용을 다시 썼다. 스킬 문서의 "손으로 쓰면 거절된다" 문장은 발생을 줄이지 못했다. 가드는 이제 금지 대신 판정한다: 사슬을 잇고 autogenerate 가 못 쓰는 것만 든 리비전은 통과, 테이블·컬럼·인덱스 호출이 있으면 `migrate-gen` 으로, 번호가 어긋나면 통과할 파일명·`revision`·`down_revision` 을 이름 붙여 거절. 훅은 한 턴의 모든 호출을 실행 전에 받으므로(포크 `agent-loop` 확인) 방금 허용한 번호를 30초 동안 자리로 친다. 기대: 원장 셀당 수기 리비전 거절 3.6회 → 1회 미만. 고친 곳: `hooks/pre/strict-backend-migrations.ts`, `hooks/lib/backend-migration-policy.ts`, `rules/backend-migrations.md`, `rules/omp-hooks.md`, `skills/integration/SKILL.md`, `skills/ledger/SKILL.md`, `extensions/checkpoint/checkpoint.ts`, 프루프 `migration-guard` M7·M7e~M7o. |
+| 2026-11-10 | 검토하고 만들지 않은 것 셋. 여러 경로를 받는 읽기 툴: 포크에서 이미 해 봤고 869턴에서 사용 0회. 에이전트 흐름 테스트의 한 번 비교: 실패한 대본 테스트는 이미 호출별 대본(`model.transcript()`)을 통째로 찍는다 — r137 막힘은 정보가 없어서가 아니라 수집 담당의 결과를 요약 담당의 것으로 읽어서였다. 첫 테스트가 늦는 것(원장 중앙값 27.8분): 한 의존 사슬의 파일 36개가 먼저 와야 해서이고, 첫 실행 뒤 형제에 되풀이된 수정은 0에 가깝다 — 병리가 아니다. |

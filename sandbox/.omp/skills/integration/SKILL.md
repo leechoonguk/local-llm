@@ -269,9 +269,12 @@ operation replace cascades its fields:
   → integration_operation → integration_field
 ```
 
-Each seed starts as `make -C backend migrate-gen m="seed <provider> integration <table>"`
-(an empty revision with the next number), then you fill its `upgrade()` — writing a new
-revision file by hand is refused, and the refusal comes after the whole file is generated.
+Each seed is its own revision file. Write it as the next number in the chain —
+`<next>_seed_<provider>_integration_<table>.py` with `revision = "<next>"` and `down_revision`
+the revision before it; seeds written in one turn number themselves after each other, and a
+write that breaks the chain is turned back with the values that would land. Or start from
+`make -C backend migrate-gen m="seed <provider> integration <table>"` (an empty revision with
+the next number) and fill its `upgrade()`.
 
 Filenames include `_integration_<table>`; the seed must stay **readable without
 running it**:

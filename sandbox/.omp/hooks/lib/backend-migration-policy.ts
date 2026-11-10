@@ -53,6 +53,67 @@ export function isPushedMigration(relativePath: string): boolean {
   return upstream !== null && upstreamState(upstream).pushed.has(relativePath);
 }
 
+/**
+ * The `op.` calls autogenerate writes from the models. A revision made of anything else - rows, a CHECK
+ * body, an enum value - is one autogenerate has nothing to say about: it hands back an empty file to fill.
+ */
+const GENERATED_OPS = new Set([
+  "create_table", "drop_table", "rename_table", "add_column", "drop_column", "alter_column",
+  "create_index", "drop_index", "create_unique_constraint", "create_foreign_key",
+]);
+
+/**
+ * Why a revision file written by hand cannot land, or null when it can.
+ *
+ * Two things made a hand-written revision wrong, and both are checkable at the
+ * write: a number that is not the next one (measured: a local model guessed
+ * occupied numbers and thrashed through ten filename variants), and a schema
+ * change the models did not produce (autogenerate reads the models, so a typed
+ * `create_table` is a second copy that can drift). A revision that continues
+ * the chain and holds only what autogenerate cannot write is neither.
+ * 측정(decks/harness-history): 수기 리비전을 전부 거절하던 동안 89셀 중 54셀에서 108회 거절이 났고, 105회는
+ * 파일명 번호·revision·down_revision 이 사슬과 맞았다. 67회가 데이터 시드, 22회가 CHECK 제약 교체였다 — 둘 다
+ * `migrate-gen` 이 빈 파일을 돌려주는 경우라, 통째로 생성한 파일을 버리고 같은 내용을 다시 썼다.
+ *
+ * `claimed` is the ids this session was just allowed to write and that may not
+ * be on disk yet: the hook runs for every call of a turn before the first one
+ * executes, so a turn that writes 15, 16 and 17 is judged against a directory
+ * that still ends at 14.
+ */
+export function handWrittenRevisionProblem(filename: string, body: string, claimed: readonly string[] = []): string | null {
+  const generated = [...body.matchAll(/\bop\.([a-z_]+)\(/g)].map((m: string[]) => m[1]).find((name: string) => GENERATED_OPS.has(name));
+  if (generated) {
+    return (
+      `a revision that creates or changes a table, column or index (\`op.${generated}\`) is generated from the models, ` +
+      "not written - run `make -C backend migrate-gen m=\"<message>\"` and adjust the generated file if it needs it. " +
+      "Only what autogenerate cannot write (a data seed, a CHECK constraint's body) may be written as a new file."
+    );
+  }
+  const onDisk: string[] = existsSync(versionsDir)
+    ? readdirSync(versionsDir).flatMap((name: string) => /^(\d+)_.*\.py$/.exec(name)?.slice(1, 2) ?? [])
+    : [];
+  const diskMax = Math.max(0, ...onDisk.map(Number));
+  const known: string[] = [...onDisk, ...claimed.filter((id: string) => Number(id) > diskMax)];
+  const last = known.reduce((a: string, b: string) => (Number(b) > Number(a) ? b : a), "0");
+  const id = /^(\d+)_[^/]+\.py$/.exec(filename)?.[1];
+  // A number already claimed may be written again (the first write may not have landed); the one before it must exist.
+  const previous = id === undefined ? undefined : known.find((k: string) => Number(k) === Number(id) - 1);
+  const numbered = id !== undefined && Number(id) > diskMax && (previous !== undefined || (Number(id) === 1 && known.length === 0));
+  const next = String(Number(last) + 1).padStart(last === "0" ? 1 : last.length, "0");
+  const expect = numbered ? { id: id as string, down: previous } : { id: next, down: known.length === 0 ? undefined : last };
+  const revision = /^revision\b[^=\n]*=\s*["']([^"']+)["']/m.exec(body)?.[1];
+  const down = /^down_revision\b[^=\n]*=\s*(?:["']([^"']+)["']|None\b)/m.exec(body);
+  const chained = down !== null && down[1] === expect.down;
+  if (numbered && revision === expect.id && chained) return null;
+  return (
+    `a hand-written revision continues the chain: name the file \`${expect.id}_<what_it_does>.py\` with ` +
+    `\`revision = "${expect.id}"\` and \`down_revision = ${expect.down === undefined ? "None" : `"${expect.down}"`}\` ` +
+    `(this write: file \`${filename}\`, revision ${revision === undefined ? "missing" : `"${revision}"`}, ` +
+    `down_revision ${down === null ? "missing" : down[1] === undefined ? "None" : `"${down[1]}"`}). ` +
+    "Or run `make -C backend migrate-gen m=\"<message>\"`, which numbers an empty revision to fill."
+  );
+}
+
 export function listIntegrationMigrationFiles(): string[] {
   if (!existsSync(versionsDir)) return [];
   return readdirSync(versionsDir)

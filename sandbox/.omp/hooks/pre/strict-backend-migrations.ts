@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 // @ts-expect-error — Node builtin, not project-compiled
 import { relative, resolve } from "node:path";
 import {
+  handWrittenRevisionProblem,
   isPushedMigration as isUpstreamMigration,
   listPushedMigrationsMutatedBy,
 } from "../lib/backend-migration-policy.ts";
@@ -16,13 +17,23 @@ const projectRoot = existsSync(resolve(cwd, "backend", "app")) ? cwd : resolve(c
  * Strict-Backend-Migrations Pre Hook
  *
  * Allows edits to unpushed migration revisions. A migration becomes immutable
- * once its path exists on the branch's configured Git upstream.
+ * once its path exists on the branch's configured Git upstream. A new revision
+ * written by hand lands when it continues the chain and holds nothing autogenerate writes.
  *
  * Immutability is about the file, not the tool that reaches it. Measured: a
  * local model told to follow the seed-naming rule renamed two published
  * revisions with `mv`, which the write/edit guard never sees - a rename is not a
  * write. So shell and eval bodies are read for the same policy.
  */
+/**
+ * Revision ids this session was just allowed to write. A claim stands in for the file only
+ * until the write would have landed - one that never did (another guard refused the call)
+ * must not make the next number look taken.
+ */
+type Claim = { id: string; at: number };
+const claims: Claim[] = [];
+const CLAIM_MS = 30_000;
+
 export default function strictBackendMigrations(pi: ExtensionAPI): void {
   pi.on("tool_call", (event: { toolName: string; input: Record<string, unknown> }, _ctx: unknown) => {
     const toolName = String(event.toolName ?? "");
@@ -47,19 +58,18 @@ export default function strictBackendMigrations(pi: ExtensionAPI): void {
     const paths = writtenPaths(toolName, event.input).filter(isMigrationPath);
     if (paths.length === 0) return;
 
-    // Hand-creating a revision file skips `make migrate-gen`'s auto-numbering.
-    // Measured: a local model guessed occupied revision numbers (72/73) and thrashed
-    // through ten filename variants before landing on a free one — the migrations
-    // rule that says to use migrate-gen only fires on bash migration commands, which
-    // a direct write never triggers. Enforce the workflow here, at the write itself.
-    if (toolName === "write" && paths.some((p2) => !existsSync(resolve(projectRoot, p2)))) {
-      return {
-        block: true,
-        reason:
-          "do not hand-create revision files — run `make migrate-gen m=\"<message>\"` " +
-          "(the revision id auto-increments past every existing file). Edit the " +
-          "generated revision afterwards if it needs adjusting.",
-      };
+    // A new revision file written by hand is judged, not refused outright: one that continues
+    // the chain and holds only what autogenerate cannot write lands; a table change or a wrong
+    // number is turned back with the values that would land (handWrittenRevisionProblem owns the reasons).
+    if (toolName === "write") {
+      for (const created of paths.filter((p2: string) => !existsSync(resolve(projectRoot, p2)))) {
+        const filename = created.split("/").pop() ?? "";
+        const now = Date.now();
+        const live = claims.filter((c: Claim) => now - c.at < CLAIM_MS).map((c: Claim) => c.id);
+        const problem = handWrittenRevisionProblem(filename, String(event.input.content ?? ""), live);
+        if (problem) return { block: true, reason: problem };
+        claims.push({ id: filename.split("_", 1)[0], at: now });
+      }
     }
 
     const pushed = paths.filter(isPushedMigration);

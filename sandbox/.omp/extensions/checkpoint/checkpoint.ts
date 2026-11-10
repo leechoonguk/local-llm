@@ -460,7 +460,7 @@ function expandBraces(p: string): string[] {
 export function matchesDeliverable(file: string, patterns: string[]): boolean {
   return patterns.some((p) => patternRe(p).test(file));
 }
-// 리비전 파일은 번호만 맞춘다 — 슬러그는 `make migrate-gen` 이 메시지에서 짓고 손으로 쓴 파일은 가드가 거절하므로, 문서가 적은
+// 리비전 파일은 번호만 맞춘다 — 슬러그는 `make migrate-gen` 이 메시지에서 짓거나 손으로 쓴 시드가 제 것을 지으므로, 문서가 적은
 // 파일명과 실제 이름은 늘 다르다. 채점도 번호로 맞춘다.
 const REVISION_RE = /^(.*alembic\/versions\/(?:\d+|<[^>]*>))_[^/]*\.py$/;
 function patternRe(p: string): RegExp {
