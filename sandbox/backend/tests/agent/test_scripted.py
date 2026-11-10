@@ -37,9 +37,24 @@ async def test_transcript_has_one_line_per_call_with_role_offers_reply_and_refus
         "#0 role='You plan the work.' offers=[lookup, show] -> lookup",
         "#1 role='You plan the work.' offers=[lookup] -> (no tool call)"
         " | answering refusal: Error: q must be a string details",
-        "#2 role='(no system prompt)' offers=[lookup] -> (script exhausted -> empty)",
+        "#2 role='(no system prompt)' offers=[lookup]"
+        " -> (script exhausted: no reply left, so the call got an empty answer)",
     ]
     assert len(model.seen) == 3, "the transcript does not change what the script consumes"
+
+
+async def test_transcript_folds_the_calls_after_the_script_ran_out_into_one_line() -> None:
+    """A run still asking after the last reply reads as one line naming what ends it."""
+    model = ScriptedModel(replies=[Reply(calls=[("lookup", {})])])
+    model.bind_tools([{"name": "lookup"}, {"name": "show"}])
+    for _ in range(4):
+        await model.ainvoke([HumanMessage(content="x")])
+
+    used, first, rest = model.transcript().splitlines()
+    assert used.endswith("-> lookup")
+    assert first.startswith("#1 ") and "script exhausted" in first
+    assert rest.startswith("#2-#3 the same, 2 more calls: the run kept asking")
+    assert "End the script with the reply that ends the run" in rest
 
 
 async def test_transcript_names_each_role_past_the_head_all_prompts_share() -> None:

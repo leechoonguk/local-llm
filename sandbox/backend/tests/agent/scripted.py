@@ -124,14 +124,28 @@ class ScriptedModel(BaseChatModel):
         _BUILT.append(self)
 
     def transcript(self) -> str:
-        """One line per call: index, role, offers, its reply's calls, the results it answered."""
+        """One line per call: index, role, offers, its reply's calls, the results it answered.
+
+        The calls made after the script ran out fold into one line past the
+        first. Measured: a transcript that listed each of them was read as the
+        model trying again, and the script was given eight more of the same
+        call instead of the one reply that ends the run.
+        """
         shared = _shared_head([_system(messages) for messages in self._seen])
-        return "\n".join(
+        calls = list(enumerate(zip(self._seen, self._calls, strict=True)))
+        spent = [index for index, (_, (_, reply)) in calls if reply is None][1:]
+        lines = [
             _call_line(index, messages, offered, reply, shared)
-            for index, (messages, (offered, reply)) in enumerate(
-                zip(self._seen, self._calls, strict=True)
+            for index, (messages, (offered, reply)) in calls
+            if index not in spent
+        ]
+        if spent:
+            lines.append(
+                f"#{spent[0]}-#{spent[-1]} the same, {len(spent)} more calls: the run kept asking"
+                " because no reply had ended it. End the script with the reply that ends the run"
+                " - the role's answer tool where one is offered, text where it answers in text."
             )
-        )
+        return "\n".join(lines)
 
     def bind_tools(self, tools: Sequence[Any], **kwargs: Any) -> ScriptedModel:
         """Record the tool names the agent offered this call; the script answers regardless."""
@@ -214,7 +228,7 @@ def _call_line(
     own = [line for line in lines[shared:] if line.strip()]
     role = (own or lines or ["(no system prompt)"])[0].strip()[:80]
     if reply is None:
-        used = "(script exhausted -> empty)"
+        used = "(script exhausted: no reply left, so the call got an empty answer)"
     else:
         used = ", ".join(name for name, _ in reply.calls) or "(no tool call)"
         if reply.error is not None:
