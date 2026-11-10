@@ -74,7 +74,7 @@ style: |
 <!-- sync: backend-ledger.md=ded8611c6ef73c39 -->
 <!-- sync: backend-makefile.md=9cde06e753e04292 -->
 <!-- sync: backend-middleware.md=fcadfdcdcc9ae677 -->
-<!-- sync: backend-migrations.md=b623a701cbd97694 -->
+<!-- sync: backend-migrations.md=5bdf998cc496742f -->
 <!-- sync: backend-model-files.md=b2c5f76dc38e3ed2 -->
 <!-- sync: backend-naming.md=03330c0adc5c321f -->
 <!-- sync: backend-ownership.md=9ca5c8030acd972c -->
@@ -108,7 +108,7 @@ style: |
 <!-- sync: omp-ast-rules.md=0c012436afb7797a -->
 <!-- sync: omp-conventions.md=272f3e54b2a0ab4c -->
 <!-- sync: omp-hook-crash-guard.md=a738e96b64572770 -->
-<!-- sync: omp-hooks.md=b2667e760e01b6cd -->
+<!-- sync: omp-hooks.md=7b7bffc08d80e7c8 -->
 <!-- sync: omp-naming-consistency.md=0517ece90d59ff30 -->
 <!-- sync: omp-skills.md=565606e45030ad9c -->
 <!-- sync: product-areas.md=daf6251211cf9e2a -->
@@ -117,7 +117,7 @@ style: |
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
 <!-- sync: strict-additive-writes.ts=d8f78f03eaad8cbf -->
 <!-- sync: strict-backend-app-structure.ts=78a545055f47d91c -->
-<!-- sync: strict-backend-migrations.ts=62a1a891f950020f -->
+<!-- sync: strict-backend-migrations.ts=b6243a099ad0d9c0 -->
 <!-- sync: strict-command-routing.ts=42ee81b864dab2dc -->
 <!-- sync: strict-frontend-app-structure.ts=ff3bfbaaae973a76 -->
 <!-- sync: strict-no-subagents.ts=442ea25cec44fa09 -->
@@ -196,7 +196,7 @@ style: |
 <!-- sync: lib/backend-integration-configuration.ts=cd20bbb8991be903 -->
 <!-- sync: lib/backend-layout.ts=f153774cf358e1af -->
 <!-- sync: lib/backend-ledger-feeds.ts=bd01d6cb84d7eca5 -->
-<!-- sync: lib/backend-migration-policy.ts=41e0aab54141d192 -->
+<!-- sync: lib/backend-migration-policy.ts=3f247e8d273f7c23 -->
 <!-- sync: lib/backend-model-files.ts=850424f4ca8939b5 -->
 <!-- sync: lib/backend-naming.ts=9985e261135d4cb1 -->
 <!-- sync: lib/backend-orm-sync.ts=5413d3f4944c9192 -->
@@ -259,7 +259,7 @@ style: |
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=6efd03b4c2013d56 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/checkpoint/=1c592a128e580788 -->
+<!-- sync: extensions/checkpoint/=80a5ccef5a74b4d2 -->
 <!-- sync: extensions/continuity/=2b79d21df52f94e1 -->
 <!-- sync: extensions/early-checks/=8789728a17de627d -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
@@ -423,7 +423,7 @@ flowchart LR
 |---|---|---|
 | `strict-command-routing.ts` | **cross-cutting** | 직접 도구 호출 차단 (make/bash/docker) — `make <target>` 사용 강제 |
 | `strict-backend-app-structure.ts` | backend | 문서화된 backend/ 구조 밖 write 차단 (app/ 신규 디렉토리, app 루트 스트레이 파일, 비표준 backend/ 위치) |
-| `strict-backend-migrations.ts` | backend | upstream에 존재하는 마이그레이션 파일 수정 차단 + 손으로 쓴 새 리비전 판정 — 사슬(다음 번호·`revision`·`down_revision`)을 잇고 autogenerate 가 못 쓰는 것(데이터 시드·CHECK 본문)만 들면 통과, 테이블·컬럼·인덱스 변경은 `make migrate-gen` 으로, 번호가 어긋나면 통과할 값을 이름 붙여 거절. `backend-migrations` TTSR은 `tool:bash`만 보므로 직접 write는 여기서 잡는다 |
+| `strict-backend-migrations.ts` | backend | upstream에 존재하는 마이그레이션 파일 수정 차단 + 리비전 파일 손수 생성 차단 (`make migrate-gen`으로 번호 자동 증가) — `backend-migrations` TTSR은 `tool:bash`만 보므로 직접 write는 여기서 잡는다 |
 | `strict-no-subagents.ts` | **cross-cutting** | `task` 도구로 서브에이전트 생성 차단 (agent 타입 6종) |
 | `strict-no-vcs-publish.ts` | **cross-cutting** | `git commit`/`git push` 자체를 차단 — VCS 는 사용자 소관(RULES.md Session Safety). 이 피험자 트리는 바깥 레포가 추적하므로 피험자의 커밋/푸시는 바깥 레포를 건드린다 | 벤치 셀(`BENCH_CELL=1`)에서는 `git checkout/restore/stash/revert/reset` 와 히스토리 읽기도 막는다. 셀에서 열린 읽기는 둘 — 자기 변경 `git diff [HEAD] [-- 경로]`, 기준선 원본 `git show HEAD:<경로>`(sandbox HEAD = 기준선). 다른 리비전·`.claude/` 의 레퍼런스 정답·`..` 경로·`git log -p` 는 닫혀 있고, 차단 사유가 열린 두 모양을 가리킨다. 인터랙티브에서는 허용 |
 | `lib/hook-scope.ts` | **cross-cutting** | 훅의 경로 게이트 — `touchesPath`(경로 있는 이벤트만) / `touchesStrict`(셸 명령까지). 실측 2026-08-29: 변이 도구 결과 1회에 post 훅 36개가 write 6.8초·bash 4.9초를 썼고 그중 3.3초가 무관한 메타 검사였다. 게이트 후 bash 1.56초 |
@@ -637,6 +637,7 @@ flowchart TB
 | 계획에 심기 | `todo` `init`/`append` 의 입력을 바꿔 각 단계 끝에 "Write a progress_note for this phase" 를 넣는다 — 외부 권유 대신 모델 자신의 계획이 이음매가 된다. 그 항목을 메모 없이 끝내면 바로 짚는다 |
 | 권유 | 첫 쓰기 뒤에만. todo `done` 뒤 35% 를 넘었거나 압축이 메모를 기다리며 미뤄질 때(10%p 간격) 한 번씩 권한다. 연속 무시 3회에서 멈추고 메모를 쓰면 다시 센다 |
 | 압축 | `session_before_compact` 에서 새 메모가 있으면 요약 호출 대신 **과제 원문 + 메모 + 바뀐 파일 목록**을 요약으로 돌려준다. 메모가 없으면 80% 까지 미루고, 넘으면 OMP 기본 압축 |
+| 리셋이 지운 형제 | 리셋 뒤 새 파일의 첫 `write` 를, 같은 층(`backend/app/<층>/`·`backend/tests/<층>/`·`frontend/src/<층>/`)에서 리셋 전에 읽은 파일이 있고 리셋 뒤로 그 층을 읽지 않았으면 한 번 붙잡아 그 형제를 이름 붙여 돌려보낸다. 층마다 리셋당 한 번, 패키지 색인·열 줄 미만 파일은 대상이 아니고 같은 write 를 다시 보내면 통과한다 |
 
 <div class="muted small">컨텍스트를 직접 자르지 않는다 — 시점은 OMP 의 압축 임계, 내용은 피험자의 메모가 정한다. 근거는 harness-history §10.</div>
 

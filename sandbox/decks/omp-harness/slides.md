@@ -60,7 +60,7 @@ style: |
 <!-- sync: backend-ledger.md=ded8611c6ef73c39 -->
 <!-- sync: backend-makefile.md=9cde06e753e04292 -->
 <!-- sync: backend-middleware.md=fcadfdcdcc9ae677 -->
-<!-- sync: backend-migrations.md=b623a701cbd97694 -->
+<!-- sync: backend-migrations.md=5bdf998cc496742f -->
 <!-- sync: backend-model-files.md=b2c5f76dc38e3ed2 -->
 <!-- sync: backend-naming.md=03330c0adc5c321f -->
 <!-- sync: backend-ownership.md=9ca5c8030acd972c -->
@@ -94,7 +94,7 @@ style: |
 <!-- sync: omp-ast-rules.md=0c012436afb7797a -->
 <!-- sync: omp-conventions.md=272f3e54b2a0ab4c -->
 <!-- sync: omp-hook-crash-guard.md=a738e96b64572770 -->
-<!-- sync: omp-hooks.md=b2667e760e01b6cd -->
+<!-- sync: omp-hooks.md=7b7bffc08d80e7c8 -->
 <!-- sync: omp-naming-consistency.md=0517ece90d59ff30 -->
 <!-- sync: omp-skills.md=565606e45030ad9c -->
 <!-- sync: product-areas.md=daf6251211cf9e2a -->
@@ -103,7 +103,7 @@ style: |
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
 <!-- sync: strict-additive-writes.ts=d8f78f03eaad8cbf -->
 <!-- sync: strict-backend-app-structure.ts=78a545055f47d91c -->
-<!-- sync: strict-backend-migrations.ts=62a1a891f950020f -->
+<!-- sync: strict-backend-migrations.ts=b6243a099ad0d9c0 -->
 <!-- sync: strict-command-routing.ts=42ee81b864dab2dc -->
 <!-- sync: strict-frontend-app-structure.ts=ff3bfbaaae973a76 -->
 <!-- sync: strict-no-subagents.ts=442ea25cec44fa09 -->
@@ -182,7 +182,7 @@ style: |
 <!-- sync: lib/backend-integration-configuration.ts=cd20bbb8991be903 -->
 <!-- sync: lib/backend-layout.ts=f153774cf358e1af -->
 <!-- sync: lib/backend-ledger-feeds.ts=bd01d6cb84d7eca5 -->
-<!-- sync: lib/backend-migration-policy.ts=41e0aab54141d192 -->
+<!-- sync: lib/backend-migration-policy.ts=3f247e8d273f7c23 -->
 <!-- sync: lib/backend-model-files.ts=850424f4ca8939b5 -->
 <!-- sync: lib/backend-naming.ts=9985e261135d4cb1 -->
 <!-- sync: lib/backend-orm-sync.ts=5413d3f4944c9192 -->
@@ -245,7 +245,7 @@ style: |
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=6efd03b4c2013d56 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/checkpoint/=1c592a128e580788 -->
+<!-- sync: extensions/checkpoint/=80a5ccef5a74b4d2 -->
 <!-- sync: extensions/continuity/=2b79d21df52f94e1 -->
 <!-- sync: extensions/early-checks/=8789728a17de627d -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->

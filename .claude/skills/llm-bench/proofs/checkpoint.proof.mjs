@@ -445,5 +445,80 @@ function harness() {
   rmSync(d, { recursive: true, force: true });
 }
 
+{
+  // 2026-11-11 기대 추가(C47~C53): 리셋이 지운 형제 — 리셋 뒤 새 파일의 첫 write 는, 같은 층에서 리셋 전에 읽은 파일이 있고
+  // 리셋 뒤로 그 층을 읽지 않았으면 한 번 붙잡힌다. r120~r140: 그렇게 쓴 파일은 층마다 뒤 이은 수정이 더 많았고(app 5.8회 대
+  // 3.5회, tests 7.6회 대 3.7회), 원장 서비스를 손으로 짠 첫 write 6건이 전부 이 경우였다. 붙잡힌 write 의 생성은 중앙값 14초.
+  const { mkdirSync, writeFileSync } = await import("node:fs");
+  const SIB = "backend/app/services/library/ledger_title.py", NEW = "backend/app/services/fleet/ledger_parking_lot.py";
+  const blocked = (r) => !!r && r.block === true;
+  const BODY = Array.from({ length: 12 }, (_, i) => `x${i} = ${i}`).join("\n");
+  const withBody = (h) => { const call = h.call; h.call = (name, input) => call(name, { content: BODY, ...input }); return h; };
+  const t = withBody(harness());
+  t.result("read", { path: `${SIB}:1-40` });
+  t.result("read", { path: "backend/app/services/user.py" });
+  t.result("read", { path: "backend/app/models/library/ledger_title.py" });
+  check("C47: before any reset a new file is not held", !blocked(t.call("write", { path: NEW })));
+  t.result("write", { path: "backend/app/models/fleet/ledger_parking_lot.py" });
+  await t.note();
+  t.compact(52);
+  const held = t.call("write", { path: NEW });
+  check("C48: after a reset the first new file in a layer read only before it is held, naming the closest sibling first",
+    blocked(held) && new RegExp("read before the reset: `" + SIB.replace(/[.]/g, "\\.") + "`, `backend/app/services/user\\.py`").test(held.reason) && /held once/.test(held.reason));
+  {
+    const w = withBody(harness());
+    w.result("read", { path: SIB }); w.result("edit", { path: "backend/app/x.py" }); w.compact(85);
+    check("C48a: a package index or a file of a few lines is not held and does not spend the hold — the file after it is",
+      !blocked(w.call("write", { path: "backend/app/services/fleet/__init__.py" })) &&
+      !blocked(w.call("write", { path: "backend/app/services/fleet/tiny.py", content: "A = 1\n" })) && blocked(w.call("write", { path: NEW })));
+  }
+  check("C48b: the same write sent again goes through, and so does the next new file in that layer",
+    !blocked(t.call("write", { path: NEW })) && !blocked(t.call("write", { path: "backend/app/services/fleet/ledger_parking_contract.py" })));
+  check("C49: a layer where nothing was read before the reset is not held — nothing was lost there",
+    !blocked(t.call("write", { path: "backend/app/batch/sync_fleet_ledger_parking_lot.py" })));
+  check("C49b: files outside the layered trees and edits are not held",
+    !blocked(t.call("write", { path: "backend/app/main2.py" })) && !blocked(t.call("edit", { path: "backend/app/models/fleet/x.py" })));
+  t.result("read", { path: "backend/app/models/library/ledger_title.py" });
+  check("C50: a layer read again after the reset is not held", !blocked(t.call("write", { path: "backend/app/models/fleet/ledger_parking_contract.py" })));
+  {
+    // 세션이 쓴 파일은 형제가 아니다 — 리셋 전에 읽은 것이 제 파일뿐이면 붙잡지 않는다. 이미 있는 파일을 덮는 write 도 아니다.
+    const u = withBody(harness());
+    u.result("write", { path: "backend/app/schemas/fleet/parking_lot.py" });
+    u.result("read", { path: "backend/app/schemas/fleet/parking_lot.py" });
+    u.result("read", { path: "backend/tests/services/test_user.py" });
+    await u.note(); u.compact(52);
+    check("C51: only the session's own file was read in that layer -> not held",
+      !blocked(u.call("write", { path: "backend/app/schemas/fleet/parking_contract.py" })));
+    mkdirSync("backend/tests/services", { recursive: true });
+    writeFileSync("backend/tests/services/test_exists.py", "");
+    check("C51b: overwriting a file that exists is not held; a new test file in the same layer is",
+      !blocked(u.call("write", { path: "backend/tests/services/test_exists.py" })) && blocked(u.call("write", { path: "backend/tests/services/test_new.py" })));
+  }
+  {
+    // 리셋 뒤에도 남는 구간의 읽기는 아직 보인다.
+    const h = {}; let tool = null;
+    mod.registerCheckpoint({ typebox: { Type }, registerTool: (x) => { tool = x; }, on: (e, f) => { h[e] = f; }, sendUserMessage: () => {} });
+    h.tool_result({ toolName: "read", input: { path: SIB }, isError: false });
+    h.tool_result({ toolName: "read", input: { path: "frontend/src/sections/library/TitleList.tsx" }, isError: false });
+    h.tool_result({ toolName: "write", input: { path: "backend/app/models/fleet/a.py" }, isError: false });
+    await tool.execute("id", { done: ["model"], next: "service" });
+    h.session_before_compact({ preparation: { firstKeptEntryId: "k2", tokensBefore: 1 }, branchEntries: [
+      { id: "k0", type: "message", message: { role: "user", content: [{ type: "text", text: "task" }] } },
+      { id: "k1", type: "message", message: { role: "assistant", content: [{ type: "toolCall", name: "read", arguments: { path: "frontend/src/sections/library/TitleList.tsx" } }] } },
+      { id: "k2", type: "message", message: { role: "assistant", content: [{ type: "toolCall", name: "read", arguments: { path: SIB } }] } },
+    ] }, { getContextUsage: () => ({ tokens: 70000, contextWindow: 131072 }) });
+    check("C52: a read inside the kept tail still counts — that layer is not held, the one read before the tail is",
+      !blocked(h.tool_call({ toolName: "write", input: { path: NEW, content: BODY } })) &&
+      blocked(h.tool_call({ toolName: "write", input: { path: "frontend/src/sections/fleet/LotList.tsx", content: BODY } })));
+  }
+  {
+    const v = withBody(harness());
+    v.result("read", { path: SIB });
+    v.result("edit", { path: "backend/app/x.py" });
+    check("C53: omp's default compaction (no note, past the ceiling) is a reset too",
+      v.compact(85) === undefined && blocked(v.call("write", { path: NEW })));
+  }
+}
+
 console.log(failures ? `\n${failures} FAILED` : "\nall green");
 process.exit(failures ? 1 : 0);

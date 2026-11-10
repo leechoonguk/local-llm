@@ -20,6 +20,12 @@
  * 어디에도 없는 이름만 리셋 요약에 한 줄로 싣는다. 측정(decks/harness-history): 정답을 놓친 세션들의 결함은 전부 문서가 고정한 이름·
  * 시그니처·타입이었고, 문서가 요약에 원문으로 실려 있어도 형제 파일·자기 테스트·검사 처방이 이겼다(고정 이름의 메서드를 `_` 로
  * 개명, 고정 인자를 삭제). 사람 말("문서가 이긴다")로는 안 닿는 부류라 기계 대조로 돌려준다. 정의가 있으면 침묵한다.
+ *
+ * 리셋이 지운 형제: 리셋 뒤 새 파일의 첫 write 를, 같은 층(`backend/app/<층>/`·`backend/tests/<층>/`·`frontend/src/<층>/`)에서 리셋 전에
+ * 읽은 파일이 있는데 리셋 뒤로는 그 층을 읽지 않았으면 한 번 붙잡아 그 형제를 이름 붙여 돌려보낸다. 측정(decks/harness-history):
+ * 그렇게 쓴 파일은 층마다 뒤 이은 수정이 더 많았고(app 5.8회 대 3.5회, tests 7.6회 대 3.7회), 원장 서비스를 형제 모양 없이 손으로 짠
+ * 첫 write 6건은 전부 이 경우였다(형제를 다시 읽고 쓴 26건은 0건). 붙잡힌 write 의 생성은 중앙값 14초다. 층마다 리셋당 한 번만
+ * 붙잡고, 같은 write 를 다시 보내면 통과한다.
  */
 // @ts-expect-error — Node builtin, not project-compiled
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -78,6 +84,20 @@ export function registerCheckpoint(pi: any): void {
   let lastUnit: { command: string; ok: boolean; at: number; lines: string[] } | null = null;
   // 과제 원문(첫 프롬프트) — 요약이 요구 문서를 찾는 출발점이다.
   let task = "";
+  // 리셋이 지운 형제 읽기 — 층별로 리셋 전에 읽은 파일과 리셋 뒤(또는 시작부터) 읽은 파일. 붙잡기는 층마다 리셋당 한 번.
+  const readBefore = new Map<string, string[]>();
+  const readNow = new Map<string, string[]>();
+  const heldTrees = new Set<string>();
+  const noteRead = (into: Map<string, string[]>, file: string): void => {
+    const tree = treeOf(file);
+    if (tree) into.set(tree, [...(into.get(tree) ?? []).filter((p) => p !== file), file]);
+  };
+  // 리셋 뒤에도 남는 구간(firstKeptEntryId 부터)의 읽기는 아직 보이므로 지운 쪽으로 넘기지 않는다.
+  const forgetReads = (entries: any[], firstKeptId: string): void => {
+    for (const files of readNow.values()) for (const f of files) noteRead(readBefore, f);
+    readNow.clear(); heldTrees.clear();
+    for (const f of keptReads(entries, firstKeptId)) noteRead(readNow, norm(cwd, f));
+  };
 
   pi.registerTool({
     // 이름은 OMP 내장 탐색 checkpoint/rewind 와 겹치면 안 된다 — 겹치면 OMP 가 이 툴 호출을 탐색 checkpoint 로 읽고
@@ -146,6 +166,7 @@ export function registerCheckpoint(pi: any): void {
         if (String(event.input?.task ?? "").includes("progress_note")) noteItemDoneAt = todoDoneAt;
       }
       if (name === "bash") recordVerification(String(event.input?.command ?? ""), contentText(event.content), !event.isError);
+      if (name === "read" && readPath(event.input)) noteRead(readNow, norm(cwd, readPath(event.input)));
       if (name === "write" || name === "edit") {
         const path = String(event.input?.path ?? "").replace(/#[0-9A-Fa-f]{4}$/, "");
         const raw = path || (/^\[([^\]#]+)#/.exec(String(event.input?.input ?? ""))?.[1] ?? "");
@@ -156,6 +177,29 @@ export function registerCheckpoint(pi: any): void {
       }
       return undefined;
     } catch (e) { log(`tool_result ERR ${String(e)}`); return undefined; }
+  });
+
+  pi.on("tool_call", (event: { toolName?: string; input?: Record<string, unknown> }) => {
+    try {
+      if (String(event.toolName ?? "") !== "write" || !event.input?.path) return undefined;
+      const file = norm(cwd, String(event.input.path));
+      const tree = treeOf(file);
+      if (!tree || readNow.has(tree) || heldTrees.has(tree) || existsSync(resolve(cwd, file))) return undefined;
+      // 패키지 색인과 몇 줄짜리 파일은 따를 모양이 없다 — 그런 파일에 한 번뿐인 붙잡기를 쓰면 뒤따르는 본 파일이 그냥 지나간다.
+      if (INDEX_FILE.test(file) || String(event.input.content ?? "").split("\n").filter((l) => l.trim()).length < BARE_LINES) return undefined;
+      const lost = lostSiblings(file, (readBefore.get(tree) ?? []).filter((p) => p !== file && !written.has(p) && !INDEX_FILE.test(p)));
+      if (!lost.length) return undefined;
+      heldTrees.add(tree);
+      log(`HOLD blind write ${file} (read before the reset: ${lost.join(", ")})`);
+      return {
+        block: true,
+        reason:
+          `The context was reset after you last read a file under \`${tree}/\`, and what you read there went with it. ` +
+          `Read the sibling this file follows again, then write it — read before the reset: ${lost.map((p) => `\`${p}\``).join(", ")}. ` +
+          "A new file written from memory of a sibling's shape is the one that gets rewritten later. " +
+          "This write is held once: after the read, or if none of these is its sibling, send it again.",
+      };
+    } catch (e) { log(`tool_call ERR ${String(e)}`); return undefined; }
   });
 
   pi.on("turn_end", (_e: any, ctx: any) => {
@@ -188,6 +232,7 @@ export function registerCheckpoint(pi: any): void {
         const u = usage(ctx);
         if (u > 0 && u < HOLD_CEILING) { holdWants = u; log(`HOLD compaction at ${Math.round(u * 100)}% (no fresh note)`); return { cancel: true }; }
         log(`no note — omp default compaction at ${Math.round(u * 100)}%`);
+        forgetReads(event.branchEntries, prep?.firstKeptEntryId);
         return undefined;
       }
       const taskNow = taskText(event.branchEntries);
@@ -198,6 +243,7 @@ export function registerCheckpoint(pi: any): void {
       const summary = renderSummary(taskNow, notes, [...written], [...writtenSinceNote], verificationState(lastGate, lastUnit, clock),
         renderDocs(docs), deliverableState(deliverablesOf(docs), changed), namesState(fixedNamesOf(docs), definedNames(cwd)));
       fresh = false; holdWants = 0; holdNudgedAt = 0; base = -1; resets++; workSinceReset = false;
+      forgetReads(event.branchEntries, prep.firstKeptEntryId);
       log(`COMPACT from note #${notes.length} (${prep.tokensBefore} tokens before)`);
       return { compaction: { summary, firstKeptEntryId: prep.firstKeptEntryId, tokensBefore: prep.tokensBefore } };
     } catch (e) { log(`before_compact ERR ${String(e)}`); return undefined; }
@@ -240,6 +286,31 @@ function usage(ctx: any): number {
 
 function norm(cwd: string, p: string): string {
   return relative(cwd, resolve(cwd, p.replace(/#[0-9A-Fa-f]{4}$/, "")));
+}
+function readPath(input: any): string {
+  return String(input?.path ?? "").replace(/:\d+(?:-\d+)?$/, "");
+}
+const TREE_RE = /(?:^|\/)((?:backend\/(?:app|tests)|frontend\/src)\/[^/]+)\/[^/]+/;
+/** 파일이 속한 층 — `backend/app/<층>`·`backend/tests/<층>`·`frontend/src/<층>`. 층 아래가 아닌 파일은 null. */
+export function treeOf(file: string): string | null {
+  return TREE_RE.exec(file)?.[1] ?? null;
+}
+const INDEX_FILE = /(?:^|\/)(?:__init__\.py|index\.tsx?)$/;
+const BARE_LINES = 10;
+const SIBLING_CAP = 3;
+/** 붙잡을 때 이름 붙일 형제 — 파일명 앞머리가 가장 길게 겹치는 것부터, 같으면 나중에 읽은 것부터. `lost` 는 읽은 순서다. */
+export function lostSiblings(file: string, lost: string[]): string[] {
+  const base = (p: string) => p.slice(p.lastIndexOf("/") + 1);
+  const shared = (a: string, b: string) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return i; };
+  return lost.map((p, i) => ({ p, i, s: shared(base(p), base(file)) }))
+    .sort((a, b) => b.s - a.s || b.i - a.i).slice(0, SIBLING_CAP).map((x) => x.p);
+}
+function keptReads(entries: any[], firstKeptId: string): string[] {
+  const at = (entries ?? []).findIndex((e) => e?.id === firstKeptId);
+  if (at < 0) return [];
+  return entries.slice(at)
+    .flatMap((e) => (e?.type === "message" && e.message?.role === "assistant" && Array.isArray(e.message.content) ? e.message.content : []))
+    .filter((x: any) => x?.type === "toolCall" && x.name === "read").map((x: any) => readPath(x.arguments)).filter(Boolean);
 }
 
 /** 세션 첫 사용자 메시지 = 과제 원문. 압축 뒤에도 원문이 남아야 이어 갈 수 있다. */
@@ -460,7 +531,7 @@ function expandBraces(p: string): string[] {
 export function matchesDeliverable(file: string, patterns: string[]): boolean {
   return patterns.some((p) => patternRe(p).test(file));
 }
-// 리비전 파일은 번호만 맞춘다 — 슬러그는 `make migrate-gen` 이 메시지에서 짓거나 손으로 쓴 시드가 제 것을 지으므로, 문서가 적은
+// 리비전 파일은 번호만 맞춘다 — 슬러그는 `make migrate-gen` 이 메시지에서 짓고 손으로 쓴 파일은 가드가 거절하므로, 문서가 적은
 // 파일명과 실제 이름은 늘 다르다. 채점도 번호로 맞춘다.
 const REVISION_RE = /^(.*alembic\/versions\/(?:\d+|<[^>]*>))_[^/]*\.py$/;
 function patternRe(p: string): RegExp {

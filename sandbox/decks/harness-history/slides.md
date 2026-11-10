@@ -57,7 +57,7 @@ style: |
 <!-- sync: backend-ledger.md=ded8611c6ef73c39 -->
 <!-- sync: backend-makefile.md=9cde06e753e04292 -->
 <!-- sync: backend-middleware.md=fcadfdcdcc9ae677 -->
-<!-- sync: backend-migrations.md=b623a701cbd97694 -->
+<!-- sync: backend-migrations.md=5bdf998cc496742f -->
 <!-- sync: backend-model-files.md=b2c5f76dc38e3ed2 -->
 <!-- sync: backend-naming.md=03330c0adc5c321f -->
 <!-- sync: backend-ownership.md=9ca5c8030acd972c -->
@@ -91,7 +91,7 @@ style: |
 <!-- sync: omp-ast-rules.md=0c012436afb7797a -->
 <!-- sync: omp-conventions.md=272f3e54b2a0ab4c -->
 <!-- sync: omp-hook-crash-guard.md=a738e96b64572770 -->
-<!-- sync: omp-hooks.md=b2667e760e01b6cd -->
+<!-- sync: omp-hooks.md=7b7bffc08d80e7c8 -->
 <!-- sync: omp-naming-consistency.md=0517ece90d59ff30 -->
 <!-- sync: omp-skills.md=565606e45030ad9c -->
 <!-- sync: product-areas.md=daf6251211cf9e2a -->
@@ -100,7 +100,7 @@ style: |
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
 <!-- sync: strict-additive-writes.ts=d8f78f03eaad8cbf -->
 <!-- sync: strict-backend-app-structure.ts=78a545055f47d91c -->
-<!-- sync: strict-backend-migrations.ts=62a1a891f950020f -->
+<!-- sync: strict-backend-migrations.ts=b6243a099ad0d9c0 -->
 <!-- sync: strict-command-routing.ts=42ee81b864dab2dc -->
 <!-- sync: strict-frontend-app-structure.ts=ff3bfbaaae973a76 -->
 <!-- sync: strict-no-subagents.ts=442ea25cec44fa09 -->
@@ -179,7 +179,7 @@ style: |
 <!-- sync: lib/backend-integration-configuration.ts=cd20bbb8991be903 -->
 <!-- sync: lib/backend-layout.ts=f153774cf358e1af -->
 <!-- sync: lib/backend-ledger-feeds.ts=bd01d6cb84d7eca5 -->
-<!-- sync: lib/backend-migration-policy.ts=41e0aab54141d192 -->
+<!-- sync: lib/backend-migration-policy.ts=3f247e8d273f7c23 -->
 <!-- sync: lib/backend-model-files.ts=850424f4ca8939b5 -->
 <!-- sync: lib/backend-naming.ts=9985e261135d4cb1 -->
 <!-- sync: lib/backend-orm-sync.ts=5413d3f4944c9192 -->
@@ -242,7 +242,7 @@ style: |
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=6efd03b4c2013d56 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/checkpoint/=1c592a128e580788 -->
+<!-- sync: extensions/checkpoint/=80a5ccef5a74b4d2 -->
 <!-- sync: extensions/continuity/=2b79d21df52f94e1 -->
 <!-- sync: extensions/early-checks/=8789728a17de627d -->
 <!-- sync: extensions/edit-headers/=b188936a59869129 -->
@@ -479,3 +479,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-11-10 | 검토하고 만들지 않은 것 셋. 여러 경로를 받는 읽기 툴: 포크에서 이미 해 봤고 869턴에서 사용 0회. 에이전트 흐름 테스트의 한 번 비교: 실패한 대본 테스트는 이미 호출별 대본(`model.transcript()`)을 통째로 찍는다 — r137 막힘은 정보가 없어서가 아니라 수집 담당의 결과를 요약 담당의 것으로 읽어서였다. 첫 테스트가 늦는 것(원장 중앙값 27.8분): 한 의존 사슬의 파일 36개가 먼저 와야 해서이고, 첫 실행 뒤 형제에 되풀이된 수정은 0에 가깝다 — 병리가 아니다. |
 | 2026-11-10 | r138(커버리지 표를 `test-fast` 에 합친 판) 8셀: 원장 3/3 정답(34.2·32.9·58.9분 — r130~r137 은 8/19 정답, 정답 중앙값 56~60분), derived·vehicle·probe·syncboard 정답, agent-tool 막힘으로 중단. 커버리지만 빨간 마감 뒤에 쓴 시간은 원장 셀당 9.0 → 0.9분(n=3, 기준 6분 미만 충족). agent-tool 은 5분에 구현을 끝내고 제 대화 테스트에서 막혔다: 없는 id 턴의 대본에 턴을 닫는 답 응답이 없었고, 대본이 찍은 `(script exhausted -> empty)` 아홉 줄을 '모델이 오류 뒤에 다시 시도한다' 로 읽어 같은 툴 호출 응답 아홉 개를 더 넣은 뒤 하네스 내부를 읽다 끝났다. 바로 위 행의 '정보가 없어서가 아니다' 는 고친다 — 정보는 있었지만 그 줄의 말이 두 판 연속 잘못 읽혔다. r120~r137 에서 대본 소진·답 없음 빨강은 agent-role 21셀 중 6셀·agent-tool 10셀 중 5셀이고, '제 대본 테스트 빨강 뒤 하네스 내부 읽기' 꼴의 막힘이 약 32셀 중 5셀이다. 대본은 이제 소진 뒤 호출을 첫 줄만 남기고 한 줄로 접으며, 그 줄이 뜻(응답이 남지 않아 빈 답을 받았다)과 끝내는 법(실행을 끝내는 응답으로 대본을 닫는다)을 말한다. 기대: 대본 소진 빨강은 다음 실행에서 풀리고, 이 꼴의 막힘 0. 고친 곳: `backend/tests/agent/scripted.py`, `backend/tests/agent/test_scripted.py`. |
 | 2026-11-10 | r139(판정 가드·접은 대본·형제 CRUD 테스트 판) 7셀, vehicle 오답으로 중단: agent-tool·agent-role·derived 정답(23.9·19.7·16.2분), 원장 2/3 정답(63.7·32.9분, 오답 58.9분), vehicle 오답(33.9분). 대본 소진 빨강과 그 꼴의 막힘은 에이전트 2셀에서 0(기대대로, n 작음). 수기 리비전 가드의 기대(원장 셀당 거절 1회 미만)는 못 맞췄다 — 셀당 2·3·9회. 시드 거절은 3.9 → 0.3회로 사라졌지만, 시드가 통과하자 테이블 리비전도 손으로 써서 그 거절이 0.6 → 2.3회로 늘었고(모델보다 리비전을 먼저 써서 거절문이 가리킨 `migrate-gen` 도 빈 파일을 돌려준다), 생성된 리비전을 한 칸 뒤로 개명해 빈 번호가 생긴 셀에서는 그 번호를 채우는 시드가 '끝 번호 다음' 만 받던 판정에 일곱 번 거절되고 33분 뒤 셸로 돌아 들어갔다. 리비전 턴 시간은 셀당 평균 7.2 → 6.0분(n=3)이라 되돌리지 않고 두 결함을 고친다: 사슬 가운데 빈 번호는 이을 자리로 받고 거절문도 그 번호를 이름 붙이며, 테이블 거절문은 순서(모델을 쓰고 등록한 뒤 생성)를 말한다. 기대: 번호 거절 0, 원장 셀당 거절 2회 이하. 못 맞추면 판정 가드를 되돌린다. vehicle 오답: 요구 문서가 생성과 수정 둘 다라고 적은 번호판 중복을 생성에서만 막았다 — 형제 user 서비스가 생성에서만 막고 수정은 DB 제약의 일반 409 에 맡기고 있었다(r100 이후 vehicle 12셀 중 이 테스트 오답은 처음). 형제를 고쳤다: 수정도 남이 가진 username·email 을 제 코드로 거절하고 제 값은 통과시키며, 형제 테스트가 둘 다 단언한다. 원장 오답: `to_read_list(items, total) -> <X>ReadList` — 헬퍼가 총계를 받아 봉투를 돌려주고 서비스가 응답 모델을 돌려주는 판. 보관 스키마 53개 중 2개가 이 꼴이고 둘 다 service_crud 오답이었다. 헬퍼 검사는 이름만 보다가 이제 반환 모양(`list[<X>ReadResponse]`)까지 본다. 기대: 이 꼴의 오답 0. 원장 63.7분 셀의 꼬리 24분은 제 테스트의 틀린 기대값(둘째 판에 그대로 보낸 값을 None 으로 단언)을 13분 쫓은 구간이고, 그 사이 공용 `core/ledger.py` 를 고쳤다 되돌렸다 — r130~r139 원장 25셀 중 4셀이 공용 원장 엔진을 고쳤다 되돌렸고 전부 46~68분 셀이다. 이번에는 기록만 한다. 고친 곳: `hooks/lib/backend-migration-policy.ts`, `hooks/lib/backend-domain-structure.ts`, `rules/backend-domain.md`, `backend/app/services/user.py`, `backend/tests/services/test_user.py`, 프루프 `migration-guard` M7i·M7p·M7q. |
+| 2026-11-11 | r140(빈 번호 판정·반환 모양 검사·형제 수정 중복 판) 13셀 끝까지: 12셀 정답. vehicle 2/2(25.6·35.1분), probe 7.0분, syncboard 11.3분, agent-tool 12.7분, agent-role 28.6분, derived 19.8분, 원장 5/6(33.1·51.5·34.8·82.1·76.0분, 오답 34.5분, 평균 52.0분). 맞춘 기대: 번호판 수정 중복 오답 0/2, 봉투를 돌려주는 헬퍼 0/6. 못 맞춘 기대: 수기 리비전 판정 가드 — 원장 셀당 거절 4·9·6·1·5·5회(평균 5.0, 기대 2회 이하), 번호 거절이 6셀 중 5셀(기대 0). 시드를 통과시키자 모델이 사슬 전체를 계획해 아직 생성하지 않은 테이블 리비전 뒤 번호까지 시드를 한 턴에 썼고 그 전부가 번호로 거절됐다. 버린 생성은 셀당 0.9 → 1.8분, 리비전 턴은 평균 7.2 → 8.2분. 적어 둔 대로 판정 가드를 되돌린다 — 손으로 만든 새 리비전은 다시 전부 거절이고 `make migrate-gen` 을 가리킨다. 기대: 원장 셀당 거절과 버린 생성이 앞 판 수준(3.6회·0.9분)으로 돌아온다. 원장 오답: 요구 문서가 적은 `"1,024"` → 1024 를 `int()` 로만 읽었다(원장 32셀 중 2셀) — 문서에 글자로 있는 줄이라 기록만 한다. 느린 두 셀(82.1·76.0분)의 뿌리: 82분 셀은 1.2분에 형제 원장 서비스를 읽고 7.6분에 리셋된 뒤 9.7분에 서비스를 형제 없이 손으로 짰다(제 바닥 상수, 전부 지우고 다시 넣기, 공용 단계 객체 없음). 형제를 다시 읽은 것은 33.7분, 형제 모양에 닿은 것은 48.4분이다. r120~r140 원장 32셀에서 서비스 첫 write 를 손으로 짠 6셀은 전부 리셋 뒤 형제를 다시 읽지 않은 경우였고(평균 60.6분, 정답 2/6), 다시 읽고 쓴 26셀은 0건이다(평균 50.5분, 정답 16/26). 과제를 넘어 재면: 리셋 뒤 같은 층을 다시 읽지 않고 쓴 새 파일은 층마다 뒤 이은 수정이 더 많다 — app 원장 5.8회 대 3.5회(53개 대 190개), vehicle 8.5회 대 2.9회, tests 원장 7.6회 대 3.7회. 그런 write 가 있는 셀은 원장 57.0분 대 47.1분, vehicle 47.9분 대 32.6분. derived·probe·agent 과제에는 없다. 인계 메모 확장이 이제 그 write 를 한 번 붙잡는다: 리셋 전에 그 층에서 읽은 파일을 이름 붙여(파일명 앞머리가 겹치는 것부터 셋) 다시 읽고 쓰라고 돌려보내고, 같은 write 를 다시 보내면 통과한다. 층마다 리셋당 한 번, 패키지 색인과 열 줄 미만 파일·이미 있는 파일·세션이 쓴 파일만 읽은 층은 대상이 아니고, 리셋 뒤에도 남는 꼬리 구간의 읽기는 본 것으로 친다. 보관 세션 재생(r120~r140): 붙잡기 원장 셀당 1.44회·vehicle 0.36회·그 밖 0회, 붙잡힌 write 의 생성은 중앙값 14초, 손으로 짠 원장 서비스 6건 중 5건이 형제 원장 서비스를 이름 붙여 붙잡혔다. 요약 끝줄로 재독을 권하는 길은 택하지 않았다 — 같은 자리의 문서 재독 권유가 18회 중 2회만 따랐다. 기대: 리셋 뒤 층을 다시 읽지 않고 쓴 새 app 파일이 원장 셀당 1.7개 → 0.5개 이하, 붙잡힌 뒤 이름 붙인 형제를 읽는 비율 70% 이상, 원장 서비스를 손으로 짠 첫 write 0/6, 붙잡기는 셀당 2회 이하. 못 맞추면 붙잡기를 걷어낸다. 고친 곳: `hooks/pre/strict-backend-migrations.ts`, `hooks/lib/backend-migration-policy.ts`, `rules/backend-migrations.md`, `rules/omp-hooks.md`, `skills/integration/SKILL.md`, `skills/ledger/SKILL.md`, `extensions/checkpoint/checkpoint.ts`, 프루프 `migration-guard` M7·M7e~M7q(기대 변경), `checkpoint` C47~C53. |
