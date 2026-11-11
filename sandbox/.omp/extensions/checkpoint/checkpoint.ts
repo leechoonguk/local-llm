@@ -298,10 +298,16 @@ export function treeOf(file: string): string | null {
 const INDEX_FILE = /(?:^|\/)(?:__init__\.py|index\.tsx?)$/;
 const BARE_LINES = 10;
 const SIBLING_CAP = 3;
-/** 붙잡을 때 이름 붙일 형제 — 파일명 앞머리가 가장 길게 겹치는 것부터, 같으면 나중에 읽은 것부터. `lost` 는 읽은 순서다. */
+/**
+ * 붙잡을 때 이름 붙일 형제 — 확장자를 뗀 파일명의 앞머리나 뒷머리가 가장 길게 겹치는 것부터, 같으면 나중에 읽은 것부터.
+ * `lost` 는 읽은 순서다. 측정(decks/harness-history): 앞머리만 볼 때는 `<도메인>_portal`·`<도메인>.service` 처럼 뒤가 같은
+ * 형제가 붙잡기 60건 중 3건에서 셋 밖으로 밀렸다.
+ */
 export function lostSiblings(file: string, lost: string[]): string[] {
-  const base = (p: string) => p.slice(p.lastIndexOf("/") + 1);
-  const shared = (a: string, b: string) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return i; };
+  const base = (p: string) => p.slice(p.lastIndexOf("/") + 1).replace(/\.[A-Za-z]+$/, "");
+  const head = (a: string, b: string) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return i; };
+  const tail = (a: string, b: string) => { let i = 0; while (i < a.length && i < b.length && a[a.length - 1 - i] === b[b.length - 1 - i]) i++; return i; };
+  const shared = (a: string, b: string) => Math.max(head(a, b), tail(a, b));
   return lost.map((p, i) => ({ p, i, s: shared(base(p), base(file)) }))
     .sort((a, b) => b.s - a.s || b.i - a.i).slice(0, SIBLING_CAP).map((x) => x.p);
 }

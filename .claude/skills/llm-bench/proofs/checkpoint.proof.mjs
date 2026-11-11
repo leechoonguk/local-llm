@@ -518,6 +518,18 @@ function harness() {
     check("C53: omp's default compaction (no note, past the ceiling) is a reset too",
       v.compact(85) === undefined && blocked(v.call("write", { path: NEW })));
   }
+  {
+    // 2026-11-11 기대 추가(C54): 이름 붙이는 형제는 파일명 뒷머리가 겹쳐도 앞선다. r120~r141 재생: 앞머리만 볼 때 뒤가 같은 형제
+    // (`library_portal` ← `city_mobility_portal`, `user.service` ← `vehicle.service`)가 붙잡기 60건 중 3건에서 셋 밖으로 밀렸다.
+    const lost = ["backend/app/schemas/library/ledger_title.py", "backend/app/schemas/library_portal.py", "backend/app/schemas/batch/schedule.py",
+      "backend/app/schemas/library/title.py", "backend/app/schemas/library/holding.py", "backend/app/schemas/library/ledger_loan_stat.py"];
+    const named = mod.lostSiblings("backend/app/schemas/city_mobility_portal.py", lost);
+    const ts = mod.lostSiblings("frontend/src/lib/api/services/vehicle.service.ts",
+      ["frontend/src/lib/api/services/user.service.ts", "frontend/src/lib/hooks/useUser.ts", "frontend/src/lib/api/endpoints.ts", "frontend/src/lib/queryKeys.ts"]);
+    check("C54: a sibling whose name ends alike is named first; a shared start still ranks, ties go to the latest read",
+      named.length === 3 && named[0] === "backend/app/schemas/library_portal.py" && ts[0] === "frontend/src/lib/api/services/user.service.ts" &&
+      mod.lostSiblings("backend/app/services/fleet/ledger_parking_lot.py", ["backend/app/services/library/ledger_title.py", "backend/app/services/user.py"])[0] === "backend/app/services/library/ledger_title.py");
+  }
 }
 
 console.log(failures ? `\n${failures} FAILED` : "\nall green");
