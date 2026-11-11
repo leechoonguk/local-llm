@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
 from tests.agent.scripted import Reply, ScriptedModel, take_transcripts
@@ -35,7 +37,7 @@ async def test_transcript_has_one_line_per_call_with_role_offers_reply_and_refus
 
     assert model.transcript().splitlines() == [
         "#0 role='You plan the work.' offers=[lookup, show] -> lookup",
-        "#1 role='You plan the work.' offers=[lookup] -> (no tool call)"
+        "#1 role='You plan the work.' offers=[lookup] -> says 'done'"
         " | answering refusal: Error: q must be a string details",
         "#2 role='(no system prompt)' offers=[lookup]"
         " -> (script exhausted: no reply left, so the call got an empty answer)",
@@ -79,7 +81,7 @@ async def test_take_transcripts_reports_each_model_that_ran_once() -> None:
     await model.ainvoke([SystemMessage(content="You plan."), HumanMessage("x")])
 
     assert (
-        take_transcripts() == "model 0 (1 calls):\n#0 role='You plan.' offers=[] -> (no tool call)"
+        take_transcripts() == "model 0 (1 calls):\n#0 role='You plan.' offers=[] -> says 'a'"
     )
     assert take_transcripts() == ""
     assert unused.seen == []
@@ -108,6 +110,61 @@ async def test_transcript_names_each_result_a_call_answers_not_the_runs_first() 
     await model.ainvoke([HumanMessage("x"), asked, earlier, asked, found, missing, plain])
 
     assert model.transcript() == (
-        "#0 role='(no system prompt)' offers=[lookup] -> (no tool call)"
+        "#0 role='(no system prompt)' offers=[lookup] -> says 'a'"
         " | answering results: lookup ok, lookup error tool_id_unknown, (unnamed tool)"
     )
+
+
+async def test_transcript_tells_same_tool_results_apart_and_shows_the_reply_text() -> None:
+    """A result reads as its ref and its keys in short; a reply as its text, then its calls."""
+    long = "가" * 50
+    model = ScriptedModel(
+        replies=[Reply(pieces=["r1: ", long], calls=[("task", {})]), Reply(), Reply(pieces=["끝"])]
+    )
+    asked = AIMessage(
+        content="",
+        tool_calls=[
+            {"name": "task", "args": {}, "id": f"call-{n}", "type": "tool_call"} for n in (0, 1)
+        ],
+    )
+    read = json.dumps(
+        {
+            "status": "ok",
+            "tool": "lookup",
+            "ref": "r1",
+            "result": {"total": 1, "rows": [{"a": 1}], "page": {"n": 1, "of": 3}, "next": None},
+            "error": None,
+        }
+    )
+    first = json.dumps(
+        {"status": "ok", "ref": None, "result": {"results": [1, 2], "note": "r1: 서지 1건"}}
+    )
+    second = json.dumps({"status": "ok", "result": {"results": [], "note": long}})
+    wide = json.dumps({"status": "ok", "result": {key: 0 for key in "abcdefgh"}})
+
+    model.bind_tools([{"name": "task"}])
+    await model.ainvoke([HumanMessage("x")])
+    await model.ainvoke(
+        [
+            HumanMessage("x"),
+            asked,
+            ToolMessage(content=read, tool_call_id="call-0", name="lookup"),
+            ToolMessage(content=first, tool_call_id="call-0", name="task"),
+            ToolMessage(content=second, tool_call_id="call-1", name="task"),
+        ]
+    )
+    await model.ainvoke(
+        [HumanMessage("x"), asked, ToolMessage(content=wide, tool_call_id="call-0", name="task")]
+    )
+
+    head = "가" * 40 + "…"
+    assert model.transcript().splitlines() == [
+        f"#0 role='(no system prompt)' offers=[task] -> says 'r1: {'가' * 36}…', task",
+        "#1 role='(no system prompt)' offers=[task] -> (no text, no tool call)"
+        " | answering results:"
+        " lookup ok r1 {total: 1, rows: [1 item], page: {2 keys}, next: null},"
+        " task ok {results: [2 items], note: 'r1: 서지 1건'},"
+        f" task ok {{results: [0 items], note: '{head}'}}",
+        "#2 role='(no system prompt)' offers=[task] -> says '끝'"
+        " | answering results: task ok {a: 0, b: 0, c: 0, d: 0, e: 0, f: 0, +2 more}",
+    ]

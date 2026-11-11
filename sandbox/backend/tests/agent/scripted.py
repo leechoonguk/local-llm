@@ -20,12 +20,13 @@ How a script is consumed - the facts a failing scripted test turns on:
 So when a scripted run fails, `print(model.transcript())` first - one line
 per call: its index, the role that made it (the first line of its system
 prompt after the lines every role's prompt shares), the tools it was offered,
-the tool calls of the `Reply` it used (or that the script had run out), the
-tool results it was answering (each tool's name, status and error code), and
-the refusal it was answering, in full - and read the script against those
-lines instead of counting calls by hand. A failing test prints it on its own:
-every model the test built adds a "scripted model transcript" section to the
-failure report (`tests/conftest.py`).
+what the `Reply` it used said and called (or that the script had run out), the
+tool results it was answering (each tool's name, status, error code and ref,
+then the keys of its `result` with each value in short - two hand-offs read
+apart by their notes), and the refusal it was answering, in full - and read
+the script against those lines instead of counting calls by hand. A failing
+test prints it on its own: every model the test built adds a "scripted model
+transcript" section to the failure report (`tests/conftest.py`).
 `model.seen` keeps every message verbatim for the line you need in full.
 `model.seen[i]` is the whole conversation call `i` was sent, every earlier
 tool result still in it: the results call `i` answers are its `ToolMessage`s
@@ -124,7 +125,7 @@ class ScriptedModel(BaseChatModel):
         _BUILT.append(self)
 
     def transcript(self) -> str:
-        """One line per call: index, role, offers, its reply's calls, the results it answered.
+        """One line per call: index, role, offers, its reply's text and calls, what it answered.
 
         The calls made after the script ran out fold into one line past the
         first. Measured: a transcript that listed each of them was read as the
@@ -230,7 +231,9 @@ def _call_line(
     if reply is None:
         used = "(script exhausted: no reply left, so the call got an empty answer)"
     else:
-        used = ", ".join(name for name, _ in reply.calls) or "(no tool call)"
+        said = "".join(reply.pieces)
+        parts = [f"says {_short(said)!r}"] if said else []
+        used = ", ".join(parts + [name for name, _ in reply.calls]) or "(no text, no tool call)"
         if reply.error is not None:
             used += f" then raises {type(reply.error).__name__}"
     line = f"#{index} role={role!r} offers=[{', '.join(offered)}] -> {used}"
@@ -245,7 +248,12 @@ def _call_line(
 
 
 def _result_label(message: ToolMessage) -> str:
-    """A tool result as `name status [code]` - a body that is no envelope reads as its name."""
+    """A tool result as `name status [code] [ref] [{result keys}]`.
+
+    A body that is no envelope reads as its name. Measured: two hand-offs that
+    both read `task ok` were taken for each other, and a result's keys were
+    guessed one failing run at a time.
+    """
     name = message.name or "(unnamed tool)"
     try:
         body = json.loads(message.text)
@@ -255,7 +263,38 @@ def _result_label(message: ToolMessage) -> str:
         return name
     error = body.get("error")
     code = f" {error['code']}" if isinstance(error, dict) and "code" in error else ""
-    return f"{name} {body['status']}{code}"
+    ref = f" {body['ref']}" if isinstance(body.get("ref"), str) else ""
+    return f"{name} {body['status']}{code}{ref}{_shape(body.get('result'))}"
+
+
+#: How much of a text, and how many keys of a result, one transcript line carries.
+_SHORT_TEXT = 40
+_SHORT_KEYS = 6
+
+
+def _short(text: str) -> str:
+    flat = " ".join(text.split())
+    return flat if len(flat) <= _SHORT_TEXT else flat[:_SHORT_TEXT] + "…"
+
+
+def _shape(result: Any) -> str:
+    """A result's keys, each with its value in short: a text's head, a container's size."""
+    if not isinstance(result, dict) or not result:
+        return ""
+    shown = [f"{key}: {_value(value)}" for key, value in list(result.items())[:_SHORT_KEYS]]
+    if len(result) > _SHORT_KEYS:
+        shown.append(f"+{len(result) - _SHORT_KEYS} more")
+    return " {" + ", ".join(shown) + "}"
+
+
+def _value(value: Any) -> str:
+    if isinstance(value, str):
+        return repr(_short(value))
+    if isinstance(value, list):
+        return f"[{len(value)} item{'' if len(value) == 1 else 's'}]"
+    if isinstance(value, dict):
+        return f"{{{len(value)} key{'' if len(value) == 1 else 's'}}}"
+    return json.dumps(value)
 
 
 def _since_last_answer(messages: list[BaseMessage]) -> list[BaseMessage]:
