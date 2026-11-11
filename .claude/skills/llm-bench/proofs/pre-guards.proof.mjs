@@ -67,6 +67,18 @@ check("S5 표준 디렉터리 통과",
 check("S6 tests 통과",
   !blocked(structure("write", { path: "backend/tests/test_notice.py" })));
 
+// 기대 추가(2026-11-11): 설치된 의존성 트리는 프로젝트 위치가 아니다 — r142 에서 edit 이 site-packages 의 미들웨어를
+// 고쳤고(훅이 꺼져 있었다), 추적되지 않는 편집이 다음 셀의 환경에 남았다. 거절은 고칠 곳과 인자를 보는 길을 말한다.
+check("S7 설치된 패키지 edit BLOCK — 실측 모양(절대 경로, old_string/new_string)",
+  blocked(structure("edit", { path: `${SB}/backend/.venv/lib/python3.14/site-packages/deepagents/middleware/subagents.py`, old_string: "a", new_string: "b" })));
+check("S8 node_modules write BLOCK",
+  blocked(structure("write", { path: "frontend/node_modules/vue/index.js", content: "" })));
+check("S9 거절은 구조 안내가 아니라 설치된 패키지임을 말하고 나갈 길을 든다",
+  /설치된 패키지/.test(structure("edit", { path: "backend/.venv/lib/python3.14/site-packages/x/y.py" })?.reason ?? "") &&
+  /감싸/.test(structure("edit", { path: "backend/.venv/lib/python3.14/site-packages/x/y.py" })?.reason ?? ""));
+check("S10 이름에 venv 가 든 프로젝트 파일은 통과",
+  !blocked(structure("edit", { path: "backend/tests/core/test_venv_paths.py", old_string: "a", new_string: "b" })));
+
 // --- strict-frontend-app-structure.ts — 선언된 frontend/src/ 레이아웃(SRC_LAYOUT) 밖 생성 금지 ---
 // 백엔드 쌍둥이(2026-09-06). 재귀 스캔은 낯선 디렉터리를 보긴 하지만 디렉터리 역할에
 // 걸린 규칙(sections=화면·lib/api=전송)이 조용히 적용되지 않는다 — 그래서 write 시점에 막는다.

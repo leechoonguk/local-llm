@@ -174,9 +174,9 @@ disabledExtensions:
   - hook:pre:strict-no-subagents:strict-no-subagents.ts
   # 라이브러리 문서 MCP — 63세션 호출 0.
   - mcp:context7
-  # 발화 0 인 장치(decks/harness-history, 55~69세션): 구조 pre 훅 둘(구조 위반은 check-* 가 잡는다), hashline 헤더 보정 확장
-  # (replace 편집 모드에서는 고칠 헤더가 없다). 파일·프루프는 남긴다.
-  - hook:pre:strict-backend-app-structure:strict-backend-app-structure.ts
+  # 발화 0 인 장치(decks/harness-history, 55~69세션): 프론트 구조 pre 훅(구조 위반은 check-* 가 잡는다), hashline 헤더 보정 확장
+  # (replace 편집 모드에서는 고칠 헤더가 없다). 파일·프루프는 남긴다. 백엔드 구조 pre 훅은 다시 켰다 — 설치된 의존성 트리에
+  # 들어가는 편집을 막는 유일한 장치이고, 그 편집은 추적되지 않아 어느 check-* 도 잡지 못한다(383세션 중 1, 다음 작업 환경에 남음).
   - hook:pre:strict-frontend-app-structure:strict-frontend-app-structure.ts
   - extension-module:edit-headers
   # 규칙 목록·스킬 목록에서 뺀다 — `.omp/` 자체를 고치는 일(사용자 요청 없이는 하지 않는다)과 슬라이드·커밋 작업용이고,

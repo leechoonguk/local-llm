@@ -21,6 +21,8 @@ import { APP_LAYERS, layerDepthViolation } from "../lib/backend-layout.ts";
  *     and __init__.py are allowed)
  *   - backend/<unknownDir>/...         — new directory under backend/ outside the
  *     standard set (e.g. backend/api/, backend/workers/)
+ *   - an installed dependency tree     — `.venv/`, `site-packages/`, `node_modules/`
+ *     anywhere in the path. Installed code is not this project's code.
  *
  * To add/remove directories: edit the allowlists below. No other logic changes.
  */
@@ -35,6 +37,11 @@ const allowedAppRootFiles: Record<string, true> = {
   "main.py": true,
   "__init__.py": true,
 };
+
+// 설치된 의존성 트리 — 추적되지 않는 실행 환경이라 여기 들어간 편집은 변경 목록에 없고 원복도 되지 않는다.
+// 실측(decks/harness-history, 보관 383세션): 설치된 패키지를 고친 세션 1 — 자기 테스트가 빨간 원인을 프레임워크로 돌리고
+// 서브에이전트 미들웨어에 출력을 심었다. 이 훅이 꺼져 있던 동안이라 막히지 않았고, 편집은 다음 작업의 환경에 남았다.
+const INSTALLED_TREE = /(?:^|\/)(\.venv|site-packages|node_modules)\//;
 
 export default function strictBackendAppStructure(pi: ExtensionAPI): void {
   pi.on("tool_call", (event: { toolName: string; input: Record<string, unknown> }, _ctx: unknown) => {
@@ -53,6 +60,15 @@ export default function strictBackendAppStructure(pi: ExtensionAPI): void {
  * `input.path` let every `edit` through (measured).
  */
 function structureViolation(path: string): { block: true; reason: string } | null {
+  // Installed dependencies come first: the path names no project location at
+  // all, so the layout messages below would point the reader the wrong way.
+  if (INSTALLED_TREE.test(path)) {
+    return {
+      block: true,
+      reason: `\`${path}\` — 설치된 패키지는 이 프로젝트의 코드가 아니다. 여기를 고쳐도 변경에 들어가지 않고 실행 환경만 바뀐다.\n\n고칠 곳은 app/ 과 tests/ 다. 라이브러리가 무엇을 받는지 보려면 테스트에서 대상 모듈이 부르는 이름을 감싸 인자를 기록하세요.`,
+    }
+  }
+
   // backend/app/<subdir>/... — known app subdirectories only.
   // The directory set and each layer's depth come from one declaration
   // (`lib/backend-layout.ts`) — the same one the read-side traversal and the

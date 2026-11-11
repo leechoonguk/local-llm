@@ -51,7 +51,7 @@ style: |
 <!-- sync: backend-code-conventions.md=0bf48fdb99b9c4f1 -->
 <!-- sync: backend-contract.md=9972041ca942f822 -->
 <!-- sync: backend-core-config.md=2df96e9e761e6fea -->
-<!-- sync: backend-domain.md=00b9dfb35ad78f54 -->
+<!-- sync: backend-domain.md=1d97d8e0eee55088 -->
 <!-- sync: backend-exceptions.md=7af23ee91247b2e3 -->
 <!-- sync: backend-file-upload.md=417dc0174bf98a36 -->
 <!-- sync: backend-identity-tokens.md=e3d64c5cb15a48f5 -->
@@ -94,7 +94,7 @@ style: |
 <!-- sync: omp-ast-rules.md=0c012436afb7797a -->
 <!-- sync: omp-conventions.md=272f3e54b2a0ab4c -->
 <!-- sync: omp-hook-crash-guard.md=a738e96b64572770 -->
-<!-- sync: omp-hooks.md=7b7bffc08d80e7c8 -->
+<!-- sync: omp-hooks.md=cb050fe6c48eece7 -->
 <!-- sync: omp-naming-consistency.md=0517ece90d59ff30 -->
 <!-- sync: omp-skills.md=565606e45030ad9c -->
 <!-- sync: product-areas.md=daf6251211cf9e2a -->
@@ -102,7 +102,7 @@ style: |
 <!-- sync: root-makefile.md=c572dfa2d9086d41 -->
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
 <!-- sync: strict-additive-writes.ts=d8f78f03eaad8cbf -->
-<!-- sync: strict-backend-app-structure.ts=78a545055f47d91c -->
+<!-- sync: strict-backend-app-structure.ts=d149a165fe4cb13e -->
 <!-- sync: strict-backend-migrations.ts=b6243a099ad0d9c0 -->
 <!-- sync: strict-command-routing.ts=42ee81b864dab2dc -->
 <!-- sync: strict-frontend-app-structure.ts=ff3bfbaaae973a76 -->

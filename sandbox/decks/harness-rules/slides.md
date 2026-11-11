@@ -65,7 +65,7 @@ style: |
 <!-- sync: backend-code-conventions.md=0bf48fdb99b9c4f1 -->
 <!-- sync: backend-contract.md=9972041ca942f822 -->
 <!-- sync: backend-core-config.md=2df96e9e761e6fea -->
-<!-- sync: backend-domain.md=00b9dfb35ad78f54 -->
+<!-- sync: backend-domain.md=1d97d8e0eee55088 -->
 <!-- sync: backend-exceptions.md=7af23ee91247b2e3 -->
 <!-- sync: backend-file-upload.md=417dc0174bf98a36 -->
 <!-- sync: backend-identity-tokens.md=e3d64c5cb15a48f5 -->
@@ -108,7 +108,7 @@ style: |
 <!-- sync: omp-ast-rules.md=0c012436afb7797a -->
 <!-- sync: omp-conventions.md=272f3e54b2a0ab4c -->
 <!-- sync: omp-hook-crash-guard.md=a738e96b64572770 -->
-<!-- sync: omp-hooks.md=7b7bffc08d80e7c8 -->
+<!-- sync: omp-hooks.md=cb050fe6c48eece7 -->
 <!-- sync: omp-naming-consistency.md=0517ece90d59ff30 -->
 <!-- sync: omp-skills.md=565606e45030ad9c -->
 <!-- sync: product-areas.md=daf6251211cf9e2a -->
@@ -116,7 +116,7 @@ style: |
 <!-- sync: root-makefile.md=c572dfa2d9086d41 -->
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
 <!-- sync: strict-additive-writes.ts=d8f78f03eaad8cbf -->
-<!-- sync: strict-backend-app-structure.ts=78a545055f47d91c -->
+<!-- sync: strict-backend-app-structure.ts=d149a165fe4cb13e -->
 <!-- sync: strict-backend-migrations.ts=b6243a099ad0d9c0 -->
 <!-- sync: strict-command-routing.ts=42ee81b864dab2dc -->
 <!-- sync: strict-frontend-app-structure.ts=ff3bfbaaae973a76 -->
@@ -422,7 +422,7 @@ flowchart LR
 | 훅 | 스코프 | 차단 내용 |
 |---|---|---|
 | `strict-command-routing.ts` | **cross-cutting** | 직접 도구 호출 차단 (make/bash/docker) — `make <target>` 사용 강제 |
-| `strict-backend-app-structure.ts` | backend | 문서화된 backend/ 구조 밖 write 차단 (app/ 신규 디렉토리, app 루트 스트레이 파일, 비표준 backend/ 위치) |
+| `strict-backend-app-structure.ts` | backend | 문서화된 backend/ 구조 밖 write 차단 (app/ 신규 디렉토리, app 루트 스트레이 파일, 비표준 backend/ 위치), 설치된 의존성 트리(.venv·site-packages·node_modules) 편집 차단 |
 | `strict-backend-migrations.ts` | backend | upstream에 존재하는 마이그레이션 파일 수정 차단 + 리비전 파일 손수 생성 차단 (`make migrate-gen`으로 번호 자동 증가) — `backend-migrations` TTSR은 `tool:bash`만 보므로 직접 write는 여기서 잡는다 |
 | `strict-no-subagents.ts` | **cross-cutting** | `task` 도구로 서브에이전트 생성 차단 (agent 타입 6종) |
 | `strict-no-vcs-publish.ts` | **cross-cutting** | `git commit`/`git push` 자체를 차단 — VCS 는 사용자 소관(RULES.md Session Safety). 이 피험자 트리는 바깥 레포가 추적하므로 피험자의 커밋/푸시는 바깥 레포를 건드린다 | 벤치 셀(`BENCH_CELL=1`)에서는 `git checkout/restore/stash/revert/reset` 와 히스토리 읽기도 막는다. 셀에서 열린 읽기는 둘 — 자기 변경 `git diff [HEAD] [-- 경로]`, 기준선 원본 `git show HEAD:<경로>`(sandbox HEAD = 기준선). 다른 리비전·`.claude/` 의 레퍼런스 정답·`..` 경로·`git log -p` 는 닫혀 있고, 차단 사유가 열린 두 모양을 가리킨다. 인터랙티브에서는 허용 |

@@ -90,7 +90,9 @@ before any check runs. Recognized locations only:
 Anything else is blocked: a new directory under `backend/app/` (e.g.
 `adapters/`), a stray file at the app root (`backend/app/standalone.py`), or
 a new directory under `backend/` outside the standard set (`backend/api/`,
-`backend/workers/`).
+`backend/workers/`). An installed dependency tree (`.venv/`, `site-packages/`,
+`node_modules/`) is refused the same way — installed packages are not this
+project's code, and an edit there never becomes part of the change.
 
 **Never Do These**
 

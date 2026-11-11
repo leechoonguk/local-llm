@@ -380,7 +380,7 @@ in `.omp/ast-grep/rules/<scope>/` and executed by post hooks via the shared runn
 | +-- strict-additive-writes.ts # Cross-cutting: blocks an edit only when a registration/import entry would survive nowhere in the file (dedupe and same-patch moves pass; tests/ is exempt — a lost import there fails loudly at collection)
 | +-- strict-no-vcs-publish.ts      # Cross-cutting: denies git commit/push — VCS belongs to the user (RULES.md)
 | +-- strict-rule-sections.ts       # Cross-cutting: blocks an unranged read of a rulebook over 300 lines and hands back its section index with line ranges (omp-conventions.md)
-| +-- strict-backend-app-structure.ts # Backend: blocks writes outside the documented backend/ structure (new dirs under app/, stray app-root files, non-standard backend/ dirs)
+| +-- strict-backend-app-structure.ts # Backend: blocks writes outside the documented backend/ structure (new dirs under app/, stray app-root files, non-standard backend/ dirs) and into installed dependency trees (.venv, site-packages, node_modules)
 | +-- strict-frontend-app-structure.ts # Frontend: blocks writes outside the declared frontend/src/ layout (SRC_LAYOUT — new top-level dirs, stray src-root files)
 | +-- strict-tooling.ts            # Cross-cutting: blocks writes of Python/shell tooling and root script dirs outside .omp/hooks/ (write only — an existing file is fixed forward)
 +-- post/
