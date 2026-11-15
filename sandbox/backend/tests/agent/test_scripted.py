@@ -80,9 +80,7 @@ async def test_take_transcripts_reports_each_model_that_ran_once() -> None:
     model.bind_tools([])
     await model.ainvoke([SystemMessage(content="You plan."), HumanMessage("x")])
 
-    assert (
-        take_transcripts() == "model 0 (1 calls):\n#0 role='You plan.' offers=[] -> says 'a'"
-    )
+    assert take_transcripts() == "model 0 (1 calls):\n#0 role='You plan.' offers=[] -> says 'a'"
     assert take_transcripts() == ""
     assert unused.seen == []
 
