@@ -4,9 +4,11 @@
 #
 # models.yml 은 전부 우리 것이라 install.sh가 그대로 설치한다.
 modelRoles:
-  # 코딩 본체. 같은 Qwen3.6-35B-A3B 를 oMLX(5bit MLX)로 서빙 - 2026-08-24 Ollama 서비스
-  # 중단 후 전환. :mtp 프로파일 = 창 131072 / 출력 8192 + MTP speculative decoding.
-  default: omlx/Qwen3.6-35B-A3B-5bit
+  # 코딩 본체. Qwen3.6-35B-A3B oQ4e + 네이티브 MTP(Jundot 판) — 2026-12-02 5bit 에서 교체.
+  # 창 131072 / 출력 8192, thinking budget 2048 과 MTP 가 공존한다. 근거: 하네스 루프 r122~r145
+  # 정답 130/156(oMLX 0.7.3.dev1), 0.8.4 재검증 r146 10/13·13셀 390분(bench/2026-12-02.s2.omlx084-oq4e.md).
+  # 5bit 는 스토어에 남겨 롤백용으로 둔다 — 되돌리려면 이 줄과 model_settings 의 is_default 만 바꾼다.
+  default: omlx/Qwen3.6-35B-A3B-oQ4e-mtp
   # 제목·메모리·사고강도 분류·비정상 종료 감지. 4B, 창 8192, thinking off
   # (oMLX model_settings.json 에서 enable_thinking: false).
   # `smol`이 아니라 `tiny`여야 한다 - README 참고(prewalk 타깃).

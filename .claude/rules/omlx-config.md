@@ -15,7 +15,7 @@ paths:
 - **Qwen 계열**은 `enable_thinking: true` 면 `reasoning_parser: "qwen_3_5"` — oMLX 0.7.0.dev4 의 xgrammar 레지스트리가 인정하는 이름(`qwen_3_5`/`qwen_3`/`qwen_3_coder`)이어야 admin PUT 이 통과한다. 옛 `"qwen"` 은 2026-09-24 부로 미지 값(422). 사고 분리 자체는 0.7.0.dev4 에서 파서 없이도 되지만(네이티브 reasoning_content 경로), 이 값은 구조화 출력 문법 컴파일에 쓰이므로 유효한 이름을 둔다.
 - 다른 계열은 파서 이름을 요구하지 않는다. 서버가 계열별 출력 파서를 스스로 붙이고(로그 `Output parser detected: <family>`), Gemma 4 는 xgrammar 0.2.3 이 `gemma_4` 구조 태그 등록을 주석 처리해 둬서(파라미터 문자열이 `"` 대신 `<|"|>`) 넣을 이름 자체가 없다 — 실측으로 `reasoning_content` 는 분리된다(2026-08-31).
 - **MTP 를 죽이는 값 금지**: `repetition_penalty` 는 1, `presence_penalty` 는 0 만, `guided_grammar` 금지(비중립이면 BatchGenerator 폴백).
-- `thinking_budget*` 도 MTP 를 끈다(레벨 무관, 2026-08-28 실측 75.8→63.7 tok/s) — 금지는 아니고 **의도된 트레이드오프**다(토큰 폭주 억제 우선). 켤 때는 `make smoke` 로 MTP 스킵을 확인하고 기록한다.
+- `thinking_budget*` 은 **드래프터 MTP**(`vlm_mtp_enabled`)를 끈다(레벨 무관, 2026-08-28 실측 75.8→63.7 tok/s) — 금지는 아니고 **의도된 트레이드오프**다(토큰 폭주 억제 우선). **네이티브 MTP**(`mtp_enabled`, 기본 코더 `Qwen3.6-35B-A3B-oQ4e-mtp`)는 budget 과 공존한다(0.7.2~, `make smoke` 의 `MTP 발화 ✓` 로 확인).
 - `vlm_mtp_enabled: true` 면 `vlm_mtp_draft_model` 필수.
 - `is_default: true` 는 정확히 1개. `active_profile_name` 은 실재하는 프로파일.
 
@@ -27,6 +27,6 @@ paths:
 
 ## install.sh
 - 모델과 드래프터마다 `$HF download mlx-community/<name>`(설정 키의 `--` 는 `/`) **또는** 앱 스토어 관리 주석에 짧은 이름 명기(2026-08-28 전면 포팅 — 모델은 oMLX 앱 다운로드 `~/.omlx/models` 관리).
-- `memory_guard_tier` 를 `'safe'` 로 강제(이 레포의 `iogpu.wired_limit_mb` 티어와 일치), 포트 `9090`, 두 JSON 을 `cp … ~/.omlx/` 로 설치.
+- `memory_guard_tier` 를 `'balanced'` 로 강제(oMLX 0.7.0 의 `safe` 는 동적 상한에서 RAM 20% 를 예약해 평소 작업 상태에서 코더 로드가 거부된다 — 2026-10-14), 포트 `9090`, 두 JSON 을 `cp … ~/.omlx/` 로 설치.
 - 서버는 GUI 앱(`/Applications/oMLX.app`)이 관리한다. brew 서비스(`homebrew.mxcl.omlx`)와 예전 LaunchAgent(`com.local-llm.omlx`) 잔재는 걷어내고, `auto_start_on_launch` 를 False 로 쓴다(`autostart.md`). brew 포뮬러는 `hf` CLI 용으로만 남긴다.
 - 실행은 사용자가 한다(대용량 다운로드).

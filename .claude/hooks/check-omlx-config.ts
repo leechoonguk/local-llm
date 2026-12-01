@@ -10,7 +10,7 @@
  *  - vlm_mtp_enabled 면 vlm_mtp_draft_model 필수. is_default 는 정확히 1개. active_profile_name 은 실재
  *  - 프로파일: key == name == api_name. 같은 모델의 프로파일들은 창·MTP 설정이 같아야(엔진 시그니처 동일 → 같은 슬롯)
  *    `nothink` 는 enable_thinking false, `mtp` 는 vlm_mtp_enabled true
- *  - install.sh: 모델·드래프터마다 `$HF download …` 또는 앱 스토어 관리 주석에 이름 명기, memory_guard_tier 'safe', 포트 9090
+ *  - install.sh: 모델·드래프터마다 `$HF download …` 또는 앱 스토어 관리 주석에 이름 명기, memory_guard_tier 'balanced'(0.7.0 동적 상한, 2026-10-14), 포트 9090
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -76,7 +76,7 @@ export function run(root: string): Issue[] {
   }
 
   if (install !== null) {
-    if (!/memory_guard_tier'\]\s*=\s*'safe'|"memory_guard_tier"\s*:\s*"safe"/.test(install)) issues.push(`${I}: memory_guard_tier 를 'safe' 로 강제하지 않는다`);
+    if (!/memory_guard_tier'\]\s*=\s*'balanced'|"memory_guard_tier"\s*:\s*"balanced"/.test(install)) issues.push(`${I}: memory_guard_tier 를 'balanced' 로 강제하지 않는다`);
     if (!/\['port'\]\s*=\s*9090/.test(install)) issues.push(`${I}: 포트 9090 설정이 없다`);
     for (const f of ["model_settings.json", "model_profiles.json"]) if (!install.includes(`cp ${f} ~/.omlx/${f}`)) issues.push(`${I}: 'cp ${f} ~/.omlx/${f}' 가 없다`);
   }

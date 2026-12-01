@@ -1,7 +1,7 @@
 {
  "version": 1,
  "models": {
-  "Qwen3.6-35B-A3B-5bit": {
+  "Qwen3.6-35B-A3B-oQ4e-mtp": {
    "max_context_window": 131072,
    "max_tokens": 8192,
    "temperature": 0.6,
@@ -10,6 +10,19 @@
    "min_p": 0.0,
    "enable_thinking": true,
    "is_default": true,
+   "reasoning_parser": "qwen_3_5",
+   "thinking_budget_enabled": true,
+   "thinking_budget_tokens": 2048,
+   "mtp_enabled": true
+  },
+  "Qwen3.6-35B-A3B-5bit": {
+   "max_context_window": 131072,
+   "max_tokens": 8192,
+   "temperature": 0.6,
+   "top_p": 0.95,
+   "top_k": 20,
+   "min_p": 0.0,
+   "enable_thinking": true,
    "active_profile_name": "coder",
    "reasoning_parser": "qwen_3_5",
    "thinking_budget_enabled": true,

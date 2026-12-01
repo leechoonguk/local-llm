@@ -83,7 +83,9 @@ function checkOmlx(root: string): Issue[] {
       // 수십 개(qwen35_ane_prefill_*, dflash_*, is_favorite …)를 채워 넣는다 — 그건 우리 설정이 아니라
       // 앱의 내부 기본값이고, 앱 버전이 오를 때마다 레포에 베껴 넣으면 드리프트 신호가 잡음이 된다.
       // 계약은 "레포가 선언한 키는 라이브에서 그 값이어야 한다" 이다(2026-08-30).
-      for (const path of mismatches(src, live, "")) {
+      // 최상위 `version` 은 파일 스키마 버전이라 제외한다 — 앱이 읽을 때 자기 스키마로 올려 다시 쓴다
+      // (0.8.4: model_settings 1→3, model_profiles 1→2, 기존 값은 그대로 — 2026-12-01 실측). 레포는 1 을 유지한다.
+      for (const path of mismatches(src, live, "").filter((p) => p !== "version")) {
         issues.push(`oMLX: ${dir}/${f} 의 ${path} 가 omlx/${f} 와 다르다 — cp omlx/${f} ${dir}/${f} 후 bash omlx/ensure-app-server.sh --restart`);
       }
     }
@@ -94,7 +96,7 @@ function checkOmlx(root: string): Issue[] {
   else {
     const want: Array<[string, string, unknown]> = [
       ["server", "port", Number(install.match(/\['port'\]\s*=\s*(\d+)/)?.[1] ?? 9090)],
-      ["memory", "memory_guard_tier", install.match(/\['memory_guard_tier'\]\s*=\s*'([^']+)'/)?.[1] ?? "safe"],
+      ["memory", "memory_guard_tier", install.match(/\['memory_guard_tier'\]\s*=\s*'([^']+)'/)?.[1] ?? "balanced"],
       // hot_cache 는 RAM 티어별(install.sh 와 같은 규칙: 64GB+ 8GB / 그 아래 4GB, 2026-08-28)
       ["cache", "hot_cache_max_size", hostRamGb() >= 60 ? "8GB" : "4GB"],
     ];

@@ -35,7 +35,7 @@ oMLX는 `thinking_budget_enabled`가 켜져 있으면 Qwen VLM 어댑터에서 M
 | 항목 | 값 |
 |---|---|
 | 서버 | GUI 앱 `/Applications/oMLX.app`(DMG, 2026-08-25) — 메뉴바 Start/Stop 또는 `omlx start|stop|restart`. brew services(KeepAlive)·LaunchAgent 는 쓰지 않는다(`make check-autostart`), 포트 9090 (8000 은 FastAPI 등 개발 서버와 충돌해 이전, 2026-08-24) |
-| 코더 | `Qwen3.6-35B-A3B-5bit` (23GiB, oMLX 앱 스토어 `~/.omlx/models` — 2026-08-28 전면 포팅, HF 캐시 폐지) |
+| 코더 | `Qwen3.6-35B-A3B-oQ4e-mtp` (20GB, 앱 스토어 `~/.omlx/models/Jundot/`, 네이티브 MTP — **2026-12-02 교체**, `bench/2026-12-02.s2.omlx084-oq4e.md`). 이전 코더 `Qwen3.6-35B-A3B-5bit`(23GiB)는 롤백용으로 남긴다 |
 | MTP 드래프터 | ~~`Qwen3.6-35B-A3B-MTP-5bit`~~ — **2026-09-24 삭제**. 코더는 MTP 를 쓰지 않는다(budget 과 공존 불가 8/28, 0.7.0.dev4 재검증도 전부 기각 — `bench/2026-09-24.s1.k2-horizon.md`) |
 | aux | `Qwen3.5-4B-4bit` (2.9GiB, thinking off, 앱 스토어) + MTP 드래프터 `Qwen3.5-4B-MTP-4bit` (83MiB, 45.3 tok/s 실측 2026-08-28) |
 | ~~실험 9B 코더·3.8 어드바이저~~ | 2026-08-28 어드바이저 매트릭스 기각과 함께 **삭제**(`bench/2026-08-28.s2.advmatrix.md` — MoE 속도 역전·실행 불능). aux 는 MTP 드래프터 페어링(45.3 tok/s 실측) 유지 |
@@ -121,7 +121,7 @@ nvfp4가 oQ6보다 **약 2배 빠르다** — 6bit이 4bit보다 가중치당 �
 | 프로파일 | 3.6: `:coder` = coder 레시피(131072/8192, temp 0.6/top_p 0.95/top_k 20/min_p 0) + `thinking_budget` 2048, MTP off(budget 과 공존 불가 — 2026-08-28) / `:nothink` = 동일 + thinking off. 원래 이름은 `:mtp` 였고 값은 5120 이었다(`bench/2026-08-24.s2.omlx.md`). 3.8-27B: `:coding` = 같은 레시피에 temp 1.0(모델 카드) + `reasoning_effort: medium` 고정. **omp 에 등록된 것은 `:coder`·`:coding`·4B 셋뿐** — `:nothink` 는 2026-08-31 제거(프로파일 자체는 oMLX 에 남는다) |
 | 설정 파일 | `omlx/model_settings.json`, `omlx/model_profiles.json` → `~/.omlx/` 로 설치 (`omlx/install.sh`). 전역 `~/.omlx/settings.json` 은 auth secret 이 있어 커밋하지 않는다 |
 | Ollama | `launchctl bootout` + `disable` (로그인 자동 시작 꺼짐). 복귀: `launchctl enable gui/$UID/com.ollama.serve && launchctl bootstrap gui/$UID ~/Library/LaunchAgents/com.ollama.serve.plist && launchctl kickstart gui/$UID/com.ollama.serve` (템플릿이 RunAtLoad false 라 bootstrap 만으로는 뜨지 않는다) |
-| `memory_guard_tier` | `safe` (8GB 정적 예약, `omlx/install.sh`). 기본 `balanced`(6GB 예약)의 정적 상한이 이 레포 wired_limit_mb 보다 커서(64GB: 58GB > 56GB) admin 대시보드가 sysctl을 더 올리라고 경고했다 — 실사용 상한은 metal_cap이 커널 캡을 접어 넣어 항상 안전했지만(소스 확인, 2026-08-24), 커널 캡을 더 올리기보다 oMLX 목표를 캡 아래로 낮추는 쪽이 48GB로 옮겨도 깨지지 않는다. `safe`의 RAM−8GB 은 이 레포의 두 RAM 티어 모두에서 정확히 wired_limit_mb 값과 같다 |
+| `memory_guard_tier` | `balanced` (`omlx/install.sh`, **2026-10-14 개정** — 이전 `safe`). oMLX 0.7.0 이 상한을 min(정적 RAM−예약, **동적** oMLX+free+inactive−예약, metal_cap) 으로 바꾸고 예약을 safe 20%(64GB: 12.8GB) / balanced 8%(5.1GB) 로 정했다. 동적 항은 다른 앱의 active·압축 메모리를 회수 불가로 보므로, `safe` 에서는 OrbStack·Chrome·omp 몇 개만 떠 있어도 상한이 ~23GB 로 내려가 코더(24.19GB)가 507 로 로드 거부되고 프리필이 hard watermark 에 걸려 중단됐다(2026-10-14 실측). 정적 상한이 wired_limit_mb 보다 커질 수 있지만 metal_cap 이 커널 캡을 min 에 접어 넣어 실사용 상한은 안전하다 |
 
 초기 실측 (2026-08-24, M4 Pro 64GB, wired 57344MB, 단발 스모크 — 짧은 프롬프트, MTP on, thinking on):
 
@@ -155,11 +155,24 @@ suffix(`:coder`)를 붙이지 않는다 — oMLX 가 `active_profile_name` 을 b
 
 | omp id | 스토어 | 크기 | 용도 |
 |---|---|---|---|
-| `omlx/Qwen3.6-35B-A3B-5bit` | `mlx-community/Qwen3.6-35B-A3B-5bit` | 23GB | **기본 코더**. 창 131072 / 출력 8192, thinking budget 2048 |
+| `omlx/Qwen3.6-35B-A3B-oQ4e-mtp` | `Jundot/Qwen3.6-35B-A3B-oQ4e-mtp` | 20GB | **기본 코더(2026-12-02~)**. 창 131072 / 출력 8192, thinking budget 2048, 네이티브 MTP on. oMLX 0.8.4 13셀 10/13 정답·390분(r146) |
+| `omlx/Qwen3.6-35B-A3B-5bit` | `mlx-community/Qwen3.6-35B-A3B-5bit` | 23GB | 이전 기본 코더(~2026-12-01), 롤백용. 창 131072 / 출력 8192, thinking budget 2048, MTP off |
 | ~~`omlx/Qwen3.8-27B-4bit`~~ | `mlx-community/Qwen3.8-27B-4bit` | 15GB | **2026-09-24 삭제**(디코드 15 tok/s 재기각, `bench/2026-09-24.s1.k2-horizon.md`). 이전: 선택지(사용자 요청, 2026-08-31 등록). 같은 레시피, temp 1.0, `reasoning_effort: medium`. **이 계열은 2026-08-25 에 writes 0 으로 배제된 적이 있다** — 다시 쓰려면 `/llm-bench` 로 재확인할 것 |
 | `omlx/Qwen3.5-4B-4bit` | `mlx-community/Qwen3.5-4B-4bit` | 4GB | 보조(tiny). thinking off, MTP 드래프터 페어링 |
 | ~~`omlx/gemma-4-26b-a4b-it-5bit`~~ | `mlx-community/gemma-4-26b-a4b-it-5bit` | 18GB | **2026-09-24 삭제**(미사용 정리). 이전: 선택지(사용자 요청, 2026-08-31 등록). MoE 26B/활성 4B. 창 131072 / 출력 8192, temp 1.0·top_p 0.95·top_k 64(카드값), thinking budget 2048 |
 | ~~`omlx/K2-Horizon-MoVA-36B-A4B-oQ4e`~~ | `mlx-community/K2-Horizon-MoVA-36B-A4B-oQ4e` | 21GB | **2026-09-24 등록 당일 기각·삭제**(4k 생성 38.4 / 32k 15.1 tok/s — wired 한도 복구 후에도 동일, `bench/2026-09-24.s1.k2-horizon.md`). 이전 기록: MBZUAI IFM K2 Horizon(9/3 공개), MoE 36B/활성 4B, 창 131072 / 출력 8192, temp 1.0·top_p 0.95(카드값), `reasoning_effort: high`(카드 권장, 유효값 high/medium/low), thinking budget 2048(코더와 같은 기준 — 요청 `thinking_budget: 256` 으로 사고가 ~240 토큰에서 잘리는 것을 확인, K2 마커 `<ifm\|think>` 에도 동작). oMLX 0.7.0.dev4 부터 로드 가능. **스토어 파일을 두 번 손봤다(2026-09-24)**: (1) `mlp.switch_mlp.*` 키 405개를 oMLX 내장 K2 모듈 이름 `mlp.experts.*` 로 리네임, (2) 4~5bit 로 양자화돼 있던 `self_attn.v_router` 48개를 BF16 으로 역양자화(oMLX 가 라우터 BF16 을 요구) — 스크립트 `omlx/fix-k2-horizon-checkpoint.py`(멱등, 앱 인터프리터 `~/.omlx/bin/omlx-cluster-python` 로 실행). 원본 config 는 `config.json.orig` |
+
+**oMLX 0.8.4 재측정과 신모델 탐색 (2026-12-01~02, M4 Pro 64GB).** 세부는 `bench/2026-12-01.s1.omlx084-newmodels.md`·`bench/2026-12-02.s2.omlx084-oq4e.md`.
+
+| 대상 | 조건 | 0.7.3.dev1 | 0.8.4 | 판정 |
+|---|---|---|---|---|
+| Qwen3.6 oQ4e-mtp | 2048 토큰 디코드, 웜 평균 | 102.4 tok/s | 120.2 tok/s(분산 큼) | 유지, 기본 코더로 교체 |
+| Qwen3.6 5bit | 같은 조건 | 79.5 tok/s | 80.6 tok/s | 롤백용 |
+| Qwen3.6 oQ4e-mtp 2단계 13셀 | 같은 셀 목록·env | 13/13, 416분(r142+r143, 재시도 포함) | 10/13, 390분(r146) | 오답 3건은 테스트 파일 누락·하네스 수정·정체, 서버 거부 0 |
+| Inkling-2-Mini oQ4e-mtp | 짧은 과제 3개 | — | probe 26.6분 정답, syncboard·agent-tool 상한 초과 | 기각·삭제 |
+| Qwen3-Coder-Next 4bit | 41.9GB 로드 | — | 70k·100k 프롬프트 메모리 가드 거부, 43k 프리필 174 tok/s | 기각·삭제 |
+| Qwen3-Coder-Next 3bit | 32.9GB 로드 | — | 디코드 66 tok/s, 함수 과제 0/3 | 기각·삭제 |
+| Qwen3.8-27B oQ4e-mtp | MTP on/off | — | 21.0 / 12.3 tok/s | 재기각·삭제 |
 
 **Gemma 4 는 `-it` 판을 받아야 한다 (2026-08-31 실측).** 베이스 판(`mlx-community/gemma-4-26b-a4b-5bit`,
 `-4bit` — 확인 후 같은 날 스토어에서 삭제, 32GB)에는 대화 템플릿도 stop 토큰도 없다 — 서버 로그가 `stop_tokens=[]` 를 찍고, 5 토큰짜리 프롬프트
@@ -518,7 +531,7 @@ make check-<name>      # 검사 하나
 | `bench-results` | `bench/` | 파일명 `<date>.<s1|s2>.<subject>`, 플랫, 5절 순서, 결과 표 필수 열, n 표기, n=1 잠정, README 인덱스 |
 | `ollama-modelfile` | `ollama/` | Create 주석, `num_predict < num_ctx`, 샘플링 출처 주석, install.sh 의 create/pull |
 | `omp-models` | `omp/` | 두 provider 분리, Modelfile 과 창/출력 일치, oMLX 프로파일과 일치, extraBody 는 completions 만, 참조 실재 |
-| `omlx-config` | `omlx/` | `reasoning_parser`, MTP 비중립값 금지, 프로파일 시그니처 동일, 드래프터 다운로드, `safe` 티어 |
+| `omlx-config` | `omlx/` | `reasoning_parser`, MTP 비중립값 금지, 프로파일 시그니처 동일, 드래프터 다운로드, `balanced` 티어 |
 | `docs-sync` | `CLAUDE.md`, `README.md` | 기본 코더 표기 = `modelRoles.default`, 인용 절 실재, 파일 목록 완비 |
 | `skills` | `.claude/skills/` | 프런트매터 name/description, CLAUDE.md 등재 |
 | `harness` | `.claude/`, `Makefile` | 규칙↔검사↔타깃↔verify 이름 계약, settings.json 배선, 훅 스모크 |

@@ -80,7 +80,7 @@ library 로 옮겼으며, 에이전트 과제 둘을 더했다. 옛 정답(식�
 ### 1. 실행
 ```bash
 node .claude/skills/llm-bench/runner.ts --dry-run                             # 세팅/채점/원복 점검(모델 없음, 등록된 과제 전부)
-node .claude/skills/llm-bench/runner.ts --model omlx/Qwen3.6-35B-A3B-5bit --campaign omlx-3.6
+node .claude/skills/llm-bench/runner.ts --model omlx/Qwen3.6-35B-A3B-oQ4e-mtp --campaign omlx-3.6
 node .claude/skills/llm-bench/runner.ts --models a,b --campaign <name> --timeout 2700
 node .claude/skills/llm-bench/runner.ts --matrix                              # DEFAULT_MODELS × 등록된 과제 전부
 node .claude/skills/llm-bench/runner.ts --revert-only                         # 중단된 셀 뒤처리

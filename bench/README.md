@@ -97,6 +97,8 @@ README(루트)에 있는 08-20 oMLX vs Ollama 단발 비교, 3.8 양자화 속�
 | [`2026-10-23.s1.omlx072-tuning.md`](2026-10-23.s1.omlx072-tuning.md) | oMLX 0.7.2 최적 설정 탐색(정리된 환경, 내장 벤치 n=2 + 실작업 n=3) — **네이티브 MTP 가 손해에서 이득으로**(oQ4e-mtp 실작업 96 vs 5bit 60 tok/s, budget 2048 과 공존, 채택률 80~91%). TurboQuant 는 5bit 128k 만 +60%(oQ4e 32k −13%), oQ6e-mtp 70 tok/s·피크 37.5GB, 3.8-27B 프리필 병목(128k TTFT 37분), 창 262k·ANE 프리필(+2~3%) 기각, Flint(0.7.3.dev1) budget 미작동(~1만 토큰 사고)·71.6 tok/s 로 기각·삭제 |
 | [`2026-10-23.s2.omlx072-models.md`](2026-10-23.s2.omlx072-models.md) | 2단계 선별·탐침·하네스 개정, 설정당 n=1 — agent-tool oQ4e 13/13 vs 5bit 5/13(TQ 11/13). 3.8-27B 4셀 15분 내 파일 0(프리필 병목) 기각, 3.6 고정 깊이 4·budget 4096 무효과. **하네스만 바꿔 갈림**: h2(RULES 5·6·트랜잭션·저장소 검사) agent-tool 1/2·probe 1/1 초록, h3(lint 포함 check-changed·절단 차단) probe 18분. 창 262k 는 소요 1.6배·회귀 1 로 기각 → 최종 레시피 |
 | [`2026-10-24.s2.omlx072-oq4e-final.md`](2026-10-24.s2.omlx072-oq4e-final.md) | 최종 레시피(oQ4e-mtp 적응 MTP·budget 2048·창 131072) 7과제 n=2 확인 — **유효 15셀 중 초록 5: 파일 13개 이하 5/7, 14개 이상 0/8(전부 45분 캡)**. 실제 회귀 1(agent-role 로케일 키 덮어씀), 나머지 회귀 표시는 오탐(발견 25). 큰 셀은 압축·재읽기로 인한 캐시 미스 재프리필에 15~35분. 인프라 수정 3(스트림 타임아웃 0, TTSR 사후 주입, 메모리), hot cache 원인설 철회. `supersedeReads: false` A/B 소폭 이득(큰 미스 6→4) → 라이브 반영 |
+| [`2026-12-01.s1.omlx084-newmodels.md`](2026-12-01.s1.omlx084-newmodels.md) | oMLX 0.8.4 업그레이드(oQ4e-mtp 디코드 102.4→120.2 tok/s, 5bit 제자리) + 신모델 1단계 — Inkling 2 Mini 통과(46 tok/s), Qwen3-Coder-Next 4bit 메모리 가드·3bit 함수 0/3, 3.8-27B 21 tok/s 재기각 |
+| [`2026-12-02.s2.omlx084-oq4e.md`](2026-12-02.s2.omlx084-oq4e.md) | 0.8.4 위 벤치 구성 13셀 r146 — **10/13 정답, 390분**(0.7.3.dev1 기준 13/13·416분). 오답은 테스트 파일 누락 2·하네스 수정 1(무효), 서버 거부 0. Inkling 3과제 1/3 기각. **기본 코더를 oQ4e-mtp 로 교체** |
 
 ## 종합 (2026-08-24 기준, 셀당 n=1 — 전부 잠정)
 

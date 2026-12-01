@@ -25,11 +25,15 @@ fi
 # 4bit(+MTP-4bit)는 2026-08-27 기각·캐시 삭제 — 웜 70.2 tok/s 로 5bit 동급 이하, 45m TO+회귀 1(bench/2026-08-27.s2.coder-4bit.md)
 # 모든 모델은 oMLX 앱 다운로드로 관리한다(~/.omlx/models, 짧은 서빙 id — 2026-08-28 전면 포팅,
 # HF 캐시 제거·hf CLI 경로 폐지, 다운로드는 POST /admin/api/hf/download). 관리 대상:
-# Qwen3.6-35B-A3B-5bit(코더, 드래프터 없음), Qwen3.5-4B-4bit + Qwen3.5-4B-MTP-4bit(aux — MTP 실동 45.3 tok/s),
+# Qwen3.6-35B-A3B-oQ4e-mtp(기본 코더, 2026-12-02 교체 — 스토어 Jundot/ 아래, 네이티브 MTP 내장이라 드래프터 없음, 20GB),
+# Qwen3.6-35B-A3B-5bit(이전 코더, 롤백용), Qwen3.5-4B-4bit + Qwen3.5-4B-MTP-4bit(aux — MTP 실동 45.3 tok/s),
 # 2026-09-24 스토어 정리(사용자 결정, DELETE /admin/api/hf/models/<id>): Qwen3.8-27B-4bit(15GB)+MTP-4bit+DFlash2 —
 #   dense 27B 는 M4 Pro 에서 디코드 15 tok/s 상한(bench/2026-09-24.s1.k2-horizon.md), gemma-4-26b-a4b-it-5bit(17GB) —
 #   8/25 로스터 파괴적·이후 미사용, Qwen3.6-35B-A3B-MTP-5bit·Qwen3.6-35B-A3B-DFlash — MTP 계열 전부 재기각(같은 기록 13~21행),
-#   Jundot/Qwen3.6-35B-A3B-oQ4e-mtp(20GB, 네이티브 MTP 실험용·레포 미등록) — 순손실 −19%.
+#   Jundot/Qwen3.6-35B-A3B-oQ4e-mtp 도 이때 순손실 −19% 로 지웠다가 2026-10 에 다시 받아 벤치 구성으로 썼고 2026-12-02 기본 코더가 됐다.
+# 2026-12-01~02 스토어 정리(oMLX 0.8.4, bench/2026-12-01.s1.omlx084-newmodels.md): Inkling-2-Mini-oQ4e-mtp(짧은 과제 3개 중 1개 정답·3배 느림),
+#   Qwen3-Coder-Next 4bit(42GB, 70k+ 프롬프트 메모리 가드 거부)·3bit(함수 0/3), Qwen3.8-27B-oQ4e-mtp(디코드 21 tok/s)·DFlash2,
+#   Qwen3.6-35B-A3B-oQ6e-mtp·DFlash2 — 전부 기각·삭제.
 # K2-Horizon-MoVA-36B-A4B-oQ4e(후보였다가 **같은 날 기각·삭제** — 32k 생성 15.1 tok/s, MoVA 긴 컨텍스트 비용. MBZUAI IFM 9/3 공개, MoE 36B/활성 4B, oQ4e 21GB.
 #   oMLX 0.7.0.dev1+ 가 k2_horizon 을 네이티브 지원(reasoning·tool 파서는 model_type 으로 자동 선택, reasoning_parser 키 불필요)).
 #   mlx-community oQ4e 는 그대로는 안 올라간다(2026-09-24 실측): 전문가 키가 `mlp.switch_mlp.*`(리포 동봉 모듈 이름)라
@@ -61,15 +65,14 @@ cp model_settings.json ~/.omlx/model_settings.json
 cp model_profiles.json ~/.omlx/model_profiles.json
 
 # 포트 9090 강제 - 8000 은 개발 서버(FastAPI 등)와 충돌이 잦다.
-# memory_guard_tier 는 "safe"(RAM-8GB 정적 상한) 로 강제한다 - "balanced"(RAM-6GB)의
-# 정적 상한이 이 레포가 sysctl로 거는 iogpu.wired_limit_mb 보다 커서(64GB: 58GB > 56GB,
-# 48GB: 42GB > 40GB - CLAUDE.md 표 참고) admin 대시보드가 계속 "sysctl 더 올리라"는
-# 배너를 띄운다. 실사용 상한(min(static, dynamic, metal_cap))은 metal_cap 이 커널 캡을
-# 접어 넣어 실제로는 항상 안전했지만(2026-08-24 소스 확인), 커널 캡을 더 올리는 대신
-# oMLX 쪽 목표를 캡 아래로 낮추는 게 48GB 맥으로 옮겨도 깨지지 않는다 - "safe" 의 8GB
-# 예약은 이 레포의 두 RAM 티어 모두에서 정확히 RAM-8GB = 우리가 건 wired_limit_mb 와
-# 같아진다. settings.json 은 oMLX 가 자기 값(auth secret 등)도 함께 저장하므로 필요한
-# 키만 patch 한다.
+# memory_guard_tier 는 "balanced" 로 강제한다(2026-10-14 개정, 이전 "safe"). oMLX 0.7.0 부터
+# 상한 = min(정적 RAM−예약, 동적 oMLX+free+inactive−예약, metal_cap) 이고 예약이 safe 20%
+# (64GB: 12.8GB) / balanced 8%(5.1GB) 다. 동적 항은 다른 앱의 active·압축 메모리를 회수 불가로
+# 보므로, safe 에서는 평소 작업 상태(OrbStack·브라우저·omp 여러 개)만으로 상한이 ~23GB 까지
+# 내려가 코더(24.19GB)가 507 로 로드 거부됐다(2026-10-14 실측). balanced 의 정적 상한이
+# wired_limit_mb 티어보다 커서 대시보드가 sysctl 배너를 띄울 수 있지만, metal_cap 이 커널 캡을
+# min 에 접어 넣으므로 실사용 상한은 안전하다(2026-08-24 소스 확인, 0.7.0 에서도 동일).
+# settings.json 은 oMLX 가 자기 값(auth secret 등)도 함께 저장하므로 필요한 키만 patch 한다.
 #
 # hot_cache_max_size 는 기본값이 "0"(끔)이다 - 실측(2026-08-24): SSD paged cache(디폴트
 # 경로 ~/.omlx/cache, 켜져 있음)는 유지하되, 그 앞단 인메모리 레이어가 없어 반복
@@ -83,7 +86,7 @@ p = os.path.expanduser('~/.omlx/settings.json')
 d = json.load(open(p)) if os.path.exists(p) else {}
 d.setdefault('server', {})['port'] = 9090
 d['server']['auto_start_on_launch'] = True    # 서버 수명=앱 수명(2026-09-01 반전) - 셔틀 start 는 고아를 띄우므로 앱 재시작이 앱 자식 서버의 유일 경로다. 로그인 자동 기동(로그인 항목)은 여전히 금지
-d.setdefault('memory', {})['memory_guard_tier'] = 'safe'
+d.setdefault('memory', {})['memory_guard_tier'] = 'balanced'
 import subprocess
 _ram_gb = int(subprocess.run(['sysctl','-n','hw.memsize'], capture_output=True, text=True).stdout.strip() or 0) // (1024**3)
 # RAM 티어: 64GB+ 는 8GB(앱 기본값과 같음), 48GB 는 4GB — 모델 23GB + KV ~10GB 위에
