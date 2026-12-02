@@ -34,6 +34,16 @@ alwaysApply: false
    `session.begin()` around it commits nothing — the repository only flushes, so
    the row is gone when the request's session closes. A test that opens the
    transaction itself, or reads back in the same session, hides it.
+   A write method opens its transaction before it touches the session
+   (`transaction-manual/read-before-transaction.yml`): a read autobegins a
+   transaction, so a lookup placed above `async with self.session.begin():`
+   makes that `begin()` raise `A transaction is already begun on this Session`
+   on every call. The existence or uniqueness lookup is the first statement
+   inside the block. The same error from a method that opens its transaction
+   first means the caller used the session before it — a test gives each call
+   its own `async with factory() as session:`, as each request gets its own.
+   A failed test names the read it found above the transaction, or the caller
+   it came through (`backend/tests/session_notes.py`).
 
 ## Why
 

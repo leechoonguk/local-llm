@@ -18,7 +18,8 @@ import { resolveProjectRoot } from "../lib/hook-project-root.ts";
  * Validates backend-transaction.md: session.begin() placement rules.
  *
  *   - AST rules: transaction/ (service-only), transaction-manual/ (no bare
- *     session.commit() anywhere in app/, no repository write outside session.begin()), domain/ (service-transaction-write-only)
+ *     session.commit() anywhere in app/, no repository write outside session.begin(),
+ *     no session read above the session.begin() a method opens), domain/ (service-transaction-write-only)
  *
  * This is a read-only check — it does NOT block tool calls.
  */
@@ -71,7 +72,9 @@ function checkBackendTransactionSync(): string[] {
   // rules above never looked for the manual form, so a subject's repository-delete-
   // then-commit service passed every transaction check (measured, bench probe cell).
   // The same scope holds the opposite omission — a repository write with no
-  // session.begin() at all, which commits nothing (decks/harness-history).
+  // session.begin() at all, which commits nothing (decks/harness-history) — and a
+  // session read placed above the session.begin() a method opens, which makes that
+  // begin() raise on every call.
   const manualRules = join(projectRoot, ".omp", "ast-grep", "rules", "transaction-manual");
   if (existsSync(manualRules)) {
     issues.push(...runAstRules(manualRules, [base]));

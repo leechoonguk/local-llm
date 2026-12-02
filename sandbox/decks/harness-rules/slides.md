@@ -89,7 +89,7 @@ style: |
 <!-- sync: backend-sse.md=69de863a0eaf5e50 -->
 <!-- sync: backend-table-design.md=1ca63d5df32f0e16 -->
 <!-- sync: backend-testing.md=b463b8a4e24ad01a -->
-<!-- sync: backend-transaction.md=b8f0a188b5885e39 -->
+<!-- sync: backend-transaction.md=35a0d979a281e1c3 -->
 <!-- sync: code-layout.md=8c1eaf01a499e622 -->
 <!-- sync: decks-sync.md=e003ffe7cce93087 -->
 <!-- sync: duplicate-blocks.md=8a290f55aa993b55 -->
@@ -108,7 +108,7 @@ style: |
 <!-- sync: omp-ast-rules.md=0c012436afb7797a -->
 <!-- sync: omp-conventions.md=272f3e54b2a0ab4c -->
 <!-- sync: omp-hook-crash-guard.md=a738e96b64572770 -->
-<!-- sync: omp-hooks.md=cb050fe6c48eece7 -->
+<!-- sync: omp-hooks.md=32e20da49c418c56 -->
 <!-- sync: omp-naming-consistency.md=0517ece90d59ff30 -->
 <!-- sync: omp-skills.md=565606e45030ad9c -->
 <!-- sync: product-areas.md=daf6251211cf9e2a -->
@@ -156,7 +156,7 @@ style: |
 <!-- sync: check-backend-sse.ts=f3cc51a43e2638dd -->
 <!-- sync: check-backend-table-design.ts=c778573e0f6ebfc3 -->
 <!-- sync: check-backend-tests.ts=dd0d801a280c25c7 -->
-<!-- sync: check-backend-transaction.ts=da802144689baab9 -->
+<!-- sync: check-backend-transaction.ts=0a257bb93c12406e -->
 <!-- sync: check-code-layout.ts=2e54c6de0a73f5a7 -->
 <!-- sync: check-decks-sync.ts=4d36a61e7de72654 -->
 <!-- sync: check-duplicate-blocks.ts=4c03b54946771f2b -->
@@ -257,7 +257,7 @@ style: |
 <!-- sync: ast-grep/rules/service/=45cc71c05ceb3001 -->
 <!-- sync: ast-grep/rules/sse/=4783690ba4800aa2 -->
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
-<!-- sync: ast-grep/rules/transaction-manual/=6efd03b4c2013d56 -->
+<!-- sync: ast-grep/rules/transaction-manual/=20fe73d16411b722 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
 <!-- sync: extensions/checkpoint/=468b3d89e3bdb243 -->
 <!-- sync: extensions/continuity/=2b79d21df52f94e1 -->
@@ -509,7 +509,7 @@ flowchart LR
 | `factory/` | 1 | `check-backend-domain` | from-session (DI 밖에서 서비스 조립) |
 | `auth/` | 1 | `check-backend-auth` | system-actor (인증된 호출자인데 `created_by="system"`) |
 | `ownership-router/` | 1 | `check-backend-ownership` | router-check (소유권 비교가 라우터에) |
-| `transaction-manual/` | 1 | `check-backend-transaction` | manual-commit-forbidden (맨 `session.commit()` — 쓰기는 `session.begin()` 블록이 소유) |
+| `transaction-manual/` | 3 | `check-backend-transaction` | manual-commit-forbidden (맨 `session.commit()` — 쓰기는 `session.begin()` 블록이 소유), write-without-transaction (리포지토리 쓰기를 `session.begin()` 없이 호출), read-before-transaction (세션 읽기가 메서드가 여는 `session.begin()` 보다 위) |
 | `audit-readonly/` | 1 | `check-backend-audit-log` | write-endpoint (감사 API에 쓰기 엔드포인트) |
 | `logging/` | 1 | `check-backend-middleware` | secret-in-log (자격증명 로깅) |
 | `env-security/` | 1 | `check-environment` | env-branch (보안·마이그레이션이 `settings.env`로 분기) |

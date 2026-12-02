@@ -1,0 +1,106 @@
+id: transaction-read-before-transaction
+valid:
+  # The lookup is the first statement of the transaction.
+  - |
+    async def create_item(self, data: ItemCreateRequest, created_by: str) -> Item:
+        internal = ItemCreateInternal(**data.model_dump(), created_by=created_by)
+        async with self.session.begin():
+            if await self.item_repository.get_by_code(data.code) is not None:
+                raise ConflictError(data.code)
+            return await self.item_repository.create(internal)
+  # Two transactions in a row: the first block ended its own.
+  - |
+    async def update_item(self, item_id: UUID, data: ItemUpdateRequest) -> Item:
+        async with self.session.begin():
+            item = await self.item_repository.update(item_id, data)
+        async with self.session.begin():
+            await self.item_repository.touch(item_id)
+        return item
+  # A deliberate rollback ends the read's transaction before the write opens.
+  - |
+    async def update_item(self, item_id: UUID, data: ItemUpdateRequest) -> Item:
+        item = await self.item_repository.get(item_id)
+        await self.session.rollback()
+        async with self.session.begin():
+            return await self.item_repository.update(item_id, data)
+  # So does closing the session.
+  - |
+    async def reset_item(self, item_id: UUID) -> None:
+        item = await self.item_repository.get(item_id)
+        await self.session.close()
+        async with self.session.begin():
+            await self.item_repository.delete(item_id)
+  # An awaited collaborator that is not the session does not begin anything.
+  - |
+    async def create_item(self, data: ItemCreateRequest) -> Item:
+        payload = await self.client.fetch(data.code)
+        async with self.session.begin():
+            return await self.item_repository.create(payload)
+  # A read in a branch that returns never reaches the block.
+  - |
+    async def update_item(self, item_id: UUID, data: ItemUpdateRequest) -> Item:
+        if not data.model_fields_set:
+            return await self.item_repository.get(item_id)
+        async with self.session.begin():
+            return await self.item_repository.update(item_id, data)
+  # A helper defined above the block runs only where it is called.
+  - |
+    async def create_item(self, data: ItemCreateRequest) -> Item:
+        async def taken() -> bool:
+            return await self.item_repository.get_by_code(data.code) is not None
+        async with self.session.begin():
+            if await taken():
+                raise ConflictError(data.code)
+            return await self.item_repository.create(data)
+  # Another method of the object may end the read's transaction itself.
+  - |
+    async def change_password(self, user_id: UUID, data: PasswordChangeRequest) -> None:
+        user = await self.user_repository.get(user_id)
+        await self.authenticate(user.email, data.current_password)
+        async with self.session.begin():
+            await self.user_repository.set_password(user_id, data.new_password)
+  # A read on a path that re-raises does not reach the block.
+  - |
+    async def record_call(self, operation_id: UUID) -> None:
+        try:
+            payload = await self.client.fetch(operation_id)
+        except ClientError:
+            await self.call_repository.count_failures(operation_id)
+            raise
+        async with self.session.begin():
+            await self.call_repository.create(payload)
+  # A flush with nothing pending runs no statement.
+  - |
+    async def create_item(self, data: ItemCreateRequest) -> Item:
+        await self.session.flush()
+        async with self.session.begin():
+            return await self.item_repository.create(data)
+invalid:
+  - |
+    async def create_item(self, data: ItemCreateRequest, created_by: str) -> Item:
+        if await self.item_repository.get_by_code(data.code) is not None:
+            raise ConflictError(data.code)
+        internal = ItemCreateInternal(**data.model_dump(), created_by=created_by)
+        async with self.session.begin():
+            return await self.item_repository.create(internal)
+  - |
+    async def update_item(self, item_id: UUID, data: ItemUpdateRequest) -> Item:
+        item = await self.session.get(Item, item_id)
+        async with self.session.begin():
+            return await self.item_repository.update(item_id, data)
+  # The short collaborator name is the same repository.
+  - |
+    async def delete_item(self, item_id: UUID) -> None:
+        existing = await self.repo.get(item_id)
+        if existing is None:
+            raise NotFoundError(item_id)
+        async with self.session.begin():
+            await self.repo.delete(item_id)
+  # A lookup kept in a variable is the same read.
+  - |
+    async def create_item(self, data: ItemCreateRequest) -> Item:
+        taken = await self.session.scalar(select(Item.id).where(Item.code == data.code))
+        if taken is not None:
+            raise ConflictError(data.code)
+        async with self.session.begin():
+            return await self.item_repository.create(data)

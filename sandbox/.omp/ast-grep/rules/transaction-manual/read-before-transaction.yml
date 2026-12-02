@@ -1,0 +1,54 @@
+id: transaction-read-before-transaction
+language: python
+# A method that reads on its session and then opens `async with
+# self.session.begin():`. The read autobegins a transaction, so the `begin()`
+# below it raises "A transaction is already begun on this Session" every time
+# the method runs. The error names neither the method nor the read, and it is
+# the same error a caller raises by reusing one session - measured: after it,
+# half of the next edits went to the test instead of the method
+# (decks/harness-history).
+# Matched: a `begin()` block with, above it at the same level, a statement that
+# awaits a session read or a repository - on its own, in an assignment, or in
+# the condition of an `if`. Those always run before the block does.
+# Not matched, because the read may not have run or its transaction may have
+# ended: a read inside a branch body, a loop, a `try` or a nested function; a
+# block that follows a `rollback()`/`commit()`/`close()` or a call to another method of
+# the object (which may detach, as the lookup helpers do); a block that follows
+# only another `begin()` block; an awaited collaborator that is not the session
+# (a client, another service); `session.flush()`.
+utils:
+  session-read:
+    kind: await
+    regex: "^await self\\.(session\\.(execute|scalars?|get|stream\\w*|refresh)|\\w*repo(sitory)?\\.\\w+)\\("
+rule:
+  kind: with_statement
+  regex: "^async with self\\.session\\.begin\\(\\)"
+  inside:
+    stopBy: end
+    kind: function_definition
+    regex: "^async def "
+  follows:
+    stopBy: end
+    any:
+      - kind: expression_statement
+        has:
+          stopBy: end
+          matches: session-read
+      - kind: if_statement
+        has:
+          field: condition
+          any:
+            - matches: session-read
+            - has:
+                stopBy: end
+                matches: session-read
+  not:
+    follows:
+      stopBy: end
+      any:
+        - regex: "session\\.(rollback|commit|close)\\(\\)"
+        - has:
+            stopBy: end
+            kind: await
+            regex: "^await self\\.\\w+\\("
+message: "this `session.begin()` comes after the method already awaited the session or a repository above it — a read autobegins a transaction, so this line raises `InvalidRequestError: A transaction is already begun on this Session` when the method runs; move the read inside this `async with self.session.begin():` block (backend-transaction.md rule 3)"
