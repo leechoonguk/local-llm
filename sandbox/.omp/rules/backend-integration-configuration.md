@@ -125,7 +125,7 @@ costs the square of its windows, ~48 h against ~6 h on a million-row feed
 
 | `location` | Direction | What it means |
 |---|---|---|
-| `PATH` | REQUEST | fills a `{placeholder}` in the path template |
+| `PATH` | REQUEST | fills the `{placeholder}` its `wire_path` names in the path template - the bare name, without the braces. The row's `key` is not consulted: a row keyed `x` with `wire_path` `X` fills `{X}` and leaves `{x}` a hole |
 | `PATH_QUERY` | REQUEST | a query string the provider only reads **as a path segment**: the enabled rows are joined `k=v&k=v` and appended. Measured on a portal's report operation — sent as a real query string the filters are accepted and silently ignored, so the location names the transport |
 | `QUERY` | REQUEST | ordinary `?k=v` |
 | `HEADER` | REQUEST/RESPONSE | header name; RESPONSE headers may carry `match_mode` |

@@ -88,5 +88,48 @@ check("H3: the same title twice is a duplicated block to delete", dup.some((l) =
   check("H27: a name that is itself a seeded key is never read as another key's wire name", !/kind — sent/.test(run([[1, "창 — 200", paging], [2, "유형 — 200", { ...paging, type: "a" }]], ["page_no", "num_of_rows", "kind", "type"], [["type", "kind"]])) && /kind — in no block/.test(run([[1, "창 — 200", paging], [2, "유형 — 200", { ...paging, type: "a" }]], ["page_no", "num_of_rows", "kind", "type"], [["type", "kind"]])));
 }
 
+{
+  // 경로 자리·PATH 행 판독(decks/harness-history): "no PATH field fills" 로 보고된 자리 넷 중 셋 넘게는 행이 있었다 — 자리 이름을 키로 쓰고
+  // 와이어는 달랐거나, 와이어에 중괄호를 붙였거나, 위치가 PATH 가 아니었다. 계약: 판정은 그대로이고, 이름마다 시드가 가진 것을 말한다.
+  const { pathPlacementIssues } = await import(pathToFileURL(`${REPO}/${SANDBOX_DIR}/.omp/hooks/lib/backend-api-http.ts`).href);
+  const { requestRowsOf } = await import(pathToFileURL(`${REPO}/${SANDBOX_DIR}/.omp/hooks/lib/backend-migration-policy.ts`).href);
+  const seed = (lines) => `REQUEST_ROWS = [\n${lines.map((l) => `    (${l}),`).join("\n")}\n]\n`;
+  const run = (template, lines) => {
+    const rows = requestRowsOf(seed(lines));
+    const declared = rows.filter((r) => r.location === "PATH" && r.wire !== "").map((r) => r.wire);
+    return pathPlacementIssues("f.http", "find-x", template, declared, rows).join("\n");
+  };
+  check("H28: every placeholder filled by a PATH row of that wire name, and every PATH row placed, is silent", run("/{access_key}/{kind}/x", [`'access_key', 'access_key', 'PATH', 'SECRET', None, 'STRING'`, `"kind", "kind",\n     "PATH", "LITERAL", "json", "STRING"`]) === "");
+  const keyed = run("/{access_key}/x", [`'access_key', 'apiKey', 'PATH', 'SECRET', None, 'STRING'`]);
+  check("H29: a placeholder that is a row's key under another wire name is told which row and that the wire name is what is matched", /access_key — the row keyed "access_key" has wire_path "apiKey": a placeholder is replaced by the row whose wire_path is its name/.test(keyed));
+  check("H30: the same row, read from the other side, is told its key is the template's placeholder", /seeds PATH field\(s\) apiKey with no placeholder.*apiKey — its row is keyed "access_key" and the template has \{access_key\}/.test(keyed));
+  const braced = run("/{access_key}/x", [`'access_key', '{access_key}', 'PATH', 'SECRET', None, 'STRING'`]);
+  check("H31: a wire name written with the template's braces is told so on both sides", /access_key — the row keyed "access_key" writes wire_path "\{access_key\}" with the braces/.test(braced) && /\{access_key\} — written with the braces: wire_path is the bare name/.test(braced));
+  check("H32: a row of that wire name under another location is told the location", /page_no — the row with wire_path "page_no" \(key "page_no"\) has location QUERY, not PATH/.test(run("/x/{page_no}", [`'page_no', 'page_no', 'QUERY', 'CALLER', None, 'INTEGER'`])));
+  check("H33: a row keyed by the placeholder under another wire and another location names both", /page_no — the row keyed "page_no" has wire_path "pageNo" and location QUERY/.test(run("/x/{page_no}", [`'page_no', 'pageNo', 'QUERY', 'CALLER', None, 'INTEGER'`])));
+  check("H34: a placeholder no row names is told no row was read under it — also when its row has no location column the reader takes", /What the seed has: kind — no REQUEST row read with this name as its key or its wire_path$/.test(run("/x/{kind}", [`'page_no', 'pageNo', 'QUERY', 'CALLER', None, 'INTEGER'`, `'kind', 'kind', 'LITERAL', 'json'`])));
+  const literal = run("/{kind}/x", [`'kind', 'json', 'PATH', 'LITERAL', 'json', 'STRING'`]);
+  check("H35: a LITERAL row whose wire name is its own value is told the wire names the placeholder", /seeds PATH field\(s\) json .*json — its row is keyed "kind" and the template has \{kind\}/.test(literal) && /json — this is the row's value: wire_path names the placeholder the value replaces/.test(run("/x", [`'fmt', 'json', 'PATH', 'LITERAL', 'json', 'STRING'`])));
+  const plain = run("/x", [`'x_kind', 'x_kind', 'PATH', 'CALLER', None, 'STRING'`]);
+  check("H36: a PATH row the template simply does not place gets the standing advice and no note", /seeds PATH field\(s\) x_kind with no placeholder/.test(plain) && /PATH_QUERY, not PATH$/.test(plain));
+  // 독립 검토가 짚은 경계.
+  check("H39: a doubled brace in the template is told so instead of 'no row'", /\{access_key — the template doubles the brace: a placeholder is one pair, \{access_key\}/.test(run("/api/{{access_key}}/x", [`'access_key', 'access_key', 'PATH', 'SECRET', None, 'STRING'`])));
+  check("H40: the PATH row keyed by the placeholder is named before another row that carries the name on the wire", /id — the row keyed "id" has wire_path "itemId": a placeholder/.test(run("/items/{id}", [`'id', 'itemId', 'PATH', 'CALLER', None, 'STRING'`, `'parent', 'id', 'QUERY', 'CALLER', None, 'STRING'`])));
+  const dictRows = requestRowsOf(`ROWS = [\n    {'key': 'access_key', 'wire_path': '{access_key}', 'location': 'PATH', 'value_source': 'SECRET'},\n    {"key": "kind", "wire_path": "kind",\n     "location": "PATH", "value_source": "LITERAL", "value": "json"},\n    {"key": "out", "wire_path": "/out", "location": "BODY", "value_source": None},\n]\nEXAMPLE = {"note": "{x}"}\n`);
+  check("H41: the dict shape is read in either quote, across lines, with a brace inside a string; a row with no source string is no REQUEST row", JSON.stringify(dictRows.map((r) => [r.key, r.wire, r.location, r.source, r.value])) === JSON.stringify([["access_key", "{access_key}", "PATH", "SECRET", ""], ["kind", "kind", "PATH", "LITERAL", "json"]]));
+  check("H42: a braced wire name in a dict row gets the braces note, not 'no row'", /access_key — the row keyed "access_key" writes wire_path "\{access_key\}" with the braces/.test(pathPlacementIssues("f.http", "find-x", "/{access_key}/{kind}", ["kind", "{access_key}"], dictRows).join("\n")));
+  check("H37: the row reader takes the dict shape, a double-quoted tuple, and passes a row with no location column", JSON.stringify(requestRowsOf(`rows = [{"key": "a", "wire_path": "A", "location": "PATH", "value_source": "LITERAL", "value": "v"}]\nR = [("b", "B", "QUERY", "CALLER", None), ('c', 'C', 'CALLER', None), ('d', '/d', 'STRING', 'x')]`).map((r) => [r.key, r.wire, r.location, r.source, r.value])) === JSON.stringify([["b", "B", "QUERY", "CALLER", ""], ["a", "A", "PATH", "LITERAL", "v"]]));
+}
+
+{
+  // Read 의 id 형(decks/harness-history): 모델 파일이 쓰는 철자 `uuid.UUID` 로 적은 스키마가 "missing id: UUID" 를 받았고, 같은 줄이
+  // 한 세션에 여섯 번까지 돌아왔다. 계약: 모듈을 거쳐 쓴 UUID 는 UUID 이고, 다른 형의 id 는 "없다"가 아니라 그 형으로 말한다.
+  const structure = await import(pathToFileURL(`${REPO}/${SANDBOX_DIR}/.omp/hooks/lib/backend-domain-structure.ts`).href);
+  const { declaredIdType, schemaWritesReadId } = structure;
+  check("H38: the id line's type is read whatever follows it, and no id line reads as none", declaredIdType("class XReadResponse(BaseModel):\n    id: str = Field(description='x')\n    name: str\n") === "str" && declaredIdType("    id: uuid.UUID  # key\n") === "uuid.UUID" && declaredIdType("    x_id: UUID\n    name: str\n") === null);
+  check("H43: an annotated id is quoted whole, and a prose line that starts with id: is no field", declaredIdType(`    id: Annotated[UUID, Field(description="row id")]\n`) === `Annotated[UUID, Field(description="row id")]` && declaredIdType(`    """\n    id: the row identity a client keys by\n    """\n`) === null && declaredIdType("    id: UUID4 | None = None\n") === "UUID4 | None");
+  check("H44: a schema that spells its id through the module carries it; another field's uuid.UUID does not stand in for it", schemaWritesReadId("class XReadResponse(BaseModel):\n    id: uuid.UUID\n") && schemaWritesReadId("    id: UUID\n") && !schemaWritesReadId("class XReadResponse(XBase):\n    owner_id: uuid.UUID\n\ndef _key(row_id: uuid.UUID) -> str: ...\n") && !schemaWritesReadId("    id: str\n"));
+}
+
 console.log(failures ? `\n${failures} FAILED` : "\nall green");
 process.exit(failures ? 1 : 0);

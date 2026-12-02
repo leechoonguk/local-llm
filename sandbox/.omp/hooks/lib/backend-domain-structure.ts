@@ -929,6 +929,23 @@ export function checkLayerOwnership(layerDir: string, layerLabel: string): strin
   return issues;
 }
 
+/**
+ * The type a class body writes for its `id` field, or `null` when it has no such line.
+ *
+ * "does not expose id: UUID" was the whole message whether the class had no `id` or had one
+ * of another type, and a UUID spelled through its module (`uuid.UUID`, as the model file
+ * spells it) read as missing too - measured: the same line came back again and again in a
+ * session whose schema carried that field all along. A prose line (`id: the row's key`) is
+ * no field.
+ */
+export function schemaWritesReadId(content: string): boolean {
+  return content.includes("id: UUID") || /^\s+id:\s*uuid\.UUID\b/m.test(content);
+}
+
+export function declaredIdType(body: string): string | null {
+  return /^\s+id:\s*([A-Za-z_][\w.]*(?:\[.*\])?(?:\s*\|\s*[\w.]+)*)\s*(?:[=#].*)?$/m.exec(body)?.[1] ?? null;
+}
+
 export function checkDomainStructure(): string[] {
   const issues: string[] = [];
   const base = join(projectRoot, "backend", "app");
@@ -1201,11 +1218,16 @@ export function checkDomainStructure(): string[] {
           // A row read carries the row's identity beside its revision: a nested read
           // that dropped `id` left the client keying table rows by their words, and
           // two clauses spelled alike kept a stale row on every page (measured).
-          if (!/^\s+id:\s*UUID\b/m.test(declaration[3])) {
+          if (!/^\s+id:\s*(?:uuid\.)?UUID\b/m.test(declaration[3])) {
+            const written = declaredIdType(declaration[3]);
             issues.push(
-              `${name}: ${where}: ${declaration[1]} does not expose id: UUID - a row read carries ` +
-                "its identity, or the client has nothing but the row's words to key it by; add the " +
-                `field line \`id: UUID\` in the body of ${declaration[1]} itself (from uuid import UUID)`,
+              written === null
+                ? `${name}: ${where}: ${declaration[1]} does not expose id: UUID - a row read carries ` +
+                    "its identity, or the client has nothing but the row's words to key it by; add the " +
+                    `field line \`id: UUID\` in the body of ${declaration[1]} itself (from uuid import UUID)`
+                : `${name}: ${where}: ${declaration[1]} writes its id as \`id: ${written}\` - the line this ` +
+                    "check reads is `id: UUID` (from uuid import UUID): a row read carries its identity under " +
+                    `the row's own type; rewrite that line in the body of ${declaration[1]}`,
             );
           }
         }
@@ -1247,7 +1269,8 @@ export function checkDomainStructure(): string[] {
             "ReadResponse each comes out. The page and its total are the router's (`Page(items=to_read_list(...), total=...)`)",
         );
       }
-      if (!schemaContent.includes("id: UUID")) {
+      // `uuid.UUID` is the model file's spelling of the same type; a Read that copies it has its id.
+      if (!schemaWritesReadId(schemaContent)) {
         issues.push(`${name}: schema Read missing id: UUID — add the field line \`id: UUID\` to the ReadResponse`);
       }
     }

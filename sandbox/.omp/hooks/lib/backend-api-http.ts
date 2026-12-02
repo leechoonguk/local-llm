@@ -10,6 +10,8 @@ import {
   listIntegrationCallerWires,
   listIntegrationOperations,
   listIntegrationPathFields,
+  listIntegrationRequestRows,
+  type IntegrationRequestRow,
   listUnreadableOperationSeeds,
   PAGING_FAMILIES,
   PAGING_KEYS,
@@ -1100,6 +1102,87 @@ export function unprovenCallerInputs(
 }
 
 /**
+ * A template's placeholders and the PATH rows that fill them, each read against the other.
+ *
+ * A placeholder is replaced by the row whose wire name is its name, and by no other row.
+ * Measured: most placeholders reported as filled by no PATH field had a row - keyed by the
+ * placeholder under another wire name, or with the wire name written in the template's
+ * braces, or under another location - and the bare "no PATH field fills" sent sessions
+ * looking for a row they had already written. The verdict is `declared`'s as before; `rows`
+ * only says what the seed holds for each name.
+ */
+export function pathPlacementIssues(
+  file: string,
+  code: string,
+  template: string,
+  declared: readonly string[],
+  rows: readonly IntegrationRequestRow[],
+): string[] {
+  const issues: string[] = [];
+  const placeholders = [...template.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]);
+  const unfilled = placeholders.filter((name) => !declared.includes(name));
+  if (unfilled.length > 0) {
+    const held = unfilled.map((name) => {
+      if (name.startsWith("{")) {
+        return `${name} — the template doubles the brace: a placeholder is one pair, {${name.slice(1)}}`;
+      }
+      const braced = rows.find((row) => row.wire === `{${name}}`);
+      if (braced !== undefined) {
+        return `${name} — the row keyed "${braced.key}" writes wire_path "{${name}}" with the braces: the braces are the template's, wire_path is the bare name`;
+      }
+      // The PATH row keyed by the placeholder is the likelier slip than another row that
+      // happens to carry the name on the wire: moving that one would fill the hole with the wrong value.
+      const keyed = (inPath: boolean) =>
+        rows.find((row) => row.key === name && row.wire !== name && (row.location === "PATH") === inPath);
+      const elsewhere = rows.find((row) => row.wire === name && row.location !== "PATH");
+      const row = keyed(true) ?? elsewhere ?? keyed(false);
+      if (row === undefined) return `${name} — no REQUEST row read with this name as its key or its wire_path`;
+      if (row === elsewhere) {
+        return `${name} — the row with wire_path "${name}" (key "${row.key}") has location ${row.location}, not PATH`;
+      }
+      return (
+        `${name} — the row keyed "${name}" has wire_path "${row.wire}"` +
+        (row.location === "PATH" ? "" : ` and location ${row.location}`) +
+        ": a placeholder is replaced by the row whose wire_path is its name, not by the row's key"
+      );
+    });
+    issues.push(
+      `${file}: operation '${code}' seeds path_template placeholder(s) ${unfilled.join(", ")} ` +
+        "that no PATH field fills — the request path cannot be resolved, so every call answers 502. " +
+        "Seed a field row named after each placeholder with location PATH (source SECRET for a " +
+        "credential, LITERAL for a fixed segment, CALLER for a value the caller sends). Keep path_template " +
+        "as the provider's document writes it — the missing piece is the field row, not the template. " +
+        `What the seed has: ${held.join(" | ")}`,
+    );
+  }
+  // 반대 방향 — 자리 없는 PATH 필드는 치환할 곳이 없어 요청에 한 번도 실리지 않는다(필터가 조용히 무시된다).
+  const unplaced = declared.filter((name) => !placeholders.includes(name));
+  if (unplaced.length > 0) {
+    const held = unplaced.flatMap((name) => {
+      if (/^\{.*\}$/.test(name)) return [`${name} — written with the braces: wire_path is the bare name`];
+      const row = rows.find((entry) => entry.location === "PATH" && entry.wire === name);
+      if (row === undefined) return [];
+      if (row.key !== name && placeholders.includes(row.key)) {
+        return [`${name} — its row is keyed "${row.key}" and the template has {${row.key}}: a placeholder is matched by wire_path, not by key, so the two have to be one name`];
+      }
+      if (row.source === "LITERAL" && row.value === name) {
+        return [`${name} — this is the row's value: wire_path names the placeholder the value replaces`];
+      }
+      return [];
+    });
+    issues.push(
+      `${file}: operation '${code}' seeds PATH field(s) ${unplaced.join(", ")} with no placeholder in ` +
+        `path_template ${template} — a PATH value only replaces its own {wire_path}, so these rows are never ` +
+        "sent and a filter among them is silently ignored. Put each fixed or caller segment into the template " +
+        "as {wire_path} where the provider's document places it; a filter the provider reads as one trailing " +
+        "`name=value` segment is location PATH_QUERY, not PATH" +
+        (held.length > 0 ? `. What the seed has: ${held.join(" | ")}` : ""),
+    );
+  }
+  return issues;
+}
+
+/**
  * The keys a block's `inputs` object holds, each once - its own keys only: not a nested
  * value's, not a response handler's, not the comment above the next block. A body with no
  * `inputs` object gives every key it has (that it sends none is another violation's to say).
@@ -1158,31 +1241,15 @@ function checkPagingContract(
   // were PATH_QUERY rows that append their own segment.
   const template = operation?.pathTemplate ?? null;
   if (template !== null) {
-    const declared = new Set(listIntegrationPathFields().get(code) ?? []);
-    const unfilled = [...template.matchAll(/\{([^}]+)\}/g)]
-      .map((match) => match[1])
-      .filter((name) => !declared.has(name));
-    if (unfilled.length > 0) {
-      issues.push(
-        `${file}: operation '${code}' seeds path_template placeholder(s) ${unfilled.join(", ")} ` +
-          "that no PATH field fills — the request path cannot be resolved, so every call answers 502. " +
-          "Seed a field row named after each placeholder with location PATH (source SECRET for a " +
-          "credential, LITERAL for a fixed segment, CALLER for a value the caller sends). Keep path_template " +
-          "as the provider's document writes it — the missing piece is the field row, not the template",
-      );
-    }
-    // 반대 방향 — 자리 없는 PATH 필드는 치환할 곳이 없어 요청에 한 번도 실리지 않는다(필터가 조용히 무시된다).
-    const placed = new Set([...template.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]));
-    const unplaced = [...declared].filter((name) => !placed.has(name));
-    if (unplaced.length > 0) {
-      issues.push(
-        `${file}: operation '${code}' seeds PATH field(s) ${unplaced.join(", ")} with no placeholder in ` +
-          `path_template ${template} — a PATH value only replaces its own {wire_path}, so these rows are never ` +
-          "sent and a filter among them is silently ignored. Put each fixed or caller segment into the template " +
-          "as {wire_path} where the provider's document places it; a filter the provider reads as one trailing " +
-          "`name=value` segment is location PATH_QUERY, not PATH",
-      );
-    }
+    issues.push(
+      ...pathPlacementIssues(
+        file,
+        code,
+        template,
+        listIntegrationPathFields().get(code) ?? [],
+        listIntegrationRequestRows().get(code) ?? [],
+      ),
+    );
   }
   if (root !== null && /\/\d+$/.test(root)) {
     issues.push(

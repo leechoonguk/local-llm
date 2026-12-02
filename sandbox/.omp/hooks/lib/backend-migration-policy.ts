@@ -832,6 +832,52 @@ export function listIntegrationCallerWires(): Map<string, Map<string, string>> {
   );
 }
 
+/** One REQUEST row of a field seed, as written. `value` is a LITERAL row's value, else "". */
+export interface IntegrationRequestRow {
+  key: string;
+  wire: string;
+  location: string;
+  source: string;
+  value: string;
+}
+
+/**
+ * Every located REQUEST row per operation code, from the newest field seed.
+ *
+ * The path checks compare a template's placeholders with the PATH rows' wire names. A row
+ * that names a placeholder some other way - as its key, with the braces, under another
+ * location - is no PATH wire, and a check that reads wire names alone can only say the row
+ * is not there. This is what lets it say what the row holds instead.
+ */
+export function listIntegrationRequestRows(): Map<string, IntegrationRequestRow[]> {
+  return perOperation(newestFieldSeeds((content) => requestRowsOf(content)));
+}
+
+/**
+ * The located REQUEST rows one seed module writes - positional tuples
+ * (`key, wire_path, location, value_source, value, …`) and explicit dicts in either quote.
+ * A row whose location or source is not a string literal is not read; a caller of this
+ * says "no row read", never "no row".
+ */
+export function requestRowsOf(content: string): IntegrationRequestRow[] {
+  const sources = /^(?:CALLER|SECRET|LITERAL)$/;
+  const rows: IntegrationRequestRow[] = [];
+  for (const row of seedTuples(content)) {
+    if (!/^[A-Z_]+$/.test(row[2] ?? "") || !sources.test(row[3] ?? "")) continue;
+    rows.push({ key: row[0], wire: row[1], location: row[2], source: row[3], value: row[3] === "LITERAL" ? (row[4] ?? "") : "" });
+  }
+  // One dict literal at a time; a brace inside a string (`"wire_path": "{name}"`) does not end it.
+  for (const [literal] of content.matchAll(/\{(?:[^{}"'\n]|"[^"\n]*"|'[^'\n]*'|\n)*\}/g)) {
+    const read = (name: string): string | undefined =>
+      new RegExp(`["']${name}["']:\\s*(?:"([^"]*)"|'([^']*)')`).exec(literal)?.slice(1).find((group) => group !== undefined);
+    const [key, wire, location, source] = [read("key"), read("wire_path"), read("location"), read("value_source")];
+    if (key === undefined || wire === undefined || location === undefined || source === undefined) continue;
+    if (!sources.test(source)) continue;
+    rows.push({ key, wire, location, source, value: source === "LITERAL" ? (read("value") ?? "") : "" });
+  }
+  return rows;
+}
+
 /**
  * PATH-located REQUEST wire names per operation code, from the newest field seed.
  *
@@ -852,6 +898,11 @@ export function listIntegrationPathFields(): Map<string, string[]> {
       }
       for (const entry of content.matchAll(/"location":\s*"PATH"[\s\S]{0,240}?"wire_path":\s*"([^"]+)"/g)) {
         wires.add(entry[1]);
+      }
+      // One list for the verdict and for what the message says a row holds: a PATH row the
+      // row reader sees is a PATH field here too, whatever quote it was written in.
+      for (const row of requestRowsOf(content)) {
+        if (row.location === "PATH" && row.wire !== "") wires.add(row.wire);
       }
       return [...wires].sort();
     }),

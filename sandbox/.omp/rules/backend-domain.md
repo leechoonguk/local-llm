@@ -527,7 +527,7 @@ cross-cutting concerns are owned by their own hooks (see `omp-hooks.md`):
   checked per class, because one new class without it silently accepts unknown
   request fields while its siblings reject them.
 - Every row read - the domain's own and every nested `*ReadResponse` a route
-  returns inside another - exposes `id: UUID` and `version: int`: the identity
+  returns inside another - exposes `id: UUID` (`uuid.UUID` is the same type) and `version: int`: the identity
   a client keys a table row by, and the optimistic-lock revision it holds. A
   read that extends another read inherits both; a composition whose every
   field is another read (`{types: list[...]}`) is not a row and carries neither.
