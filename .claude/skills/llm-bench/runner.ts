@@ -22,6 +22,7 @@
  *   node .claude/skills/llm-bench/runner.ts --model omlx/Qwen3.6-35B-A3B-oQ4e-mtp --campaign omlx-3.6
  *   node .claude/skills/llm-bench/runner.ts --models a,b --campaign <name> --timeout 2700 [--restart-omlx]
  *   node .claude/skills/llm-bench/runner.ts --matrix                           # DEFAULT_MODELS
+ *   node .claude/skills/llm-bench/runner.ts --model <id> --task a,a,a --campaign <name> --stop-on-fail   # 정답 아닌 행에서 캠페인 중단(exit 3)
  *   node .claude/skills/llm-bench/runner.ts --revert-only                      # 중단된 셀 뒤처리
  */
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -1327,7 +1328,7 @@ async function main(): Promise<void> {
   // 둘 다 은퇴한 이름이라 --task 없는 실행이 usage 로 죽었다(2026-10-23 발견).
   const tasks = (arg("--tasks") ?? arg("--task") ?? Object.keys(TASKS).join(",")).split(",").filter(Boolean);
   if (models.length === 0 || tasks.some((t) => !(t in TASKS))) {
-    console.error(`usage: --model <id> [--task <name>[,<name>]] | --models a,b | --matrix | --dry-run   (tasks: ${Object.keys(TASKS).join(", ")})`);
+    console.error(`usage: --model <id> [--task <name>[,<name>]] [--stop-on-fail] | --models a,b | --matrix | --dry-run   (tasks: ${Object.keys(TASKS).join(", ")})`);
     process.exit(2);
   }
   // 레퍼런스가 캡처되지 않은 과제는 완수 가능성도 `expect` 도 실측이 아니다 — 셀을 돌려도 채점의 분모가
@@ -1353,21 +1354,34 @@ async function main(): Promise<void> {
     catch { /* 깨진 로그는 덮는다 */ }
   }
 
-  for (const model of models) {
-    for (const task of tasks) {
-      const at = new Date().toISOString();
-      try {
-        rows.push({ at, ...(await one(model, task, { timeoutS: arg("--timeout") ? timeoutS : TASKS[task].capS, dryRun, restartOmlx: has("--restart-omlx") })) });
-      } catch (error: unknown) {
-        console.error(`  !! ${model}/${task}: ${String(error)}`);
-        revert();
-        rows.push({ at, model, task, error: String(error) });
-      }
-      if (!dryRun) writeFileSync(resultsPath, JSON.stringify(rows, null, 1));
+  // --stop-on-fail: 정답이 아닌 행(오답·시간 초과·정지·러너 오류)이 나오면 남은 셀을 띄우지 않는다(2026-12-02 사용자 정책).
+  // 판정은 행의 `correct` 하나다 — 과제·모델을 가리지 않는다. 끝난 셀의 행은 그대로 남고, 종료코드 3 이 "중간에 멈췄다"를 알린다.
+  const stopOnFail = has("--stop-on-fail") && !dryRun;
+  const queue = models.flatMap((model) => tasks.map((task) => ({ model, task })));
+  let stoppedAt = -1;
+  for (const [index, { model, task }] of queue.entries()) {
+    const at = new Date().toISOString();
+    try {
+      rows.push({ at, ...(await one(model, task, { timeoutS: arg("--timeout") ? timeoutS : TASKS[task].capS, dryRun, restartOmlx: has("--restart-omlx") })) });
+    } catch (error: unknown) {
+      console.error(`  !! ${model}/${task}: ${String(error)}`);
+      revert();
+      rows.push({ at, model, task, error: String(error) });
+    }
+    if (!dryRun) writeFileSync(resultsPath, JSON.stringify(rows, null, 1));
+    if (stopOnFail && rows[rows.length - 1].correct !== true) {
+      stoppedAt = index;
+      break;
     }
   }
   if (dryRun) console.log(`\ndry-run ok (nothing written): ${JSON.stringify(rows[rows.length - 1])}`);
   else console.log(`\nwrote ${resultsPath} (${rows.length} rows total)`);
+  if (stoppedAt >= 0) {
+    const last = rows[rows.length - 1];
+    const skipped = queue.slice(stoppedAt + 1).map((cell) => cell.task);
+    console.log(`stop-on-fail: ${String(last.model)}/${String(last.task)} 가 정답이 아니다(${last.error ? "러너 오류" : `correct=${String(last.correct)}`}) — 남은 셀 ${skipped.length}개(${skipped.join(", ") || "없음"})를 띄우지 않았다`);
+    process.exitCode = 3;
+  }
 }
 
 void main();
