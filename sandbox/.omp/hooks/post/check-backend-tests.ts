@@ -13,6 +13,8 @@
  *   5. Every router endpoint is exercised by its api test file.
  *   6. Every batch job function is tested in tests/batch/test_<module>.py.
  *   7. A repository/service test file is named after a module it mirrors.
+ *   8. A list whose own order chooses which rows lead has a repository test
+ *      asserting the order of the unsorted call (lib/backend-own-order.ts).
  *
  * The 100% coverage gate itself is enforced by `make test`
  * (--cov-fail-under=100 in pyproject.toml) — this hook checks the
@@ -27,6 +29,7 @@ import { join } from "node:path";
 import { buildSafeWarning, wrapWarning, resetSuppression } from "../lib/hook-safety-guard.ts";
 import { aggregateDomains, belongsToAggregateDomain } from "../lib/backend-domain-structure.ts";
 import { layerFiles, routeHeads } from "../lib/backend-layout.ts";
+import { ownOrderIssues } from "../lib/backend-own-order.ts";
 import { hasLayer } from "../lib/backend-domain-layers.ts";
 import { touchesPath } from "../lib/hook-scope.ts";
 import { guarded } from "../lib/hook-visibility.ts";
@@ -361,6 +364,11 @@ function checkBackendTestsSync(): string[] {
       }
     }
   }
+
+  // --- 7b. A list's own order ↔ an assertion on the unsorted call ---
+  // A reversed default runs, counts right and covers every line; only a test that
+  // seeds both sides of the choice and asserts who comes first can tell.
+  issues.push(...ownOrderIssues(projectRoot));
 
   // --- 8. Service modules ↔ tests/services/<same path> ---
   // Every service module must have a matching test file, and every public

@@ -126,6 +126,33 @@ misses the service turns into 404: an update of an id that is not there
 answers `None` (sent with `updated_by` alone - every other field of the
 update schema is optional), and a second delete answers `False`.
 
+**Own order.** A list's own order is the default it hands `ordered(...)` - what
+the caller gets when it names no sort. When that default chooses which rows
+lead, the repository test asserts it: seed two rows on either side of the
+choice, call the list without `sort`, and assert which row comes back first.
+Two defaults choose: a descending term (`created_at.desc()` - newest first),
+and a boolean column - the database sorts false before true, so the bare column
+or `.asc()` leads with the rows where the flag is false, and `.desc()` leads
+with the rows where it is true. The expected order is read from the
+requirement, never from the query: a test written from the query passes
+whichever way the query points. So compare first - put the requirement's
+sentence next to what the query returns - and when they disagree, the query is
+what changes; the test then asserts the order the requirement states. A
+requirement that states no order for the list leaves the query as it is, and
+the test asserts the order it has.
+
+The assertion pins positions: `rows[0]` (or a slice), a row taken from the
+result (`first = rows[0]`), or the whole result compared with a list of two or
+more (`[row.id for row in rows] == [first.id, second.id]`). A count, a set, or
+a `sorted(...)` copy says nothing about order. A term further down the default
+chooses only among rows that tie on the terms before it, so the two seeded rows
+tie on those. An order built in a private method is asserted through the public
+method that calls it.
+
+Nothing else catches a reversed default. The query runs either way, every
+count and membership assertion holds, and coverage is complete. Plain
+ascending columns (`code, id`) choose nothing and owe no such test.
+
 ## Service Test Standard (`tests/services/test_<module>.py`)
 
 One file per source module in `app/services/`. Every public method of the
@@ -286,6 +313,7 @@ The hook detects missing tests structurally, beyond the coverage gate:
 | Router endpoint → test path | an `@router.<method>` with no matching path in the api test |
 | Batch job → test | a **public** `async def` in `app/batch/*.py` not referenced by `tests/batch/test_<module>.py` (a `_` helper is covered through the job that calls it) |
 | Repository module → test | a module in `app/repositories/*.py` with no `tests/repositories/test_<module>.py` |
+| Own order → assertion | a repository list whose default order is descending or leads with a boolean, with no test in `tests/repositories/test_<module>.py` (or a `test_<module>_<aspect>.py` split) asserting the order of the unsorted call (an index, a slice, a row taken from the result, or a comparison against a list of two or more) |
 | Service module → test | a module in `app/services/*.py` with no `tests/services/test_<module>.py` |
 | Service method → test | a public method in `app/services/*.py` not referenced by its `tests/services/test_<module>.py` |
 | Core module → test | a module in `app/core/*.py` with no `tests/core/test_<module>.py` |
