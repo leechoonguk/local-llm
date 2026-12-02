@@ -49,6 +49,7 @@ from app.models.llm import Llm  # noqa: F401 — on metadata
 from app.models.refresh import Refresh  # noqa: F401 — on metadata
 from app.models.user import User  # noqa: F401 — on metadata
 from tests.agent.scripted import take_transcripts
+from tests.session_notes import session_error_note
 
 
 # Prevent scheduler from starting during tests
@@ -201,8 +202,19 @@ async def asker_token(factory) -> str:
 
 @pytest.hookimpl(wrapper=True)
 def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]):  # noqa: ARG001
-    """A failed test that ran a scripted model reports what each model call was sent and offered."""
+    """A failed test reports what its error alone does not say.
+
+    A scripted model's calls are attached as a section. An ORM session error gets
+    one sentence on the failure line itself (`tests/session_notes.py`).
+    """
+    note = session_error_note(call.excinfo.value) if call.excinfo is not None else None
     report = yield
+    if note is not None and report.failed:
+        crash = getattr(report.longrepr, "reprcrash", None)
+        if crash is not None:
+            first, _, rest = crash.message.partition("\n")
+            crash.message = f"{first} - {note}" + (f"\n{rest}" if rest else "")
+        report.sections.append(("session note", note))
     if report.when == "call" and report.failed:
         transcripts = take_transcripts()
         if transcripts:
