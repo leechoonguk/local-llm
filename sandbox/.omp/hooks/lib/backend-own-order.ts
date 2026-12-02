@@ -10,9 +10,9 @@
  * and asserts which one comes back first says what the list is for.
  *
  * Measured over the lists written against one such requirement: every one
- * whose repository test asserted the unsorted order had the direction right,
- * and the one whose test file asserted none had it reversed behind a green
- * gate (decks/harness-history).
+ * that had a test asserting the unsorted order had the direction right, the
+ * reversed ones had none, and one of those ended behind a green gate
+ * (decks/harness-history).
  *
  * The readers are pure (source text in, facts out); the tree walk is last.
  * Nothing here names a domain, a column, or a direction that is "right" - the
@@ -352,6 +352,13 @@ const POSITION = String.raw`\[\s*(?:-?\d+\s*(?::\s*-?\d*)?|:\s*-?\d+)\s*\]`;
 // What reads a sequence without regard to its order.
 const REDUCTIONS = /(?<![\w.])(?:sorted|set|frozenset|len|sum|any|all|min|max)\(/g;
 const LENGTH = /(?<![\w.])len\(/g;
+/** A keyword argument that pages the result (`list(offset, limit)` is the repository signature). */
+const WINDOW = /^(?:offset|limit)\s*=(?!=)/;
+/** `len(name) == 1`, either way round, and not part of a larger sum or an `or`. */
+const holdsOne = (name: string): RegExp =>
+  new RegExp(
+    String.raw`(?<![\w.])len\(\s*${name}\s*\)\s*==\s*1\b(?!\s*(?:[-+*/%]|or\b|if\b))|(?<![-+*/%]\s*)\b1\s*==\s*len\(\s*${name}\s*\)(?!\s*(?:[-+*/%]|or\b|if\b))`,
+  );
 
 /** The statement with every call `calls` matches cut out, arguments and all. */
 function cut(statement: string, calls: RegExp): string {
@@ -428,6 +435,13 @@ const ASSIGNMENT = /^(\(?\s*\*?[A-Za-z_]\w*(?:\s*,\s*\*?[A-Za-z_]\w*)*\s*,?\s*\)
  * position, or a comparison with a row - `rows, total = ...` unpacks too, and a
  * count compared with a number says nothing; the result needs a pinned
  * position. Rebinding a name to anything else stops tracking it.
+ *
+ * One row has no order: a binding some assert says holds exactly one row
+ * (`len(rows) == 1`) asserts nothing by its position, wherever in the test
+ * that assert stands, and neither does what is taken from it. So a binding is
+ * settled only when it is rebound or the test ends. A window is the exception:
+ * the one row of `list(offset=1, limit=1)` is the row the order put there, so
+ * a call that names `offset` or `limit` is never read as one row.
  */
 export function assertsOrder(testSource: string, method: string | string[], sortArgument = "sort"): boolean {
   const statements = logicalStatements(testSource);
@@ -437,6 +451,10 @@ export function assertsOrder(testSource: string, method: string | string[], sort
   const unsortedCall = (statement: string, pattern: string): boolean =>
     [...statement.matchAll(new RegExp(pattern, "g"))].some(
       (match) => !callArguments(statement, (match.index ?? 0) + match[0].length).some((arg) => sorts.test(arg)),
+    );
+  const windowedCall = (statement: string): boolean =>
+    [...statement.matchAll(new RegExp(direct, "g"))].some((match) =>
+      callArguments(statement, (match.index ?? 0) + match[0].length).some((arg) => WINDOW.test(arg)),
     );
   const helpers: string[] = [];
   let enclosing = "";
@@ -448,9 +466,25 @@ export function assertsOrder(testSource: string, method: string | string[], sort
   const call = helpers.length > 0 ? String.raw`${direct}|(?<![\w.])(?:${helpers.join("|")})\(` : direct;
 
   type Held = "result" | "unpacked" | "position";
-  let tracked = new Map<string, Held>();
+  interface Binding {
+    held: Held;
+    /** An assert pinned a position on this binding. */
+    asserted: boolean;
+    /** An assert said this binding holds exactly one row: one row has no order. */
+    single: boolean;
+    /** The call named a window, so even one row is the row the order chose. */
+    windowed: boolean;
+    /** The bindings this one was taken from: what is taken from one row is that row. */
+    from: Binding[];
+  }
+  let tracked = new Map<string, Binding>();
+  const oneRow = (binding: Binding): boolean =>
+    !binding.windowed && (binding.single || (binding.from.length > 0 && binding.from.every(oneRow)));
+  const settled = (binding: Binding | undefined): boolean => Boolean(binding?.asserted && !oneRow(binding));
+  const closes = (): boolean => [...tracked.values()].some(settled);
   for (const statement of statements) {
     if (/^(?:async\s+)?def\s/.test(statement)) {
+      if (closes()) return true;
       tracked = new Map();
       continue;
     }
@@ -458,11 +492,16 @@ export function assertsOrder(testSource: string, method: string | string[], sort
     if (/^assert\b/.test(statement)) {
       if (unsorted && unsortedCall(cut(statement, REDUCTIONS), call) && pinsPositions(statement, null)) return true;
       if (unsorted && new RegExp(String.raw`\)\s*${POSITION}`).test(statement)) return true;
-      for (const [name, held] of tracked) {
-        if (held === "position" && mentions(name, cut(statement, LENGTH))) return true;
-        if (held === "unpacked" && new RegExp(String.raw`\b${name}\.\w`).test(statement)) return true;
-        if (held === "unpacked" && comparesRow(cut(statement, REDUCTIONS), name)) return true;
-        if (held !== "position" && pinsPositions(statement, name)) return true;
+      for (const [name, binding] of tracked) {
+        const { held } = binding;
+        if (holdsOne(name).test(statement)) binding.single = true;
+        if (
+          (held === "position" && mentions(name, cut(statement, LENGTH))) ||
+          (held === "unpacked" && new RegExp(String.raw`\b${name}\.\w`).test(statement)) ||
+          (held === "unpacked" && comparesRow(cut(statement, REDUCTIONS), name)) ||
+          (held !== "position" && pinsPositions(statement, name))
+        )
+          binding.asserted = true;
       }
       continue;
     }
@@ -470,19 +509,23 @@ export function assertsOrder(testSource: string, method: string | string[], sort
     if (!assignment) continue;
     const right = assignment[2];
     const known = [...tracked.keys()];
+    const sources = known.filter((name) => mentions(name, right));
     const positioned =
       known.some((name) => new RegExp(String.raw`\b${name}${POSITION}`).test(right)) ||
       (unsorted && new RegExp(String.raw`\)\s*${POSITION}`).test(right)) ||
-      known.some((name) => tracked.get(name) === "position" && mentions(name, right));
-    const derived = unsorted || known.some((name) => mentions(name, right));
+      sources.some((name) => tracked.get(name)?.held === "position");
+    const derived = unsorted || sources.length > 0;
+    const from = unsorted ? [] : sources.flatMap((name) => tracked.get(name) ?? []);
+    const windowed = unsorted && windowedCall(statement);
     const targets = assignment[1].replace(/[()*\s]/g, "").split(",").filter(Boolean);
     for (const target of targets) {
-      if (positioned) tracked.set(target, "position");
-      else if (derived) tracked.set(target, targets.length > 1 ? "unpacked" : "result");
+      if (settled(tracked.get(target))) return true;
+      const held: Held | null = positioned ? "position" : derived ? (targets.length > 1 ? "unpacked" : "result") : null;
+      if (held) tracked.set(target, { held, asserted: false, single: false, windowed, from });
       else tracked.delete(target);
     }
   }
-  return false;
+  return closes();
 }
 
 /**

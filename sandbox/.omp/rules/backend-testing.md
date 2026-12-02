@@ -144,7 +144,9 @@ the test asserts the order it has.
 The assertion pins positions: `rows[0]` (or a slice), a row taken from the
 result (`first = rows[0]`), or the whole result compared with a list of two or
 more (`[row.id for row in rows] == [first.id, second.id]`). A count, a set, or
-a `sorted(...)` copy says nothing about order. A term further down the default
+a `sorted(...)` copy says nothing about order, and neither does the position
+of a result that holds one row - a filtered call that returns a single row
+asserts the filter. A term further down the default
 chooses only among rows that tie on the terms before it, so the two seeded rows
 tie on those. An order built in a private method is asserted through the public
 method that calls it.
