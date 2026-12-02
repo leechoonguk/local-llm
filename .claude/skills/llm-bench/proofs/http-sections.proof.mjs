@@ -52,5 +52,41 @@ check("H3: the same title twice is a duplicated block to delete", dup.some((l) =
   check("H13: a caller input keyed by its wire name is named in either case and at any location; a path parameter is not", named({ request: `    ("PKLT_KND", "PKLT_KND", "PATH_QUERY", "CALLER", None, "STRING", False, "x", 5),\n    ('oper_instt_nm', 'OPER_INSTT_NM', 'QUERY', 'CALLER', None, 'STRING', False, 'x', 6),\n    ('LOT_TY', 'LOT_TY', 'PATH', 'CALLER', None, 'STRING', False, 'x', 8),\n    ('parking_kind', 'PKLT_KND', 'QUERY', 'CALLER', None, 'STRING', False, 'x', 7),\n    ('page_no', 'page_no', 'PATH', 'CALLER', None, 'INTEGER', True, 'x', 3),\n` }) === "PKLT_KND (wire PKLT_KND); oper_instt_nm (wire OPER_INSTT_NM); LOT_TY (wire LOT_TY)");
 }
 
+{
+  // 증명되지 않은 CALLER 입력의 문구(decks/harness-history, r146 ledger): 요청 파일이 입력을 와이어 이름으로 보냈는데 검사는
+  // 소문자 키만 읽어 "빠졌다"고만 했다. r133~r146 ledger 34셀 중 12셀이 같은 FAIL 을 두 번 이상 받았고(첫~마지막 FAIL 평균 18분,
+  // 나머지 22셀 2분), r146 한 셀은 이 검사를 고쳐 무효가 됐다.
+  // 계약: 키는 대소문자와 무관하게 읽고, 빠진 입력마다 파일이 실제로 보낸 것을 말한다. 판정(200 블록에 단독 필터)은 그대로다.
+  const { unprovenCallerInputs } = await import(pathToFileURL(`${REPO}/${SANDBOX_DIR}/.omp/hooks/lib/backend-api-http.ts`).href);
+  const file = (blocks) => blocks.map(([n, title, inputs]) => `### ${n}. ${title}\nPOST {{baseUrl}}/providers/p/operations/find-x/execute\nContent-Type: application/json\n\n{\n  "inputs": ${JSON.stringify(inputs)}\n}\n`).join("\n");
+  const run = (blocks, callers, wires = []) => {
+    const http = file(blocks);
+    return unprovenCallerInputs("f.http", "find-x", http, parseRequests(http), parseSections(http), callers, new Map(wires)).join("\n");
+  };
+  const paging = { page_no: 1, num_of_rows: 3 };
+  const callers = ["page_no", "num_of_rows", "x_kind", "owner_name"];
+  const wires = [["X_KND", "x_kind"], ["OWNR_NM", "owner_name"]];
+  check("H14: every input alone in its own 200 block is proven", run([[1, "창 — 200", paging], [2, "종류 — 200", { ...paging, x_kind: "a" }], [3, "소유 — 200", { ...paging, owner_name: "b" }]], callers, wires) === "");
+  const wired = run([[1, "창 — 200", paging], [2, "종류 — 200", { ...paging, X_KND: "a" }], [3, "소유 — 200", { ...paging, owner_name: "b" }]], callers, wires);
+  check("H15: an input sent under its wire name is still unproven, and the message says what was sent and what key inputs takes", /no success-path block: x_kind —/.test(wired) && /x_kind — sent in block 2 as "X_KND", its wire name: `inputs` is keyed by the seed row's key \("x_kind"\)/.test(wired));
+  check("H16: a wire name that maps to a seeded key is not also listed as an undeclared key", !/no seeded CALLER row declares/.test(wired));
+  check("H17: the wire name is matched whatever its case", /x_kind — sent in block 2 as "x_knd", its wire name/.test(run([[1, "창 — 200", paging], [2, "종류 — 200", { ...paging, x_knd: "a" }]], ["page_no", "num_of_rows", "x_kind"], wires)));
+  const crowded = run([[1, "둘 다 — 200", { ...paging, x_kind: "a", owner_name: "b" }]], callers, wires);
+  check("H18: two filters in one block prove neither, and each is told which filter stood beside it", /x_kind — sent in block 1 beside other filter\(s\) \(owner_name\)/.test(crowded) && /owner_name — sent in block 1 beside other filter\(s\) \(x_kind\)/.test(crowded));
+  const refused = run([[1, "창 — 200", paging], [2, "종류 — 422", { ...paging, X_KND: "a" }]], ["page_no", "num_of_rows", "x_kind"], wires);
+  check("H19: an input sent only in a non-200 block is told the block's declared status", /x_kind — sent in block 2 as "X_KND", its wire name.*; which declares 422, not 200/.test(refused));
+  const absent = run([[1, "창 — 200", paging], [2, "모름 — 200", { ...paging, colour: "a" }]], ["page_no", "num_of_rows", "x_kind"], wires);
+  check("H20: an input nothing sends is told so, and a key no seeded row declares is named", /x_kind — in no block/.test(absent) && /no seeded CALLER row declares, so they prove nothing: colour/.test(absent));
+  check("H21: a seeded key written in upper case is proven by the block that sends it as written", run([[1, "창 — 200", paging], [2, "종류 — 200", { ...paging, X_KND: "a" }]], ["page_no", "num_of_rows", "X_KND"]) === "");
+  check("H22: the paging keys need no block of their own filter", run([[1, "창 — 200", paging]], ["page_no", "num_of_rows"]) === "");
+  // 독립 검토가 짚은 경계: 판정을 바꾸지 않아야 하는 것들.
+  const { inputKeys } = await import(pathToFileURL(`${REPO}/${SANDBOX_DIR}/.omp/hooks/lib/backend-api-http.ts`).href);
+  check("H23: only the keys of the inputs object itself are read — not a nested value's, a handler's, or the next block's comment", inputKeys(`POST /x\n\n{\n  "inputs": {"page_no": 1, "x_kind" : {"Code": "a"}, "tags": [{"Id": 1}]}\n}\n\n> {% client.global.set("k", JSON.stringify({"Seen": 1})) %}\n\n# 와이어 "OWNR_NM": 가 아니다\n`).join() === "page_no,x_kind,tags");
+  check("H24: a key sent twice is one filter, and a body with no inputs object gives its own keys", inputKeys(`{"inputs": {"x_kind": "a", "x_kind": "b"}}`).join() === "x_kind" && inputKeys(`{"x_kind": "a"}`).join() === "x_kind");
+  check("H25: a nested value does not unprove the one filter beside the paging keys", run([[1, "종류 — 200", { ...paging, x_kind: { Code: "a" } }]], ["page_no", "num_of_rows", "x_kind"], wires) === "");
+  check("H26: paging sent under its wire name is no second filter", !/x_kind/.test(run([[1, "종류 — 200", { pageNo: 1, numOfRows: 3, x_kind: "a" }]], ["page_no", "num_of_rows", "x_kind"], [["pageNo", "page_no"], ["numOfRows", "num_of_rows"]])));
+  check("H27: a name that is itself a seeded key is never read as another key's wire name", !/kind — sent/.test(run([[1, "창 — 200", paging], [2, "유형 — 200", { ...paging, type: "a" }]], ["page_no", "num_of_rows", "kind", "type"], [["type", "kind"]])) && /kind — in no block/.test(run([[1, "창 — 200", paging], [2, "유형 — 200", { ...paging, type: "a" }]], ["page_no", "num_of_rows", "kind", "type"], [["type", "kind"]])));
+}
+
 console.log(failures ? `\n${failures} FAILED` : "\nall green");
 process.exit(failures ? 1 : 0);

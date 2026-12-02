@@ -807,6 +807,32 @@ export function listIntegrationCallerInputs(): Map<string, string[]> {
 }
 
 /**
+ * Wire name → key of the caller-supplied REQUEST fields per operation code, where the two differ.
+ *
+ * 측정: 요청 파일이 `inputs` 를 키 대신 와이어 이름으로 보낸 세션 12개는 전부 같은 "no success-path block"
+ * 위반을 다시 받았고, 첫 위반에서 마지막 위반까지 평균 18분이 걸렸다(그 외 22개는 2분). 검사가 그 키를 읽지
+ * 못해 빠진 입력의 이름만 말했기 때문이다. 이 표로 "무엇으로 보냈는지"를 되짚는다.
+ */
+export function listIntegrationCallerWires(): Map<string, Map<string, string>> {
+  return perOperation(
+    newestFieldSeeds((content) => {
+      const wires = new Map<string, string>();
+      for (const row of seedTuples(content)) {
+        if (fromCaller(row) && row[1] !== "" && row[1] !== row[0]) wires.set(row[1], row[0]);
+      }
+      // The dict shape, one literal at a time - a key is paired only with the wire of its own row.
+      for (const [row] of content.matchAll(/\{[^{}]*\}/g)) {
+        if (!/["']value_source["']:\s*["']CALLER["']/.test(row)) continue;
+        const key = /["']key["']:\s*["']([A-Za-z0-9_]+)["']/.exec(row)?.[1];
+        const wire = /["']wire_path["']:\s*["']([^"']+)["']/.exec(row)?.[1];
+        if (key !== undefined && wire !== undefined && wire !== key) wires.set(wire, key);
+      }
+      return wires;
+    }),
+  );
+}
+
+/**
  * PATH-located REQUEST wire names per operation code, from the newest field seed.
  *
  * A `path_template` placeholder with no field to fill it is unresolvable at call time

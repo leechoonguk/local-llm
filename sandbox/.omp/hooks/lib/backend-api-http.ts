@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { backendHostPort, resolveProjectRoot } from "./hook-project-root.ts";
 import {
   listIntegrationCallerInputs,
+  listIntegrationCallerWires,
   listIntegrationOperations,
   listIntegrationPathFields,
   listUnreadableOperationSeeds,
@@ -1001,33 +1002,130 @@ function checkExternalApiCoverage(apiDir: string): string[] {
           "caller-sourced request fields are supplied through inputs",
       );
     }
-    // Only a 200 block proves an input works, and only if it is the **one** filter
-    // that block sends. A kitchen-sink call proves nothing about any single field:
-    // measured, seven CALLER filters combined match no record, so the answer is an
-    // empty page — a 200 that would otherwise cover all seven at once. Paging keys
-    // are exempt: every block states the window, and their own blocks move it.
-    const proven = new Set<string>();
-    for (const request of requests) {
-      if (!request.target.includes(`/operations/${code}/execute`)) continue;
-      if (declaredStatus(sectionTitleFor(sections, request)) !== "200") continue;
-      const keys = [...blockBody(http, request, requests).matchAll(/"([a-z0-9_]+)":/g)].map((m) => m[1]);
-      const filters = keys.filter((key) => key !== "inputs" && !PAGING_KEYS.includes(key));
-      for (const key of PAGING_KEYS.filter((key) => keys.includes(key))) proven.add(key);
-      if (filters.length === 1) proven.add(filters[0]);
-    }
-    const missing = (listIntegrationCallerInputs().get(code) ?? []).filter((key) => !proven.has(key));
-    // 문구는 고치는 길을 말한다 — 결과만 말하던 두 위반에 40분 매달린 세션이 이 검사(하네스 코드)를 고쳐 맞췄다.
-    if (missing.length > 0) {
-      issues.push(
-        `${file}: seeded CALLER input(s) with no success-path block: ${missing.join(", ")} — ` +
-          "a request field the file never sends in a 200 call is a wire mapping that has " +
-          "never been proven. Add one 200 block per input whose `inputs` carry that input as the " +
-          "only filter beside the paging keys (a block with two filters proves neither)",
-      );
-    }
+    issues.push(
+      ...unprovenCallerInputs(
+        file,
+        code,
+        http,
+        requests,
+        sections,
+        listIntegrationCallerInputs().get(code) ?? [],
+        listIntegrationCallerWires().get(code) ?? new Map(),
+      ),
+    );
     issues.push(...checkPagingContract(file, code, http, requests, sections));
   }
   return issues;
+}
+
+/**
+ * Seeded CALLER inputs no 200 block proves, with what the 200 blocks send instead.
+ *
+ * Only a 200 block proves an input works, and only if it is the **one** filter
+ * that block sends. A kitchen-sink call proves nothing about any single field:
+ * measured, seven CALLER filters combined match no record, so the answer is an
+ * empty page — a 200 that would otherwise cover all seven at once. Paging keys
+ * are exempt: every block states the window, and their own blocks move it.
+ *
+ * 문구는 고치는 길을 말한다 — 결과만 말하던 두 위반에 40분 매달린 세션이 이 검사(하네스 코드)를 고쳐 맞췄다.
+ * 그리고 본 것을 말한다: 블록이 입력을 와이어 이름으로 보냈는데 검사는 소문자 키만 읽어 "빠졌다"고만
+ * 했다. 한 세션은 15분 뒤 다시 이 검사를 고쳤고, 같은 꼴을 겪은 세션 12개가 전부 같은 위반을 두 번 이상 받았다.
+ * 키는 대소문자를 가리지 않고 읽고, 빠진 입력마다 파일이 실제로 보낸 것(와이어 이름으로 / 200 이 아닌 블록에서 /
+ * 다른 필터와 함께 / 어디에도 없음)을 붙인다. 시드 키가 대문자여도 그대로 맞춘다. 그 밖의 판정은 그대로다.
+ */
+export function unprovenCallerInputs(
+  file: string,
+  code: string,
+  http: string,
+  requests: HttpRequest[],
+  sections: HttpSection[],
+  callers: readonly string[],
+  wireToKey: ReadonlyMap<string, string>,
+): string[] {
+  const proven = new Set<string>();
+  const sent: { block: string; status: string | null; filters: string[] }[] = [];
+  // A name that is itself a seeded key is that key, whatever other row's wire it spells.
+  const keyOf = (name: string): string | undefined =>
+    callers.includes(name)
+      ? undefined
+      : (wireToKey.get(name) ?? [...wireToKey].find(([wire]) => wire.toLowerCase() === name.toLowerCase())?.[1]);
+  for (const request of requests) {
+    if (!request.target.includes(`/operations/${code}/execute`)) continue;
+    const section = sections.filter((entry) => entry.index < request.index).at(-1);
+    const status = declaredStatus(section?.title ?? "");
+    const keys = inputKeys(blockBody(http, request, requests));
+    const filters = keys.filter((key) => !PAGING_KEYS.includes(key) && !PAGING_KEYS.includes(keyOf(key) ?? ""));
+    sent.push({ block: section === undefined ? "an unnumbered block" : `block ${section.number}`, status, filters });
+    if (status !== "200") continue;
+    for (const key of PAGING_KEYS.filter((key) => keys.includes(key))) proven.add(key);
+    if (filters.length === 1) proven.add(filters[0]);
+  }
+  const missing = callers.filter((key) => !proven.has(key));
+  if (missing.length === 0) return [];
+  const names = (key: string, block: { filters: string[] }): string | undefined =>
+    block.filters.find((name) => name === key) ?? block.filters.find((name) => keyOf(name) === key);
+  const seen = missing.map((key) => {
+    // A 200 block that names the input says more than a block of another status that does.
+    const block = sent.find((b) => b.status === "200" && names(key, b) !== undefined) ?? sent.find((b) => names(key, b) !== undefined);
+    if (block === undefined) return `${key} — in no block`;
+    const name = names(key, block) as string;
+    const others = block.filters.filter((other) => other !== name);
+    const notes = [
+      name === key
+        ? null
+        : `as "${name}", its wire name: \`inputs\` is keyed by the seed row's key ("${key}"), which the server maps to the wire`,
+      block.status === "200" ? null : `which declares ${block.status ?? "no status"}, not 200`,
+      others.length === 0 ? null : `beside other filter(s) (${others.join(", ")})`,
+    ].filter((note): note is string => note !== null);
+    return `${key} — sent in ${block.block} ${notes.join("; ")}`;
+  });
+  const strangers = [
+    ...new Set(
+      sent
+        .filter((block) => block.status === "200")
+        .flatMap((block) => block.filters)
+        .filter((name) => !callers.includes(name) && keyOf(name) === undefined),
+    ),
+  ];
+  return [
+    `${file}: seeded CALLER input(s) with no success-path block: ${missing.join(", ")} — ` +
+      "a request field the file never sends in a 200 call is a wire mapping that has " +
+      "never been proven. Add one 200 block per input whose `inputs` carry that input as the " +
+      "only filter beside the paging keys (a block with two filters proves neither). " +
+      `What the file sends now: ${seen.join(" | ")}` +
+      (strangers.length > 0
+        ? `. Key(s) its 200 blocks send that no seeded CALLER row declares, so they prove nothing: ${strangers.join(", ")}`
+        : ""),
+  ];
+}
+
+/**
+ * The keys a block's `inputs` object holds, each once - its own keys only: not a nested
+ * value's, not a response handler's, not the comment above the next block. A body with no
+ * `inputs` object gives every key it has (that it sends none is another violation's to say).
+ */
+export function inputKeys(body: string): string[] {
+  const opened = /"inputs"\s*:\s*\{/.exec(body);
+  if (opened === null) {
+    return [...new Set([...body.matchAll(/"([A-Za-z0-9_]+)"\s*:/g)].map((m) => m[1]))].filter((key) => key !== "inputs");
+  }
+  const keys = new Set<string>();
+  let depth = 1;
+  let at = opened.index + opened[0].length;
+  while (at < body.length && depth > 0) {
+    const char = body[at];
+    if (char === '"') {
+      const closed = /^"((?:[^"\\]|\\.)*)"/.exec(body.slice(at));
+      if (closed === null) break;
+      at += closed[0].length;
+      if (depth === 1 && /^\s*:/.test(body.slice(at))) keys.add(closed[1]);
+      continue;
+    }
+    if (char === "{" || char === "[") depth += 1;
+    if (char === "}" || char === "]") depth -= 1;
+    at += 1;
+  }
+  return [...keys];
 }
 
 /**
