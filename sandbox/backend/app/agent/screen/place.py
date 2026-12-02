@@ -369,11 +369,13 @@ def place_elements(
         bodies[element_id] = body
         if not read:
             unreadable.add(element_id)
-    _childless(bodies, screen.components)
+    dropped = _childless(bodies, screen.components)
     _unlooped(bodies)
     root = _settled_root(root, bodies)
     root = _adopted(root, bodies, screen.components)
-    problems.extend(_incomplete(root, bodies) or tangled(root, _children(bodies)))
+    problems.extend(
+        _incomplete(root, bodies, screen.components, dropped) or tangled(root, _children(bodies))
+    )
     problems.extend(_named(bodies, names or {}))
     if claims:
         problems.extend(_unread_claims(bodies, screen.state, screen.today))
@@ -477,19 +479,32 @@ def _place(screen: Screen, root: str, bodies: dict[str, dict[str, Any]]) -> list
     return out
 
 
-def _childless(bodies: Mapping[str, dict[str, Any]], components: Mapping[str, Component]) -> None:
+def _childless(
+    bodies: Mapping[str, dict[str, Any]], components: Mapping[str, Component]
+) -> dict[str, str]:
     """A primitive with no slot keeps no `children`: it draws none, so naming one says nothing.
 
     Measured on oMLX Qwen3.6-35B (conversation agent-eval-1791176299965): a
     Table sent with `children: ["table1"]`, an id never sent, was refused three
     times over - 45 s a try - before the model dropped it. A child that is a
-    sent element is still left unnamed, and refused as such by `_incomplete`.
+    sent element is still left unnamed, and refused as such by `_incomplete` -
+    which is told here whose `children` it was taken from, child by child.
     """
-    for body in bodies.values():
+    dropped: dict[str, str] = {}
+    for element_id, body in bodies.items():
         component = components.get(str(body.get("type")))
-        if component is None or component.kind != "PRIMITIVE" or component.slots:
+        if component is None or not _draws_no_children(component):
             continue
-        body.pop("children", None)
+        children = body.pop("children", None)
+        for child in children if isinstance(children, list) else []:
+            if isinstance(child, str) and child in bodies:
+                dropped.setdefault(child, element_id)
+    return dropped
+
+
+def _draws_no_children(component: Component) -> bool:
+    """A primitive with no slot: the one kind of element whose `children` are never drawn."""
+    return component.kind == "PRIMITIVE" and not component.slots
 
 
 def _unlooped(bodies: Mapping[str, dict[str, Any]]) -> None:
@@ -578,12 +593,25 @@ def _settled_root(root: str, bodies: Mapping[str, dict[str, Any]]) -> str:
     return root
 
 
-def _incomplete(root: str, bodies: dict[str, dict[str, Any]]) -> list[str]:
+def _incomplete(
+    root: str,
+    bodies: dict[str, dict[str, Any]],
+    components: Mapping[str, Component],
+    dropped: Mapping[str, str],
+) -> list[str]:
     """Why a tree is not whole: a root that is no element, a child never sent, an element unnamed.
 
     An element under no parent's `children` is never drawn - measured on
     gemini-3.1-flash-lite, a greeting sent its Stack with `children: []` and
     its sentence as a sibling, and the reader got an empty bubble.
+
+    The refusal names a way out that exists. Measured on oMLX Qwen3.6-35B: under
+    a catalog of two slotless primitives, a second element was refused five times
+    in nine minutes with "put it in the children of an element under the root" -
+    the root drew no children, its `children` had been dropped unsaid
+    (`_childless`), and nothing in the catalog could hold the two. So an element
+    left out because its parent draws no children is told that, with the types
+    that do hold children - or that this catalog has none.
     """
     problems: list[str] = []
     if root not in bodies:
@@ -601,11 +629,50 @@ def _incomplete(root: str, bodies: dict[str, dict[str, Any]]) -> list[str]:
             )
     for element_id in bodies:
         if element_id != root and element_id not in named:
-            problems.append(
-                f"{element_id}: 어느 요소의 children 에도 없다 - 그리려면 root 아래 요소의 "
-                "children 에 넣는다"
-            )
+            problems.append(_unnamed(element_id, root, bodies, components, dropped))
     return problems
+
+
+def _unnamed(
+    element_id: str,
+    root: str,
+    bodies: Mapping[str, dict[str, Any]],
+    components: Mapping[str, Component],
+    dropped: Mapping[str, str],
+) -> str:
+    """Why one element is under no parent, and the way to draw it that this catalog has."""
+    parent = dropped.get(element_id, root)
+    kind = str(bodies.get(parent, {}).get("type"))
+    component = components.get(kind)
+    beside_a_held_root = element_id not in dropped and root in _named_children(bodies)
+    if component is None or not _draws_no_children(component) or beside_a_held_root:
+        # The parent could hold it (or is no element of the catalog, refused on its own line).
+        return (
+            f"{element_id}: 어느 요소의 children 에도 없다 - 그리려면 root 아래 요소의 "
+            "children 에 넣는다"
+        )
+    holders = sorted(code for code, each in components.items() if not _draws_no_children(each))
+    where = (
+        f"{parent} 의 children 에 있지만 {kind} 는"
+        if element_id in dropped
+        else f"어느 요소의 children 에도 없고 root {parent!r} 의 {kind} 는"
+    )
+    way = (
+        f"자식을 담는 요소({', '.join(holders)})를 root 로 두고 그 children 에 넣는다"
+        if holders
+        else "이 카탈로그에는 자식을 담는 요소가 없어 한 호출에 요소 하나만 그린다"
+    )
+    return f"{element_id}: {where} 자식을 담지 못한다 - {way}"
+
+
+def _named_children(bodies: Mapping[str, dict[str, Any]]) -> set[str]:
+    """Every id some element lists among its `children`."""
+    return {
+        child
+        for body in bodies.values()
+        for child in body.get("children") or []
+        if isinstance(child, str)
+    }
 
 
 def _unused(element_id: str, bodies: Mapping[str, Any]) -> str:

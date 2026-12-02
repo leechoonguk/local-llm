@@ -570,10 +570,76 @@ def test_an_element_no_parent_names_is_hung_under_the_root_in_the_order_it_was_s
 
     assert problems == []
     assert screen.elements["s"] == ["intro", "t", "t-2", "t-3"]
-    # With no Stack in the catalog there is nothing to hang them under.
+    # With no Stack in the catalog there is nothing to hang them under, and the refusal says so.
     assert unwrapped == [
-        "b: 어느 요소의 children 에도 없다 - 그리려면 root 아래 요소의 children 에 넣는다"
+        "b: 어느 요소의 children 에도 없고 root 'a' 의 Text 는 자식을 담지 못한다 - "
+        "이 카탈로그에는 자식을 담는 요소가 없어 한 호출에 요소 하나만 그린다"
     ]
+
+
+def test_an_element_its_parent_cannot_hold_is_refused_with_a_way_this_catalog_has() -> None:
+    """Measured on oMLX Qwen3.6-35B: one refusal sent five times over, its advice impossible.
+
+    A second element under a root that draws no children was told to go into
+    the children of an element under the root. The refusal names the parent
+    that cannot hold it and the types that can - or that the catalog has none.
+    """
+    tracer = TracerProvider().get_tracer("t")
+    pair = [
+        {"id": "t", "type": "Table", "children": ["m"]},
+        {"id": "m", "type": "Metric"},
+    ]
+    held = _plain("Table", "Metric") | {
+        "Titled": Component(
+            id=uuid4(),
+            code="Titled",
+            kind="COMPOSITE",
+            description="Titled",
+            props_schema={},
+            slots=["default"],
+        )
+    }
+
+    bare = _plain("Table", "Metric")
+
+    _pieces, alone = place_elements(Screen(bare, tracer), "t", pair, claims=False)
+    _pieces, holder = place_elements(Screen(held, tracer), "t", pair, claims=False)
+    _pieces, beside = place_elements(
+        Screen(held, tracer), "t", [{"id": "t", "type": "Table"}, pair[1]], claims=False
+    )
+    _pieces, one = place_elements(Screen(bare, tracer), "t", pair[:1], claims=False)
+    # A root some element names is no reason to hide whose `children` the element was taken from.
+    _pieces, inner = place_elements(
+        Screen(held, tracer),
+        "t",
+        [{"id": "s", "type": "Titled", "children": ["t"]}, *pair],
+        claims=False,
+    )
+    # `children` that is no list names nothing.
+    _pieces, odd = place_elements(
+        Screen(bare, tracer), "t", [{"id": "t", "type": "Table", "children": 5}], claims=False
+    )
+
+    assert alone == [
+        "m: t 의 children 에 있지만 Table 는 자식을 담지 못한다 - "
+        "이 카탈로그에는 자식을 담는 요소가 없어 한 호출에 요소 하나만 그린다"
+    ]
+    assert holder == [
+        "m: t 의 children 에 있지만 Table 는 자식을 담지 못한다 - "
+        "자식을 담는 요소(Titled)를 root 로 두고 그 children 에 넣는다"
+    ]
+    assert beside == [
+        "m: 어느 요소의 children 에도 없고 root 't' 의 Table 는 자식을 담지 못한다 - "
+        "자식을 담는 요소(Titled)를 root 로 두고 그 children 에 넣는다"
+    ]
+    # The way out it names is one the placement takes.
+    assert one == []
+    assert inner == [
+        "s: 어느 요소의 children 에도 없다 - 그리려면 root 아래 요소의 children 에 넣는다",
+        "m: t 의 children 에 있지만 Table 는 자식을 담지 못한다 - "
+        "자식을 담는 요소(Titled)를 root 로 두고 그 children 에 넣는다",
+    ]
+    assert odd == []
 
 
 def test_a_chart_whose_keys_are_no_field_of_its_rows_is_refused_with_the_fields() -> None:
