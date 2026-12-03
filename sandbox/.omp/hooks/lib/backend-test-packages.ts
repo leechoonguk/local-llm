@@ -6,15 +6,19 @@
  * 테스트 파일의 이름을 바꿨고, 이름이 요구가 정한 것과 달라진 채 초록으로 끝났다. 오류 문장은 캐시를 지우거나 이름을 바꾸라고만
  * 말하므로, 오류가 나기 전에 폴더의 상태로 잡고 고칠 파일을 말한다.
  */
+// @ts-expect-error — Node builtin, not project-compiled
 import { existsSync, readdirSync } from "node:fs";
+// @ts-expect-error — Node builtin, not project-compiled
 import { join } from "node:path";
+
+type Entry = { name: string; isFile(): boolean; isDirectory(): boolean };
 
 /** `testsDir` 아래에서 테스트 파일을 담고도 `__init__.py` 가 없는 폴더마다 한 문장. */
 export function testPackageIssues(testsDir: string, label = "backend/tests"): string[] {
   const issues: string[] = [];
   const walk = (dir: string, rel: string): void => {
     if (!existsSync(dir)) return;
-    const entries = readdirSync(dir, { withFileTypes: true });
+    const entries: Entry[] = readdirSync(dir, { withFileTypes: true });
     const holdsTests = entries.some((e) => e.isFile() && /^test_.*\.py$/.test(e.name));
     if (rel && holdsTests && !entries.some((e) => e.isFile() && e.name === "__init__.py")) {
       issues.push(
