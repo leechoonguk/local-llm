@@ -409,7 +409,9 @@ observes - a resolved row, an unresolved one, a list where the data has
 several. Where the table filters, every condition the requirement states has
 its own ledger row in the fixture: a row that only that condition drops, and
 where a sum decides, a row each term carries alone (the other terms zero or
-NULL). The expected count is read off the requirement, never off what the
+NULL). Where the requirement lists several ways to meet one condition, each way
+has its own case - "no row at all" is one of them, and a fixture whose every
+key has a row in every ledger never runs it. The expected count is read off the requirement, never off what the
 rebuild returned - six rebuilds that kept or dropped the wrong rows passed
 their own tests, five of them for want of that one row. `make -C backend test-fast t="tests/services/<domain>/test_<table>.py
 tests/batch/test_derive_<domain>_tables.py"` (the job test counts every
