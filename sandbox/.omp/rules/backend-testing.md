@@ -57,9 +57,9 @@ backend/tests/
 | `tests/services/` | services directly (success + domain exceptions) | `test_<module>.py` (mirrors `app/services/`) |
 | `tests/core/` | core modules (exceptions/security/settings) | `test_<module>.py` (mirrors `app/core/`) |
 
-The file name is the module's own name — `services/fleet/parking_contract.py` is
-tested by `tests/services/fleet/test_parking_contract.py`, not by a descriptive
-name such as `test_fleet_parking_contract_service.py`. A module split across
+The file name is the module's own name — `services/batch/schedule.py` is
+tested by `tests/services/batch/test_schedule.py`, not by a descriptive
+name such as `test_batch_schedule_service.py`. A module split across
 files keeps the prefix: `test_<module>_<aspect>.py` (`test_operation_walk.py`).
 `check-backend-tests` flags a repository/service test file that names no module
 in its folder, even before the domain has a router.

@@ -42,9 +42,9 @@ const projectRoot = existsSync(join(cwd, "backend", "app")) && existsSync(join(c
  * no feedback at all, so failure re-checks quickly.
  */
 const THROTTLE_MS = 5 * 60 * 1000;
-const FAILURE_THROTTLE_MS = 90 * 1000; // A/B 결론(벤치 스로틀 실험): 스로틀은 이 게이트의 지렛대가 아니다.
-// 30초로 되돌린 셀쌍은 integration TIMEOUT(산출물 8/6, 자체 게이트 3회)·rest TIMEOUT(14/15) 였고,
-// 90초 셀쌍은 integration TIMEOUT(11/6, 게이트 5회)·rest 1461초 15/15(역대 최속) 였다.
+const FAILURE_THROTTLE_MS = 90 * 1000; // 짝 비교 결론: 스로틀은 이 게이트의 지렛대가 아니다.
+// 30초로 되돌린 세션 둘은 둘 다 시간 초과였고(자체 게이트 3회),
+// 90초 세션 둘은 하나가 시간 초과(게이트 5회)·하나가 전량 산출로 끝났다.
 // 즉 30초가 발견을 앞당긴다는 증거가 없고, 비용(1회 1.8~7.7초의 실제 make)만 3배다 — 90초 유지.
 let lastRunAt = 0;
 let lastRunFailed = false;

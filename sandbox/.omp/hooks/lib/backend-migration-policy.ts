@@ -651,7 +651,7 @@ function resolvedCodes(content: string, body: string): string[] {
  * spelled their own `\(\s*'([a-z0-9_]+)'\s*,\s*'…'` — single quotes and a
  * lower-case key. A seed written with double quotes, or keyed by the wire name
  * in upper case, read as empty, and the checks reported what was not there.
- * 측정(decks/harness-history): r135 ledger 의 시드가 `("PKLT_CD", "/PKLT_CD", …)` 였다 — "seeds no paging
+ * 측정(decks/harness-history): 한 세션의 시드가 `("BRCD_NO", "/BRCD_NO", …)` 였다 — "seeds no paging
  * keys"(행은 있었다)와 "answers no RESPONSE rows"(여덟 행이 있었다)가 났고, 세션은 검사 정규식을 node -e 로
  * 재현하는 데 2.5분을 쓴 뒤 키를 소문자로만 바꿔, 맞게 써 둔 열 이름을 와이어 약어로 돌렸다(81.6분, 9/14).
  * 같은 "no RESPONSE rows" 를 본 40 세션 가운데 17 이 대문자 키, 5 가 큰따옴표였다.
@@ -921,16 +921,16 @@ export function listIntegrationPathFields(): Map<string, string[]> {
  * places and enforced in none.
  *
  * Two kinds of row are judged, and a provider wire name is upper-case in both:
- * - CALLER inputs, wherever the row locates them — 측정: 정답 ledger 7셀 중 5셀이 필터를 `('PKLT_KND', 'PKLT_KND',
+ * - CALLER inputs, wherever the row locates them — 측정: 정답 세션 7개 중 5개가 필터를 `('ITEM_KND', 'ITEM_KND',
  *   'PATH', …)` 로 심었다; 위치를 고친 뒤에야 키를 짚으면 같은 행을 두 번 고친다. A path parameter never
  *   matches: its `wire_path` is already the caller's word (`service_key`, `range_start`), lower-case.
  * - RESPONSE rows whose pointer ends in an underscore-joined abbreviation
- *   (`/PKLT_CD`). A single word the description itself uses (`isbn` for `/ISBN`)
- *   is not the provider's spelling. 측정(decks/harness-history): r135 ledger 가 응답 키를
- *   `pklt_cd`·`tot_pklt_cnt` 로 지어 모델 열·스키마·테스트까지 그 이름으로 맞췄다 — 시드·from_record·열이
+ *   (`/BRCD_NO`). A single word the description itself uses (`isbn` for `/ISBN`)
+ *   is not the provider's spelling. 측정(decks/harness-history): 한 세션이 응답 키를
+ *   `brcd_no`·`tot_item_cnt` 로 지어 모델 열·스키마·테스트까지 그 이름으로 맞췄다 — 시드·from_record·열이
  *   서로 맞아 게이트는 초록이었고 정식 키로 레코드를 만드는 테스트 다섯이 깨졌다.
  *
- * The key is compared without case, so the wire name written as it is (`'PKLT_KND'`)
+ * The key is compared without case, so the wire name written as it is (`'ITEM_KND'`)
  * is judged like its lower-cased form. Verified against every field seed in the
  * tree: no false positive.
  *
@@ -1354,7 +1354,7 @@ function checkChangedVocabulariesAreMigrated(upstream: string | null): string[] 
 
 /**
  * 본문이 integration 테이블 이름을 한 번이라도 드는가. 안 들면 파일명의 `integration` 은 주제어일 뿐이다(예: 오래된 호출 기록을
- * 지우는 잡의 스케줄 시드) — 실측(r7·r8, 두 검사): 그런 파일을 integration 시드로 읽고 이름을 바꾸라거나 integration 테이블을
+ * 지우는 잡의 스케줄 시드) — 실측(두 검사): 그런 파일을 integration 시드로 읽고 이름을 바꾸라거나 integration 테이블을
  * 묶으라 해서 세션이 파일명을 비틀어 피했다. 이름을 변수에 담은 진짜 integration 시드는 문자열로 이름을 드니 여전히 걸린다.
  */
 function namesIntegrationTable(content: string): boolean {

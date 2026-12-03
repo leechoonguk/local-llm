@@ -415,7 +415,7 @@ export function checkGridColumnWidths(): string[] {
       const header = longest(labels, column.headerKeys);
       if (header !== null) {
         const needed = Math.ceil(ink(header, HEADER_INK) + CELL_PADDING + SORT_ICON);
-        // 바꿀 값을 말한다 — 모자란 픽셀만 말하던 문구에 세션이 어느 숫자를 고칠지 몰랐다.
+        // 바꿀 값을 말한다 — 모자란 픽세션만 말하던 문구에 세션이 어느 숫자를 고칠지 몰랐다.
         if (floor < needed) {
           issues.push(
             `${file}: column '${column.field}' floors at ${floor}px but its header ` +

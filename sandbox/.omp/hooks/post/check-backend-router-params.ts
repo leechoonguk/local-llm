@@ -349,7 +349,7 @@ function checkFiltersAreApplied(): string[] {
  * as the tiebreak. A repository that orders by hand gets one of the two wrong
  * and every gate stays green: measured, a list whose own order is "flagged rows
  * first" kept that order in front of the caller's column, so sorting by the
- * plate answered flagged-first (decks/harness-history).
+ * unique-key filter answered in the list's own order (decks/harness-history).
  *
  * Read per router: an endpoint with a `sort` parameter wants an `ordered(` call
  * in the domain's repositories, and no `getattr(<Model>, sort)` beside it.

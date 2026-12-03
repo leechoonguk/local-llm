@@ -367,7 +367,7 @@ function checkOmpRulesSync(): string[] {
  */
 /**
  * How-to 절은 순서+검증 구조여야 한다 (omp-conventions "ordered-verified").
- * 실측: 산출물 목록뿐이던 도메인 절차가 이 구조가 되자 풀스택 셀이 TO→초록으로 넘어갔다
+ * 실측: 산출물 목록뿐이던 도메인 절차가 이 구조가 되자 풀스택 세션이 TO→초록으로 넘어갔다
  * (종반 red 3부류 재현 0). 기계 최소치만 강제한다 — 제목이 절차형(Add/Creat/Build/New/추가)
  * 인 ## 절은 (a) 순서 목록(`1.`)을 갖고 (b) 검증 참조(make 타깃·pytest·rule://·check-)를
  * 최소 1개 담는다. 단계별 검증의 "충분함"은 기계가 못 재니 저작 표준(문서)이 담당한다.

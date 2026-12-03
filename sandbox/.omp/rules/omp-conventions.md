@@ -51,8 +51,8 @@ carries a quote), cached by rule-content hash in `.omp/state/` so an unchanged
 rule costs zero engine calls (~0.3s per call cold, measured). A failure prints
 the exact repro command. Hosts without the omp CLI fall back to the regex floor.
 
-**How-to sections follow the proven ordered-verified structure.** Measured on a
-benchmark cell: a fullstack task went from a capped-out timeout (one failing
+**How-to sections follow the proven ordered-verified structure.** Measured on
+one session: a fullstack task went from a capped-out timeout (one failing
 check left) to a self-terminated green when the domain
 rule's artifact list became this structure — the three late-red classes
 (unapplied migration, wrong exemplar for a unique field, wiring) reproduced
@@ -223,7 +223,7 @@ filenames only for rules whose `globs` span more than one top-level directory.
 ## Extensions (`.omp/extensions/*.ts`)
 
 Workspace-local extensions auto-load into every omp session started in this
-project — every session (bench cell or real work) runs the same configuration, no opt-in flag.
+project — every session, headless or interactive, runs the same configuration, no opt-in flag.
 
 - Entry point first: `export default function` before helper functions
   (`check-code-layout` enforces top-down reading order on these files too).

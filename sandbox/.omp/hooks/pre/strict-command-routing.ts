@@ -18,11 +18,11 @@ import { resolveProjectRoot } from "../lib/hook-project-root.ts";
  *  2. `make <타깃>` 이 그 디렉터리의 Makefile 에 없고 다른 Makefile 한 곳에만 있으면 그쪽에서 실행한다.
  *     `make test t=…` 는 인자를 무시하고 스위트 전체를 돌리므로 `test-fast` 로 바꾼다.
  *     커버리지를 보려는 pytest(`--cov=<모듈>`)는 그 모듈을 `test-fast` 의 `m=` 으로 옮긴다 — `t=` 안에 둔 `--cov` 는
- *     타깃의 커버리지 설정과 겹쳐 표가 사라진다. 실측(r7): 두 세션이 사라진 커버리지 표를 별칭·래퍼 탓으로 보고 strace 까지 25분을 썼다.
+ *     타깃의 커버리지 설정과 겹쳐 표가 사라진다. 실측: 두 세션이 사라진 커버리지 표를 별칭·래퍼 탓으로 보고 strace 까지 25분을 썼다.
  *  3. 파이프로 걸러 보는 make 실행은 출력을 모은 뒤 거르고 make 의 종료코드를 돌려준다. `set -o pipefail` 만 붙이던
  *     시절에는 `| head` 가 앞 명령을 SIGPIPE 로 끊어 초록 실행이 141 로 끝났다(세션 17개 42건).
  * 막는 것: DB 리비전 표를 손으로 고치는 alembic 하위 명령(`stamp` 등)과 docker/psql 직접 실행 — 출구는 `make db-query`·
- * `make db-init`(DB 를 지우고 마이그레이션 파일로 다시 만든다)·`make -C backend migrate-down`. 실측(r6): 꼬인 DB 이력을
+ * `make db-init`(DB 를 지우고 마이그레이션 파일로 다시 만든다)·`make -C backend migrate-down`. 실측: 꼬인 DB 이력을
  * `alembic stamp` 와 `UPDATE alembic_version` 으로 맞추려다 같은 거절을 99회 받았고, 안내문은 "make <target>" 뿐이었다.
  *
  * 판정은 최상위 명령 조각(`&&`·`||`·`;`·줄바꿈, 인용부호 안은 제외) 단위다. `cd <dir>` 조각은 이후 조각의 작업
@@ -117,7 +117,7 @@ function routeHead(head: string, cwd: string, root: string): Routed {
   if (m) return { command: `make -C ${fe} ${m[1] === "tsc" ? "typecheck" : m[1] === "eslint" ? "lint" : "build"}${redir}` };
   m = /^python3?(\s[\s\S]*)?$/.exec(h) ?? (cwd === "" ? /^(?:\.\/)?\.venv\/bin\/python3?(\s[\s\S]*)?$/.exec(h) : null);
   if (m) {
-    // -c/-m 은 backend 에서 돈다 — `import app` 은 backend 가 cwd 일 때만 풀린다. 실측(r8, 세션 3개): 루트에서 고친 python -c 가
+    // -c/-m 은 backend 에서 돈다 — `import app` 은 backend 가 cwd 일 때만 풀린다. 실측(세션 3개): 루트에서 고친 python -c 가
     // ModuleNotFoundError 를 내고 모델이 sys.path 를 손으로 고쳤다. 스크립트 경로 인자는 cwd 를 바꾸면 깨지므로 그대로 둔다.
     if (cwd !== "backend" && /^\s+-[cm]\b/.test(m[1] ?? "")) return { command: `(cd ${be} && ${env}.venv/bin/python${m[1]})${redir}` };
     return { command: `${env}${be}/.venv/bin/python${m[1] ?? ""}${redir}` };
@@ -170,7 +170,7 @@ function routeMake(h: string, cwd: string, root: string, redir: string): Routed 
     if (makeTargets(root, dir).size === 0) return null;
     return { block: `No Makefile here has a \`${target}\` target. \`make help\` (root, backend/, frontend/) lists the targets; the checks covering what you changed run with \`make check-changed\` (root).` };
   }
-  // t= 경로는 그 Makefile 의 디렉터리 기준이다 — 루트 기준으로 적은 `backend/`·`frontend/` 접두를 뗀다(r7 4세션).
+  // t= 경로는 그 Makefile 의 디렉터리 기준이다 — 루트 기준으로 적은 `backend/`·`frontend/` 접두를 뗀다(4세션).
   const vs = (use ? vars.join(" ").replace(new RegExp(`(^|\\s|t=["']?)${use}/`, "g"), "$1") : vars.join(" "));
   if (name === "test-fast" && /--cov\b/.test(vs)) {
     const t = /^t=(?:"([^"]*)"|'([^']*)'|(\S*))$/.exec(vs);

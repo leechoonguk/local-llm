@@ -66,7 +66,7 @@ function checkBackendMigrationsSync(): string[] {
 }
 
 // 리비전 사슬이 빈 DB 에서 서는지 — `alembic check` 는 지금 DB 와 모델만 비교해서, 이미 적용된 기준 리비전에 테이블을 덧붙이고
-// 새 리비전으로 같은 테이블을 또 만든 세션(r7)이 초록이었다. 빈 DB 에서는 DuplicateTable 로 서지 않는다. 그래서 리비전 파일이
+// 새 리비전으로 같은 테이블을 또 만든 세션이 초록이었다. 빈 DB 에서는 DuplicateTable 로 서지 않는다. 그래서 리비전 파일이
 // HEAD 와 다를 때만(새 파일·바뀐 파일) 임시 DB 에 처음부터 올려 본다(~1초). 커밋된 리비전을 고치거나 지운 것은 따로 말한다 —
 // 그 파일로 이미 만든 DB 들은 바뀐 내용을 다시 돌지 않는다.
 const REPLAY = [

@@ -376,7 +376,7 @@ function checkLedgerReadsTheContract(feed: LedgerFeed): string[] {
       .map((m) => m[1]),
   );
   // 필드 키 = 원장 열: 시드의 키가 곧 레코드의 키이자 모델 열이다(형제는 전부 `"copy_count": record.get("copy_count")`).
-  // 측정(decks/harness-history): r133 ledger 가 시드 키를 와이어 이름(`pklt_cd`)으로 지어 `"parking_lot_code": key_text(record.get("pklt_cd"))`
+  // 측정(decks/harness-history): 한 세션이 시드 키를 와이어 이름(`brcd_no`)으로 지어 `"barcode": key_text(record.get("brcd_no"))`
   // 로 옮겼다 — 시드와 from_record 는 서로 맞아 위 대조를 통과했지만, 정식 키로 레코드를 넘기는 호출은 키를 못 읽어 전량을 건너뛰었다.
   const viaVariable = new Map(
     [...schema.matchAll(/^\s+(\w+)\s*=\s*[\w.]*\(?\s*record\.get\("([^"]+)"\)/gm)].map((m) => [m[1], m[2]]),
@@ -749,7 +749,7 @@ function checkDerivationContract(derivations: Derivation[]): string[] {
  * 파생 서비스가 `scan_table(..., COLUMNS, ...)` 로 원장에서 가져온 열은 행에서 읽혀야 한다 — 가져만 오고
  * `row["x"]`/`row.get("x")` 로 읽지 않는 열은 그 열에 걸린 요구(합계·조건)가 빠졌다는 뜻이다. 열 묶음을
  * 이름으로 다른 데서도 쓰면(복사 루프 `for column in COLUMNS`) 동적으로 읽는 것이라 보지 않는다.
- * 측정(decks/harness-history): r131 derived 가 `HOLDING_COLUMNS = ("copy_count",)` 를 스캔만 하고 합하지 않아
+ * 측정(decks/harness-history): 한 세션이 `HOLDING_COLUMNS = ("copy_count",)` 를 스캔만 하고 합하지 않아
  * "행은 있어도 사본이 0/NULL 뿐인 판" 을 소장 있음으로 쳤다 — 자기 테스트는 그 경우를 짓지 않아 초록이었다.
  */
 function unreadScannedColumns(label: string, content: string): string[] {

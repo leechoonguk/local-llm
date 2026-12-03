@@ -53,7 +53,7 @@ export default function strictBackendMigrations(pi: ExtensionAPI): void {
     // rule that says to use migrate-gen only fires on bash migration commands, which
     // a direct write never triggers. Enforce the workflow here, at the write itself.
     // 측정(decks/harness-history): 사슬을 잇는 시드는 통과시키는 판정으로 바꿨다가 되돌렸다 — 모델이 아직 생성하지 않은
-    // 테이블 리비전 뒤 번호까지 시드를 한 턴에 써서 번호 거절이 났고, 원장 셀당 거절이 3.6회에서 5.0회로, 버린 생성이
+    // 테이블 리비전 뒤 번호까지 시드를 한 턴에 써서 번호 거절이 났고, 원장 세션당 거절이 3.6회에서 5.0회로, 버린 생성이
     // 0.9분에서 1.8분으로 늘었다. 전부 거절이 더 싸다.
     if (toolName === "write" && paths.some((p2) => !existsSync(resolve(projectRoot, p2)))) {
       return {

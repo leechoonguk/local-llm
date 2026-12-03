@@ -11,9 +11,9 @@ import { join, resolve } from "node:path";
  * blocked, and the block hands back the section index with line ranges, so the next
  * call reads exactly the sections the step needs (`.omp/rules/<name>.md:1049-1073`).
  *
- * 근거(벤치 셀 세션, decks/harness-history): 시스템 프롬프트 21k 가 첫 3분·8턴 만에 73k 가 됐다. 읽기가 툴 출력의 83% 였고,
+ * 근거(decks/harness-history): 시스템 프롬프트 21k 가 첫 3분·8턴 만에 73k 가 됐다. 읽기가 툴 출력의 83% 였고,
  * 1197줄짜리 backend-agent.md(~24k 토큰)를 과제가 두세 절만 가리켰는데도 네 덩어리로 통째로 읽었다.
- * RULES.md 에 "절 단위로 읽어라"를 적은 뒤에도 첫 읽기는 그대로 통째였다(A2 셀) — 글이 아니라 장치가 필요했다.
+ * RULES.md 에 "절 단위로 읽어라"를 적은 뒤에도 첫 읽기는 그대로 통째였다(한 세션) — 글이 아니라 장치가 필요했다.
  */
 const LONG = 300; // 이 줄 수를 넘는 규칙 문서만 막는다 — 짧은 문서는 통째로 읽는 편이 싸다
 const RULE_PATH = /(?:^|[\s"'=/])((?:[\w./-]*\/)?\.omp\/rules\/([\w-]+)\.md)(:[^\s"']*)?/;

@@ -3,7 +3,7 @@
  *
  * 측정(decks/harness-history §10): 세션 시간의 39% 는 평균 75~81k 컨텍스트가 디코드를 늦춘 몫, 36% 는 툴 출력을
  * 다시 프리필한 몫이었다. omp 의 압축은 작업 도중 ~112k 에서 요약 모델이 정리했고, 요약은 이어 갈 작업을 모르는
- * 자리에서 잘렸다. 여기서는 todo 항목 하나를 끝낸 자리에서 피험자가 `progress_note` 로 인계 메모를 쓰고, 다음 압축이
+ * 자리에서 잘렸다. 여기서는 todo 항목 하나를 끝낸 자리에서 모델가 `progress_note` 로 인계 메모를 쓰고, 다음 압축이
  * LLM 요약 대신 그 메모(+ 원래 과제 원문 + 실제로 바뀐 파일 목록)를 요약으로 쓴다. 요약 호출이 없고, 리셋은 작업의
  * 이음매에서만 일어난다.
  *
@@ -69,7 +69,7 @@ export function registerCheckpoint(pi: any): void {
   const notes: Note[] = [];
   let fresh = false;                         // 마지막 압축 이후에 쓴 메모가 있는가
   // 리셋 직후 아무 일도 하기 전에 쓴 메모는 요약을 되풀이할 뿐이다 — 그 메모로 다음 리셋을 하면 그 사이 관찰이 사라진다
-  // (실측 r7: 리셋 0.5분 뒤 메모, 6분 뒤 그 메모로 다시 리셋). 리셋 뒤 명령·편집이 하나라도 있어야 새 메모로 친다.
+  // (실측: 리셋 0.5분 뒤 메모, 6분 뒤 그 메모로 다시 리셋). 리셋 뒤 명령·편집이 하나라도 있어야 새 메모로 친다.
   let resets = 0, workSinceReset = false;
   // 순서 비교는 벽시계가 아니라 사건 번호로 한다 — 같은 밀리초 안의 사건이 같은 값을 받으면 `>` 비교가 침묵한다.
   let clock = 0;
@@ -373,7 +373,7 @@ export function verificationState(
 const DONE_CAP = 30;
 
 /**
- * 목록 필드를 한 줄 한 항목으로 — 모델은 배열 대신 `- a\n- b` 꼴의 문자열 하나를 자주 넘긴다(실측 r9 ledger: 메모 14개 전부).
+ * 목록 필드를 한 줄 한 항목으로 — 모델은 배열 대신 `- a\n- b` 꼴의 문자열 하나를 자주 넘긴다(실측: 메모 14개 전부).
  * 그러면 메모 하나가 항목 하나라 중복 제거·상한이 메모 단위로 돌아, 요약 Done 이 앞 메모 8개를 통째로 다시 실었다(150줄).
  * 글머리표·번호와 요약이 붙인 `(earlier note)` 표시도 뗀다 — 모델이 요약의 표시를 다음 메모에 그대로 베낀다.
  */
@@ -554,7 +554,7 @@ export function untouchedDeliverables(task: string, cwd: string): string[] {
   return deliverablesOf(requirementDocFiles(task, cwd)).filter((p) => !changed.some((f) => patternRe(p).test(f)));
 }
 // 요청이 이름 붙이지 않은 기존 코드 — 과제 문구에도 요구서에도 없는 기존 `app/` 파일의 줄을 고쳐 쓰면, 다른 호출자와 기존 테스트가
-// 고정한 동작이 바뀐다. 측정(decks/harness-history): 그런 셀 5개가 전부 오답이었고 정답 73셀과 레퍼런스 7개에는 없었다 — 공용 원장의
+// 고정한 동작이 바뀐다. 측정(decks/harness-history): 그런 세션 5개가 전부 오답이었고 정답 세션 73개과 레퍼런스 7개에는 없었다 — 공용 원장의
 // `floor` 의미, 감사 믹스인의 열, 연동 클라이언트의 수 읽기, 에이전트 읽기 실행기의 답 모양을 자기 테스트에 맞춰 바꾼 것들이다.
 // 경로로 꼽던 판(`app/core/*`·`models/base.py`)은 에이전트 실행기를 못 봤다. 배선 파일(main·dependencies·레지스트리)은 줄을
 // 더할 뿐 고쳐 쓰지 않으므로 걸리지 않는다.
@@ -600,7 +600,7 @@ export function deliverableState(patterns: string[], changed: string[]): string 
 function renderSummary(task: string, notes: Note[], written: string[], since: string[], verification = "", docs = "", deliverables = "", names = ""): string {
   const last = notes[notes.length - 1];
   // done 은 모든 메모의 항목을 줄 단위로 합쳐(lines() 가 중복을 지운다) 최근 DONE_CAP 개만 싣는다. 모델이 메모마다 지금까지의
-  // 전부를 다시 적어 요약이 리셋마다 불었다(실측 r8·r9: 마지막 요약 done 147~177항목) — 메모에는 지난 메모 이후 것만 적게 하고,
+  // 전부를 다시 적어 요약이 리셋마다 불었다(실측: 마지막 요약 done 147~177항목) — 메모에는 지난 메모 이후 것만 적게 하고,
   // 앞의 것은 여기서 잇는다. 바뀐 파일은 아래 도구 기록 절이 이미 다 보인다.
   const all = lines(notes.flatMap((n) => n.done));
   const done = all.slice(-DONE_CAP);

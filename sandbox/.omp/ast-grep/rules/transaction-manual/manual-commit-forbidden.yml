@@ -2,8 +2,8 @@ id: transaction-manual-commit-forbidden
 language: python
 # A write that ends with `await session.commit()` has no rollback on the
 # exception path and no boundary a reader can see: the service that owns the
-# operation must hold it in `async with self.session.begin():`. Measured on a
-# bench subject's `delete_call` — repository delete, then a bare commit — which
+# operation must hold it in `async with self.session.begin():`. Seen once in
+# a delete path - repository delete, then a bare commit - which
 # every other transaction rule let through because none of them looked for the
 # manual form. `rollback()` is not matched: two detach-after-lookup paths
 # (`dependencies/auth.py`, `services/user.py`) call it on purpose, with a comment.

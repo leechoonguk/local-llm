@@ -77,7 +77,7 @@ export default function strictAdditiveWrites(pi: any) {
       // 진짜 교체 의도는 편집에 `# intent: replace` 마커를 실어 명시하면 통과한다 —
       // 추가를 원하면 삽입형으로, 교체를 원하면 선언하고 교체한다.
       const intendedReplace = /#\s*intent:\s*replace/i.test(patch);
-      // 본문 줄의 `+` 접두는 **선택**이다 — 배포 셀에서 접두 없는 형식(`PUT 233:\n api_router...`)
+      // 본문 줄의 `+` 접두는 **선택**이다 — 한 세션에서 접두 없는 형식(`PUT 233:\n api_router...`)
       // 으로 등록 줄이 교체됐는데 파서가 통째로 놓쳤다(실측, 회귀 1건).
       // 삭제형(`CUT N`, `CUT N.=M`)은 문법에 아예 없었다 — 등록 줄을 지우는 가장 직접적인 형태인데
       // 통과했다(전수 점검에서 154건/66세션). 지운 줄이 등록·import 면 막는다.
@@ -125,7 +125,7 @@ export default function strictAdditiveWrites(pi: any) {
         // compute(y)->compute(z) 는 통과 — 오탐 경계는 프루프 15-19.)
         // 등록/배선 줄은 **누적되는 것**이라 교체 자체가 사고다 — 식별자 하나만 바뀌어도
         // (include_router(user) → include_router(notice)) 다른 도메인이 라우팅에서 사라진다.
-        // 배포 셀에서 정확히 이 형태로 회귀 1건이 났고, 형제치환 규칙(식별자 2개
+        // 한 세션에서 정확히 이 형태로 회귀 1건이 났고, 형제치환 규칙(식별자 2개
         // 이상)에는 안 걸렸다. 경로 목록이 아니라 **줄 모양**으로 판정한다(프레임워크 무관).
         // 등록 줄은 **누적된다** — 그래서 판정은 "같은가"가 아니라 "잃었는가"다. 한 줄짜리 import
         // 목록에 이름을 더하려면 그 줄을 고칠 수밖에 없으므로, 글자 동일성을 요구하면 정당한 배선이
@@ -170,7 +170,7 @@ export default function strictAdditiveWrites(pi: any) {
         // 사라진 것은 줄이 아니라 항목이다 — `from x import A, B` → `from x import A, B, C` 는 확장이지 교체가 아니다
         // (실측: import 목록 확장 26건 중 24건이 막혔다).
         // 괄호로 여러 줄에 걸친 import 는 한 줄로 접어 읽는다 — 한 줄 목록을 괄호 목록으로 바꾼 편집이 항목을 전부 잃은 것으로
-        // 보여 막혔다(r7).
+        // 보여 막혔다.
         const newKeys = new Set(meaningfulLines(newStr.replace(/\(([^()]*)\)/g, (_m: string, g: string) => `(${g.replace(/\s+/g, " ")})`)).flatMap(entryKeys));
         const dropped = oldImports.filter((l: string) => !newStr.includes(l) && head.has(l) &&
           entryKeys(l).some((k) => !newKeys.has(k)));
@@ -209,7 +209,7 @@ export default function strictAdditiveWrites(pi: any) {
               "an additive task must not strip existing context/transaction wrappers from surviving code.",
           };
         }
-        // 블록 삭제 판정((c) 줄 집합의 30% 미만 생존)은 걷어냈다(r11): r6~r11 셀 42개에서 21회 발화, 21회 모두 오탐 —
+        // 블록 삭제 판정((c) 줄 집합의 30% 미만 생존)은 걷어냈다: 세션 42개에서 21회 발화, 21회 모두 오탐 —
         // 모델이 HEAD 블록을 본떠 넣은 자기 중복 블록을 지우는데, 흔한 줄(`connection.execute(` 등)이 HEAD 에도 있어 HEAD 코드로
         // 세였다. 막힌 세션은 eval·git 복원으로 우회하다 ~8분을 썼다. 통째 덮어쓰기는 아래 write 분기가 계속 막는다.
       }
@@ -294,7 +294,7 @@ function siblingSwap(oldLine: string, newLine: string): boolean {
 }
 
 // 훅은 절대 던지지 않는다 — omp 는 훅 예외를 도구 실패로 승격시켜 edit 자체를
-// 죽인다(실측: EISDIR 크래시 13/13 로 한 셀의 edit 이 전멸, ~10분 낭비).
+// 죽인다(실측: EISDIR 크래시 13/13 로 한 세션의 edit 이 전멸, ~10분 낭비).
 // 읽을 수 없거나 파일이 아니면 null → 검사를 조용히 통과(fail-open).
 function safeRead(p: string): string | null {
   try {

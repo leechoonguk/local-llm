@@ -95,8 +95,8 @@ export function testLoopText(node: string, times: number, diff: string): string 
  */
 const COVERAGE_FAIL = /Required test coverage|Coverage failure|coverage of \d+% not reached/i;
 // 라이브러리 안을 들여다보는 호출 — 설치 소스(파이썬 가상환경·node_modules 의 패키지, 점으로 시작하는 캐시·bin 은 아니다)를 읽거나
-// `python -c` 로 객체의 속성을 캔다. 측정(decks/harness-history): 보관 420셀에서 세 번 이상은 에이전트 역할 102셀 중 47, 나머지 318셀 중
-// 9 였고, 에이전트 역할의 최근 13셀은 세 번 미만 3셀이 평균 16분, 이상 10셀이 29분이었다 — 전부 "우리 코드가 라이브러리에 무엇을
+// `python -c` 로 객체의 속성을 캔다. 측정(decks/harness-history): 보관 세션 420개에서 세 번 이상은 에이전트 역할 세션 102개 중 47, 나머지 세션 318개 중
+// 9 였고, 에이전트 역할의 최근 세션 13개은 세 번 미만 세션 3개이 평균 16분, 이상 세션 10개이 29분이었다 — 전부 "우리 코드가 라이브러리에 무엇을
 // 넘겼는가" 를 컴파일된 객체에서 찾던 구간이다.
 const LIBRARY_SOURCE = /site-packages\/|node_modules\/(?!\.)/;
 const OBJECT_PROBE = /python[0-9.]*["']? -c[\s\S]*(?:\b(?:dir|help|vars)\(|inspect\.|__dict__|__closure__)/;
@@ -109,7 +109,7 @@ export function readsLibrary(tool: string, input: string): boolean {
 
 /**
  * 라이브러리 안을 거듭 들여다볼 때 그 결과에 붙이는 말. 하지 말라는 말만으로는 모자랐다 — 측정(decks/harness-history): 빨간 테스트가 있을
- * 때만, 통과하는 형제를 복사하라고만 말하던 판에서 형제가 없는 단언(함수가 빌더에 넘기는 것)을 쓰던 셀이 테스트를 지워 빨강을 없앤 뒤
+ * 때만, 통과하는 형제를 복사하라고만 말하던 판에서 형제가 없는 단언(함수가 빌더에 넘기는 것)을 쓰던 세션이 테스트를 지워 빨강을 없앤 뒤
  * 다시 설치 소스로 돌아가 막힘 판정까지 갔다. 그래서 빨강과 묶지 않고 횟수로 세고, 대신할 방법 둘(더블이 본 것, 모듈의 이름을 감싸 기록한
  * 인자)을 말한다.
  */
@@ -140,7 +140,7 @@ export function redAgeText(failure: string, runs: number, minutes: number, origi
       "to the fixed name and remove the duplicate you made, instead of renaming or deleting it.";
   }
   // 이 세션이 더한 테스트: 대본을 라이브러리에 맞춰 디버그하지 말고 이미 통과하는 이웃 테스트에서 다시 출발한다 — 측정
-  // (decks/harness-history): 자기 흐름 테스트를 새로 쓴 셀이 이 알림 뒤에도 라이브러리 소스를 읽으며 막혔고, 같은 파일의 형제 테스트는
+  // (decks/harness-history): 자기 흐름 테스트를 새로 쓴 세션이 이 알림 뒤에도 라이브러리 소스를 읽으며 막혔고, 같은 파일의 형제 테스트는
   // 막힘 판정 직전에야 열었다. 형제의 픽스처·대본은 이미 코드와 라이브러리의 실제 동작에 맞는다. "멈춰라" 만 말한 첫 판은 모델이
   // 요구서가 시킨 테스트를 통째로 지웠다 — 지우지 말고 몸통만 이웃에서 다시 짜라고 말한다.
   const fresh = origin === "added"
@@ -222,7 +222,7 @@ export function addedInSession(failure: string, root = resolveProjectRoot()): bo
 
 /**
  * 이 세션이 더한 실패 테스트에 가장 가까운 기존 테스트 — 같은 파일의 커밋된 판(HEAD)에 있던 `def test_*` 중 이름 낱말이 가장 많이 겹치는 것을
- * `이름 (경로:줄)` 로 준다. 측정(decks/harness-history): "가장 가까운 기존 테스트를 열어라" 를 받은 agent-role 셀이 형제를 열지 않고
+ * `이름 (경로:줄)` 로 준다. 측정(decks/harness-history): "가장 가까운 기존 테스트를 열어라" 를 받은 에이전트 역할 세션이 형제를 열지 않고
  * 기록된 호출 위치(`model.seen[4]`)를 디버그 출력으로 쫓다 막혔다 — 레퍼런스의 같은 시나리오 테스트는 형제처럼 저장된 단계를 읽어 그 코드에서 통과했다.
  * 같은 파일이 HEAD 에 없거나 git 을 못 부르면 null(문구는 일반형).
  */
@@ -274,7 +274,7 @@ export function registerEarlyChecks(pi: any, run: () => Promise<string> = runChe
   let owedAge: string | null = null;
   // 라이브러리 안을 들여다본 호출 수 — 세 번째에, 그 뒤로는 열두 번마다 방법을 말한다(압축 뒤에도 다시 닿게).
   let libraryReads = 0;
-  // 검사가 시작된 뒤 고친 파일(이름) — 그 파일을 지목한 FAIL 줄은 이미 낡았을 수 있다. 실측(r9, 세션 6개): 알림 줄의 최대 30% 가
+  // 검사가 시작된 뒤 고친 파일(이름) — 그 파일을 지목한 FAIL 줄은 이미 낡았을 수 있다. 실측(세션 6개): 알림 줄의 최대 30% 가
   // 전달 직전에 고친 파일을 가리켰고, 둘은 방금 채운 리비전에 "upgrade() 가 비었다, 지워라" 를 말했다.
   const touched = new Set<string>();
 

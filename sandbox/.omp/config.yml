@@ -33,10 +33,10 @@ tools:
 # ── 셸 출력 최소화: make 는 꼬리를 남긴다 ─────────────────────────────────────
 #
 # omp 의 shellMinimizer(기본 켬)는 50줄을 넘는 평범한 명령 출력을 머리 50줄 + `[…Nln elided…]` 로 바꾸고 꼬리를 버린다.
-# 검사·테스트는 판정을 끝에 찍는다(`check-changed: RED`, pytest FAILED 요약) — 실측(r10·r11 세션 14개): 빨간 check-changed
+# 검사·테스트는 판정을 끝에 찍는다(`check-changed: RED`, pytest FAILED 요약) — 실측(세션 14개): 빨간 check-changed
 # 19회(8세션)·빨간 테스트 39회(7세션)에서 판정 줄이 모델에게 보이지 않았고, 모델은 59건 중 11건만 원문을 다시 읽었다.
-# make 를 빼면 판정이 남는다(`cd … && make …` 형태도 같다, 재현 확인) — 실측(r12): 머리만 남은 make 출력 30회 → 0회.
-# 대가였던 것: 빼 두면 make 출력이 사실상 통째로 왔다(r12 8k자 초과 14회, 최대 43.6k자 — 같은 트레이스백 반복). 그래서 빼지
+# make 를 빼면 판정이 남는다(`cd … && make …` 형태도 같다, 재현 확인) — 실측: 머리만 남은 make 출력 30회 → 0회.
+# 대가였던 것: 빼 두면 make 출력이 사실상 통째로 왔다(8k자 초과 14회, 최대 43.6k자 — 같은 트레이스백 반복). 그래서 빼지
 # 않고 사용자 필터로 꼬리 150줄을 남긴다(`shell-minimizer.toml`, 빌트인보다 우선 — 37KB·601줄 출력이 152줄, 마지막 줄이 판정).
 # 원문은 `artifact://` 로 남고, 검증의 성패는 종료 코드로 센다(마감 게이트가 출력 대신 isError 를 본다).
 shellMinimizer:
@@ -170,7 +170,7 @@ disabledExtensions:
   # 부모 저장소의 CLAUDE.md — omp 는 cwd 에서 git 루트까지 올라가며 CLAUDE.md 를 싣는다. 이 트리는 바깥 저장소가 추적하므로
   # 바깥 작업 공간의 규칙서(7.3k 토큰, 접두의 1/3)가 매 요청에 실렸다. 이 프로젝트의 규칙은 .omp/ 와 AGENTS.md 가 맡는다.
   - context-file:project:CLAUDE.md
-  # 서브에이전트 차단 pre 훅 — task 도구 자체를 셀 인자(--tools)로 빼므로 막을 대상이 없다. 파일·프루프는 남긴다.
+  # 서브에이전트 차단 pre 훅 — task 도구 자체를 실행 인자(--tools)로 빼므로 막을 대상이 없다. 파일·프루프는 남긴다.
   - hook:pre:strict-no-subagents:strict-no-subagents.ts
   # 라이브러리 문서 MCP — 63세션 호출 0.
   - mcp:context7

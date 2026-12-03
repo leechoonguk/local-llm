@@ -112,7 +112,7 @@ export function checkSchemaSurface(base: string): string[] {
  * 읽기 응답을 서비스가 그대로 돌려줘 `created.created_by` 를 읽는 호출이 깨졌고, 어떤 검사도 그 행을 보지 않았다.
  * 필드는 그 클래스 몸통이나 같은 파일 안의 기반 클래스 사슬에서 찾는다(`DetailReadResponse(ReadResponse)` 같은 상속).
  * `to_read` 가 `model_validate` 대신 생성자(`ReadResponse(id=..., ...)`)로 지어도 같은 클래스를 내놓는다 — 대상을
- * `model_validate` 로만 찾던 판은 생성자로 지은 셀의 감사 필드 누락을 놓쳤다(근거: decks/harness-history).
+ * `model_validate` 로만 찾던 판은 생성자로 지은 세션의 감사 필드 누락을 놓쳤다(근거: decks/harness-history).
  */
 const AUDIT_FIELDS = ["created_by", "updated_by", "created_at", "updated_at"];
 export function checkReadCarriesAudit(base: string): string[] {
@@ -363,7 +363,7 @@ export function checkColumnLengthParity(base: string): string[] {
  * Create 요청이 그 필드를 기본값 없이 선언하면, 열의 기본값이 있는데도 그 값을 빼고 만드는 호출(API·서비스·테스트)이
  * 422/ValidationError 로 거부된다. 측정(decks/harness-history): `active` 열은 `default=True` 인데 요청이
  * `active: bool` 이어서 `active` 없이 만드는 레퍼런스 호출이 전부 깨졌다. 레포지터리가 받는 `CreateInternal` 도 같다 —
- * 요청은 고쳤는데 Internal 이 따로 `active: bool` 을 선언해 레포지터리를 직접 부르는 호출이 깨진 셀이 있었다(decks/harness-history).
+ * 요청은 고쳤는데 Internal 이 따로 `active: bool` 을 선언해 레포지터리를 직접 부르는 호출이 깨진 세션이 있었다(decks/harness-history).
  * 요청이 없는 내부 전용 테이블(서비스가 값을 다 채우는 `IntegrationCallCreateInternal`)의 Internal 은 대상이 아니다.
  */
 export function checkCreateDefaultParity(base: string): string[] {
@@ -401,8 +401,8 @@ export function checkCreateDefaultParity(base: string): string[] {
 /**
  * `active` 열(행을 끄고 켜는 스위치)이 있는 표의 `*UpdateRequest` 는 `active` 를 받는다 — 받지 않으면 API 로는 행을 끌 수 없고,
  * `extra="forbid"` 라 `{"active": false}` 수정은 422 로 거부된다. 기준선의 두 표(llm·agent_prompt)가 그렇다.
- * 측정(decks/harness-history): r133 ledger 의 계약 표가 수정 요청에서 `active` 를 빠뜨려 끄는 수정이 전부 깨졌다 — 보관 53셀 중
- * 발화 2(둘 다 오답), `active` 를 받은 정답 셀 15.
+ * 측정(decks/harness-history): 한 세션의 표가 수정 요청에서 `active` 를 빠뜨려 끄는 수정이 전부 깨졌다 — 보관 세션 53개 중
+ * 발화 2(둘 다 오답), `active` 를 받은 정답 세션 15.
  */
 export function checkUpdateCarriesActive(base: string): string[] {
   const issues: string[] = [];
@@ -487,8 +487,8 @@ export function checkRepositoryKeyIsUuid(base: string): string[] {
  * 읽기 응답은 행에서 `model_validate(row)` 로 만든다 — 같은 이름 열이 `Mapped[datetime]`(UUID·int·bool·date…)인데 응답 필드가
  * `str` 이면 행을 읽는 모든 호출이 ValidationError 로 깨진다. 응답을 문자열로 직접 만드는 자기 테스트는 이것을 못 본다.
  * 믹스인 열(`AuditMixin` 의 `created_at`·`updated_at`·`version`)도 대조한다. 측정(decks/harness-history): `created_at: str` 인 응답이
- * 행을 읽는 레퍼런스 호출을 전부 깨뜨렸고, 그 셀의 테스트는 응답을 `created_at="2026-01-01T00:00:00"` 으로 지어 초록이었다.
- * 필드마다 `.isoformat()` 으로 옮겨 짓는 `to_read` 도 같은 틈이다(r131 5회차 — 응답을 다시 `to_read` 하는 호출이 str 에서 깨졌다) —
+ * 행을 읽는 레퍼런스 호출을 전부 깨뜨렸고, 그 세션의 테스트는 응답을 `created_at="2026-01-01T00:00:00"` 으로 지어 초록이었다.
+ * 필드마다 `.isoformat()` 으로 옮겨 짓는 `to_read` 도 같은 틈이다(한 세션 — 응답을 다시 `to_read` 하는 호출이 str 에서 깨졌다) —
  * 기준선의 `to_read` 는 전부 `model_validate` 한 줄이라 예외를 두지 않는다.
  */
 export function checkReadTypeParity(base: string): string[] {
@@ -1262,7 +1262,7 @@ export function checkDomainStructure(): string[] {
         );
       } else if (!/def to_read_list\([^)]*\)\s*->\s*list\[/.test(schemaContent)) {
         // 헬퍼의 모양까지 본다 — 측정(decks/harness-history): 이름만 보던 동안 `to_read_list(items, total) -> <X>ReadList` 처럼
-        // 총계를 받아 봉투를 돌려주는 판이 통과했고, 그 셀은 서비스까지 응답 모델을 돌려주게 바뀌어 오답이 됐다(보관 셀 둘).
+        // 총계를 받아 봉투를 돌려주는 판이 통과했고, 그 세션은 서비스까지 응답 모델을 돌려주게 바뀌어 오답이 됐다(보관 세션 둘).
         issues.push(
           `${name}: schema to_read_list() does not return \`list[<X>ReadResponse]\` — its shape is ` +
             "`def to_read_list(rows: list[<Model>]) -> list[<X>ReadResponse]`: the rows the service returned go in, one " +

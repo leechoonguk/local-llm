@@ -523,9 +523,9 @@ Configuration mirrors the provider's published spec, not a hand-picked subset:
     and `description` on one line so a wrong pairing is visible where it is written,
     and `listWireNamedSeedKeys()` fails the gate when a `CALLER` input key or a
     `RESPONSE` key is nothing but its upper-case wire name, lower-cased or as written
-    (`pklt_cd`/`PKLT_CD`). A response pointer that ends in one word the description
+    (`brcd_no`/`BRCD_NO`). A response pointer that ends in one word the description
     itself uses (`isbn` for `/ISBN`) is not judged. That guard exists because the
-    convention was stated here and enforced nowhere: a benchmarked run seeded
+    convention was stated here and enforced nowhere: a session seeded
     `chng_dt`/`CHNG_DT`, `prdt_nm`/`PRDT_NM` and `brcd_no`/`BRCD_NO` and passed every
     hook and all 150 tests. Path parameters are exempt by construction — their
     `wire_path` is already the caller's word and lower-case (`range_start`).

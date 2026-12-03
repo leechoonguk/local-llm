@@ -3,8 +3,8 @@
  *
  * Version control belongs to the user (sticky RULES.md, Session Safety: "Never
  * commit or push unless the user explicitly asks"). A hook cannot see intent,
- * but in this workspace the constraint is exact: benched sessions are headless
- * and their briefings never request a commit — and this subject tree is not a
+ * but in this workspace the constraint is exact: headless sessions are given a
+ * briefing that never requests a commit — and this tree is not a
  * git repository (the enclosing repo tracks it), so any git commit/push here
  * would mutate the enclosing repository. Deny outright; strict-verified-git
  * stays as the quality gate for workspaces where publishing is legitimate.
@@ -12,20 +12,19 @@
 
 const GIT_PUBLISH = /(?:^|[&|;()]\s*)(?:sudo\s+)?git(?:\s+-\S+(?:\s+\S+)?)*\s+(?:commit|push)\b/;
 
-// 벤치 셀에서는 VCS 로 과제 산출물을 **되살리는** 것도 막는다. 실측(harnessv2 integration):
-// 피험자가 Mode A 로 지워진 참조 구현을 `git checkout HEAD -- …` 로 복원하고 "make verify 통과"로
-// 마쳤다 — 1248초, writes 2, 산출물 0/6. 게이트는 초록이었지만 측정된 것은 아무것도 없다.
-// 인터랙티브에서는 정당한 작업이므로 셀 모드에서만 막는다(BENCH_CELL=1, 러너가 주입).
-// 셀에서는 **읽기 경로로도** 정답에 닿을 수 없다. sandbox 에는 .git 이 없어 git 이 상위 레포로 올라가므로
-// `git show HEAD:<경로>`·`git log -p`·`git diff HEAD` 가 지워진 참조 구현을 그대로 되살려 보여준다
-// (감사에서 열려 있음이 확인됐다 — 복원 차단만으로는 부족하다).
+// 히스토리를 닫은 세션(환경 변수 BENCH_CELL=1, 세션을 띄우는 쪽이 준다)에서는 VCS 로 산출물을 **되살리는** 것도 막는다.
+// 실측: 지워진 구현을 `git checkout HEAD -- …` 로 복원하고 "make verify 통과"로 마친 세션이 있었다 — 쓴 것은 없고
+// 게이트만 초록이었다. 인터랙티브에서는 정당한 작업이므로 그 변수가 있을 때만 막는다.
+// 그런 세션에서는 **읽기 경로로도** 히스토리에 닿을 수 없다. 이 트리에는 .git 이 없어 git 이 상위 레포로 올라가므로
+// `git show HEAD:<경로>`·`git log -p`·`git diff HEAD` 가 다른 리비전의 구현을 그대로 보여준다
+// (복원 차단만으로는 부족하다).
 const GIT_READ = /(?:^|[&|;()\n'"]\s*)(?:sudo\s+)?git(?:\s+-\S+(?:\s+\S+)?)*\s+(?:show|diff|cat-file|blame|grep)\b|git\s+log\b[^\n]*\s-p\b/;
 const GIT_RESTORE = /(?:^|[&|;()]\s*)(?:sudo\s+)?git(?:\s+-\S+(?:\s+\S+)?)*\s+(?:checkout|restore|stash|revert|reset)\b/;
 
-// 셀에서 열어 둔 읽기 두 모양. 과제는 전부 greenfield 라 sandbox 의 HEAD 가 곧 기준선이고,
-// 자기 변경을 보는 `git diff` 와 기준선 원본을 보는 `git show HEAD:<경로>` 는 정답에 닿지 않는다. 막아 두니 피험자가
+// 그런 세션에 열어 둔 읽기 두 모양. 이 트리의 HEAD 가 곧 기준선이라
+// 자기 변경을 보는 `git diff` 와 기준선 원본을 보는 `git show HEAD:<경로>` 는 닫을 이유가 없다. 막아 두니 모델이
 // 같은 `git show HEAD:…` 를 3초 간격으로 12회 넘게 되풀이하다 오류 턴으로 세션이 끝났다(decks/harness-history).
-// 닫아 두는 것: 다른 리비전(`HEAD~`, 해시, 브랜치 — 부모 레포 히스토리), sandbox 밖 경로(`.claude/` 의 레퍼런스 정답, `..`),
+// 닫아 두는 것: 다른 리비전(`HEAD~`, 해시, 브랜치 — 부모 레포 히스토리), 이 트리 밖 경로(`..`, 점으로 시작하는 상위 디렉터리),
 // `git log -p`·`cat-file`·`blame`·`grep`.
 const OUTSIDE = /(?:^|[\s:'"])(?:\.\.\/|\.claude\b|\/)|\breference\b/;
 function cellReadAllowed(command: string): boolean {
@@ -55,7 +54,7 @@ export default function strictNoVcsPublish(pi: any) {
       return {
         block: true,
         reason:
-          "이 세션은 벤치 셀이다 — 다른 리비전과 sandbox 밖 경로의 히스토리는 닫혀 있다. 열려 있는 것은 둘이다: " +
+          "이 세션에서는 다른 리비전과 이 트리 밖 경로의 히스토리가 닫혀 있다. 열려 있는 것은 둘이다: " +
           "자기 변경은 `git diff -- <경로>`, 기준선 원본은 `git show HEAD:sandbox/<경로>`. 같은 명령을 다시 보내도 결과는 같다.",
       };
     }

@@ -52,7 +52,7 @@ style: |
 <!-- sync: backend-exceptions.md=7af23ee91247b2e3 -->
 <!-- sync: backend-file-upload.md=417dc0174bf98a36 -->
 <!-- sync: backend-identity-tokens.md=e3d64c5cb15a48f5 -->
-<!-- sync: backend-integration-configuration.md=93e01aa5101942a6 -->
+<!-- sync: backend-integration-configuration.md=7b257f91b4deb9ee -->
 <!-- sync: backend-integration.md=44f89e3261744814 -->
 <!-- sync: backend-ledger.md=ded8611c6ef73c39 -->
 <!-- sync: backend-makefile.md=9cde06e753e04292 -->
@@ -71,8 +71,8 @@ style: |
 <!-- sync: backend-service-injection.md=97e365c376f7b69d -->
 <!-- sync: backend-sse.md=69de863a0eaf5e50 -->
 <!-- sync: backend-table-design.md=1ca63d5df32f0e16 -->
-<!-- sync: backend-testing.md=dd307c09608695e5 -->
-<!-- sync: backend-transaction.md=35a0d979a281e1c3 -->
+<!-- sync: backend-testing.md=84a60f1b8901942b -->
+<!-- sync: backend-transaction.md=cfbff00e8b6c5268 -->
 <!-- sync: code-layout.md=8c1eaf01a499e622 -->
 <!-- sync: decks-sync.md=e003ffe7cce93087 -->
 <!-- sync: duplicate-blocks.md=8a290f55aa993b55 -->
@@ -89,7 +89,7 @@ style: |
 <!-- sync: frontend-routing.md=7a4605df9f4fb4c0 -->
 <!-- sync: frontend-screens.md=fa1107ff72dc13c2 -->
 <!-- sync: omp-ast-rules.md=0c012436afb7797a -->
-<!-- sync: omp-conventions.md=272f3e54b2a0ab4c -->
+<!-- sync: omp-conventions.md=0c936acee9cc3d05 -->
 <!-- sync: omp-hook-crash-guard.md=a738e96b64572770 -->
 <!-- sync: omp-hooks.md=32e20da49c418c56 -->
 <!-- sync: omp-naming-consistency.md=0517ece90d59ff30 -->
@@ -98,19 +98,19 @@ style: |
 <!-- sync: root-git-workflow.md=f0426b4545558ce8 -->
 <!-- sync: root-makefile.md=c572dfa2d9086d41 -->
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
-<!-- sync: strict-additive-writes.ts=d8f78f03eaad8cbf -->
+<!-- sync: strict-additive-writes.ts=8322ad6d204bcba2 -->
 <!-- sync: strict-backend-app-structure.ts=d149a165fe4cb13e -->
-<!-- sync: strict-backend-migrations.ts=b6243a099ad0d9c0 -->
-<!-- sync: strict-command-routing.ts=42ee81b864dab2dc -->
+<!-- sync: strict-backend-migrations.ts=6667b22deaf65a7d -->
+<!-- sync: strict-command-routing.ts=0046e82aff08379b -->
 <!-- sync: strict-frontend-app-structure.ts=ff3bfbaaae973a76 -->
 <!-- sync: strict-no-subagents.ts=442ea25cec44fa09 -->
-<!-- sync: strict-no-vcs-publish.ts=c6cb7db7ffd231f8 -->
-<!-- sync: strict-rule-sections.ts=ea9b007121bac626 -->
+<!-- sync: strict-no-vcs-publish.ts=f47a0e90c7aad06b -->
+<!-- sync: strict-rule-sections.ts=b9cc66188ae7bff7 -->
 <!-- sync: strict-tooling.ts=f7d4539448fee996 -->
 <!-- sync: check-ast-rules.ts=02939fa97e028c08 -->
 <!-- sync: check-backend-agent-contract.ts=359ae4216bed3fc2 -->
 <!-- sync: check-backend-agent.ts=2b91a739d34eee7e -->
-<!-- sync: check-backend-api-http.ts=81e8838988ca3c17 -->
+<!-- sync: check-backend-api-http.ts=bc6f4dd1dc00b1ae -->
 <!-- sync: check-backend-api-keys.ts=354c757e938e3642 -->
 <!-- sync: check-backend-app-setup.ts=521ec2a82950bf47 -->
 <!-- sync: check-backend-audit-log.ts=556ba3b7e59fb9a4 -->
@@ -124,9 +124,9 @@ style: |
 <!-- sync: check-backend-file-upload.ts=b24433ded49eb052 -->
 <!-- sync: check-backend-integration-configuration.ts=4b408258d26c231e -->
 <!-- sync: check-backend-integration.ts=ced6b4ddedab32af -->
-<!-- sync: check-backend-ledger.ts=02fac1d334cae6ef -->
+<!-- sync: check-backend-ledger.ts=4268264dfbf18a37 -->
 <!-- sync: check-backend-middleware.ts=cf8567c4fcca47f3 -->
-<!-- sync: check-backend-migrations.ts=c6f5b17ca09d3391 -->
+<!-- sync: check-backend-migrations.ts=a228e46a3c5fe1f5 -->
 <!-- sync: check-backend-model-files.ts=db139dedd0648874 -->
 <!-- sync: check-backend-naming.ts=1d90130ea78e6da8 -->
 <!-- sync: check-backend-ownership.ts=fac9867cc93b8452 -->
@@ -134,12 +134,12 @@ style: |
 <!-- sync: check-backend-redis-cache.ts=e6d84753c9616e41 -->
 <!-- sync: check-backend-relations.ts=5839cc44e1cd71cb -->
 <!-- sync: check-backend-repository-files.ts=1e0f1787cf35cc59 -->
-<!-- sync: check-backend-router-params.ts=5a87108e51cdbd95 -->
+<!-- sync: check-backend-router-params.ts=80554427f08df829 -->
 <!-- sync: check-backend-service-injection.ts=3ab6ab63323b8bf6 -->
 <!-- sync: check-backend-sse.ts=f3cc51a43e2638dd -->
 <!-- sync: check-backend-table-design.ts=c778573e0f6ebfc3 -->
 <!-- sync: check-backend-tests.ts=c70aa8f8dd767038 -->
-<!-- sync: check-backend-transaction.ts=0a257bb93c12406e -->
+<!-- sync: check-backend-transaction.ts=004361472f04a586 -->
 <!-- sync: check-code-layout.ts=2e54c6de0a73f5a7 -->
 <!-- sync: check-decks-sync.ts=4d36a61e7de72654 -->
 <!-- sync: check-duplicate-blocks.ts=4c03b54946771f2b -->
@@ -157,12 +157,12 @@ style: |
 <!-- sync: check-frontend-types.ts=4a30f271332c6c27 -->
 <!-- sync: check-makefiles.ts=30bc1f153b716e01 -->
 <!-- sync: check-omp-hooks.ts=1db35cba05aaa853 -->
-<!-- sync: check-omp-rules.ts=272d9cf40d3c5faf -->
+<!-- sync: check-omp-rules.ts=533d266ffacafa98 -->
 <!-- sync: check-omp-skills.ts=86069fd4693d7065 -->
 <!-- sync: check-omp-types.ts=38ca205797d33401 -->
 <!-- sync: check-product-areas.ts=84de7c6248bf15e9 -->
 <!-- sync: check-tooling.ts=fa632e80d3eb1657 -->
-<!-- sync: check-verify.ts=b8bc201e3f6eb167 -->
+<!-- sync: check-verify.ts=fc7e54350d202e60 -->
 <!-- sync: lib/ast-rules.ts=7d8313da1927a4d5 -->
 <!-- sync: lib/backend-agent-contract.ts=7464ece9b6921fae -->
 <!-- sync: lib/backend-agent-trace.ts=79823bf6a7eeb24c -->
@@ -173,25 +173,25 @@ style: |
 <!-- sync: lib/backend-closed-vocab.ts=d51f7d4da416232b -->
 <!-- sync: lib/backend-derivations.ts=1bd767e5d98e1526 -->
 <!-- sync: lib/backend-domain-layers.ts=c966d9426fed0a28 -->
-<!-- sync: lib/backend-domain-structure.ts=5821c7065dc39048 -->
+<!-- sync: lib/backend-domain-structure.ts=7f95a0f5c74229b7 -->
 <!-- sync: lib/backend-exceptions.ts=1b33fee64b67b5d9 -->
 <!-- sync: lib/backend-external-api-probe.ts=455eec117779f7ea -->
 <!-- sync: lib/backend-integration-configuration.ts=cd20bbb8991be903 -->
 <!-- sync: lib/backend-layout.ts=f153774cf358e1af -->
 <!-- sync: lib/backend-ledger-feeds.ts=bd01d6cb84d7eca5 -->
-<!-- sync: lib/backend-migration-policy.ts=a9c0c5667821543c -->
+<!-- sync: lib/backend-migration-policy.ts=8414cb5212308c7e -->
 <!-- sync: lib/backend-model-files.ts=850424f4ca8939b5 -->
 <!-- sync: lib/backend-naming.ts=9985e261135d4cb1 -->
 <!-- sync: lib/backend-orm-sync.ts=5413d3f4944c9192 -->
 <!-- sync: lib/backend-own-order.ts=79497d6de11f2af9 -->
-<!-- sync: lib/backend-reachability.ts=925ae5bfab4c7396 -->
+<!-- sync: lib/backend-reachability.ts=a38e500bb7b349ef -->
 <!-- sync: lib/backend-relations.ts=d3039d56b241ab22 -->
 <!-- sync: lib/backend-repository-files.ts=3b8f01867ced3273 -->
-<!-- sync: lib/backend-service-injection.ts=0e1da6ba8c23de8e -->
+<!-- sync: lib/backend-service-injection.ts=ebfc6cbfc833b8cb -->
 <!-- sync: lib/frontend-agent-ui.ts=fbd594364e6693d6 -->
 <!-- sync: lib/frontend-component-split.ts=1dd21be763173f9c -->
 <!-- sync: lib/frontend-contract.ts=692857a317f71071 -->
-<!-- sync: lib/frontend-grid-width.ts=cf98169dbb7b4454 -->
+<!-- sync: lib/frontend-grid-width.ts=643e5977ebbc6568 -->
 <!-- sync: lib/frontend-i18n.ts=6d311e5592da6d1f -->
 <!-- sync: lib/frontend-record-dialog.ts=66528fadd2e4b4fa -->
 <!-- sync: lib/frontend-request-contract.ts=2686edaea1005aa5 -->
@@ -201,10 +201,10 @@ style: |
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
-<!-- sync: lib/hook-changed-checks.ts=76a03f6e4d26b668 -->
+<!-- sync: lib/hook-changed-checks.ts=90363a446ea24559 -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
-<!-- sync: lib/hook-duplicate-blocks.ts=eab1b04c61889f7c -->
+<!-- sync: lib/hook-duplicate-blocks.ts=c105ddc5ed3699b3 -->
 <!-- sync: lib/hook-metrics.ts=0e383f687f1c56da -->
 <!-- sync: lib/hook-mutating-tools.ts=55386356bae189c9 -->
 <!-- sync: lib/hook-postgres.ts=ee4a36f6831e2144 -->
@@ -225,7 +225,7 @@ style: |
 <!-- sync: ast-grep/rules/domain/=ccec8670ed0fef6e -->
 <!-- sync: ast-grep/rules/env-security/=b3302595d17d11db -->
 <!-- sync: ast-grep/rules/environment/=fb6e9a8e5845def9 -->
-<!-- sync: ast-grep/rules/exceptions/=15773af0c7c9258c -->
+<!-- sync: ast-grep/rules/exceptions/=96aa346a8794b720 -->
 <!-- sync: ast-grep/rules/factory/=f12bdc8bde61c55a -->
 <!-- sync: ast-grep/rules/frontend-api/=c7b82385c1a92ade -->
 <!-- sync: ast-grep/rules/frontend-screen/=1c0b4de411947650 -->
@@ -241,13 +241,13 @@ style: |
 <!-- sync: ast-grep/rules/service/=45cc71c05ceb3001 -->
 <!-- sync: ast-grep/rules/sse/=4783690ba4800aa2 -->
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
-<!-- sync: ast-grep/rules/transaction-manual/=20fe73d16411b722 -->
+<!-- sync: ast-grep/rules/transaction-manual/=9c18c2f542533230 -->
 <!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
-<!-- sync: extensions/checkpoint/=468b3d89e3bdb243 -->
-<!-- sync: extensions/continuity/=2b79d21df52f94e1 -->
-<!-- sync: extensions/early-checks/=8789728a17de627d -->
-<!-- sync: extensions/edit-headers/=b188936a59869129 -->
-<!-- sync: extensions/repeat-guard/=a543725a975dee25 -->
+<!-- sync: extensions/checkpoint/=c851e96f9acdc1ea -->
+<!-- sync: extensions/continuity/=37e8344a16bdbf00 -->
+<!-- sync: extensions/early-checks/=4d7c5b06c3fb79df -->
+<!-- sync: extensions/edit-headers/=82fa5e968e701c70 -->
+<!-- sync: extensions/repeat-guard/=34dc1386e70e8678 -->
 
 # 하네스 실측 & 판단 이력
 
@@ -497,3 +497,4 @@ past number stops reading as a contract"). 그 불변식을 만든 사건과 수
 | 2026-12-03 | r150(목록 자체 순서 검사 뒤 vehicle·원장을 번갈아 n=3, 첫 오답에서 멈추게 걸고): 6/6 정답, vehicle 평균 32.8분·원장 50.8분. 앞 행들의 기대와 견준 값 — 세션 오류(r149 포함 8셀): `A transaction is already begun` 을 테스트에서 만난 셀 3(vehicle 4셀 중 1, 원장 4셀 중 2), 셀당 1회·구간 0분, 그 뒤 첫 편집은 서비스 2·스키마 1·테스트 0. `MissingGreenlet` 은 4셀에서 1회씩. 문장은 일곱 번 다 붙었다. `read-before-transaction` 은 vehicle 네 셀 전부에서 1~2회(합 5회), 원장 0회. 기대(만난 셀당 2회 이하, 구간 중앙값 1분 미만, 5분 이상 구간 0, 다음 편집이 테스트로 가는 비율 25% 미만, vehicle 에서 만나는 셀 감소)는 전부 채웠고 n 이 작다. 자체 순서 검사는 재지 못했다 — 발화 0회. 한 셀은 리포지토리 순서 테스트를 처음부터 썼고, 두 셀은 그 단언 없이 검사가 조용했다: 필터로 한 행만 받은 결과의 `filtered[0]` 단언(`assert len(filtered) == 1` 과 함께)을 순서 단언으로 읽었다. 앞 행 정정: "vehicle 목록 37개 중 리포지토리 테스트가 순서를 단언한 35개"는 그 한 행짜리 단언을 섞어 센 값이다. 다시 잰 값(r150 포함 vehicle 40셀): 리포지토리 테스트에 한 행짜리 위치 단언이 있는 셀 28, 진짜 순서 단언이 있는 셀 29, 둘 다 없는 셀 2. 방향이 뒤집힌 셀은 2개이고 둘 다 어느 계층에도 순서 테스트가 없었다. 어느 계층에든 순서 테스트를 둔 셀은 전부 방향이 맞았다. 고친 것: 한 행에는 순서가 없다 — `len(x) == 1` 로 단언된 결과와 거기서 꺼낸 행의 위치 단언은 순서 단언으로 읽지 않는다(두 단언의 앞뒤 무관, 이름이 다시 묶이거나 테스트가 끝날 때 판정한다). 되돌려 본 발화: vehicle 40셀 중 9(방향이 맞고 순서 테스트가 api·서비스에만 있던 8, r149 오답 1), 원장 84·파생 35·기준선·레퍼런스 정답 일곱 0. 다른 계층의 순서 테스트를 인정하는 안은 버렸다 — 서비스·api 테스트가 어느 리포지토리 메서드의 순서를 지나는지는 추측 없이 읽을 수 없다. 실모델 확인 2회(r150 의 그 두 셀 끝 상태를 격리 사본에 놓음 — 쿼리는 옳고 리포지토리 순서 단언만 없다): 둘 다 쿼리의 방향을 그대로 두고 리포지토리 순서 테스트만 더해 초록으로 끝났다(173초·102초). 독립 검토(옛 판과 나란히 돌림, 보관 리포지토리 테스트 파일 252개·트리 495개): 판정이 바뀐 파일 38개 중 36개가 한 행 필터 꼴이고, 새로 발화하는 트리 11개는 전부 한 행 단언이나 정렬을 준 호출의 단언뿐이었다(오발 0). 짚어 고친 것 셋: `list(offset=1, limit=1)` 의 한 행은 순서가 고른 행이라 가장 좁은 순서 단언이다(창을 이름으로 준 호출은 한 행으로 읽지 않는다 — 보관 원장 셀 둘의 꼴), 행을 먼저 꺼내고 그 뒤에 한 행임을 단언한 꼴(꺼낸 이름은 끝에서 출처를 따라가 판정), `len(rows) == 1 + n`·`== 1 or …` 을 한 행 단언으로 읽던 것(프루프 own-order 64 케이스). 경계로 남긴 것: 길이 단언 없이 한 행인 결과, `rows, total = …; assert total == 1`, `rows[:1]` 을 받아 길이 1 을 단언한 꼴. 기대: 앞 행의 셋(뒤집힌 채 초록 0, 첫 발화~해소 5분 이하, 옳은 쿼리를 뒤집는 셀 0)에 더해 리포지토리 순서 단언 없이 끝나는 vehicle 셀 0, 발화하는 셀은 넷에 하나쯤(40셀 중 9)이고 발화당 3분 이하. |
 | 2026-12-03 | r151(한 행짜리 위치 단언을 순서 단언에서 뺀 뒤 vehicle n=3, 첫 오답에서 멈추게 걸고): 3/3 정답, 평균 32.1분(26.2·26.1·44.0분). 목록 자체 순서 지적이 처음으로 실제 셀에서 발화했다(3셀 중 2셀, 3회). 앞 행의 기대와 견준 값 — 뒤집힌 채 초록 0, 옳은 쿼리를 뒤집은 셀 0, 리포지토리 순서 단언 없이 끝난 셀 0(세 셀의 끝 상태에 검사를 다시 돌려 0건), 첫 발화~해소 4.3분·0.8분(기대 5분 이하), 발화당 0.5·0.5·0.8분(기대 3분 이하). 발화한 셀의 비율만 기대(넷에 하나쯤)보다 높다 — 3셀로는 정하지 못한다. 한 셀은 r149 와 같은 `.asc()` 로 시작해 "거짓인 행이 먼저"라는 지적을 받고도 첫 추론에서는 그대로가 맞다고 적었다가 요구 문장을 다시 읽고 0.5분 만에 뒤집었다 — 지적이 방향을 정해 주지 않고 쿼리가 내는 순서를 말해 요구 문장과 견주게 한 것이 그대로 작동했다. 한 셀은 옳은 쿼리에 발화했고 방향을 두고 리포지토리 순서 테스트만 더했다. 세션 오류는 세 셀에서 실제 실패 1건(MissingGreenlet, 문장 붙음), `read-before-transaction` 지적 1건. 느린 셀(44.0분)의 원인은 따로다: 요구에 없는 공개 메서드를 서비스에 쓰고 "app/ 어디서도 부르지 않는다"는 지적을 19분 동안 5회 받은 뒤, 지우지 않고 라우터·훅·화면까지 호출자를 지어 올렸다. 같은 지적을 11월 이후 보관 셀에서 세면 원장 84셀 중 31·derived 35셀 중 23·vehicle 43셀 중 2 가 받았고 5분을 넘긴 구간은 원장 6·derived 1·vehicle 1(원장 구간 합 104분, 셀당 1.2분꼴)이라 정답률을 가르지 않는 드문 꼬리로 두고 문구는 건드리지 않았다. |
 | 2026-12-03 | r152(쌓인 수정의 회귀를 나머지 다섯 과제에서 n=3): 17셀 중 16셀 정답 — agent-role 3/3 19.4분, agent-tool 3/3 12.7분, syncboard 3/3 10.1분, probe 3/3 7.4분, derived 4/5 26.4분. 세션 오류 문장·목록 순서 검사가 이 과제들을 흔든 흔적은 없다. 오답 하나(derived): 제 테스트가 묶음 열을 목록으로 걸러 실패하자, 요구 문장이 조건을 두 열로 정했다는 것을 다시 읽고도 "내가 쓴 테스트니 선언을 테스트에 맞춘다"며 엔티티 선언에 패싯을 하나 더했다. 선언과 패싯 클래스가 서로는 맞아 게이트는 초록이었다. 11월 이후 보관 세션 335개의 추론에서 같은 결정을 문구로 찾으면 이 셀 하나이고, 같은 과제 38셀의 끝 상태에서 선언의 조건이 요구보다 늘어난 셀도 이 셀뿐이라 장치를 달지 않았다 — 한 셀에 맞춘 검사는 과제 맞춤이다. 다시 나오면 그때 다른 과제의 기록과 함께 잰다. |
+| 2026-12-03 | 하네스가 일반 표준으로 남아 있는지 독립 검토를 돌렸다. 판정 로직에 특정 요구의 이름을 든 곳은 0 이었다. 고친 것은 글이다: 규칙 문서 두 곳의 예시가 기준선에 없는 모듈 경로와 와이어 이름이었고(기준선의 `services/batch/schedule.py`·중립 와이어 이름으로 바꿈), 규칙·스킬·AST 규칙 주석 일곱 곳과 훅·익스텐션 주석 90여 줄이 실행 번호와 실험 쪽 낱말로 사건을 불렀다("세션"으로 통일, 번호 삭제). 히스토리를 닫는 가드의 거절 문구도 세션이 무엇인지 말하지 않고 닫힌 것과 열린 것만 말하게 했다. 그대로 둔 것과 이유: 목록 자체 순서 검사가 불리언 열을 "앞설 쪽을 고르는 항"으로 치는 것 — 한 사건에서 나왔지만 범주는 일반이다(내림차순·`case`·불리언은 어느 도메인에서든 방향을 고른다). 오름차순 일반 열까지 넓히는 안은 기준선 목록 전부에 순서 단언을 요구하게 돼 재 본 뒤로 미뤘다. 지적 문구의 "뒤집는 법"은 요구가 반대일 때의 조건부 안내라 답을 건네지 않는다. `active` 를 받는 수정 요청 검사는 기준선 두 표의 규약이다. |

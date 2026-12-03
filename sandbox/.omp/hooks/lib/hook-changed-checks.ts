@@ -2,7 +2,7 @@
  * Changed checks — 바뀐 경로를 덮는 `make check-*` 만 고른다(`make check-changed`).
  *
  * 작업 중 검증은 단위로 한다: 바뀐 pytest·`make lint`·`make typecheck`·해당 `make check-*`.
- * 그런데 "해당"을 모델이 고르면 빠진다 — 피험자가 check 일곱 개를 골라 돌리고도
+ * 그런데 "해당"을 모델이 고르면 빠진다 — 모델가 check 일곱 개를 골라 돌리고도
  * `check-backend-tests` 를 빠뜨려, 새 엔티티 라우트가 API 테스트 없이 넘어간 실측이 있다
  * (decks/harness-history). post 훅은 편집마다 돌지 않으므로(config.yml `disabledExtensions`)
  * 루트에만 있는 검사는 작업 중 아무 신호도 내지 않는다.
@@ -10,7 +10,7 @@
  * 고르는 기준은 훅이 이미 선언한 범위다: 각 post 훅의 `touchesPath`/`touchesStrict` 접두사
  * (`check-omp-hooks` 가 선언을 강제한다)가 바뀐 파일 하나라도 덮으면 그 검사를 돈다.
  * `// hook-scope: global` 훅도 돈다 — 단 `check-verify` 는 뺀다: 백엔드·프런트 전체 스위트이고,
- * 테스트는 피험자가 바뀐 단위로 이미 돌린다. 범위를 읽지 못한 훅은 보수적으로 넣는다.
+ * 테스트는 모델가 바뀐 단위로 이미 돌린다. 범위를 읽지 못한 훅은 보수적으로 넣는다.
  *
  * 바뀐 서브트리(backend/·frontend/)의 `lint`·`typecheck` 도 함께 돈다. 실측: 마감 두 조건(바뀐 pytest 초록 +
  * check-changed 초록)을 채우고 스스로 끝낸 세션이 루트 게이트에서 lint 12건으로 빨갰다 — 세션에서 `make lint` 는
@@ -218,7 +218,7 @@ export function coverageContext(diagnostics: string[], backendDir: string, maxLi
       out.push(`${m[1]}:${n}: ${(src[n - 1] ?? "").trim()}${note}`);
     }
   }
-  // 스위트를 다시 돌리지 않고 한 모듈의 커버리지를 보는 길 — 실측(r8): 첫 커버리지 빨강부터 모듈 하나의 커버리지 표를 찾기까지 27분 걸린 세션이
+  // 스위트를 다시 돌리지 않고 한 모듈의 커버리지를 보는 길 — 실측: 첫 커버리지 빨강부터 모듈 하나의 커버리지 표를 찾기까지 27분 걸린 세션이
   // 그동안 스위트 전체를 거듭 돌렸다.
   const first = diagnostics.map((r) => /^(\S+\.py)\s+\d+\s+[1-9]\d*\s+\d+%/.exec(r)?.[1]).find(Boolean);
   // 그 층의 테스트로 덮으라고 말한다 — 실측(decks/harness-history, 4판): 스키마 변환 함수의 빠진 줄을 보고 "호출자가 없어서" 라며
@@ -229,7 +229,7 @@ export function coverageContext(diagnostics: string[], backendDir: string, maxLi
 
 /**
  * 빠진 줄에 닿는 길 — 그 줄을 감싼 분기·루프의 머리줄과, 같은 함수에서 그 줄보다 먼저 빠져나가는 가드(`if …: return|raise|continue|break`).
- * 실측(decks/harness-history, r133 파생 53분): 빠진 줄은 `if isbn not in demand: continue` 의 `continue` 한 줄이었고, 모델은 수요가 없는
+ * 실측(decks/harness-history, 파생 표 세션 53분): 빠진 줄은 `if isbn not in demand: continue` 의 `continue` 한 줄이었고, 모델은 수요가 없는
  * 판 하나만 심은 테스트를 써 놓고 25분 동안 "덮었는데 안 덮인다" 를 조사했다 — 수요가 비면 함수가 그 위의 `if latest_period is None: return`
  * 에서 먼저 끝난다는 것은 줄 번호와 함수 이름만으로는 보이지 않았다. 들여쓰기로만 읽는다(여는 괄호의 닫는 줄은 건너뛴다).
  */
@@ -315,7 +315,7 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
   const jobs = Math.max(2, Math.min(8, availableParallelism()));
   const checksRun = runMake([`-j${jobs}`, "-k", "--no-print-directory", ...checks]);
   // --checks-only: 검사 + 바뀐 파이썬 파일의 ruff·pyright(각 1초 안팎, 스위트 제외) — 작업 중 뒤에서 도는 이른 검사
-  // (extensions/early-checks)용. ruff 를 넣은 근거(r7): 75분 동안 check-changed·lint 를 한 번도 안 돌린 세션이 테스트 파일의
+  // (extensions/early-checks)용. ruff 를 넣은 근거: 75분 동안 check-changed·lint 를 한 번도 안 돌린 세션이 테스트 파일의
   // E501 을 끝까지 몰랐고, 이른 검사는 "0 FAIL" 이라 했다.
   if (process.argv.includes("--checks-only")) {
     const r = await checksRun;
@@ -337,7 +337,7 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
     const what = suite ? "lint + typecheck + test suite with the coverage gate" : "lint + typecheck";
     const key = subtreeKey(projectRoot, d);
     if (key !== null && green[d] === key) return { d, what, key, suite, parts: null };
-    // lint 와 typecheck 도 따로 띄운다 — 어느 쪽이 빨간지 판정 줄이 말해야 한다. 실측(decks/harness-history, r11~r13 19회): 스위트는 초록이고
+    // lint 와 typecheck 도 따로 띄운다 — 어느 쪽이 빨간지 판정 줄이 말해야 한다. 실측(decks/harness-history, 19회): 스위트는 초록이고
     // lint 만 빨간 실행 뒤 모델은 매번 check-changed 전체를 다시 돌렸다.
     const parts: Array<[string, Promise<{ status: number; out: string }>]> = [
       ["lint", runMake(["--no-print-directory", "-C", d, "lint"])],
@@ -357,7 +357,7 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
     const reds = (st.results ?? []).flatMap((res, i) => (res.status === 0 ? [] : [st.parts![i][0]]));
     if (reds.length) stageReds.push(`${st.d} ${reds.join(" + ")}`);
   }
-  // 판정을 맨 앞에도 — 모델이 `| head` 로 받으면 끝의 판정이 잘렸다(decks/harness-history, 4셀 6회). 모든 단계가 끝난 뒤 내므로 앞에 쓸 수 있다.
+  // 판정을 맨 앞에도 — 모델이 `| head` 로 받으면 끝의 판정이 잘렸다(decks/harness-history, 세션 4개 6회). 모든 단계가 끝난 뒤 내므로 앞에 쓸 수 있다.
   // lint·typecheck 만 빨가면 그 타깃만 돌려 고치라고 같은 줄에 — 끝에 따로 둔 안내는 4회 중 0회 따랐다(decks/harness-history).
   const iterate = stageReds.filter((red) => !red.includes("test suite"))
     .map((red) => { const [d, ...rest] = red.split(" "); return rest.join(" ").split(" + ").map((n) => `make -C ${d} ${n}`).join(" && "); });
@@ -388,7 +388,7 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
     for (const red of stageReds) writeSync(1, `check-changed: RED — ${red} (see its output above)\n`);
     // 빨간 단계의 진단 줄(실패한 테스트·타입 오류·커버리지 빠진 줄)을 끝에 다시 — 스위트 출력은 길어서 가운데가
     // 생략되고, 실패 테스트 하나가 "커버리지 99%" 로만 보여 50분을 커버리지 탓으로 쓴 세션이 있었다.
-    // 다음 동작 안내(test-fast m= 명령)는 상한 밖에 둔다 — 마지막 줄이라 상한·생략에 잘려 커버리지 빨강 4회 중 1회만 보였다(r9).
+    // 다음 동작 안내(test-fast m= 명령)는 상한 밖에 둔다 — 마지막 줄이라 상한·생략에 잘려 커버리지 빨강 4회 중 1회만 보였다.
     const all = [...new Set(stageDiagnostics)];
     const hints = all.filter((l) => l.startsWith(ITERATE_HINT));
     const shown = all.filter((l) => !l.startsWith(ITERATE_HINT));

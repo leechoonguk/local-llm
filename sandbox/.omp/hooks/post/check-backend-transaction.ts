@@ -70,7 +70,7 @@ function checkBackendTransactionSync(): string[] {
   // transaction-manual/ — a bare `session.commit()` anywhere in app/: the write that
   // ends with a manual commit has no rollback path and no visible boundary. The two
   // rules above never looked for the manual form, so a subject's repository-delete-
-  // then-commit service passed every transaction check (measured, bench probe cell).
+  // then-commit service passed every transaction check (measured, one session).
   // The same scope holds the opposite omission — a repository write with no
   // session.begin() at all, which commits nothing (decks/harness-history) — and a
   // session read placed above the session.begin() a method opens, which makes that

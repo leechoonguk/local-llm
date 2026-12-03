@@ -6,7 +6,7 @@ enforced-by: []
 
 # Verified Commit and Push
 
-This tree is a bench subject: publishing is denied by `strict-no-vcs-publish.ts`
+In this tree publishing is denied by `strict-no-vcs-publish.ts`
 (rule://root-git-workflow). The steps below describe the workflow the user runs
 themselves; the skill owns no hook of its own (`enforced-by: []`).
 

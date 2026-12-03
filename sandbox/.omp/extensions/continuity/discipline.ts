@@ -9,7 +9,7 @@
  *     messages worked every time they fired (verify nudge pulled the first
  *     verification from 25+ to ~14 minutes; finish-check redirected four real
  *     finishes; red re-drives led to green recoveries). Static doc directives
- *     for tool choice or work order were adopted zero times in two campaigns
+ *     for tool choice or work order were adopted zero times across two rounds of sessions
  *     and were removed. Hooks are for WHEN.
  *  3. Sickness is wall time only. Turn counts over-fire on fast turns and
  *     under-fire on slow ones (both measured); 7m stall / 12m red-age.
@@ -39,14 +39,14 @@ import { sharedBaseEdits, untouchedDeliverables } from "../checkpoint/checkpoint
 /**
  * 단위 검증 — 변경을 덮는 테스트·lint·typecheck. 마감의 필요조건 1.
  * `make test-fast t=<파일>` 은 바뀐 단위의 테스트 그 자체라 센다 — 예전에 뺀 것은 "루트 전수 게이트만 마감" 시절의
- * 잔재였다. 마감 차단이 실제로 닿게 된 뒤 이 구멍이 드러났다: 피험자가 해당 테스트와 `check-changed` 를 초록으로 돌리고도
- * "nothing has verified" 차단을 상한(8)까지 받았다 — 한 셀에서 차단마다 같은 두 명령을 되풀이하며 ~6분. `make check-changed` 도 센다 — 바뀐 서브트리의
+ * 잔재였다. 마감 차단이 실제로 닿게 된 뒤 이 구멍이 드러났다: 모델가 해당 테스트와 `check-changed` 를 초록으로 돌리고도
+ * "nothing has verified" 차단을 상한(8)까지 받았다 — 한 세션에서 차단마다 같은 두 명령을 되풀이하며 ~6분. `make check-changed` 도 센다 — 바뀐 서브트리의
  * lint·typecheck 와 백엔드 스위트를 커버리지째 돌므로 단위 검증을 포함한다.
  */
 const UNIT_RE = /\bmake\b[^|;&]*\b(?:(?:verify|test(?:-fast)?|check-changed)\b|lint\b|typecheck\b)|\bpytest\b|\bvitest\b|\bnpm\s+(?:run\s+)?(?:test|lint|typecheck|build)\b/;
 /**
  * 하네스 검증 — 바뀐 파일을 범위로 선언한 check-* 집합. `make check-changed` 가 고르고, 루트 `make verify` 는 전부 돈다.
- * 마감의 필요조건 2. 실측(P9 선별, 셀 3개): 피험자가 pytest 를 11~21회 돌리고 check-* 는 0회 — 고아 메서드·계약 위반은
+ * 마감의 필요조건 2. 실측(세션 3개): 모델가 pytest 를 11~21회 돌리고 check-* 는 0회 — 고아 메서드·계약 위반은
  * 테스트 초록 위에서 채점에 가서야 드러났다. 좁은 `make check-<name>` 은 어느 조건도 채우지 않는다("해당"을 모델이 고르면 빠진다).
  */
 function isHarnessVerification(cmd: string): boolean {
@@ -54,10 +54,10 @@ function isHarnessVerification(cmd: string): boolean {
   return /\bmake\b(?:\s+-[a-zA-Z]+)*\s+verify\b(?![-\w])/.test(cmd) && !/\bcd\s|-C\s/.test(cmd);
 }
 const VERIFY_RE = /\bmake\b[^|;&]*\b(?:(?:verify|test(?:-fast)?)\b|lint\b|typecheck\b|check-[a-z-]+)|\bpytest\b|\bvitest\b|\bnpm\s+(?:run\s+)?(?:test|lint|typecheck|build)\b|\bnode\s+\.omp\/hooks\/post\/check-[a-z-]+\.ts\b/;
-// 절대 상한: 성장 기반 예산만으로는 **정체된 세션**을 못 잡는다 — 축소판 첫 셀에서
+// 절대 상한: 성장 기반 예산만으로는 **정체된 세션**을 못 잡는다 — 축소판 첫 세션에서
 // ctx 96,074·턴 183초까지 갔는데 컷이 한 번도 안 걸렸다(증가폭이 예산에 못 미쳐서다).
 // 질병 컷을 되살리지 않고 같은 구멍을 막는 최소 장치다. 창을 모르면(0) 적용하지 않는다.
-// 창의 이 비율을 넘으면 성장과 무관하게 컷. 셀마다 켜고 끌 수 있게 환경변수로 뺀다(0 이면 끔) —
+// 창의 이 비율을 넘으면 성장과 무관하게 컷. 세션마다 켜고 끌 수 있게 환경변수로 뺀다(0 이면 끔) —
 // 하네스를 고치지 않고 같은 조건에서 두 팔을 번갈아 돌리기 위해서다(rest 분산 판정용).
 const END_GATE_MAX = 2;              // red-finish re-drives
 const ERROR_RESUME =
@@ -115,8 +115,8 @@ export function registerDiscipline(pi: any): void {
 
 
   // 산출물 확인이 짚을 요구서 — 과제 문구가 이름 붙인 .md(checkpoint 와 같은 판정).
-  // 초록 마감 뒤의 요구 규칙 점검은 걷어냈다 — 점검을 받은 셀 67개를 점검 직전으로 되돌려 재채점하니 이미 60개가 정답이었고,
-  // 점검이 살린 결함 하나는 정적 검사가 잡으며, 점검 중 상한·빨강으로 정답을 잃은 셀이 넷, 비용은 그 셀 시간의 23%였다(decks/harness-history).
+  // 초록 마감 뒤의 요구 규칙 점검은 걷어냈다 — 점검을 받은 세션 67개를 점검 직전으로 되돌려 재채점하니 이미 60개가 정답이었고,
+  // 점검이 살린 결함 하나는 정적 검사가 잡으며, 점검 중 상한·빨강으로 정답을 잃은 세션이 넷, 비용은 그 세션 시간의 23%였다(decks/harness-history).
   pi.on("before_agent_start", (event: any) => {
     try { if (!task && String(event?.prompt ?? "").trim()) task = String(event.prompt); } catch { /* 던지지 않는다 */ }
   });
@@ -127,7 +127,7 @@ export function registerDiscipline(pi: any): void {
       if (event.isError && isPolicyBlock(content)) return;
       const f = failSig(content);
       // 서 있는 하네스 검사 경고 추적 — backend 스코프 verify 초록 위에서 종료한
-      // 실측 셀(1738s)의 가짜완료 메커니즘. finish 시점에 lastGateAt 과 비교한다.
+      // 실측 세션(1738s)의 가짜완료 메커니즘. finish 시점에 lastGateAt 과 비교한다.
       if (/\[check-[a-z-]+\][^]{0,60}issue/.test(content)) { lastNoticeAt = Date.now(); savePersisted({ lastNoticeAt }); }
       if (/^bash/i.test(event.toolName)) {
         const cmdStr = norm(str(event.input)).slice(0, 300);
@@ -158,13 +158,13 @@ export function registerDiscipline(pi: any): void {
         if (!event.isError && (verified || (!truncated && redSig && redCmdTk && jaccard(cmdTk, redCmdTk) >= 0.5))) {
           if (f) { /* red run — not a clear */ } else {
           // 검증 명령의 성공은 가장 강한 초록 증거 — Jaccard 무관 clear.
-          // 실측: 성공 셀에서 stale red 가 END-GATE 2발을 소진시켰다.
+          // 실측: 성공 세션에서 stale red 가 END-GATE 2발을 소진시켰다.
           if (redSig) log(verified ? "green — red cleared (verification success)" : "green — red cleared (same-command success)");
           redSig = null; redCmdTk = null;
           }
         }
       }
-      // 초록 check-changed 뒤의 개별 검사 — 그 범위는 이미 돌았고 전수는 넘긴 뒤 한 번 돈다. 실측(decks/harness-history): 한 셀이
+      // 초록 check-changed 뒤의 개별 검사 — 그 범위는 이미 돌았고 전수는 넘긴 뒤 한 번 돈다. 실측(decks/harness-history): 한 세션이
       // 초록 뒤 개별 백엔드 검사 타깃을 손으로 69회(약 10분) 돌려 전수 게이트를 재현했다. 두 번째부터 한 번만 말한다.
       if (/^bash/i.test(event.toolName) && !event.isError && !f && SINGLE_CHECK_RE.test(norm(str(event.input)))
           && lastHarnessAt >= lastMutationAt && lastHarnessAt > 0) {
@@ -197,7 +197,7 @@ export function registerDiscipline(pi: any): void {
       //  - `aborted` = 사용자의 Esc. "끝냈다"가 아니므로 침묵한다 — 신호를 내면 방금 취소한
       //    작업을 다시 굴려서 Esc 가 먹지 않는 것처럼 보인다(사용자 보고 → 프루프 S1).
       //  - `error` = 런타임/제공자 오류. 여기서도 침묵했더니 **작업이 미완인 채 세션이 조용히
-      //    끝났다**: 벤치 셀 하나가 18/26 산출물·게이트 빨강 상태에서 32분 만에 종료했고
+      //    끝났다**: 세션 하나가 18/26 산출물·게이트 빨강 상태에서 32분 만에 종료했고
       //    (캡의 1/3), 마감 개입은 0이었다. 사용자가 멈춘 것이 아니므로 마감 게이트는 살아
       //    있어야 한다 — 오류로 끊긴 턴은 재개를 요청한다(한도는 END_GATE_MAX 를 공유).
       //    요청은 여기서 보내지 않고 `session_stop` 에서 낸다: 재시도 없이 끝나는 오류 턴은 루프가 곧바로 닫혀
@@ -240,7 +240,7 @@ export function registerDiscipline(pi: any): void {
           let bmsg = unitMissing || noticeStanding
             ? `You are finishing, but ${why}. Run the tests, lint or typecheck that cover what you changed (e.g. \`make lint\`, \`make typecheck\`, the affected pytest files, and \`make check-changed\` for the harness checks that cover your changed files), address what they or a standing system-notice report, and only then finish. The full root \`make verify\` runs once after you hand the work off — do not run it here.`
             : `You are finishing, but ${why}. Run \`make check-changed\` — it runs exactly the check-* rules whose scope covers the files you changed (contracts, naming, wiring, orphaned code); tests, lint and typecheck alone do not finish. Address what it reports, and only then finish. Do not run the full root \`make verify\` here — it runs once after you hand the work off.`;
-          // 잘린 검증은 세지 않는다 — 한 셀에서 bash 62회 중 59회가 `| tail` 이었고, 초록 실행을 못 본 게이트가 8번 막는 동안
+          // 잘린 검증은 세지 않는다 — 한 세션에서 bash 62회 중 59회가 `| tail` 이었고, 초록 실행을 못 본 게이트가 8번 막는 동안
           // 모델은 같은 `| tail` 명령을 되풀이해 ~21턴을 썼다. 왜 안 세는지를 메시지가 말해야 다음 실행이 달라진다.
           if (unitMissing) bmsg += " If you ran the verification but piped it into tail/head/grep, it was not counted — the pipe hides the exit status; run it again untruncated.";
           if (gateBlocks >= 3) bmsg += unitMissing ? ` The single next action is exactly: run the tests covering the files you changed` : ` The single next action is exactly: run \`make check-changed\``;
@@ -249,7 +249,7 @@ export function registerDiscipline(pi: any): void {
         } else if (!deliveredChecked && (deliveredChecked = true) &&
             (untouched = untouchedDeliverables(task, process.cwd())).length + (shared = sharedBaseEdits(task, process.cwd())).length > 0) {
           // 요구서가 산출물로 적은 파일 중 손대지 않은 것이 남은 마감 — 한 번 짚는다. 측정(decks/harness-history): 레퍼런스가 채점하는
-          // 테스트 파일을 통째로 건너뛴 셀 5/110(에이전트 역할 4), 그 목록은 리셋 요약에만 있어 리셋 없이 끝난 셀은 못 봤다.
+          // 테스트 파일을 통째로 건너뛴 세션 5/110(에이전트 역할 4), 그 목록은 리셋 요약에만 있어 리셋 없이 끝난 세션은 못 봤다.
           // 요청이 이름 붙이지 않은 기존 코드를 고쳐 쓴 마감도 같은 자리에서 한 번 짚는다(checkpoint.ts sharedBaseEdits 의 측정).
           owed = { kind: "gate", text: deliverablesText(untouched, shared) };
           log(`DELIVERABLES-UNTOUCHED ${untouched.length} SHARED-BASE ${shared.length}`);
@@ -260,8 +260,8 @@ export function registerDiscipline(pi: any): void {
 
 
   // 마감 게이트의 이어가기는 omp 가 정착(settle)하며 부르는 공식 경로로 낸다. turn_end 의 sendUserMessage 는
-  // 비동기로 steer 큐에 들어가 루프가 먼저 닫히면 버려진다 — 실측: 최근 셀 열 개(과제 여섯)에서 FINISH-BLOCK 이
-  // 로그에만 남고 세션 기록에는 없이 그대로 끝났고(한 셀은 FAIL 22 · 캡 150분 중 29분), 서버 500 으로 끊긴 세션
+  // 비동기로 steer 큐에 들어가 루프가 먼저 닫히면 버려진다 — 실측: 최근 세션 열 개에서 FINISH-BLOCK 이
+  // 로그에만 남고 세션 기록에는 없이 그대로 끝났고(한 세션은 FAIL 22 · 캡 150분 중 29분), 서버 500 으로 끊긴 세션
   // 다섯 개(과제 셋)는 오류 재개가 같은 식으로 버려졌다. 가짜 서버 재현에서 session_stop 이어가기는 매번 다음 요청을 냈다.
   pi.on("session_stop", () => {
     if (!owed) return undefined;
@@ -280,8 +280,8 @@ export function registerDiscipline(pi: any): void {
 // ---- helpers (details after the entry point — check-code-layout) ----
 // 프롬프트 간 상태(실측): 인터랙티브에서 프롬프트 하나 = omp 프로세스 하나라
 // lastGateAt·브리핑 여부가 매 프롬프트 초기화됐다. 4프롬프트 세션에서 p2·p3 이 게이트를 15회
-// 돌았는데 p4 가 "이 세션은 풀 검증을 한 번도 안 돌렸다"며 다시 막았다. 벤치 러너는 셀마다
-// .omp/state 를 지우므로 셀은 영향을 받지 않는다.
+// 돌았는데 p4 가 "이 세션은 풀 검증을 한 번도 안 돌렸다"며 다시 막았다. 세션마다 .omp/state 를 지우고 띄우는 쪽은
+// 영향을 받지 않는다.
 const STATE_DIR = ".omp/state";
 const STATE_FILE = `${STATE_DIR}/discipline.json`;
 type Persisted = { briefedAt?: number; lastGateAt?: number; lastHarnessAt?: number; lastNoticeAt?: number };
