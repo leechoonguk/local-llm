@@ -39,9 +39,11 @@ async def test_transcript_has_one_line_per_call_with_role_offers_reply_and_refus
         "#0 role='You plan the work.' offers=[lookup, show] -> lookup",
         "#1 role='You plan the work.' offers=[lookup] -> says 'done'"
         " | answering refusal: Error: q must be a string details",
-        "#2 role='(no system prompt)' offers=[lookup]"
+        "#2 role='(no system prompt)' offers=[]"
         " -> (script exhausted: no reply left, so the call got an empty answer)",
     ]
+    # The third call bound nothing: it reads as offered none, not as the call before it.
+    assert model.offers == [["lookup", "show"], ["lookup"], []]
     assert len(model.seen) == 3, "the transcript does not change what the script consumes"
 
 
@@ -142,6 +144,7 @@ async def test_transcript_tells_same_tool_results_apart_and_shows_the_reply_text
 
     model.bind_tools([{"name": "task"}])
     await model.ainvoke([HumanMessage("x")])
+    model.bind_tools([{"name": "task"}])
     await model.ainvoke(
         [
             HumanMessage("x"),
@@ -151,6 +154,7 @@ async def test_transcript_tells_same_tool_results_apart_and_shows_the_reply_text
             ToolMessage(content=second, tool_call_id="call-1", name="task"),
         ]
     )
+    model.bind_tools([{"name": "task"}])
     await model.ainvoke(
         [HumanMessage("x"), asked, ToolMessage(content=wide, tool_call_id="call-0", name="task")]
     )

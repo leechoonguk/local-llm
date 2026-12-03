@@ -16,6 +16,9 @@ How a script is consumed - the facts a failing scripted test turns on:
   as an error `ToolMessage`, and the run goes on.
 - When the list runs out, every further call answers an empty `Reply()` - a
   run that ends with no answer has usually run past its script.
+- `model.offers[i]` is what call `i` was offered. An agent whose tools were
+  all narrowed away binds nothing, and its calls read `offers=[]` - an empty
+  list on a role that should hold a tool is the role's `offered`, not the test.
 
 So when a scripted run fails, `print(model.transcript())` first - one line
 per call: its index, the role that made it (the first line of its system
@@ -99,6 +102,7 @@ class ScriptedModel(BaseChatModel):
     _seen: list[list[BaseMessage]] = PrivateAttr(default_factory=list)
     _offers: list[list[str]] = PrivateAttr(default_factory=list)
     _calls: list[tuple[list[str], Reply | None]] = PrivateAttr(default_factory=list)
+    _bound: bool = PrivateAttr(default=False)
 
     @property
     def _llm_type(self) -> str:
@@ -151,6 +155,7 @@ class ScriptedModel(BaseChatModel):
     def bind_tools(self, tools: Sequence[Any], **kwargs: Any) -> ScriptedModel:
         """Record the tool names the agent offered this call; the script answers regardless."""
         self._offers.append([getattr(tool, "name", None) or tool["name"] for tool in tools])
+        self._bound = True
         return self
 
     def _generate(
@@ -201,7 +206,13 @@ class ScriptedModel(BaseChatModel):
     def _next(self, messages: list[BaseMessage]) -> Reply:
         self._seen.append(list(messages))
         reply = self.replies.pop(0) if self.replies else None
-        self._calls.append((list(self._offers[-1]) if self._offers else [], reply))
+        if not self._bound:
+            # An agent left with no tool binds nothing before it calls. Its call is
+            # recorded as offered none, so `offers[i]` stays call `i` and the line
+            # does not show the tools of whichever agent called before it.
+            self._offers.append([])
+        self._bound = False
+        self._calls.append((list(self._offers[-1]), reply))
         return reply or Reply()
 
 
