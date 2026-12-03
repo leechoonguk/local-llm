@@ -66,6 +66,9 @@ in its folder, even before the domain has a router.
 
 Each subdirectory has an `__init__.py` — pytest needs unique module basenames
 across directories (`test_batch.py` exists in api/, repositories/, services/).
+A new test folder gets its `__init__.py` with its first test file; `check-backend-tests`
+flags a folder without one. When pytest reports `import file mismatch`, the missing
+`__init__.py` is the fix — the test file keeps the name its module gives it.
 
 ## API Test Standard (`tests/api/test_<domain>.py`)
 

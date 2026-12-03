@@ -30,6 +30,7 @@ import { buildSafeWarning, wrapWarning, resetSuppression } from "../lib/hook-saf
 import { aggregateDomains, belongsToAggregateDomain } from "../lib/backend-domain-structure.ts";
 import { layerFiles, routeHeads } from "../lib/backend-layout.ts";
 import { ownOrderIssues } from "../lib/backend-own-order.ts";
+import { testPackageIssues } from "../lib/backend-test-packages.ts";
 import { hasLayer } from "../lib/backend-domain-layers.ts";
 import { touchesPath } from "../lib/hook-scope.ts";
 import { guarded } from "../lib/hook-visibility.ts";
@@ -436,6 +437,10 @@ function checkBackendTestsSync(): string[] {
       );
     }
   }
+
+  // --- 8c. 테스트 폴더의 패키지 표식 ---
+  // 표식 없는 폴더의 테스트 파일은 파일 이름만으로 임포트돼 다른 폴더의 같은 이름과 부딪친다(lib/backend-test-packages.ts).
+  issues.push(...testPackageIssues(testsDir));
 
   // --- 9. Core modules ↔ tests/core/ ---
   // Every module in app/core/ (exceptions, security, settings, infra) must
