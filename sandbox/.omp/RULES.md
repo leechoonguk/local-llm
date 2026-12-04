@@ -13,6 +13,9 @@
   test will assert.
 - Read with intent: open the sibling files a step needs in one turn, and a large file by the range you need.
   Every read stays in the context; what gets compacted is what you later get wrong.
+- A rule document is the contract; a check's source is not reading material. When a rule leaves a verdict
+  open, write the smallest version and run `make check-changed` — the check answers in seconds what its source
+  answers in minutes. Open a check's source only when its failure message does not say what to change.
 - Write only what the task's entry points call. A branch for an input the spec does not mention, or a method
   nobody calls, is dead code the coverage floor will demand tests for.
 - When your seed fails a CHECK constraint, the value is wrong — do not widen the baseline constraint; the
