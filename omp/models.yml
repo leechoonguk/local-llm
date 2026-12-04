@@ -67,6 +67,12 @@ providers:
         # 아래 5bit 와 같은 이유로 `tool_choice: none` 을 보내지 않는다(2026-10-25 실측).
         compat:
           supportsToolChoice: false
+      Qwen4-35B-A3B-oQ4e-mtp:    # 코더 후보(2026-12-04, bench/2026-12-04.s1.omlx085-qwen4.md)
+        maxTokens: 8192
+        contextWindow: 131072
+        # 위 oQ4e-mtp 와 같은 이유로 `tool_choice: none` 을 보내지 않는다.
+        compat:
+          supportsToolChoice: false
       Qwen3.6-35B-A3B-5bit:      # 이전 기본 코더(롤백용, 2026-12-02 까지)
         maxTokens: 8192
         # 창 131072 확정(2026-09-02 레시피 캠페인, bench/2026-09-02.s2.recipes.md·finalcombo.md):

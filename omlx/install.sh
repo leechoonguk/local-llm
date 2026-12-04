@@ -27,6 +27,9 @@ fi
 # HF 캐시 제거·hf CLI 경로 폐지, 다운로드는 POST /admin/api/hf/download). 관리 대상:
 # Qwen3.6-35B-A3B-oQ4e-mtp(기본 코더, 2026-12-02 교체 — 스토어 Jundot/ 아래, 네이티브 MTP 내장이라 드래프터 없음, 20GB),
 # Qwen3.6-35B-A3B-5bit(이전 코더, 롤백용), Qwen3.5-4B-4bit + Qwen3.5-4B-MTP-4bit(aux — MTP 실동 45.3 tok/s),
+# Qwen4-35B-A3B-oQ4e-mtp(코더 후보, 2026-12-04 — 스토어 mlx-community/ 아래 35GB, oMLX 0.8.5 필요, 네이티브 MTP 내장.
+#   토크나이저가 저장소의 파이썬 코드라 이 모델에만 `trust_remote_code: true` 를 켠다(사용자 결정 2026-12-04, 받은 리비전 1818a05 —
+#   코드 4개 파일에 네트워크·프로세스 실행·eval 없음을 확인했다. 리비전이 바뀌면 다시 읽는다)),
 # 2026-09-24 스토어 정리(사용자 결정, DELETE /admin/api/hf/models/<id>): Qwen3.8-27B-4bit(15GB)+MTP-4bit+DFlash2 —
 #   dense 27B 는 M4 Pro 에서 디코드 15 tok/s 상한(bench/2026-09-24.s1.k2-horizon.md), gemma-4-26b-a4b-it-5bit(17GB) —
 #   8/25 로스터 파괴적·이후 미사용, Qwen3.6-35B-A3B-MTP-5bit·Qwen3.6-35B-A3B-DFlash — MTP 계열 전부 재기각(같은 기록 13~21행),

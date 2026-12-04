@@ -156,6 +156,7 @@ suffix(`:coder`)를 붙이지 않는다 — oMLX 가 `active_profile_name` 을 b
 | omp id | 스토어 | 크기 | 용도 |
 |---|---|---|---|
 | `omlx/Qwen3.6-35B-A3B-oQ4e-mtp` | `Jundot/Qwen3.6-35B-A3B-oQ4e-mtp` | 20GB | **기본 코더(2026-12-02~)**. 창 131072 / 출력 8192, thinking budget 2048, 네이티브 MTP on. oMLX 0.8.4 13셀 10/13 정답·390분(r146) |
+| `omlx/Qwen4-35B-A3B-oQ4e-mtp` | `mlx-community/Qwen4-35B-A3B-oQ4e-mtp` | 33GB | **코더 후보(2026-12-04, 2단계 진행 중)**. oMLX 0.8.5 필요. 창 131072 / 출력 8192, thinking budget 2048, 네이티브 MTP on, temp 1.0(카드값). n-gram 표를 SSD 로 내려 로드 21.3GB(`qwen4_ple_ssd_offload` — 상주 33.3GB 는 110k 프롬프트에서 메모리 가드 중단). `trust_remote_code` 는 이 모델에만 켠다. 1단계 `bench/2026-12-04.s1.omlx085-qwen4.md` |
 | `omlx/Qwen3.6-35B-A3B-5bit` | `mlx-community/Qwen3.6-35B-A3B-5bit` | 23GB | 이전 기본 코더(~2026-12-01), 롤백용. 창 131072 / 출력 8192, thinking budget 2048, MTP off |
 | ~~`omlx/Qwen3.8-27B-4bit`~~ | `mlx-community/Qwen3.8-27B-4bit` | 15GB | **2026-09-24 삭제**(디코드 15 tok/s 재기각, `bench/2026-09-24.s1.k2-horizon.md`). 이전: 선택지(사용자 요청, 2026-08-31 등록). 같은 레시피, temp 1.0, `reasoning_effort: medium`. **이 계열은 2026-08-25 에 writes 0 으로 배제된 적이 있다** — 다시 쓰려면 `/llm-bench` 로 재확인할 것 |
 | `omlx/Qwen3.5-4B-4bit` | `mlx-community/Qwen3.5-4B-4bit` | 4GB | 보조(tiny). thinking off, MTP 드래프터 페어링 |
@@ -173,6 +174,14 @@ suffix(`:coder`)를 붙이지 않는다 — oMLX 가 `active_profile_name` 을 b
 | Qwen3-Coder-Next 4bit | 41.9GB 로드 | — | 70k·100k 프롬프트 메모리 가드 거부, 43k 프리필 174 tok/s | 기각·삭제 |
 | Qwen3-Coder-Next 3bit | 32.9GB 로드 | — | 디코드 66 tok/s, 함수 과제 0/3 | 기각·삭제 |
 | Qwen3.8-27B oQ4e-mtp | MTP on/off | — | 21.0 / 12.3 tok/s | 재기각·삭제 |
+
+**oMLX 0.8.5 와 Qwen4 1단계 (2026-12-04, M4 Pro 64GB, 같은 스크립트).** 세부는 `bench/2026-12-04.s1.omlx085-qwen4.md`.
+
+| 대상 | 로드 | 디코드 2048 토큰(3회차) | 새 프리필 31k / 76k / 110k | 함수 과제(n=2) |
+|---|---|---|---|---|
+| Qwen4 oQ4e-mtp, n-gram 표 SSD | 21.3GB | 70.9 tok/s | 599 / 528 / 385 tok/s | 2/2, 5.4~6.2초, 추론 106~246 토큰 |
+| Qwen4 oQ4e-mtp, n-gram 표 상주 | 33.3GB | 76.1 tok/s | 627 / 587 tok/s, 110k 메모리 가드 중단 | 미측정 |
+| Qwen3.6 oQ4e-mtp | 20GB | 101.1 tok/s | 537 / 350 / 234 tok/s | 1/2, 17.5~18.5초, 추론 2047 토큰 |
 
 **Gemma 4 는 `-it` 판을 받아야 한다 (2026-08-31 실측).** 베이스 판(`mlx-community/gemma-4-26b-a4b-5bit`,
 `-4bit` — 확인 후 같은 날 스토어에서 삭제, 32GB)에는 대화 템플릿도 stop 토큰도 없다 — 서버 로그가 `stop_tokens=[]` 를 찍고, 5 토큰짜리 프롬프트

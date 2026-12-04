@@ -42,6 +42,21 @@
   },
   "Qwen3.5-4B-MTP-4bit": {
    "is_hidden": true
+  },
+  "Qwen4-35B-A3B-oQ4e-mtp": {
+   "max_context_window": 131072,
+   "max_tokens": 8192,
+   "temperature": 1.0,
+   "top_p": 0.95,
+   "top_k": 20,
+   "min_p": 0.0,
+   "enable_thinking": true,
+   "thinking_budget_enabled": true,
+   "thinking_budget_tokens": 2048,
+   "mtp_enabled": true,
+   "trust_remote_code": true,
+   "reasoning_parser": "qwen_3_5",
+   "qwen4_ple_ssd_offload": true
   }
  }
 }
