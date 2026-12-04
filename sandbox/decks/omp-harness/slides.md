@@ -97,7 +97,7 @@ style: |
 <!-- sync: omp-hooks.md=32e20da49c418c56 -->
 <!-- sync: omp-naming-consistency.md=0517ece90d59ff30 -->
 <!-- sync: omp-skills.md=565606e45030ad9c -->
-<!-- sync: product-areas.md=daf6251211cf9e2a -->
+<!-- sync: product-areas.md=876e09a1c2b4b497 -->
 <!-- sync: root-git-workflow.md=f0426b4545558ce8 -->
 <!-- sync: root-makefile.md=c572dfa2d9086d41 -->
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
@@ -252,6 +252,7 @@ style: |
 <!-- sync: extensions/early-checks/=4d7c5b06c3fb79df -->
 <!-- sync: extensions/edit-headers/=82fa5e968e701c70 -->
 <!-- sync: extensions/repeat-guard/=34dc1386e70e8678 -->
+<!-- sync: extensions/verdict-route/=982149200f6ff5d2 -->
 
 # 우리 하네스 (OMP) 소개
 

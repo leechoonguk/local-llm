@@ -111,7 +111,7 @@ style: |
 <!-- sync: omp-hooks.md=32e20da49c418c56 -->
 <!-- sync: omp-naming-consistency.md=0517ece90d59ff30 -->
 <!-- sync: omp-skills.md=565606e45030ad9c -->
-<!-- sync: product-areas.md=daf6251211cf9e2a -->
+<!-- sync: product-areas.md=876e09a1c2b4b497 -->
 <!-- sync: root-git-workflow.md=f0426b4545558ce8 -->
 <!-- sync: root-makefile.md=c572dfa2d9086d41 -->
 <!-- sync: tooling.md=00ce26b50ca28f75 -->
@@ -266,6 +266,7 @@ style: |
 <!-- sync: extensions/early-checks/=4d7c5b06c3fb79df -->
 <!-- sync: extensions/edit-headers/=82fa5e968e701c70 -->
 <!-- sync: extensions/repeat-guard/=34dc1386e70e8678 -->
+<!-- sync: extensions/verdict-route/=982149200f6ff5d2 -->
 
 # 하네스 룰 & 훅 아키텍처
 
@@ -668,6 +669,18 @@ flowchart TB
 | 대상 | 툴 종류를 가리지 않는다 — 입력이 같으면 결과도 같다는 것만 쓴다 |
 
 <div class="muted small">막는 것은 실행이 아니라 이미 정해진 실패다. 사유가 오류 문구와 달라서 직전 호출을 복사하는 고리를 끊는다. 근거는 harness-history §10.</div>
+
+---
+
+# 판정 경로 확장 — `.omp/extensions/verdict-route/`
+
+| 부분 | 동작 |
+|---|---|
+| 세기 | 마지막 파일 편집 성공 이후 검사 소스(`.omp/hooks/`)를 읽은 호출 수 — `read`·`grep` 과 셸의 읽기 명령. 검사를 실행하는 호출은 세지 않는다 |
+| 알림 | 3번째에 턴 끝 사용자 역할 메시지로 한 번, 그 뒤 6번마다 다시: 판정은 가장 작은 판을 쓰고 `make check-changed` 로 받는다 |
+| 막지 않음 | 하네스를 고쳐 달라는 요청에서는 검사 소스가 일감이다. 편집이 성공하면 다시 센다 |
+
+<div class="muted small">규칙 문서가 판정을 열어 둘 때 소스를 읽어 예측하는 습성을 겨냥한다 — RULES.md 의 같은 규범을 받친다. 근거는 harness-history.</div>
 
 ---
 

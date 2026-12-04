@@ -114,7 +114,11 @@ area without any file looking wrong.
 2. Carry that pattern's legs. For `operations`, set `executionLog:` on its nav
    item in the same change; a domain in the area with no declared log fails,
    because the third leg is exactly what a file-level check cannot see.
-3. Run `make check-product-areas`.
+3. A nav item whose path names no section folder with a list screen is its own
+   screen type — a board or a conversation over data another domain owns. The
+   pattern has nothing to bind to there, so the item carries no legs: no
+   `executionLog:`, no exercise verb of its own, and the check passes it.
+4. Run `make check-product-areas`.
 
 ## Never Do These
 
