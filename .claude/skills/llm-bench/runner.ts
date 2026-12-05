@@ -868,18 +868,36 @@ function thinkingBudgetFor(model: string): number | null {
     return m?.thinking_budget_enabled && Number(m.thinking_budget_tokens) > 0 ? Number(m.thinking_budget_tokens) : null;
   } catch { return null; }
 }
-/** 세션 로그에서 `since` 이후 thinking 상한(`budget`)에 닿은 assistant 턴 수. 상한이 없으면 0. */
-function budgetHitsSince(path: string | null, since: number, budget: number | null): number {
+const EDIT_TOOLS = new Set(["write", "edit", "replace", "insert"]);
+/**
+ * 세션 로그에서 `since` 이후 thinking 상한(`budget`)에 닿은 assistant 턴 수. 상한이 없으면 0.
+ * `idleOnly` 면 그 턴이 낸 파일 편집이 하나도 성공하지 않은 턴만 센다 — 정체 판정이 쓰는 값이다. 2026-12-06 까지는 편집을
+ * 낸 턴도 세었고, 쓰는 턴에도 상한에 닿는 모델은 일하는 중에 끊겼다(3셀: 파일 셋을 쓰는 중 / 편집 뒤 쓰는 중 / 산출물·레퍼런스
+ * 완료 뒤 — 상한 턴 8·8·9회 중 2·1·5회가 편집 턴). 정체는 "진행 없음"이다.
+ */
+function budgetHitsSince(path: string | null, since: number, budget: number | null, idleOnly = false): number {
   if (budget === null) return 0;
   if (!path || !existsSync(path)) return 0;
-  let n = 0;
+  const capped: Array<Set<string>> = [];        // 상한에 닿은 턴마다, 그 턴이 보낸 편집 호출 id
+  const edited = new Set<string>();             // 성공한 편집 결과의 호출 id
   for (const line of readFileSync(path, "utf-8").split("\n")) {
-    if (!line.includes('"reasoningTokens"') || line.includes('"continuity')) continue;
-    const ts = Date.parse(line.match(/"timestamp"\s*:\s*"([^"]+)"/)?.[1] ?? "");
-    const r = Number(line.match(/"reasoningTokens"\s*:\s*(\d+)/)?.[1] ?? 0);
-    if (ts >= since && r >= budget - BUDGET_SLACK) n++;
+    if (line.includes('"continuity')) continue;
+    const capHit = line.includes('"reasoningTokens"');
+    const result = line.includes('"toolResult"');
+    if (!capHit && !result) continue;
+    let entry: { timestamp?: string; message?: { role?: string; toolCallId?: string; isError?: boolean; usage?: { reasoningTokens?: number }; content?: Array<{ type?: string; id?: string; name?: string }> } };
+    try { entry = JSON.parse(line); } catch { continue; }
+    const m = entry.message;
+    if (m?.role === "toolResult") {
+      if (!m.isError && m.toolCallId) { edited.add(m.toolCallId); edited.add(m.toolCallId.split("|")[0]); }
+      continue;
+    }
+    if (m?.role !== "assistant") continue;
+    if (Date.parse(entry.timestamp ?? "") < since || Number(m.usage?.reasoningTokens ?? 0) < budget - BUDGET_SLACK) continue;
+    capped.push(new Set((m.content ?? []).filter((c) => c.type === "toolCall" && c.id && EDIT_TOOLS.has(String(c.name))).map((c) => String(c.id))));
   }
-  return n;
+  if (!idleOnly) return capped.length;
+  return capped.filter((ids) => ![...ids].some((id) => edited.has(id) || edited.has(id.split("|")[0]))).length;
 }
 /**
  * 서버가 거절해 끊긴 턴 수 — 모델 응답이 아니라 서버 오류(로드 거부 507·프리필 메모리 가드·5xx)로 끝난 assistant 턴,
@@ -1257,16 +1275,16 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
         killGroup("TERM");
         setTimeout(() => { killGroup("KILL"); resolveP(); }, 60_000);
       }, cap * 1000);
-      // 막힘 판정: 최근 STALL_WINDOW_MIN 분 안에 thinking 상한에 닿은 턴이 STALL_HITS 회면 셀을 끝내고 `stalled` 로 적는다.
+      // 막힘 판정: 최근 STALL_WINDOW_MIN 분 안에 thinking 상한에 닿고 편집을 내지 못한 턴이 STALL_HITS 회면 셀을 끝내고 `stalled` 로 적는다.
       // 근거(decks/harness-history, 셀 62개 재생): 건강한 판은 상한 턴이 0, 디버그 루프로 시간 초과한 4셀은 19~34회였다 —
       // 8회/20분 규칙은 그 4셀을 21~42분에 잡았고 오발화는 초록 58셀 중 1. 하네스 개입이 아니라 판정이다(모델은 모른다).
       const stallTimer = setInterval(() => {
         if (stalled || timedOut) return;
         const session = newestSessionAfter(started);
-        const hits = budgetHitsSince(session, Date.now() - STALL_WINDOW_MIN * 60_000, thinkingBudget);
+        const hits = budgetHitsSince(session, Date.now() - STALL_WINDOW_MIN * 60_000, thinkingBudget, true);
         if (hits < STALL_HITS || greenVerificationSince(session, Date.now() - STALL_GREEN_MIN * 60_000)) return;
         stalled = true;
-        console.error(`  !! stalled: ${hits} thinking-budget turns in ${STALL_WINDOW_MIN} min — ending the cell`);
+        console.error(`  !! stalled: ${hits} thinking-budget turns without an edit in ${STALL_WINDOW_MIN} min — ending the cell`);
         killGroup("TERM");
         setTimeout(() => { killGroup("KILL"); resolveP(); }, 60_000);
       }, 60_000);
@@ -1304,6 +1322,7 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
     // 기전 지표: thinking 상한 턴 수 — 건강한 판 0, 막힌 판 19~34(시간보다 먼저 움직인다).
     row.budget_hits = budgetHitsSince(newestSessionAfter(started), started, thinkingBudget);
     row.thinking_budget = thinkingBudget;
+    row.budget_hits_idle = budgetHitsSince(newestSessionAfter(started), started, thinkingBudget, true);
     row.correct = row.gate_exit === 0 && !timedOut && !stalled && ((row.omp_touched as number) ?? 0) === 0 &&
       (ref === undefined || (ref.ran === true && ref.task_passed === ref.task_total)) && missingTests.length === 0;
   }
