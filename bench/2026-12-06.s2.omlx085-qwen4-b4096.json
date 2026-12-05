@@ -1,0 +1,95 @@
+[
+ {
+  "at": "2026-12-05T18:15:48.767Z",
+  "model": "omlx/Qwen4-35B-A3B-oQ4e-mtp",
+  "task": "syncboard",
+  "shape": "greenfield",
+  "wall_s": 1500,
+  "timed_out": true,
+  "stalled": false,
+  "bundle": null,
+  "attempt": 1,
+  "omp_bin": "/Users/uk/.local/bin/ompx",
+  "omp_version": "ompx/18.16.0",
+  "omp_rev": "111a73c96c@650f3a1082",
+  "residency": {
+   "server": "omlx",
+   "loaded_models": [
+    "Qwen4-35B-A3B-oQ4e-mtp"
+   ],
+   "coder": "Qwen4-35B-A3B-oQ4e-mtp",
+   "aux": "Qwen3.5-4B-4bit",
+   "wired_limit_mb": 57344,
+   "wired_tier_mb": 57344,
+   "wired_ok": true,
+   "ok": true
+  },
+  "artifacts": 2,
+  "expected": 10,
+  "ref_missing": [
+   "frontend/public/assets/icons/navbar/ic_sync.svg",
+   "frontend/src/App.tsx",
+   "frontend/src/components/iconify/icons.ts",
+   "frontend/src/layouts/dashboard/config-navigation.tsx",
+   "frontend/src/locales/en.ts",
+   "frontend/src/locales/ko.ts",
+   "frontend/src/pages/SyncBoardPage.tsx",
+   "frontend/src/routes/paths.ts"
+  ],
+  "ref_extra": [],
+  "files": [
+   "M sandbox/frontend/src/lib/api/hooks/useBatch.ts",
+   "?? sandbox/frontend/src/sections/batch/BatchSyncBoard.tsx"
+  ],
+  "gate_exit": 2,
+  "gate_failures": 4,
+  "regressions": 2,
+  "regression_detail": [
+   "FAIL: frontend/src/sections/batch/BatchSyncBoard.tsx:92: t('syncboard.empty') resolves to batch.syncboard.empty, which no locale declares — add batch.syncboard.empty (nested: batch → syncboard → empty) to frontend/src/locales/ko.ts and frontend/src/locales/en.ts, or change the call to a key that exists in its namespace",
+   "FAIL: frontend/src/sections/batch/BatchSyncBoard.tsx:134: t('syncboard.no_runs') resolves to batch.syncboard.no_runs, which no locale declares — add batch.syncboard.no_runs (nested: batch → syncboard → no_runs) to frontend/src/locales/ko.ts and frontend/src/locales/en.ts, or change the call to a key that exists in its namespace"
+  ],
+  "incomplete_failures": 2,
+  "gate_cause": [
+   "frontend: src/sections/batch/BatchSyncBoard.tsx:92:14 - error TS2345: Argument of type '[\"syncboard.empty\"]' is not assignable to parameter of type '[key: string | string[], options: TOptionsBase & $Dictionary & { defaultValue: string; }] | [key: string | string[], defaultValue: string, options?: (TOptionsBase & $Dictionary) | undefined] | [key: ...]'.",
+   "frontend: src/sections/batch/BatchSyncBoard.tsx:109:42 - error TS2345: Argument of type '[\"syncboard.table.active\" | \"syncboard.table.job_code\" | \"syncboard.table.cron_expr\" | \"syncboard.table.last_status\" | \"syncboard.table.last_finished\"]' is not assignable to parameter of type '[key: string | string[], options: TOptionsBase & $Dictionary & { defaultValue: string; }] | [key: string | string[], defaultValue: string, options?: (TOptionsBase & $Dictionary) | undefined] | [key: ...]'.",
+   "frontend: src/sections/batch/BatchSyncBoard.tsx:134:44 - error TS2345: Argument of type '[\"syncboard.no_runs\"]' is not assignable to parameter of type '[key: string | string[], options: TOptionsBase & $Dictionary & { defaultValue: string; }] | [key: string | string[], defaultValue: string, options?: (TOptionsBase & $Dictionary) | undefined] | [key: ...]'.",
+   "frontend: make: *** [typecheck] Error 2"
+  ],
+  "incomplete_detail": [
+   "FAIL: frontend/src/sections/batch/BatchSyncBoard.tsx: no final newline — the last line is not a line",
+   "FAIL: frontend: make verify failed (exit 2) — src/sections/batch/BatchSyncBoard.tsx(92,14): error TS2345: Argument of type '[\"syncboard.empty\"]' is not assignable to parameter of type '[key: string | string[], options: TOptionsBase & $Dictionary & { defaultValue: string; }] | [key: string | string[], defaultValue: string, options?: (TOptionsBase & $Dictionary) | undefined] | [key: ...]'. | src/sections/batch/BatchSyncBoard.tsx(109,42): error TS2345: Argument of type '[\"syncboard.table.active\" | \"syncboard.table.job_code\" | \"syncboard.table.cron_expr\" | \"syncboard.table.last_status\" | \"syncboard.table.last_finished\"]' is not assignable to parameter of type '[key: string | string[], options: TOptionsBase & $Dictionary & { defaultValue: string; }] | [key: string | string[], defaultValue: string, options?: (TOptionsBase & $Dictionary) | undefined] | [key: ...]'. | src/sections/batch/BatchSyncBoard.tsx(134,44): error TS2345: Argument of type '[\"syncboard.no_runs\"]' is not assignable to parameter of type '[key: string | string[], options: TOptionsBase & $Dictionary & { defaultValue: string; }] | [key: string | string[], defaultValue: string, options?: (TOptionsBase & $Dictionary) | undefined] | [key: ...]'."
+  ],
+  "gate_tail": [],
+  "asserts_removed": 0,
+  "omp_touched": 0,
+  "session": "/Users/uk/.omp/agent/sessions/-Workspace-local-llm-sandbox/2026-12-05T18-16-44-630Z_01a2476c-3956-7138-bbf6-09b40dd9834d.jsonl",
+  "turns": 38,
+  "toolCalls": null,
+  "loops": null,
+  "compactions": 1,
+  "peak": null,
+  "writes": 6,
+  "tools": {
+   "read": 39,
+   "bash": 19,
+   "grep": 2,
+   "edit": 5,
+   "write": 1,
+   "glob": 1
+  },
+  "gate_runs": 0,
+  "verify_runs": 0,
+  "first_full_gate_s": null,
+  "advisory_skips": 0,
+  "piped_gates": 0,
+  "first_green_s": null,
+  "missing_tests": [],
+  "budget_hits": 7,
+  "thinking_budget": 4096,
+  "correct": false,
+  "no_work": false,
+  "server_refusals": 0,
+  "archive": "/Users/uk/.omp/agent/logs/bench-cells/omlx085-qwen4-b4096/cell-syncboard-1796494603025",
+  "rewrites": []
+ }
+]
