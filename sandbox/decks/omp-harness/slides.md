@@ -234,7 +234,7 @@ style: |
 <!-- sync: extensions/checkpoint/=0b64180c1a0590e9 -->
 <!-- sync: extensions/continuity/=37e8344a16bdbf00 -->
 <!-- sync: extensions/early-checks/=4d7c5b06c3fb79df -->
-<!-- sync: extensions/reasoning-stall/=49ad69b02222332c -->
+<!-- sync: extensions/reasoning-stall/=949c127b914e219e -->
 <!-- sync: extensions/repeat-guard/=34dc1386e70e8678 -->
 <!-- sync: extensions/verdict-route/=982149200f6ff5d2 -->
 

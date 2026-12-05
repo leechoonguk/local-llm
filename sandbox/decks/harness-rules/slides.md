@@ -248,7 +248,7 @@ style: |
 <!-- sync: extensions/checkpoint/=0b64180c1a0590e9 -->
 <!-- sync: extensions/continuity/=37e8344a16bdbf00 -->
 <!-- sync: extensions/early-checks/=4d7c5b06c3fb79df -->
-<!-- sync: extensions/reasoning-stall/=49ad69b02222332c -->
+<!-- sync: extensions/reasoning-stall/=949c127b914e219e -->
 <!-- sync: extensions/repeat-guard/=34dc1386e70e8678 -->
 <!-- sync: extensions/verdict-route/=982149200f6ff5d2 -->
 
@@ -644,7 +644,8 @@ flowchart TB
 |---|---|
 | 세기 | 마지막 파일 편집 성공 이후, 추론이 1,500토큰 이상이고 파일을 고치지 않은 턴 수. 짧은 턴은 세지도 지우지도 않는다 |
 | 알림 | 2번째에 턴 끝 사용자 역할 메시지로 한 번, 그 뒤 3번마다 다시: 추론을 멈추고 아는 것을 한 문장으로 적은 뒤 판가름할 행동 하나를 한다 |
-| 막지 않음 | 편집이 성공하면 다시 센다. 추론 상한 값에 기대지 않는다 — 길다는 것만 쓴다 |
+| 읽기 막기 | 4번째부터는 편집이 한 번 성공할 때까지 읽기만 하는 호출(read·grep·glob, 셸의 읽기 명령)을 돌려보낸다. 실행해서 관찰하는 호출은 막지 않는다 |
+| 기준 | 편집이 성공하면 다시 센다. 추론 상한 값에 기대지 않는다 — 길다는 것만 쓴다 |
 
 <div class="muted small">긴 추론은 결론 전에 상한에서 잘리고 다음 턴이 같은 물음을 다시 푼다. 지난 세션에 되돌려 보면 정답 11세션에서 1번, 실패한 세션에서는 끊기기 16턴 전에 처음 말한다. 근거는 harness-history.</div>
 

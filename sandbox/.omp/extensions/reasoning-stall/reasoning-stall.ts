@@ -8,7 +8,12 @@
  *
  * 세는 단위는 "마지막 파일 편집 성공 이후, 추론이 LONG_REASONING 토큰 이상이고 파일을 고치지 않은 턴 수"다. 상한 값 자체에
  * 기대지 않는다 — 상한은 모델 설정이고 여기서는 길다는 것만 쓴다. STALL_LIMIT 번째와 그 뒤 STALL_AGAIN 번마다 한 번 말한다.
- * 막지 않는다. 사이의 짧은 턴은 세지도 지우지도 않는다(같은 고리 안의 읽기다).
+ * 사이의 짧은 턴은 세지도 지우지도 않는다(같은 고리 안의 읽기다).
+ *
+ * 말로 안 되면 읽기를 막는다. 측정(decks/harness-history): 알림 세 번을 받은 세션이 매 턴 "충분하다, 이제 쓴다"로 추론을 시작하고도
+ * 추론 끝에서 "하나만 더 확인하고" 읽기를 내 30턴 동안 한 줄도 쓰지 않았다(읽은 것이 98k 까지 쌓였다). 그래서 STALL_BLOCK 번째부터는
+ * 읽기만 하는 호출(read·grep·glob, 셸의 읽기 명령)을 실행하지 않고 돌려보낸다 — 편집이 한 번 성공하면 풀린다. 무언가를 실행해
+ * 관찰하는 호출(make·테스트·스크립트)은 막지 않는다: 고치는 중에 필요한 것은 그쪽이다.
  */
 // @ts-expect-error — Node builtin, not project-compiled
 import { appendFileSync } from "node:fs";
@@ -17,7 +22,26 @@ import { FILE_EDIT_TOOLS } from "../../hooks/lib/hook-mutating-tools.ts";
 const LONG_REASONING = 1500;   // 한 턴의 추론이 이만큼(토큰)이면 길다
 const STALL_LIMIT = 2;         // 편집 없이 긴 추론 턴이 이만큼 쌓이면 말한다
 const STALL_AGAIN = 3;         // 말한 뒤에도 이만큼 더 쌓일 때마다 다시 말한다
+const STALL_BLOCK = 4;         // 이만큼 쌓이면 편집이 나올 때까지 읽기만 하는 호출을 돌려보낸다
 const CHARS_PER_TOKEN = 4;     // 사용량이 추론 토큰을 싣지 않을 때 thinking 글자 수로 어림한다
+const READ_TOOLS = new Set(["read", "grep", "glob", "ls", "anchor_grep"]);
+const SHELL_READERS = /(^|[\s;|&(])(cat|sed|head|tail|grep|rg|awk|less|more|wc|nl|ls|find)\s/;
+const SHELL_RUNNERS = /(^|[\s;|&(])(make|python3?|pytest|node|npm|npx|pnpm|uv|docker|curl|git|tsc|ruff|mypy)\s/;
+
+/** 읽기만 하는 호출인가 — 무언가를 실행해 관찰하는 셸 명령은 아니다. */
+export function onlyReads(toolName: string, input: unknown): boolean {
+  if (READ_TOOLS.has(toolName)) return true;
+  if (toolName !== "bash") return false;
+  const command = String((input as { command?: unknown } | null)?.command ?? "");
+  return SHELL_READERS.test(command) && !SHELL_RUNNERS.test(command);
+}
+
+export function blockText(turns: number): string {
+  return `Not run: ${turns} long stretches of reasoning have passed without an edit, so more reading is not what is missing. ` +
+    "Write the file you have already designed now — a first version that is wrong in places is the fastest way to learn " +
+    "what the checks and the compiler say. Reading works again after your next successful edit; running something " +
+    "(a test, a build, `make check-changed`) is not blocked.";
+}
 
 export function reasoningTokens(message: unknown): number {
   const m = (message ?? {}) as { usage?: { reasoningTokens?: unknown }; content?: unknown };
@@ -47,6 +71,14 @@ export function registerReasoningStall(pi: any): void {
     try {
       if (edits.has(String(event.toolName ?? "")) && !event.isError) { editedThisTurn = true; stalled = 0; }
     } catch (e) { log(`tool_result ERR ${String(e)}`); }
+  });
+
+  pi.on("tool_call", (event: { toolName?: string; input?: unknown }) => {
+    try {
+      if (stalled < STALL_BLOCK || !onlyReads(String(event.toolName ?? ""), event.input)) return undefined;
+      log(`BLOCK read after ${stalled} long no-edit turns`);
+      return { block: true, reason: blockText(stalled) };
+    } catch (e) { log(`tool_call ERR ${String(e)}`); return undefined; }
   });
 
   pi.on("turn_end", (event: { message?: unknown }) => {

@@ -17,6 +17,7 @@ function harness() {
   return {
     sent,
     result: (toolName, isError = false) => h.tool_result({ toolName, isError, content: [] }),
+    call: (toolName, input = {}) => h.tool_call({ toolName, input }),
     turn: (reasoning) => h.turn_end({ message: { usage: { reasoningTokens: reasoning }, content: [] } }),
     raw: (message) => h.turn_end({ message }),
   };
@@ -54,6 +55,24 @@ function harness() {
   t.raw({ content: [{ type: "thinking", thinking }] }); t.raw({ content: [{ type: "thinking", thinking }] });
   check("S11: without reported usage the thinking length stands in", t.sent.length === 1);
   check("S12: a message with nothing in it is not long", mod.reasoningTokens(undefined) === 0 && mod.reasoningTokens({ content: "plain" }) === 0);
+}
+
+{
+  // 2026-12-05: 알림 세 번을 받고도 매 턴 "이제 쓴다"로 시작해 읽기를 낸 세션(30턴, 쓰기 0) — 네 번째 긴 턴부터 읽기만 하는 호출을 막는다.
+  const t = harness();
+  t.turn(2047); t.turn(2047); t.turn(2047);
+  check("S13: three long no-edit turns do not block reading yet", t.call("read", { path: "a.ts" }) === undefined);
+  t.turn(2047);
+  const r = t.call("read", { path: "a.ts" });
+  check("S14: from the fourth, a read is returned unrun with the way out", r?.block === true && r.reason.includes("4 long") && r.reason.includes("Write the file"));
+  check("S15: grep, glob and a shell reader are reads too", t.call("grep", { pattern: "x" })?.block === true && t.call("glob", {})?.block === true
+    && t.call("bash", { command: "cd /p && sed -n '1,80p' src/a.ts; ls src" })?.block === true);
+  check("S16: running something is not blocked", t.call("bash", { command: "make check-changed" }) === undefined
+    && t.call("bash", { command: "cd /p && make -C frontend typecheck 2>&1 | tail -5" }) === undefined
+    && t.call("bash", { command: "backend/.venv/bin/python -c 'print(1)'" }) === undefined);
+  check("S17: writing is never blocked", t.call("write", { path: "a.ts", content: "" }) === undefined && t.call("edit", {}) === undefined);
+  t.result("write"); 
+  check("S18: one successful edit opens reading again", t.call("read", { path: "a.ts" }) === undefined);
 }
 
 console.log(failures ? `\n${failures} FAILED` : "\nall green");
