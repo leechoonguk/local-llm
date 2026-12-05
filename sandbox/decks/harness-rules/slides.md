@@ -55,90 +55,79 @@ style: |
 <!-- sync: backend-agent-contract.md=b3f36a5cc5ff9985 -->
 <!-- sync: backend-agent.md=9a44fa2269d3e702 -->
 <!-- sync: backend-api-http.md=0e86732880f9c709 -->
-<!-- sync: backend-api-keys.md=240f10d0c15e7197 -->
 <!-- sync: backend-app-forbidden-tokens.md=8b80f9d9fabee937 -->
 <!-- sync: backend-app-setup.md=17d665e697444fd2 -->
-<!-- sync: backend-audit-log.md=8ff51ab42272c7b2 -->
 <!-- sync: backend-auth.md=96c341a1d5492ff5 -->
-<!-- sync: backend-background-tasks.md=f44f5777655cd583 -->
 <!-- sync: backend-batch.md=227c7444ab352b74 -->
 <!-- sync: backend-code-conventions.md=0bf48fdb99b9c4f1 -->
 <!-- sync: backend-contract.md=9972041ca942f822 -->
 <!-- sync: backend-core-config.md=2df96e9e761e6fea -->
-<!-- sync: backend-domain.md=791119cb639c6d25 -->
+<!-- sync: backend-domain.md=131a39dc6047ec50 -->
 <!-- sync: backend-exceptions.md=7af23ee91247b2e3 -->
-<!-- sync: backend-file-upload.md=417dc0174bf98a36 -->
 <!-- sync: backend-identity-tokens.md=e3d64c5cb15a48f5 -->
 <!-- sync: backend-integration-configuration.md=7b257f91b4deb9ee -->
 <!-- sync: backend-integration.md=44f89e3261744814 -->
 <!-- sync: backend-ledger.md=ded8611c6ef73c39 -->
-<!-- sync: backend-makefile.md=9cde06e753e04292 -->
 <!-- sync: backend-middleware.md=fcadfdcdcc9ae677 -->
 <!-- sync: backend-migrations.md=5bdf998cc496742f -->
 <!-- sync: backend-model-files.md=b2c5f76dc38e3ed2 -->
 <!-- sync: backend-naming.md=03330c0adc5c321f -->
 <!-- sync: backend-ownership.md=9ca5c8030acd972c -->
-<!-- sync: backend-rate-limit.md=5770db3d71475d11 -->
 <!-- sync: backend-redis-cache.md=86ce5ccbbe5436f0 -->
 <!-- sync: backend-relations.md=17b698a71174768d -->
 <!-- sync: backend-repository-files.md=fa3f896ca53da72f -->
 <!-- sync: backend-router-params.md=dab8beda7da3d672 -->
 <!-- sync: backend-router-wiring-tokens.md=3cc0419cfed317b6 -->
-<!-- sync: backend-service-boundary-tokens.md=b2fba2160ead87a3 -->
+<!-- sync: backend-service-boundary-tokens.md=1099b6ba76bcc9b0 -->
 <!-- sync: backend-service-injection.md=97e365c376f7b69d -->
 <!-- sync: backend-sse.md=69de863a0eaf5e50 -->
 <!-- sync: backend-table-design.md=1ca63d5df32f0e16 -->
 <!-- sync: backend-testing.md=e02bb8082aa73c02 -->
 <!-- sync: backend-transaction.md=cfbff00e8b6c5268 -->
 <!-- sync: code-layout.md=8c1eaf01a499e622 -->
-<!-- sync: decks-sync.md=e003ffe7cce93087 -->
 <!-- sync: duplicate-blocks.md=8a290f55aa993b55 -->
 <!-- sync: environment.md=f48ad596abcecab8 -->
 <!-- sync: frontend-agent-ui.md=183d424835775511 -->
 <!-- sync: frontend-api-layer.md=a3ae70a98ad25ee7 -->
-<!-- sync: frontend-code-conventions.md=6b4773fce1f1884c -->
+<!-- sync: frontend-code-conventions.md=0aac6c1e7fe831f7 -->
 <!-- sync: frontend-components.md=7ee4b218f49d81b6 -->
 <!-- sync: frontend-contract.md=74f0f84284b88599 -->
 <!-- sync: frontend-design.md=0b4ee34f145fb1a5 -->
 <!-- sync: frontend-domain.md=1e6ff65bc14c663e -->
 <!-- sync: frontend-i18n.md=8f29e0573d1d25b6 -->
-<!-- sync: frontend-makefile.md=6a0609bd679b7c7c -->
 <!-- sync: frontend-routing.md=7a4605df9f4fb4c0 -->
 <!-- sync: frontend-screens.md=fa1107ff72dc13c2 -->
-<!-- sync: omp-ast-rules.md=0c012436afb7797a -->
-<!-- sync: omp-conventions.md=0c936acee9cc3d05 -->
-<!-- sync: omp-hook-crash-guard.md=a738e96b64572770 -->
-<!-- sync: omp-hooks.md=32e20da49c418c56 -->
-<!-- sync: omp-naming-consistency.md=0517ece90d59ff30 -->
-<!-- sync: omp-skills.md=565606e45030ad9c -->
+<!-- sync: omp-hook-crash-guard.md=2749729d67053fa2 -->
 <!-- sync: product-areas.md=876e09a1c2b4b497 -->
 <!-- sync: root-git-workflow.md=f0426b4545558ce8 -->
-<!-- sync: root-makefile.md=c572dfa2d9086d41 -->
-<!-- sync: tooling.md=00ce26b50ca28f75 -->
+<!-- sync: tooling.md=35eafc8ab5e20b23 -->
+<!-- sync: backend-makefile.md=9cde06e753e04292 -->
+<!-- sync: decks-sync.md=68adee9fab2f4461 -->
+<!-- sync: frontend-makefile.md=6a0609bd679b7c7c -->
+<!-- sync: omp-ast-rules.md=0c012436afb7797a -->
+<!-- sync: omp-conventions.md=2217cd4263bd510d -->
+<!-- sync: omp-hooks.md=0ead54eb3eafe984 -->
+<!-- sync: omp-naming-consistency.md=75741fd962c9578b -->
+<!-- sync: omp-skills.md=89796f490605a4f8 -->
+<!-- sync: root-makefile.md=b51b6a563bd51931 -->
 <!-- sync: strict-additive-writes.ts=8322ad6d204bcba2 -->
 <!-- sync: strict-backend-app-structure.ts=d149a165fe4cb13e -->
 <!-- sync: strict-backend-migrations.ts=6667b22deaf65a7d -->
 <!-- sync: strict-command-routing.ts=0046e82aff08379b -->
-<!-- sync: strict-frontend-app-structure.ts=ff3bfbaaae973a76 -->
-<!-- sync: strict-no-subagents.ts=442ea25cec44fa09 -->
 <!-- sync: strict-no-vcs-publish.ts=f47a0e90c7aad06b -->
-<!-- sync: strict-rule-sections.ts=b9cc66188ae7bff7 -->
+<!-- sync: strict-rule-sections.ts=e545ee66b1265093 -->
 <!-- sync: strict-tooling.ts=f7d4539448fee996 -->
-<!-- sync: check-ast-rules.ts=02939fa97e028c08 -->
+<!-- sync: check-ast-rules.ts=5dc58b528105c4cf -->
 <!-- sync: check-backend-agent-contract.ts=359ae4216bed3fc2 -->
 <!-- sync: check-backend-agent.ts=2b91a739d34eee7e -->
 <!-- sync: check-backend-api-http.ts=bc6f4dd1dc00b1ae -->
-<!-- sync: check-backend-api-keys.ts=354c757e938e3642 -->
 <!-- sync: check-backend-app-setup.ts=521ec2a82950bf47 -->
-<!-- sync: check-backend-audit-log.ts=556ba3b7e59fb9a4 -->
 <!-- sync: check-backend-auth.ts=36aa2f114b7893e5 -->
-<!-- sync: check-backend-background-tasks.ts=ce650499e3873dae -->
 <!-- sync: check-backend-batch.ts=e04a6903ce43d5f1 -->
 <!-- sync: check-backend-contract.ts=a0462a878c8e5007 -->
 <!-- sync: check-backend-core-config.ts=80bf2b91f94b74c4 -->
 <!-- sync: check-backend-domain.ts=81e8cc0d4a49b681 -->
 <!-- sync: check-backend-exceptions.ts=9b37d19d23d22b32 -->
-<!-- sync: check-backend-file-upload.ts=b24433ded49eb052 -->
 <!-- sync: check-backend-integration-configuration.ts=4b408258d26c231e -->
 <!-- sync: check-backend-integration.ts=ced6b4ddedab32af -->
 <!-- sync: check-backend-ledger.ts=4268264dfbf18a37 -->
@@ -147,7 +136,6 @@ style: |
 <!-- sync: check-backend-model-files.ts=db139dedd0648874 -->
 <!-- sync: check-backend-naming.ts=1d90130ea78e6da8 -->
 <!-- sync: check-backend-ownership.ts=fac9867cc93b8452 -->
-<!-- sync: check-backend-rate-limit.ts=090e56461e91a388 -->
 <!-- sync: check-backend-redis-cache.ts=e6d84753c9616e41 -->
 <!-- sync: check-backend-relations.ts=5839cc44e1cd71cb -->
 <!-- sync: check-backend-repository-files.ts=1e0f1787cf35cc59 -->
@@ -155,10 +143,10 @@ style: |
 <!-- sync: check-backend-service-injection.ts=3ab6ab63323b8bf6 -->
 <!-- sync: check-backend-sse.ts=f3cc51a43e2638dd -->
 <!-- sync: check-backend-table-design.ts=c778573e0f6ebfc3 -->
-<!-- sync: check-backend-tests.ts=295de7ee70d8ef3e -->
+<!-- sync: check-backend-tests.ts=2109aba2406afb22 -->
 <!-- sync: check-backend-transaction.ts=004361472f04a586 -->
 <!-- sync: check-code-layout.ts=2e54c6de0a73f5a7 -->
-<!-- sync: check-decks-sync.ts=4d36a61e7de72654 -->
+<!-- sync: check-decks-sync.ts=88098b70d728d206 -->
 <!-- sync: check-duplicate-blocks.ts=4c03b54946771f2b -->
 <!-- sync: check-environment.ts=e5be35a0c4df4958 -->
 <!-- sync: check-frontend-agent-ui.ts=61b5a60bf0e61fdd -->
@@ -171,34 +159,34 @@ style: |
 <!-- sync: check-frontend-i18n.ts=ef33f6a408b05aba -->
 <!-- sync: check-frontend-routing.ts=d27e9151b96d72b6 -->
 <!-- sync: check-frontend-screens.ts=8977b1536b4828e9 -->
-<!-- sync: check-frontend-types.ts=4a30f271332c6c27 -->
-<!-- sync: check-makefiles.ts=30bc1f153b716e01 -->
-<!-- sync: check-omp-hooks.ts=1db35cba05aaa853 -->
-<!-- sync: check-omp-rules.ts=533d266ffacafa98 -->
-<!-- sync: check-omp-skills.ts=86069fd4693d7065 -->
+<!-- sync: check-frontend-types.ts=30abac410b669c5a -->
+<!-- sync: check-makefiles.ts=ec9b8c103716aad5 -->
+<!-- sync: check-omp-hooks.ts=2c32aba9f65d1c67 -->
+<!-- sync: check-omp-rules.ts=81441142841bffb3 -->
+<!-- sync: check-omp-skills.ts=4fce4283eed36562 -->
 <!-- sync: check-omp-types.ts=38ca205797d33401 -->
 <!-- sync: check-product-areas.ts=84de7c6248bf15e9 -->
 <!-- sync: check-tooling.ts=fa632e80d3eb1657 -->
 <!-- sync: check-verify.ts=fc7e54350d202e60 -->
-<!-- sync: lib/ast-rules.ts=7d8313da1927a4d5 -->
+<!-- sync: lib/ast-rules.ts=8f0311c881ffa49c -->
 <!-- sync: lib/backend-agent-contract.ts=7464ece9b6921fae -->
 <!-- sync: lib/backend-agent-trace.ts=79823bf6a7eeb24c -->
 <!-- sync: lib/backend-agent.ts=feb13e56eb590174 -->
 <!-- sync: lib/backend-api-flow.ts=a46af7c94155916f -->
-<!-- sync: lib/backend-api-http.ts=736f05969562fec0 -->
+<!-- sync: lib/backend-api-http.ts=c3e0ff0d1fe6bdb4 -->
 <!-- sync: lib/backend-auth.ts=37171f1e127f8dfb -->
 <!-- sync: lib/backend-closed-vocab.ts=d51f7d4da416232b -->
 <!-- sync: lib/backend-derivations.ts=1bd767e5d98e1526 -->
-<!-- sync: lib/backend-domain-layers.ts=c966d9426fed0a28 -->
+<!-- sync: lib/backend-domain-layers.ts=9ad455f979795e31 -->
 <!-- sync: lib/backend-domain-structure.ts=7f95a0f5c74229b7 -->
 <!-- sync: lib/backend-exceptions.ts=1b33fee64b67b5d9 -->
 <!-- sync: lib/backend-external-api-probe.ts=455eec117779f7ea -->
-<!-- sync: lib/backend-integration-configuration.ts=cd20bbb8991be903 -->
+<!-- sync: lib/backend-integration-configuration.ts=892be0aa8d880a88 -->
 <!-- sync: lib/backend-layout.ts=f153774cf358e1af -->
 <!-- sync: lib/backend-ledger-feeds.ts=bd01d6cb84d7eca5 -->
 <!-- sync: lib/backend-migration-policy.ts=8414cb5212308c7e -->
 <!-- sync: lib/backend-model-files.ts=850424f4ca8939b5 -->
-<!-- sync: lib/backend-naming.ts=9985e261135d4cb1 -->
+<!-- sync: lib/backend-naming.ts=524914a639302a1e -->
 <!-- sync: lib/backend-orm-sync.ts=5413d3f4944c9192 -->
 <!-- sync: lib/backend-own-order.ts=79497d6de11f2af9 -->
 <!-- sync: lib/backend-reachability.ts=a38e500bb7b349ef -->
@@ -208,35 +196,32 @@ style: |
 <!-- sync: lib/backend-test-packages.ts=fe9e67825d44b67e -->
 <!-- sync: lib/frontend-agent-ui.ts=fbd594364e6693d6 -->
 <!-- sync: lib/frontend-component-split.ts=1dd21be763173f9c -->
-<!-- sync: lib/frontend-contract.ts=692857a317f71071 -->
+<!-- sync: lib/frontend-contract.ts=17f27271cea6d2e6 -->
 <!-- sync: lib/frontend-grid-width.ts=643e5977ebbc6568 -->
 <!-- sync: lib/frontend-i18n.ts=6d311e5592da6d1f -->
 <!-- sync: lib/frontend-record-dialog.ts=66528fadd2e4b4fa -->
 <!-- sync: lib/frontend-request-contract.ts=2686edaea1005aa5 -->
 <!-- sync: lib/frontend-routes.ts=a00b990734d57163 -->
 <!-- sync: lib/frontend-screen-probe.ts=7812dffbc3e11bb0 -->
-<!-- sync: lib/frontend-source.ts=15398f35008f4fd9 -->
+<!-- sync: lib/frontend-source.ts=28ee6b7e17df2836 -->
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
 <!-- sync: lib/hook-changed-checks.ts=90363a446ea24559 -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
-<!-- sync: lib/hook-dormancy.ts=764526765b1aba69 -->
+<!-- sync: lib/hook-dormancy.ts=08b8a10fc5a555eb -->
 <!-- sync: lib/hook-duplicate-blocks.ts=c105ddc5ed3699b3 -->
 <!-- sync: lib/hook-metrics.ts=0e383f687f1c56da -->
 <!-- sync: lib/hook-mutating-tools.ts=55386356bae189c9 -->
-<!-- sync: lib/hook-postgres.ts=ee4a36f6831e2144 -->
+<!-- sync: lib/hook-postgres.ts=601db4994d829098 -->
 <!-- sync: lib/hook-product-areas.ts=539e39ef0937e118 -->
 <!-- sync: lib/hook-project-root.ts=0e1d4435572d149c -->
-<!-- sync: lib/hook-rule-hint.ts=a9e6b3b9f9262179 -->
-<!-- sync: lib/hook-safety-guard.ts=6d23050389a76a12 -->
+<!-- sync: lib/hook-rule-hint.ts=6820cf69d6ba9af2 -->
+<!-- sync: lib/hook-safety-guard.ts=2e441a2bdcf9096a -->
 <!-- sync: lib/hook-scope.ts=7bdf79caa1d5a523 -->
-<!-- sync: lib/hook-tool-paths.ts=0517b61f2aa28b28 -->
+<!-- sync: lib/hook-tool-paths.ts=be83b7b7883640f3 -->
 <!-- sync: lib/hook-visibility.ts=dffd8d84a0e8be29 -->
-<!-- sync: ast-grep/rules/audit/=fa43ff9131409a46 -->
-<!-- sync: ast-grep/rules/audit-readonly/=4371bf3c9670540a -->
 <!-- sync: ast-grep/rules/auth/=ef53c5cd221f6c11 -->
-<!-- sync: ast-grep/rules/background/=2631432e24043280 -->
 <!-- sync: ast-grep/rules/batch/=83315096b3e5ef98 -->
 <!-- sync: ast-grep/rules/cache/=0c4f126bc1ea5cd5 -->
 <!-- sync: ast-grep/rules/conventions/=f9af2070ed6ab3d6 -->
@@ -249,7 +234,7 @@ style: |
 <!-- sync: ast-grep/rules/frontend-screen/=1c0b4de411947650 -->
 <!-- sync: ast-grep/rules/integration/=90b1990249a39920 -->
 <!-- sync: ast-grep/rules/layering/=0cd53dee4be2a527 -->
-<!-- sync: ast-grep/rules/logging/=e8a48abc7061fc3c -->
+<!-- sync: ast-grep/rules/logging/=7aab6f9578405bff -->
 <!-- sync: ast-grep/rules/model/=3096d5b4eb5b20a8 -->
 <!-- sync: ast-grep/rules/naming/=20d21ed70309940d -->
 <!-- sync: ast-grep/rules/offload/=4bb3cc65a9370b86 -->
@@ -260,11 +245,9 @@ style: |
 <!-- sync: ast-grep/rules/sse/=4783690ba4800aa2 -->
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=9c18c2f542533230 -->
-<!-- sync: ast-grep/rules/upload/=db8cc2d3547eabc2 -->
 <!-- sync: extensions/checkpoint/=c851e96f9acdc1ea -->
 <!-- sync: extensions/continuity/=37e8344a16bdbf00 -->
 <!-- sync: extensions/early-checks/=4d7c5b06c3fb79df -->
-<!-- sync: extensions/edit-headers/=82fa5e968e701c70 -->
 <!-- sync: extensions/repeat-guard/=34dc1386e70e8678 -->
 <!-- sync: extensions/verdict-route/=982149200f6ff5d2 -->
 
@@ -281,12 +264,12 @@ style: |
 ```mermaid
 flowchart LR
     subgraph 지식["룰 (지식)"]
-        R[".omp/rules/*.md<br/>39개 규칙 문서"]
-        A[".omp/ast-grep/rules/*.yml<br/>31개 AST 규칙"]
+        R[".omp/rules/*.md<br/>49개 규칙 문서<br/>(+ .omp/maintainer/ 하네스 문서 9개)"]
+        A[".omp/ast-grep/rules/*.yml<br/>42개 AST 규칙"]
     end
     subgraph 집행["훅 (집행)"]
         PRE[".omp/hooks/pre/<br/>7개 strict-* 차단"]
-        POST[".omp/hooks/post/<br/>35개 check-* 검사"]
+        POST[".omp/hooks/post/<br/>51개 check-* 검사"]
         L[".omp/hooks/lib/*.ts<br/>공유 정책·검사 도우미"]
     R -->|"프로젝트 1:1 거버넌스<br/>check-omp-hooks 검증"| POST
     A -->|"runAstRules 실행"| POST
@@ -319,7 +302,7 @@ flowchart LR
 | 룰 | condition (구성물, 단어 아님) | scope | 매핑 훅 |
 |---|---|---|---|
 | `backend-app-forbidden-tokens.md` | `HTTPException\(` · `import HTTPException` · `os.environ[` · `os.getenv(` | `tool:edit/write(backend/app/**/*.py)` | `check-backend-exceptions` + `check-environment` |
-| `backend-service-boundary-tokens.md` | `async with [\w.]*session.begin\(` · `media_type…text/event-stream` · `asyncio.create_task\(` · `\bhttpx2\b` | routers / repositories / batch | `check-backend-transaction` + `-sse` + `-background-tasks` + `-integration` |
+| `backend-service-boundary-tokens.md` | `async with [\w.]*session.begin\(` · `media_type…text/event-stream` · `asyncio.create_task\(` · `\bhttpx2\b` | routers / repositories / batch | `check-backend-transaction` + `-sse` + `-integration` (bare task 는 주입만) |
 | `backend-router-wiring-tokens.md` | 인라인 `Depends(`·`Query(`·`Path(`·`Body(`·`Header(` | `tool:edit/write(backend/app/routers/*.py)` | `check-backend-auth` |
 | `backend-identity-tokens.md` | `current_user: CurrentUserDep` | services / repositories / batch | `check-backend-auth` |
 | `omp-hook-crash-guard.md` | 래핑 안 된 `pi.on("tool_result", (…) => {` | `tool:edit/write(.omp/hooks/post/*.ts)` | `check-omp-hooks` |
@@ -340,7 +323,7 @@ flowchart LR
         P1["strict-command-routing"]
         P2["strict-app-structure"]
         P3["strict-migrations"]
-        P4["strict-no-subagents"]
+        P4["strict-no-vcs-publish"]
     end
     subgraph POST["post/ — tool_result"]
         Q1["check-backend-* (20)"]
@@ -366,7 +349,7 @@ flowchart LR
 ---
 
 # 프로젝트 거버넌스: 룰 ↔ 훅 매핑 (전체 46개)
-| 룰 (`.omp/rules/`) | Pre 훅 | Post 훅 |
+| 룰 (`.omp/rules/`, 하네스 문서는 `.omp/maintainer/`) | Pre 훅 | Post 훅 |
 |---|---|---|
 | `backend-domain.md` | `strict-backend-app-structure` | `check-backend-domain` |
 | `backend-auth.md` | — | `check-backend-auth` |
@@ -384,14 +367,9 @@ flowchart LR
 | `backend-middleware.md` | — | `check-backend-middleware` |
 | `backend-app-setup.md` | — | `check-backend-app-setup` |
 | `backend-core-config.md` | — | `check-backend-core-config` |
-| `backend-rate-limit.md` | — | `check-backend-rate-limit` |
-| `backend-background-tasks.md` | — | `check-backend-background-tasks` |
 | `backend-ownership.md` | — | `check-backend-ownership` |
-| `backend-audit-log.md` | — | `check-backend-audit-log` |
 | `backend-redis-cache.md` | — | `check-backend-redis-cache` |
-| `backend-file-upload.md` | — | `check-backend-file-upload` |
 | `backend-sse.md` | — | `check-backend-sse` |
-| `backend-api-keys.md` | — | `check-backend-api-keys` |
 | `backend-integration.md` | — | `check-backend-integration` |
 | `backend-integration-configuration.md` | — | `check-backend-integration-configuration` |
 | `environment.md` | — | `check-environment` |
@@ -413,7 +391,6 @@ flowchart LR
 | `omp-hooks.md` | — | `check-omp-hooks` |
 | `omp-skills.md` | — | `check-omp-skills` |
 | `decks-sync.md` | — | `check-decks-sync` |
-| `RULES.md` (sticky) | `strict-no-subagents` | — |
 | `RULES.md` (sticky) | `strict-no-vcs-publish` | — |
 | `RULES.md` (sticky) | `strict-rule-sections` | — |
 
@@ -421,13 +398,12 @@ flowchart LR
 
 ---
 
-# Pre 훅 6개 — 실행 전 차단
+# Pre 훅 7개 — 실행 전 차단
 | 훅 | 스코프 | 차단 내용 |
 |---|---|---|
 | `strict-command-routing.ts` | **cross-cutting** | 직접 도구 호출 차단 (make/bash/docker) — `make <target>` 사용 강제 |
 | `strict-backend-app-structure.ts` | backend | 문서화된 backend/ 구조 밖 write 차단 (app/ 신규 디렉토리, app 루트 스트레이 파일, 비표준 backend/ 위치), 설치된 의존성 트리(.venv·site-packages·node_modules) 편집 차단 |
 | `strict-backend-migrations.ts` | backend | upstream에 존재하는 마이그레이션 파일 수정 차단 + 리비전 파일 손수 생성 차단 (`make migrate-gen`으로 번호 자동 증가) — `backend-migrations` TTSR은 `tool:bash`만 보므로 직접 write는 여기서 잡는다 |
-| `strict-no-subagents.ts` | **cross-cutting** | `task` 도구로 서브에이전트 생성 차단 (agent 타입 6종) |
 | `strict-no-vcs-publish.ts` | **cross-cutting** | `git commit`/`git push` 자체를 차단 — VCS 는 사용자 소관(RULES.md Session Safety). 이 피험자 트리는 바깥 레포가 추적하므로 피험자의 커밋/푸시는 바깥 레포를 건드린다 | 벤치 셀(`BENCH_CELL=1`)에서는 `git checkout/restore/stash/revert/reset` 와 히스토리 읽기도 막는다. 셀에서 열린 읽기는 둘 — 자기 변경 `git diff [HEAD] [-- 경로]`, 기준선 원본 `git show HEAD:<경로>`(sandbox HEAD = 기준선). 다른 리비전·`.claude/` 의 레퍼런스 정답·`..` 경로·`git log -p` 는 닫혀 있고, 차단 사유가 열린 두 모양을 가리킨다. 인터랙티브에서는 허용 |
 | `lib/hook-scope.ts` | **cross-cutting** | 훅의 경로 게이트 — `touchesPath`(경로 있는 이벤트만) / `touchesStrict`(셸 명령까지). 실측 2026-08-29: 변이 도구 결과 1회에 post 훅 36개가 write 6.8초·bash 4.9초를 썼고 그중 3.3초가 무관한 메타 검사였다. 게이트 후 bash 1.56초 |
 | `strict-rule-sections.ts` | **cross-cutting** | 300줄 넘는 규칙 문서를 범위 없이 읽으면(`read`·`rule://`·`cat`) 차단하고, 사유로 `## ` 절 목차와 줄 범위를 돌려준다 — 다음 호출이 필요한 절만 `:N-M` 으로 읽는다 |
@@ -437,7 +413,7 @@ flowchart LR
 
 ---
 
-# Post 훅 35개 — 실행 후 검사
+# Post 훅 51개 — 실행 후 검사
 
 ## Backend (24)
 
@@ -457,14 +433,9 @@ flowchart LR
 | `check-backend-middleware` | CORS, CSRF Origin/Fetch-Metadata 검증, 보안 헤더, Request ID, structlog |
 | `check-backend-app-setup` | health check, OpenAPI 메타데이터, /api/v1 |
 | `check-backend-core-config` | settings validator, DB pool, error schema |
-| `check-backend-rate-limit` | slowapi limiter (login/signup) |
-| `check-backend-background-tasks` | BackgroundTasks 패턴 |
 | `check-backend-ownership` | created_by 소유권 검증 |
-| `check-backend-audit-log` | 읽기 전용 audit 엔드포인트 |
 | `check-backend-redis-cache` | TTL + invalidation |
-| `check-backend-file-upload` | UploadFile size/content-type 가드 |
 | `check-backend-sse` | EventSourceResponse |
-| `check-backend-api-keys` | X-API-Key 의존성 |
 | `check-backend-integration` | `IntegrationClient`, httpx2 timeout/retry/error-mapping 계약 |
 | `check-backend-integration-configuration` | DB-managed provider/operation/request/response configuration contract + **operation별 계약 픽스처** — `tests/core/fixtures/integration/<code>.json`(측정한 교환 1건)을 요구하고, 시드 행을 다시 적은 픽스처와 손으로 쓴 `test_execute_renders_<op>_contract`를 거부 |
 
@@ -489,7 +460,7 @@ flowchart LR
 
 # AST 규칙 계약 — 24개 디렉토리 ↔ 실행 훅
 
-| AST 규칙 디렉토리 | 규칙 수 | 실행 훅 | 규칙 (38개) |
+| AST 규칙 디렉토리 | 규칙 수 | 실행 훅 | 규칙 (42개) |
 |---|---|---|---|
 | `domain/` | 3 | `check-backend-transaction` | service-method-async, repository-method-uuid-param, service-transaction-write-only |
 | `router/` | 4 | `check-backend-auth` | write-auth, inline-depends(Depends/Query/Path/Body/Header), response-model, auth-all |
@@ -501,10 +472,7 @@ flowchart LR
 | `batch/` | 3 | `check-backend-batch` | job-async, service-constructor, session-from-engine |
 | `environment/` | 3 | `check-environment` | os-environ-direct, hardcoded-connection, hardcoded-port |
 | `sse/` | 1 | `check-backend-sse` | streaming-response |
-| `background/` | 1 | `check-backend-background-tasks` | create-task |
-| `upload/` | 1 | `check-backend-file-upload` | no-size-guard |
 | `ownership/` | 1 | `check-backend-ownership` | check-missing |
-| `audit/` | 1 | `check-backend-audit-log` | exposes-secret |
 | `integration/` | 1 | `check-backend-integration` | timeout-configured |
 | `exceptions/` | 4 | `check-backend-exceptions` | builtin-forbidden, http-exception-forbidden, instance-raise, repository-raise-forbidden (저장소는 raise 하지 않는다) |
 | `cache/` | 1 | `check-backend-redis-cache` | no-ttl |
@@ -513,7 +481,6 @@ flowchart LR
 | `auth/` | 1 | `check-backend-auth` | system-actor (인증된 호출자인데 `created_by="system"`) |
 | `ownership-router/` | 1 | `check-backend-ownership` | router-check (소유권 비교가 라우터에) |
 | `transaction-manual/` | 3 | `check-backend-transaction` | manual-commit-forbidden (맨 `session.commit()` — 쓰기는 `session.begin()` 블록이 소유), write-without-transaction (리포지토리 쓰기를 `session.begin()` 없이 호출), read-before-transaction (세션 읽기가 메서드가 여는 `session.begin()` 보다 위) |
-| `audit-readonly/` | 1 | `check-backend-audit-log` | write-endpoint (감사 API에 쓰기 엔드포인트) |
 | `logging/` | 1 | `check-backend-middleware` | secret-in-log (자격증명 로깅) |
 | `env-security/` | 1 | `check-environment` | env-branch (보안·마이그레이션이 `settings.env`로 분기) |
 | `offload/` | 1 | `check-backend-auth` | password-hash (argon2 25ms를 이벤트 루프에서 실행) |
@@ -579,7 +546,7 @@ flowchart TB
 | 계층 건너뛰기 / `from_session` | 문서만 | `layering/`, `factory/` AST 룰 |
 | `/api/v1` 마운트 | main.py에 문자열 존재만 | 라우터 모듈 ↔ 마운트 대조 (health만 비버전) |
 | 비멱등 재시도 | 코드가 지킬 뿐 | 모든 `_backoff` 호출이 `operation.idempotent` 가드 아래 |
-| 자격증명 로깅 / audit 쓰기 / 라우터 소유권 검사 / 보안 `settings.env` | 문서만 | `logging/`, `audit-readonly/`, `ownership-router/`, `env-security/` |
+| 자격증명 로깅 / 라우터 소유권 검사 / 보안 `settings.env` | 문서만 | `logging/`, `ownership-router/`, `env-security/` |
 | post 훅 차단 금지 | 문서만 | `check-omp-hooks`가 `return { block: true }` 검출 |
 
 <div class="muted small">**룰 오류 1건 수정** — `backend-auth.md`는 `created_by="system"`을 전면 금지했지만 공개 signup에는 호출자가 없어 그 코드가 정답이었다. 훅이 없어서 모순이 드러나지 않았고, 이제 룰은 "인증된 호출자가 있을 때만 금지"로 좁혀져 구조적으로 집행된다.</div>
@@ -646,20 +613,6 @@ flowchart TB
 
 ---
 
-# 편집 헤더 확장 — `.omp/extensions/edit-headers/`
-
-| 부분 | 동작 |
-|---|---|
-| 쉼표 범위 | `edit` 입력의 헤더 줄 `PUT N,M:`·`PUT N,M.=K:`·`CUT N,M @r` 을 OMP 정식 범위 `N.=M` 으로 바꾼다(끝 번호 뒤 구분자+번호는 그 번호가 시작·끝과 같을 때만 버린다 — 다른 번호면 짐작하지 않는다) |
-| `CUT N:M` | CUT 은 본문이 없어 콜론이 범위일 수밖에 없다 — `N.=M` 으로. PUT 의 `N:` 는 본문 헤더라 손대지 않는다 |
-| `PUT N+1:` | "N 행 다음" — 삽입 `PUT >N:` 으로 |
-| 끝 `\` | 헤더 끝에 `\` 가 붙었으면(줄 이음 표시를 줄마다 붙인 모양) 그 헤더와 본문 줄에서 끝 `\` 하나씩을 뗀다 |
-| 손대지 않는 것 | 그 밖의 본문(`+` 행), 시작 > 끝인 범위, 다른 모양 — OMP 의 진단을 그대로 받는다 |
-
-<div class="muted small">OMP 파서는 `-`·`.`·`..`·공백 구분자를 이미 같은 범위로 받는다 — 쉼표 하나를 그 목록에 더한 것과 같다. 근거는 harness-history §10.</div>
-
----
-
 # 반복 가드 확장 — `.omp/extensions/repeat-guard/`
 
 | 부분 | 동작 |
@@ -701,7 +654,7 @@ flowchart TB
 
 - "아래 줄을 되풀이하는 주석", "라우터의 비즈니스 로직", "무관한 스테이징", "저장소 밖 검증 코드", "package.json 없이 설치된 패키지"
 - 강제 조항과 섞여 있으면 **전부 강제되는 것처럼** 읽힌다 → 해당 룰마다 `## Review Judgement (not machine-checked)` 절로 분리
-- 기능이 아직 없어 잠든 검사는 `## Dormant Until the Feature Exists`로 명시 (예: `UploadFile` 없음 → `check-backend-file-upload` dormant)
+- 기능이 아직 없는 검사는 두지 않는다 — 앱에 없는 기능의 검사·룰은 지우고, 기능이 들어올 때 실제 코드를 상대로 다시 쓴다
 
 ---
 
@@ -710,7 +663,7 @@ flowchart TB
 # 확장 워크플로우 — 새 룰/훅 추가
 
 1. **새 검증 도메인 식별** (예: auth, naming, transactions)
-2. **룰 파일 생성** — `.omp/rules/<scope>-<name>.md` + globs
+2. **룰 파일 생성** — `.omp/rules/<scope>-<name>.md` + globs (하네스 자체를 다루는 문서는 `.omp/maintainer/`)
 3. **post 훅 생성** — `check-<scope>-<name>.ts` (오케스트레이터: AST 규칙 + lib 호출만)
 4. **lib 모듈로 이동** — `lib/<scope>-<name>.ts` (순수 함수, 스코프 프리픽스)
 5. **Makefile 타겟 등록** + 매핑 테이블 행 추가
@@ -724,13 +677,13 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    R["룰 39개<br/>(프로젝트 지식 정책)"] -->|"프로젝트 1:1 매핑"| H["훅 41개<br/>(프로젝트 집행)"]
-    H -->|"runAstRules"| A["AST 규칙 38개<br/>(구조 검사)"]
+    R["룰 49개 + 하네스 문서 9개<br/>(프로젝트 지식 정책)"] -->|"프로젝트 1:1 매핑"| H["훅 58개<br/>(프로젝트 집행)"]
+    H -->|"runAstRules"| A["AST 규칙 42개<br/>(구조 검사)"]
     H -->|"make verify"| V["검증<br/>(즉시 + 온디맨드)"]
 ```
 
-- **룰 = 지식** — 39개 규칙 문서 + 38개 AST 규칙, 동적 로딩
-- **훅 = 집행** — pre 6개 차단 + post 35개 검사; 1:1은 프로젝트 거버넌스
+- **룰 = 지식** — 49개 규칙 문서 + 42개 AST 규칙, 동적 로딩. 하네스 자체를 다루는 문서 9개는 `.omp/maintainer/` — 규칙 목록에 실리지 않고 경로로 읽는다
+- **훅 = 집행** — pre 7개 차단 + post 51개 검사; 1:1은 프로젝트 거버넌스
 - **3-way sync** — 문서 ↔ 디스크 ↔ 훅, check-omp-hooks가 기계 검증
 - **덱 싱크** — check-decks-sync가 덱이 모든 룰/훅을 언급하는지 검증
 - **확장** — 룰+훅 쌍 추가만으로 확장, 분할 원칙 준수

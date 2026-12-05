@@ -73,8 +73,8 @@ Machine-checked by `check-tooling.ts` (`checkDatabaseAccess`).
 - A runner that mutates state or calls the network (`check-api-flow` →
   `lib/backend-api-flow.ts`) stays **CLI-only**: it is never wired to a
   `tool_result` event, because it must be asked for, not triggered.
-- Register the target in the root `Makefile` and `root-makefile.md`, and add the
-  hook to `omp-hooks.md` — `check-makefiles` and `check-omp-hooks` enforce both.
+- Register the target in the root `Makefile` and `.omp/maintainer/root-makefile.md`, and add the
+  hook to `.omp/maintainer/omp-hooks.md` — `check-makefiles` and `check-omp-hooks` enforce both.
 
 ## Review Judgement (not machine-checked)
 
@@ -89,7 +89,7 @@ is by *what the code needs*:
 
 - **`.omp/hooks/`** — a check or a block tied to one tool call. It answers a
   question about the workspace, and `make check-<name>` must be able to run the
-  same logic from the CLI. Every hook maps to a rule (`omp-hooks.md`).
+  same logic from the CLI. Every hook maps to a rule (`.omp/maintainer/omp-hooks.md`).
 - **`.omp/extensions/`** — behaviour that needs the *session*: lifecycle events
   (`session_start`, `session_stop`, compaction), persisted session state
   (`appendEntry`), a registered tool or command, or UI status. This is the

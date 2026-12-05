@@ -427,7 +427,7 @@ function readBackendModuleRaw(projectRoot: string, ...segments: string[]): strin
   // the flat path returned null — so `checkValidationParity` returned early and
   // **two of the three domains were never compared at all**. The check kept
   // passing; it had simply stopped applying, which is this harness's one
-  // silent failure mode (`omp-hooks.md` → Measure The Domain, Never Name It).
+  // silent failure mode (`.omp/maintainer/omp-hooks.md` → Measure The Domain, Never Name It).
   const folder = path.replace(/\.py$/, "");
   if (!existsSync(folder)) return null;
   const modules = readdirSync(folder)

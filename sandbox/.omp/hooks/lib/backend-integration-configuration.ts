@@ -32,7 +32,7 @@ const backendRoot = join(projectRoot, "backend");
 /**
  * This hook is the `integration` domain's dedicated contract checker, so it
  * names its own domain - the one case the domain-literal gate allows, read
- * from this file's name rather than from a list (`omp-hooks.md`).
+ * from this file's name rather than from a list (`.omp/maintainer/omp-hooks.md`).
  */
 const DOMAIN = "integration";
 

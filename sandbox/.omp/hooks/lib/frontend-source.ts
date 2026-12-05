@@ -37,40 +37,6 @@ export const projectRoot = existsSync(join(process.cwd(), "frontend", "src"))
 
 export const frontendSrc = join(projectRoot, "frontend", "src");
 
-/**
- * The frontend layout — what may exist directly under `frontend/src/`.
- *
- * The backend twin (`backend-layout.ts`) also constrains depth, because flat
- * layer scans went blind when domains became folders. Here the read side
- * (`walkSources`) is fully recursive, so depth blinds nothing and only the
- * directory set is declared: the write gate refuses a new top-level directory
- * (`frontend/src/adapters/`) the way `strict-backend-app-structure` refuses
- * `backend/app/adapters/`.
- */
-export const SRC_LAYOUT = {
-  directories: {
-    auth: true,
-    components: true,
-    hooks: true,
-    layouts: true,
-    lib: true,
-    locales: true,
-    pages: true,
-    routes: true,
-    sections: true,
-    theme: true,
-    types: true,
-    utils: true,
-  } as Record<string, true>,
-  rootFiles: {
-    "App.tsx": true,
-    "main.tsx": true,
-    "config.ts": true,
-    "styles.css": true,
-    "vite-env.d.ts": true,
-  } as Record<string, true>,
-};
-
 export const SRC_DIRECTORIES = {
   components: join(frontendSrc, "components"),
   hooks: join(frontendSrc, "hooks"),

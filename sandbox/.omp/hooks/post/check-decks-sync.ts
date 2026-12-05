@@ -3,14 +3,14 @@
  *
  * After tool execution, verifies that the harness documentation deck
  * (decks/harness-rules/slides.md) mentions every harness artifact:
- *   - rule files in .omp/rules/ (filenames minus .md)
+ *   - rule files in .omp/rules/ and maintainer documents in .omp/maintainer/ (filenames minus .md)
  *   - pre hooks in .omp/hooks/pre/ (filenames minus .ts)
  *   - post hooks in .omp/hooks/post/ (filenames minus .ts)
  *   - AST rule dirs in .omp/ast-grep/rules/ (directory names)
  *
  * A mention is a substring match of the artifact name in the deck source.
  * The check is additive — it only flags artifacts missing from the deck,
- * never extra content. Per decks-sync.md, the deck must be updated in the
+ * never extra content. Per .omp/maintainer/decks-sync.md, the deck must be updated in the
  * same change that modifies the harness.
  *
  * This is a read-only check — it does NOT block tool calls.
@@ -71,14 +71,15 @@ function checkDecksSyncSync(): string[] {
   }
   const deckContent = readFileSync(deckPath, "utf-8");
 
-  // Rule files: .omp/rules/*.md → names minus .md
-  const rulesDir = join(ompDir, "rules");
-  if (existsSync(rulesDir)) {
-    for (const file of readdirSync(rulesDir)) {
+  // Rule files and maintainer documents: .omp/{rules,maintainer}/*.md → names minus .md
+  for (const [sub, kind] of [["rules", "rule"], ["maintainer", "maintainer document"]]) {
+    const docsDir = join(ompDir, sub);
+    if (!existsSync(docsDir)) continue;
+    for (const file of readdirSync(docsDir)) {
       if (!file.endsWith(".md")) continue;
       const name = file.replace(/\.md$/, "");
       if (!deckContent.includes(name)) {
-        issues.push(`rule '${name}' not mentioned in decks/harness-rules/slides.md`);
+        issues.push(`${kind} '${name}' not mentioned in decks/harness-rules/slides.md`);
       }
     }
   }
@@ -186,6 +187,7 @@ function listLiveArtifactNames(): string[] {
   const names: string[] = [];
   const sources: Array<{ dir: string; prefix?: string; suffix: string }> = [
     { dir: join(ompDir, "rules"), suffix: ".md" },
+    { dir: join(ompDir, "maintainer"), suffix: ".md" },
     { dir: join(ompDir, "hooks", "pre"), suffix: ".ts" },
     { dir: join(ompDir, "hooks", "post"), suffix: ".ts" },
     { dir: join(ompDir, "hooks", "lib"), prefix: "lib/", suffix: ".ts" },
@@ -215,7 +217,7 @@ function listLiveArtifactNames(): string[] {
 
 /**
  * Computes the live sha256 prefix for a recorded artifact name.
- * Handles: rules/<file>.md, hooks/{pre,post,lib}/<file>.ts, ast-grep/rules/<dir>/
+ * Handles: rules/<file>.md, maintainer/<file>.md, hooks/{pre,post,lib}/<file>.ts, ast-grep/rules/<dir>/
  * (combined yml content — matches sync-hashes.mjs).
  * Returns null when the artifact no longer exists.
  */
@@ -238,10 +240,11 @@ function computeLiveHash(name: string): string | null {
     return sha256(files.map((f: string) => readFileSync(join(dirPath, f), "utf8")).join("\n"));
   }
 
-  // rules/<file>.md and hooks/{pre,post,lib}/<file>.ts — recorded names
+  // rules/<file>.md, maintainer/<file>.md and hooks/{pre,post,lib}/<file>.ts — recorded names
   // carry the full filename (e.g. backend-api-http.md), so use as-is.
   const candidates = [
     join(ompDir, "rules", name),
+    join(ompDir, "maintainer", name),
     join(ompDir, "hooks", "pre", name),
     join(ompDir, "hooks", "post", name),
     join(ompDir, "hooks", name),

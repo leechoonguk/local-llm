@@ -22,7 +22,7 @@ import { MUTATING_TOOLS } from "../lib/hook-mutating-tools.ts";
  *   - `make verify` runs every post-hook target: a `check-*` target whose
  *     recipe is `node .omp/hooks/post/...` must be a prerequisite of `verify`,
  *     and the prerequisite list must equal the membership documented in
- *     root-makefile.md (both directions). Three targets once existed, passed,
+ *     .omp/maintainer/root-makefile.md (both directions). Three targets once existed, passed,
  *     and were never run by the gate — a check that is not in `verify` is a
  *     claim nobody tests.
  *
@@ -31,7 +31,8 @@ import { MUTATING_TOOLS } from "../lib/hook-mutating-tools.ts";
  */
 const cwd = process.cwd();
 const ompDir = join(cwd, ".omp");
-const rulesDir = join(ompDir, "rules");
+// The Makefile documents describe the harness's own targets — they live with the maintainer documents.
+const docsDir = join(ompDir, "maintainer");
 
 /**
  * Read-only tools never change files — running the check after them wastes
@@ -137,9 +138,9 @@ function checkMakefileConsistency(): string[] {
   const issues: string[] = [];
 
   for (const { ruleFile, makefilePath, label } of makefileRules) {
-    const rulePath = join(rulesDir, ruleFile);
+    const rulePath = join(docsDir, ruleFile);
     if (!existsSync(rulePath)) {
-      issues.push(`${label}: rule file ${ruleFile} not found in .omp/rules/`);
+      issues.push(`${label}: rule file ${ruleFile} not found in .omp/maintainer/`);
       continue;
     }
 
@@ -213,7 +214,7 @@ function checkMakefileConsistency(): string[] {
   issues.push(...checkHooksRegisteredInMakefile());
 
   // Check: every post-hook target is actually run by `make verify`, and the
-  // Makefile's prerequisite list matches what root-makefile.md documents.
+  // Makefile's prerequisite list matches what .omp/maintainer/root-makefile.md documents.
   issues.push(...checkVerifyMembership());
 
   return issues;
@@ -228,14 +229,14 @@ function checkMakefileConsistency(): string[] {
  *      `node .omp/hooks/post/check-<name>.ts` is in `verify`'s prerequisites.
  *      Targets backed by `lib/` (e.g. `check-api-flow`) need a running stack and
  *      stay out of the hermetic gate by design.
- *   2. root-makefile.md: the `make verify` row lists exactly the prerequisites
+ *   2. .omp/maintainer/root-makefile.md: the `make verify` row lists exactly the prerequisites
  *      the Makefile declares — the doc is the reviewable contract, the Makefile
  *      is the executed one; they drift the moment only one is edited.
  */
 function checkVerifyMembership(): string[] {
   const issues: string[] = [];
   const rootMakefilePath = join(cwd, "Makefile");
-  const rulePath = join(rulesDir, "root-makefile.md");
+  const rulePath = join(docsDir, "root-makefile.md");
   if (!existsSync(rootMakefilePath) || !existsSync(rulePath)) return issues;
 
   const makefile = readFileSync(rootMakefilePath, "utf-8");
@@ -250,7 +251,7 @@ function checkVerifyMembership(): string[] {
     if (!actual.has(target)) {
       issues.push(
         `root: target '${target}' runs a post hook but is not a prerequisite of 'verify' — ` +
-          "a check outside the gate is never run; add it to verify (and to the root-makefile.md row)",
+          "a check outside the gate is never run; add it to verify (and to the .omp/maintainer/root-makefile.md row)",
       );
     }
   }
@@ -258,17 +259,17 @@ function checkVerifyMembership(): string[] {
   // 2. Makefile prerequisites ↔ documented membership, both directions.
   const documented = parseDocumentedVerifyMembers(readFileSync(rulePath, "utf-8"));
   if (documented === null) {
-    issues.push("root: root-makefile.md has no `make verify` row listing its members");
+    issues.push("root: .omp/maintainer/root-makefile.md has no `make verify` row listing its members");
     return issues;
   }
   for (const target of actual) {
     if (!documented.has(target)) {
-      issues.push(`root: 'verify' runs '${target}' but root-makefile.md's \`make verify\` row does not list it`);
+      issues.push(`root: 'verify' runs '${target}' but .omp/maintainer/root-makefile.md's \`make verify\` row does not list it`);
     }
   }
   for (const target of documented) {
     if (!actual.has(target)) {
-      issues.push(`root: root-makefile.md documents '${target}' under \`make verify\` but the Makefile does not run it`);
+      issues.push(`root: .omp/maintainer/root-makefile.md documents '${target}' under \`make verify\` but the Makefile does not run it`);
     }
   }
   return issues;
@@ -300,7 +301,7 @@ function parsePostHookTargets(makefile: string): Set<string> {
   return targets;
 }
 
-/** Members listed in root-makefile.md's `make verify` row, split on `+`. */
+/** Members listed in .omp/maintainer/root-makefile.md's `make verify` row, split on `+`. */
 function parseDocumentedVerifyMembers(rule: string): Set<string> | null {
   const row = rule
     .split(/\r?\n/)

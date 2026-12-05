@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from "node:path";
 import { buildSafeWarning, wrapWarning, resetSuppression } from "../lib/hook-safety-guard.ts";
 import { guarded } from "../lib/hook-visibility.ts";
-import { printRuleHint } from "../lib/hook-rule-hint.ts";
+import { harnessDocs, printRuleHint } from "../lib/hook-rule-hint.ts";
 import { MUTATING_TOOLS } from "../lib/hook-mutating-tools.ts";
 import { rootHostPorts } from "../lib/hook-project-root.ts";
 
@@ -26,7 +26,13 @@ import { rootHostPorts } from "../lib/hook-project-root.ts";
  *   3. Every rule file has valid frontmatter: description, globs, alwaysApply=false.
  *   4. The alwaysApply: true set stays tiny — full content injects every session.
  *   5. File naming: <scope>-<name>.md with a known prefix (backend-, frontend-,
- *      omp-, root-) per omp-conventions.md "Directory Naming".
+ *      omp-, root-) per .omp/maintainer/omp-conventions.md "Directory Naming".
+ *
+ * The documents under .omp/maintainer/ (the harness's own documentation, not
+ * discovered by omp) are held to the same authoring checks as the rulebook:
+ * frontmatter, naming, ports, ghost references, fences, dated history. Only
+ * what is about loading differs — a maintainer document cannot be a TTSR
+ * trigger, and it does not count toward the always-apply set.
  *
  * This is a read-only check — it does NOT block tool calls.
  * To add a rule: create .omp/rules/<scope>-<name>.md with frontmatter only.
@@ -89,6 +95,22 @@ function checkOmpRulesSync(): string[] {
   }
 
   const ruleFiles = readdirSync(rulesDir).filter((f: string) => f.endsWith(".md"));
+  // Every document the authoring checks read: the rulebook plus .omp/maintainer/.
+  // `name` is what a message prints — the bare file name for a rule (as before),
+  // the directory-qualified one for a maintainer document.
+  const docs = harnessDocs(cwd).map((doc) => ({
+    ...doc,
+    name: doc.dir === "rules" ? doc.file : `.omp/${doc.label}`,
+    content: readFileSync(doc.path, "utf-8"),
+  }));
+  for (const doc of docs) {
+    if (doc.dir !== "rules" && ruleFiles.includes(doc.file)) {
+      issues.push(
+        `${doc.name}: .omp/rules/${doc.file} exists too — a document lives in one directory; ` +
+          "checks resolve it by file name and would read the rulebook copy",
+      );
+    }
+  }
 
   // Check 2: no rules/RULES.md — native regular rules load earlier and shadow sticky RULES.md
   if (ruleFiles.includes("RULES.md")) {
@@ -96,14 +118,13 @@ function checkOmpRulesSync(): string[] {
   }
 
   // Check 2b: file naming — <scope>-<name>.md with a known scope prefix
-  // (per omp-conventions.md "Directory Naming"). RULES.md is the sticky
+  // (per .omp/maintainer/omp-conventions.md "Directory Naming"). RULES.md is the sticky
   // exception, already flagged above. Cross-cutting rules (globs spanning
   // multiple top-level dirs, e.g. environment.md covering root + backend)
   // omit the prefix.
   const knownPrefixes = ["backend-", "frontend-", "omp-", "root-"];
-  for (const file of ruleFiles) {
+  for (const { file, name, content } of docs) {
     if (file === "RULES.md") continue;
-    const content = readFileSync(join(rulesDir, file), "utf-8");
     const fm = parseFrontmatter(content);
     const globs = Array.isArray(fm?.["globs"]) ? (fm["globs"] as string[]) : [];
     // Top-level dir of each glob: `.omp/...` → `.omp`, `backend/...` → `backend`.
@@ -111,7 +132,7 @@ function checkOmpRulesSync(): string[] {
     const isTtsr = typeof fm?.["condition"] === "string" && (fm["condition"] as string).trim() !== "";
 
     if (knownPrefixes.some((p) => file.startsWith(p))) {
-      // Check 2c: prefix ↔ globs consistency (omp-naming-consistency.md).
+      // Check 2c: prefix ↔ globs consistency (.omp/maintainer/omp-naming-consistency.md).
       // A scoped rule must have at least one glob in its scope's top-level dir.
       // TTSR rules (condition-triggered, no globs by design) are exempt.
       const prefix = knownPrefixes.find((p) => file.startsWith(p))!;
@@ -123,15 +144,15 @@ function checkOmpRulesSync(): string[] {
         const rootFiles = globs.filter((g) => !g.includes("/"));
         if (rootFiles.length === 0) {
           issues.push(
-            `${file}: root- rule must have at least one root-level glob ` +
-              `(Makefile, docker-compose.yml, .env*) — see omp-naming-consistency.md`,
+            `${name}: root- rule must have at least one root-level glob ` +
+              `(Makefile, docker-compose.yml, .env*) — see .omp/maintainer/omp-naming-consistency.md`,
           );
         }
       } else if (!topDirs.has(expectedDir)) {
         issues.push(
-          `${file}: ${prefix} rule has no glob under ${expectedDir}/ — ` +
+          `${name}: ${prefix} rule has no glob under ${expectedDir}/ — ` +
             `name says ${prefix} but globs govern ${[...topDirs].join(", ") || "(none)"} — ` +
-            "see omp-naming-consistency.md",
+            "see .omp/maintainer/omp-naming-consistency.md",
         );
       }
       continue;
@@ -140,26 +161,24 @@ function checkOmpRulesSync(): string[] {
     // Prefix-less is allowed only when globs span multiple top-level dirs.
     if (topDirs.size <= 1) {
       issues.push(
-        `${file}: filename must be <scope>-<name>.md with a known prefix ` +
-          `(${knownPrefixes.join(", ")}) — see omp-conventions.md "Directory Naming"`,
+        `${name}: filename must be <scope>-<name>.md with a known prefix ` +
+          `(${knownPrefixes.join(", ")}) — see .omp/maintainer/omp-conventions.md "Directory Naming"`,
       );
     }
   }
 
   // Check 3: frontmatter validation
   let alwaysApplyCount = 0;
-  for (const file of ruleFiles) {
-    const filePath = join(rulesDir, file);
-    const content = readFileSync(filePath, "utf-8");
+  for (const { dir, file, name, content } of docs) {
     const fm = parseFrontmatter(content);
 
     if (!fm) {
-      issues.push(`${file}: missing frontmatter (--- ... ---)`);
+      issues.push(`${name}: missing frontmatter (--- ... ---)`);
       continue;
     }
     const desc = fm["description"];
     if (typeof desc !== "string" || desc.trim() === "") {
-      issues.push(`${file}: missing or empty 'description' in frontmatter`);
+      issues.push(`${name}: missing or empty 'description' in frontmatter`);
     }
     const globs = fm["globs"];
     const condition = fm["condition"];
@@ -168,15 +187,23 @@ function checkOmpRulesSync(): string[] {
     // the match context, which bash tool calls never provide — so a globbed
     // TTSR rule would never trigger on `make migrate` etc.
     if (!isTtsr && (!Array.isArray(globs) || globs.length === 0)) {
-      issues.push(`${file}: missing or empty 'globs' in frontmatter`);
+      issues.push(`${name}: missing or empty 'globs' in frontmatter`);
     }
-    if (fm["alwaysApply"] === true || fm["alwaysApply"] === "true") {
+    if (dir === "rules" && (fm["alwaysApply"] === true || fm["alwaysApply"] === "true")) {
       alwaysApplyCount += 1;
     } else if (fm["alwaysApply"] !== false && fm["alwaysApply"] !== "false") {
-      issues.push(`${file}: 'alwaysApply' must be false (got ${String(fm["alwaysApply"])})`);
+      issues.push(`${name}: 'alwaysApply' must be false (got ${String(fm["alwaysApply"])})`);
     }
-    issues.push(...checkTtsrTrigger(file, content, fm));
-    issues.push(...checkProcedureSections(file, content));
+    if (dir === "rules") {
+      issues.push(...checkTtsrTrigger(file, content, fm));
+    } else if (condition !== undefined) {
+      // omp loads triggers from .omp/rules/ only: a condition here is configuration nothing reads.
+      issues.push(
+        `${name}: carries a TTSR 'condition' outside .omp/rules/ — omp does not load this directory, ` +
+          "so the trigger never fires; a trigger document stays in .omp/rules/",
+      );
+    }
+    issues.push(...checkProcedureSections(name, content));
   }
 
   // Check 4: keep the always-apply set tiny
@@ -214,10 +241,10 @@ function checkOmpRulesSync(): string[] {
   const internalRe = new RegExp(`(?<![\\d.])(${internalList})(?![\\d.])`);
   const hostRe = hostVar.size > 0 ? new RegExp(`(?<![\\d.])(${[...hostVar.keys()].join("|")})(?![\\d.])`) : null;
   const foreignRe = new RegExp(`(?<![\\d.])([1-9](${internalList}))(?![\\d.])`, "g");
-  for (const file of ruleFiles) {
+  for (const { name: file, content: raw } of docs) {
     // 컨테이너 간 DSN(`@postgres:5432` 등)과 compose 매핑의 컨테이너 쪽(`${X_PORT…}:5432`)은
     // 도커 내부 포트라 정당 — 호스트쪽 포트만 감사한다.
-    const content = readFileSync(join(rulesDir, file), "utf-8")
+    const content = raw
       .replace(new RegExp(`(?:(?:@|//)[a-z][a-z0-9_-]*|\\}):(?:${internalList})\\b`, "g"), "@svc:INTERNAL");
     const internal = internalRe.exec(content);
     if (internal) {
@@ -266,9 +293,8 @@ function checkOmpRulesSync(): string[] {
   };
   walkDefs(appDir);
   const placeholder = /^(?:Name|X\b|Xxx|Example|Sample|Demo|Foo)/;
-  for (const file of ruleFiles) {
-    if (!file.startsWith("backend-")) continue;
-    const content = readFileSync(join(rulesDir, file), "utf-8");
+  for (const { file: base, name: file, content } of docs) {
+    if (!base.startsWith("backend-")) continue;
     const seen = new Set<string>();
     for (const mm of content.matchAll(/\b([A-Z][A-Za-z0-9]*(?:Repository|ServiceDep|Service))\b/g)) {
       const token = mm[1];
@@ -284,8 +310,8 @@ function checkOmpRulesSync(): string[] {
   // Check 6b: 코드 펜스 안의 정규화 연속 중복. 실측: backend-repository-files.md 의 예시
   // 트리에서 rename 편집이 `user.py` 줄을 두 번 남겼는데, 내부 공백이 한 칸 달라 문자
   // 그대로의 중복 탐지는 지나쳤다. 공백을 접어 비교하면 그 한 줄짜리 실수가 보인다.
-  for (const file of ruleFiles) {
-    const lines = readFileSync(join(rulesDir, file), "utf-8").split("\n");
+  for (const { name: file, content } of docs) {
+    const lines = content.split("\n");
     let inFence = false;
     let previous = "";
     lines.forEach((line: string, index: number) => {
@@ -306,8 +332,7 @@ function checkOmpRulesSync(): string[] {
   // and prints a code fence, every meaningful fence line must exist in that file —
   // measured: backend-domain.md printed a models/batch.py snippet without String(120)
   // and the layout banners, so copying the "reference" failed two hooks.
-  for (const file of ruleFiles) {
-    const content = readFileSync(join(rulesDir, file), "utf-8");
+  for (const { name: file, content } of docs) {
     const refRe = /`([\w./-]+\.(?:py|ts|tsx|js|mjs|md|yml|yaml|toml|json|http))`[^\n]{0,40}\breference\b[\s\S]{0,200}?```[a-z]*\n([\s\S]*?)```/g;
     for (const m of content.matchAll(refRe)) {
       const refPath = join(cwd, "backend", "app", m[1].replace(/^backend\/app\//, ""));
@@ -333,9 +358,8 @@ function checkOmpRulesSync(): string[] {
   // style tokens contradict it inside the same rulebook (measured:
   // backend-domain.md said both, and following the legacy half failed the hook).
   const LEGACY = /(?:\b(?:X|Xxx|Name)|<Name>)(?:Create|Read|Update)(?!Request|Response|Internal)\b/;
-  for (const file of ruleFiles) {
-    if (!file.startsWith("backend-")) continue;
-    const content = readFileSync(join(rulesDir, file), "utf-8");
+  for (const { file: base, name: file, content } of docs) {
+    if (!base.startsWith("backend-")) continue;
     const m = LEGACY.exec(content);
     if (m) {
       issues.push(
@@ -379,10 +403,10 @@ function checkProcedureSections(file: string, body: string): string[] {
     if (!/\b(Add(ing)?|Creat(e|ing)|Build|New [A-Z])\b|추가할 때|만들 때/.test(title)) continue;
     const secBody = sec.slice(title.length);
     if (!/^\s*\d+\.\s/m.test(secBody)) {
-      issues.push(`${file}: "## ${title}" — 절차 절인데 순서 목록이 없다. 산출물 나열이 아니라 순서 있는 단계로 쓴다 (omp-conventions, ordered-verified)`);
+      issues.push(`${file}: "## ${title}" — 절차 절인데 순서 목록이 없다. 산출물 나열이 아니라 순서 있는 단계로 쓴다 (.omp/maintainer/omp-conventions.md, ordered-verified)`);
     }
     if (!/make [a-z][\w-]+|pytest|rule:\/\/|check-[a-z-]+/.test(secBody)) {
-      issues.push(`${file}: "## ${title}" — 절차 절에 검증 참조가 하나도 없다. 각 단계가 어느 검사/타깃으로 서는지 명시한다 (omp-conventions, ordered-verified)`);
+      issues.push(`${file}: "## ${title}" — 절차 절에 검증 참조가 하나도 없다. 각 단계가 어느 검사/타깃으로 서는지 명시한다 (.omp/maintainer/omp-conventions.md, ordered-verified)`);
     }
   }
   return issues;
@@ -392,7 +416,7 @@ function checkProcedureSections(file: string, body: string): string[] {
  * The harness carries no dated history. Rules state invariants, hook comments
  * state reasons; the dated incident behind either lives in a deck
  * (`decks/harness-history`) or, for a domain measurement, beside the code.
- * Scanned: rules,
+ * Scanned: rules, maintainer documents,
  * hooks, skills, extensions and ast-grep sources under `.omp/`. A line that
  * must show the dated format itself (the backend-relations message that
  * *requires* dated counts in backend model comments) carries `history-ok`.
@@ -400,7 +424,7 @@ function checkProcedureSections(file: string, body: string): string[] {
 function checkNoDatedHistory(): string[] {
   const issues: string[] = [];
   const DATED = /\b20\d\d-\d\d-\d\d\b/;
-  const roots = ["rules", "hooks", "skills", "extensions", "ast-grep"].map((dir) => join(cwd, ".omp", dir));
+  const roots = ["rules", "maintainer", "hooks", "skills", "extensions", "ast-grep"].map((dir) => join(cwd, ".omp", dir));
   const walk = (dir: string): void => {
     let entries;
     try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
@@ -733,7 +757,7 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("check-omp-rules
   const issues = checkOmpRulesSync();
   console.log("==> check-omp-rules");
   if (issues.length === 0) {
-    console.log("    PASS: no @rules/ imports; .omp/rules/ frontmatter valid, always-apply set tiny");
+    console.log("    PASS: no @rules/ imports; .omp/rules/ and .omp/maintainer/ frontmatter valid, always-apply set tiny");
     process.exit(0);
   }
   for (const issue of issues) {

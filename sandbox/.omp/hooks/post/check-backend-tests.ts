@@ -58,7 +58,7 @@ const FILLER_WORDS: Record<string, true> = {
 const coreTestDir = join(testsDir, "core");
 const modelsDir = join(projectRoot, "backend", "app", "models");
 const servicesDir = join(projectRoot, "backend", "app", "services");
-// 요구 방향(omp-hooks.md): 테스트는 라우터가 선 뒤에 owed 다. 완성의 정의는 한 곳에서 온다.
+// 요구 방향(.omp/maintainer/omp-hooks.md): 테스트는 라우터가 선 뒤에 owed 다. 완성의 정의는 한 곳에서 온다.
 const API_VERSION_PREFIX = "(?:/api/v\\d+)?";
 
 /**

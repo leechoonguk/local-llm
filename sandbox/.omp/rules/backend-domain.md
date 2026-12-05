@@ -511,7 +511,7 @@ UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 
 The `check-backend-domain.ts` post-hook validates the 5-layer structure after
 tool execution. It delegates to per-domain modules; ORM ↔ DB sync and other
-cross-cutting concerns are owned by their own hooks (see `omp-hooks.md`):
+cross-cutting concerns are owned by their own hooks (see `.omp/maintainer/omp-hooks.md`):
 
 | Domain | Rule doc | lib module | Post hook |
 |---|---|---|---|
@@ -544,7 +544,7 @@ cross-cutting concerns are owned by their own hooks (see `omp-hooks.md`):
   `aggregateDomains()`/`belongsToAggregateDomain()` in
   `lib/backend-domain-structure.ts` exist to remove.
 
-**AST rules** (`.omp/ast-grep/rules/`, run by various post hooks per `omp-hooks.md` AST Rule Contract) add structural checks
+**AST rules** (`.omp/ast-grep/rules/`, run by various post hooks per `.omp/maintainer/omp-hooks.md` AST Rule Contract) add structural checks
 string matching cannot express:
 
 | Rule dir | Checks |
@@ -559,10 +559,7 @@ string matching cannot express:
 | `batch/` | job-async, service-constructor, session-from-engine |
 | `environment/` | os-environ-direct, hardcoded-connection, hardcoded-port |
 | `ownership/` | check-missing |
-| `audit/` | exposes-secret |
 | `cache/` | no-ttl |
-| `background/` | create-task |
-| `upload/` | no-size-guard |
 | `sse/` | streaming-response |
 
 Warnings appear in the terminal — the user must fix violations before committing.

@@ -26,7 +26,7 @@ check("S5: shell passes the path-only gate (a command may create files anywhere)
 check("S6: shell is filtered by the strict gate when the domain is absent",
   !touchesStrict(ev("bash", { command: "ls backend/app" }), [".omp/"]));
 check("S7: shell passes the strict gate when the domain appears",
-  touchesStrict(ev("bash", { command: "cat .omp/rules/omp-hooks.md" }), [".omp/"]));
+  touchesStrict(ev("bash", { command: "cat .omp/maintainer/omp-hooks.md" }), [".omp/"]));
 check("S8: an event with no path and no command is never skipped",
   touchesPath(ev("task", {}), ["backend/"]) && touchesStrict(ev("task", {}), [".omp/"]));
 check("S9: eval code is read by the strict gate",

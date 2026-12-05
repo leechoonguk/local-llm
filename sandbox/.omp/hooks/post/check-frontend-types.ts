@@ -232,9 +232,14 @@ function compareField(context: {
     const actual = tsAliases.get(ts.base) ?? ts.base;
     const wanted = tsAliases.get(expected) ?? expected;
     if (actual !== wanted) {
+      // Each side is named by where it lives and printed resolved. A request model keeps
+      // its name on the client and an alias keeps its name in both languages, so the bare
+      // names read "X.code is `Code` but X.code is `Code`" while the members differ.
+      const tsSide = actual === ts.base ? `\`${ts.base}\`` : `\`${ts.base}\` (= ${actual})`;
+      const pySide = wanted === py.base ? `\`${py.base}\`` : `\`${py.base}\` (= ${wanted})`;
       issues.push(
-        `${where} is \`${ts.base}\` but ${model}.${field} is \`${py.base}\` ` +
-          `(expected \`${expected}\`)`,
+        `${where} is ${tsSide} in the frontend type, but the backend schema ` +
+          `${model}.${field} is ${pySide}${unionDifference(actual, wanted)}`,
       );
     }
   }
@@ -268,6 +273,20 @@ function compareField(context: {
     issues.push(`${where} may send null, which ${model}.${field} rejects`);
   }
   return issues;
+}
+
+/** When both sides are member lists, which members only one side has; "" otherwise. */
+function unionDifference(actual: string, wanted: string): string {
+  if (!actual.includes(" | ") && !wanted.includes(" | ")) return "";
+  const have = new Set(actual.split(" | "));
+  const want = new Set(wanted.split(" | "));
+  const missing = [...want].filter((member) => !have.has(member));
+  const extra = [...have].filter((member) => !want.has(member));
+  const parts = [
+    ...(missing.length > 0 ? [`the frontend type lacks ${missing.join(", ")}`] : []),
+    ...(extra.length > 0 ? [`the backend schema has no ${extra.join(", ")}`] : []),
+  ];
+  return parts.length > 0 ? ` — ${parts.join("; ")}` : "";
 }
 
 /** A query parameter the router reads must exist as a field of a params type. */

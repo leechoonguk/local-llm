@@ -96,7 +96,7 @@ function checkSectionDividers(base: string): string[] {
    * helper could satisfy neither, which is how the contradiction surfaced. Order
    * belongs to the check whose rule states the principle it follows — a file
    * reads top-down from its entry point to its details — so the copy here is
-   * gone rather than kept in sync by hand (`omp-hooks.md`: one invariant, one
+   * gone rather than kept in sync by hand (`.omp/maintainer/omp-hooks.md`: one invariant, one
    * owner).
    */
   const SECTION_VOCABULARY = [

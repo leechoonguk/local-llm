@@ -30,7 +30,7 @@ pi.on("tool_result", (event: { toolName?: string; content?: Array<{ type: string
 ```
 
 `guarded` comes from `../lib/hook-visibility.ts`; the name it declares must
-equal the file name. Details: `rule://omp-hooks` (§ Crash Visibility).
+equal the file name. Details: `.omp/maintainer/omp-hooks.md` (§ Crash Visibility).
 
 ## Enforcement
 

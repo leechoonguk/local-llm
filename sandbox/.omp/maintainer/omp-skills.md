@@ -2,7 +2,7 @@
 description: OMP skills catalog and discovery conventions
 globs:
       - .omp/skills/*/SKILL.md
-      - .omp/rules/omp-skills.md
+      - .omp/maintainer/omp-skills.md
 alwaysApply: false
 ---
 
@@ -42,7 +42,9 @@ nobody runs. The contract is three-way and **name-driven**, held by
 
 A **procedure skill** (commit, screen-check, slidev) owns no hook: it declares
 `enforced-by: []` and must reference at least one `rule://` domain in its body
-— the rulebook domain that carries the enforcement it relies on. A **domain
+— the rulebook domain that carries the enforcement it relies on — or, when
+that enforcement is about the harness itself, the document's path
+(`.omp/maintainer/<name>.md`). A **domain
 skill** (ledger, integration) names its harness, and a new check for a skill's
 invariant is therefore a post hook named after the skill, wired into `verify`,
 and declared in the frontmatter — all three in the same change.

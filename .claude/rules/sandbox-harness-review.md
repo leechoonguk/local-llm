@@ -17,6 +17,7 @@ paths:
 | 내용 | 자리 |
 |---|---|
 | 프로젝트 표준(계층 구조·명명·요구 방향 계약 등) | `sandbox/.omp/rules/*.md` — 근거는 "왜 그 규칙이 옳은가"로, 실험 서술 없이 |
+| 하네스 자체를 다루는 문서(훅·규칙 작성법, 스킬 목록, 덱 싱크, Makefile 계약) | `sandbox/.omp/maintainer/*.md` — omp 가 규칙으로 찾지 않아 모델의 규칙 목록에 실리지 않는다. 검사는 rules/ 와 같은 기준으로 본다 |
 | 그 표준을 집행하는 검사·가드 | `sandbox/.omp/hooks/**` |
 | **측정·판정·캠페인 근거** | `bench/<date>.<s1\|s2>.<subject>.md` |
 | **신호·가드의 경계 계약** | `.claude/skills/llm-bench/proofs/*.proof.mjs` |

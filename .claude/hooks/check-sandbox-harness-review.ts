@@ -1,7 +1,7 @@
 /**
  * sandbox 하네스 점검 규칙의 경계 검사 — `make check-sandbox-harness-review`.
  *
- * 지키는 것 하나: **피험자 트리의 규칙은 자기 밖을 가리키지 않는다.** `sandbox/.omp/rules/*.md` 가
+ * 지키는 것 하나: **피험자 트리의 규칙은 자기 밖을 가리키지 않는다.** `sandbox/.omp/rules/*.md`·`sandbox/.omp/maintainer/*.md` 가
  * `bench/`·`.claude/` 경로나 벤치 어휘(셀·캠페인·세션 코퍼스)를 쓰면, 그 프로젝트의 표준 문서가
  * 바깥 실험을 알아야 하는 문서가 된다. 측정과 판정은 이 워크스페이스에 남는다.
  *
@@ -43,7 +43,8 @@ export function run(root: string): Issue[] {
   const issues: Issue[] = [];
   const omp = sandboxPath(root, ".omp");
   if (!existsSync(omp)) return issues;
-  const rules = join(omp, "rules");
+  // 문서가 사는 디렉터리는 둘이다 — 모델에게 목록으로 실리는 rules/ 와, 하네스 자체를 다루는 maintainer/(2026-12-05 분리).
+  const docDirs = [join(omp, "rules"), join(omp, "maintainer")];
 
   // 규칙 디렉터리뿐 아니라 sticky 문서(RULES.md·AGENTS.md)도 본다 — 첫 판에서 그 둘을 빼놓았고,
   // 실제로 벤치 어휘가 RULES.md 로 새어 들어가 있었다.
@@ -52,8 +53,9 @@ export function run(root: string): Issue[] {
     const abs = join(omp, extra);
     if (existsSync(abs)) documents.add(abs);
   }
-  if (existsSync(rules)) {
-    for (const f of readdirSync(rules).filter((n) => n.endsWith(".md"))) documents.add(join(rules, f));
+  for (const dir of docDirs) {
+    if (!existsSync(dir)) continue;
+    for (const f of readdirSync(dir).filter((n) => n.endsWith(".md"))) documents.add(join(dir, f));
   }
   // 하네스 전체(훅·익스텐션·AST 규칙·스킬·설정)도 본다 — 모델은 훅 소스와 주석도 읽는다.
   const all: string[] = [];

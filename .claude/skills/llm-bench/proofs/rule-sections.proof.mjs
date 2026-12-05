@@ -24,12 +24,20 @@ check("S5: rule:// with a range passes", !blocked(call("read", { path: "rule://b
 check("S6: cat of the whole rulebook is the same read", blocked(call("bash", { command: `cat ${SB}/.omp/rules/backend-agent.md` })));
 check("S7: grep for its headings passes (that is how to find a section)",
   !blocked(call("bash", { command: "grep -n '^## ' .omp/rules/backend-agent.md" })));
-check("S8: a short rulebook may be read whole", !blocked(call("read", { path: ".omp/rules/root-makefile.md" })));
+check("S8: a short rulebook may be read whole", !blocked(call("read", { path: ".omp/rules/duplicate-blocks.md" })));
 check("S9: an ordinary source file is untouched", !blocked(call("read", { path: "backend/app/main.py" })));
 check("S10: a whole rulebook later in a `;` list is the same read",
   blocked(call("read", { path: `backend/app/main.py;${SB}/.omp/rules/backend-agent.md` })));
 check("S11: a `;` list of ranged rulebook and source parts passes",
   !blocked(call("read", { path: `.omp/rules/backend-agent.md:166-258;backend/app/main.py` })));
+// 2026-12-05: 하네스 자체를 다루는 문서는 .omp/maintainer/ 로 옮겼다(규칙 목록에 실리지 않는다) — 읽는 방식은 규칙 문서와 같다.
+const maintainer = call("read", { path: ".omp/maintainer/omp-hooks.md" });
+check("S12: a whole read of a long maintainer document is blocked and the index names its own directory",
+  blocked(maintainer) && /\.omp\/maintainer\/omp-hooks\.md:\d+-\d+/.test(maintainer?.reason ?? "") && !/\.omp\/rules\/omp-hooks/.test(maintainer?.reason ?? ""));
+check("S13: a ranged maintainer read and a short maintainer document pass",
+  !blocked(call("read", { path: ".omp/maintainer/omp-hooks.md:1-40" })) && !blocked(call("read", { path: ".omp/maintainer/root-makefile.md" })));
+check("S14: cat of a long maintainer document is the same read; rule:// does not reach that directory",
+  blocked(call("bash", { command: "cat .omp/maintainer/omp-hooks.md" })) && !blocked(call("read", { path: "rule://omp-hooks" })));
 
 console.log(failures ? `\n${failures} FAILED` : "\nall green");
 process.exit(failures ? 1 : 0);

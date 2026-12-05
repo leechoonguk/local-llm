@@ -30,10 +30,10 @@ frontend/
 decks/
   Makefile          Build all decks to HTML (Marp)
   <deck>/           One directory per deck (slides.md source)
-.omp/              rules/ hooks/
+.omp/              rules/ hooks/ maintainer/
 ```
 
 ## Rules
 
 Each area's rules are in `.omp/rules/`, listed in the system prompt; read one by section with `rule://<name>`.
-`.omp/RULES.md` is the always-apply guide.
+`.omp/RULES.md` is the always-apply guide. `.omp/maintainer/` documents the harness itself and is not part of the rulebook.

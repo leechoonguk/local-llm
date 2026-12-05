@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Insert/refresh `<!-- sync: <name>=<sha256> -->` comments into deck sources.
 // Each comment records the content hash of a harness artifact (rule file,
-// hook file, including shared hook libraries, or AST rule dir).
+// maintainer document, hook file, including shared hook libraries, or AST rule dir).
 // check-decks-sync.ts compares these hashes against the live files — a mismatch
 // means the deck is stale.
 //
@@ -23,11 +23,14 @@ function sha256(content) {
 function collectArtifacts() {
   const artifacts = [];
 
-  const rulesDir = join(ompDir, "rules");
-  if (existsSync(rulesDir)) {
-    for (const f of readdirSync(rulesDir).sort()) {
+  // The rulebook and the harness's own documents share one name space (a file
+  // name lives in one of the two), so both are recorded by bare file name.
+  for (const sub of ["rules", "maintainer"]) {
+    const dir = join(ompDir, sub);
+    if (!existsSync(dir)) continue;
+    for (const f of readdirSync(dir).sort()) {
       if (!f.endsWith(".md")) continue;
-      artifacts.push({ name: f, hash: sha256(readFileSync(join(rulesDir, f), "utf8")) });
+      artifacts.push({ name: f, hash: sha256(readFileSync(join(dir, f), "utf8")) });
     }
   }
 

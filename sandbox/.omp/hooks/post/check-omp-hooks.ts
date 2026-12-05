@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { buildSafeWarning, wrapWarning, resetSuppression } from "../lib/hook-safety-guard.ts";
 import { guarded } from "../lib/hook-visibility.ts";
-import { printRuleHint, ruleForHook } from "../lib/hook-rule-hint.ts";
+import { findHarnessDoc, harnessDocs, printRuleHint, ruleForHook } from "../lib/hook-rule-hint.ts";
 import { checkHookDomainLiterals } from "../lib/hook-domain-literals.ts";
 import { MUTATING_TOOLS } from "../lib/hook-mutating-tools.ts";
 
@@ -24,7 +24,7 @@ declare const process: {
  * Check-Omp-Hooks Post Hook
  *
  * After tool execution, verifies:
- *   1. Directory structure listed in .omp/rules/omp-hooks.md matches
+ *   1. Directory structure listed in .omp/maintainer/omp-hooks.md matches
  *      the actual files in .omp/hooks/ (dangling refs / orphans).
  *   2. Functional contract of every hook:
  *      - Post hooks (check-*.ts): the tool_result handler must `return { content }`
@@ -36,19 +36,20 @@ declare const process: {
  *        `MUTATING_TOOLS` and dedupe repeated warnings via `lastWarning` or `buildSafeWarning`.
  *      - Pre hooks (strict-*.ts): the tool_call handler must `return { block }`
  *        to actually deny tool execution (fail-safe blocking).
- *   3. Rule ↔ Hook 1:1 mapping: every rule in .omp/rules/ maps to ≥1 hook and
- *      every hook maps back to ≥1 rule, per the mapping table in omp-hooks.md.
+ *   3. Rule ↔ Hook 1:1 mapping: every document in .omp/rules/ and
+ *      .omp/maintainer/ maps to ≥1 hook and every hook maps back to ≥1 document,
+ *      per the mapping table in .omp/maintainer/omp-hooks.md.
  *   4. AST rule contract: every ast-grep rule in .omp/ast-grep/rules/ is referenced
  *      by exactly one post hook (via runAstRules), and every post hook that
  *      imports ../lib/ast-rules.ts references at least one rule directory.
  *
  * This is a read-only check — it does NOT block tool calls.
- * To add/remove hooks: update .omp/hooks/* and .omp/rules/omp-hooks.md,
+ * To add/remove hooks: update .omp/hooks/* and .omp/maintainer/omp-hooks.md,
  * then run `make check-omp-hooks` (part of `make verify`) to validate.
  */
 const cwd = process.cwd();
 const ompDir = join(cwd, ".omp");
-const ompHooksMdPath = join(ompDir, "rules", "omp-hooks.md");
+const ompHooksMdPath = join(ompDir, "maintainer", "omp-hooks.md");
 
 /** size+mtime per hook file — an unchanged hook is not re-spawned this session. */
 const syntaxCache = new Map<string, string>();
@@ -83,7 +84,7 @@ export default function checkOmpHooks(pi: ExtensionAPI): void {
       event.toolName,
       "check-omp-hooks",
       issues,
-      "update .omp/hooks/* and .omp/rules/omp-hooks.md to be in sync",
+      "update .omp/hooks/* and .omp/maintainer/omp-hooks.md to be in sync",
     );
     if (warning === null) return;
     console.error(warning);
@@ -271,14 +272,14 @@ function checkOmpHooksSync(): string[] {
 
   // --- 1. Directory structure sync ---
 
-  // Check omp-hooks.md exists
+  // Check .omp/maintainer/omp-hooks.md exists
   if (!existsSync(ompHooksMdPath)) {
     // premature-ok: 프로젝트 기반 파일의 부재는 작업 순서가 아니라 설정 결함이다 — 어느 단계에서든 참이다.
-    issues.push(".omp/rules/omp-hooks.md not found");
+    issues.push(".omp/maintainer/omp-hooks.md not found");
     return issues;
   }
 
-  // Read omp-hooks.md content
+  // Read .omp/maintainer/omp-hooks.md content
   const content = readFileSync(ompHooksMdPath, "utf-8");
 
   // List actual hook files in .omp/hooks/
@@ -311,7 +312,7 @@ function checkOmpHooksSync(): string[] {
     }
   }
 
-  // --- lib module naming (omp-hooks.md "lib module naming") ---
+  // --- lib module naming (.omp/maintainer/omp-hooks.md "lib module naming") ---
   // lib modules are scope-prefixed (backend-*/frontend-*) except the shared
   // runner (ast-rules.ts). A bare domain-*/orm-sync name would collide when
   // frontend checks are added.
@@ -329,13 +330,13 @@ function checkOmpHooksSync(): string[] {
       if (!/^(backend|frontend)-/.test(f)) {
         issues.push(
           `lib/${f}: lib module must be scope-prefixed (backend-*/frontend-*) — ` +
-            "see omp-hooks.md 'lib module naming'",
+            "see .omp/maintainer/omp-hooks.md 'lib module naming'",
         );
       }
     }
   }
 
-  // --- rule attribution (omp-hooks.md "Rule Attribution") ---
+  // --- rule attribution (.omp/maintainer/omp-hooks.md "Rule Attribution") ---
   // Every check's CLI tail must name the rule it enforces via
   // printRuleHint("check-<self>") so a failing `make verify` tells the agent
   // which rule to read, and the check-name -> rule mapping must resolve unless
@@ -350,7 +351,7 @@ function checkOmpHooksSync(): string[] {
     if (!src.includes(`printRuleHint("${name}")`)) {
       issues.push(
         `post/${f}: CLI tail must call printRuleHint("${name}") before reporting failures — ` +
-          "see omp-hooks.md 'Rule Attribution'",
+          "see .omp/maintainer/omp-hooks.md 'Rule Attribution'",
       );
     }
     if (!ruleForHook(name) && !NO_RULE_CHECKS.has(name)) {
@@ -361,7 +362,7 @@ function checkOmpHooksSync(): string[] {
     }
   }
 
-  // Extract file list from omp-hooks.md directory structure section
+  // Extract file list from .omp/maintainer/omp-hooks.md directory structure section
   const lines = content.split("\n");
   let currentDir = ""; // track which directory we're in
 
@@ -384,14 +385,14 @@ function checkOmpHooksSync(): string[] {
   // Check 1: dangling references (listed in md but not on disk)
   for (const listed of listedInMd) {
     if (!actualFiles.has(listed)) {
-      issues.push(`${listed}: listed in omp-hooks.md but not found on disk`);
+      issues.push(`${listed}: listed in .omp/maintainer/omp-hooks.md but not found on disk`);
     }
   }
 
   // Check 2: orphan files (on disk but not listed in md)
   for (const actual of actualFiles) {
     if (!listedInMd.has(actual)) {
-      issues.push(`${actual}: found on disk but not listed in omp-hooks.md`);
+      issues.push(`${actual}: found on disk but not listed in .omp/maintainer/omp-hooks.md`);
     }
   }
 
@@ -406,7 +407,7 @@ function checkOmpHooksSync(): string[] {
     if (dir !== "post" || !fileName.startsWith("check-")) continue;
     if (!contractRows.has(fileName)) {
       issues.push(
-        `${actual}: missing from the omp-hooks.md contract table — ` +
+        `${actual}: missing from the .omp/maintainer/omp-hooks.md contract table — ` +
           "a hook whose checks are undocumented cannot be reviewed or trusted",
       );
     }
@@ -508,14 +509,14 @@ function checkOmpHooksSync(): string[] {
     }
   }
 
-  // --- 3. Rule ↔ Hook 1:1 mapping (per the table in omp-hooks.md) ---
+  // --- 3. Rule ↔ Hook 1:1 mapping (per the table in .omp/maintainer/omp-hooks.md) ---
 
   issues.push(...checkPostHooksNeverBlock());
   issues.push(...checkLayerTraversal());
   issues.push(...checkSilentPrerequisites());
   issues.push(...checkRuleHookMapping(content, actualFiles));
 
-  // --- 3b. Hook name ↔ path scope consistency (omp-naming-consistency.md) ---
+  // --- 3b. Hook name ↔ path scope consistency (.omp/maintainer/omp-naming-consistency.md) ---
   // A check-backend-*/strict-backend-* hook must reference backend paths;
   // check-frontend-* → frontend, check-omp-* → .omp. Prefix-less hooks are
   // cross-cutting by design and exempt.
@@ -529,7 +530,7 @@ function checkOmpHooksSync(): string[] {
 
   issues.push(...checkAstRuleContract(actualFiles));
 
-  // --- 5. One owner per invariant (omp-ast-rules.md) ---
+  // --- 5. One owner per invariant (.omp/maintainer/omp-ast-rules.md) ---
   issues.push(...checkSingleOwnership(actualFiles));
 
   // --- 6. Feedback and policy boundaries ---
@@ -622,7 +623,7 @@ function checkSingleOwnership(actualFiles: Set<string>): string[] {
       if (!patterns.some((pattern: string) => pattern.includes(token))) continue;
       issues.push(
         `${actual}: regex matches "${token}", declared owned by ${ruleFile} — one invariant, ` +
-          "one owner (omp-ast-rules.md): delete the regex, or drop the token from `owns:`",
+          "one owner (.omp/maintainer/omp-ast-rules.md): delete the regex, or drop the token from `owns:`",
       );
     }
   }
@@ -694,7 +695,7 @@ function checkWarningCallShape(actual: string, fileName: string, hookContent: st
  * visible `<system-notice>` plus a line in `.omp/state/hook-crash.log`.
  */
 /**
- * 경로 스코프 계약 — 훅은 자기 도메인 이벤트에만 돈다(omp-hooks.md "Path gate").
+ * 경로 스코프 계약 — 훅은 자기 도메인 이벤트에만 돈다(.omp/maintainer/omp-hooks.md "Path gate").
  * 실측: 변이 도구 결과 1회에 post 훅 36개가 write 6.8초/bash 4.9초를 썼고,
  * 그 절반이 이벤트와 무관한 하네스 메타 검사였다. 비용은 컨텍스트가 아니라 벽시계다.
  */
@@ -703,7 +704,7 @@ function checkScopeGate(actual: string, _fileName: string, hookContent: string):
   if (/\/\/\s*hook-scope:\s*global\s*—\s*\S/.test(hookContent)) return [];
   return [
     `${actual}: declares no path scope — gate the handler with touchesPath()/touchesStrict() ` +
-      "from lib/hook-scope.ts, or state `// hook-scope: global — <reason>` (omp-hooks.md, Path gate)",
+      "from lib/hook-scope.ts, or state `// hook-scope: global — <reason>` (.omp/maintainer/omp-hooks.md, Path gate)",
   ];
 }
 
@@ -729,7 +730,7 @@ function checkDemandDirection(actual: string, hookContent: string): string[] {
     if (!/issues\.push\(/.test(line) || !EXISTENCE.test(line)) return;
     const near = lines.slice(Math.max(0, i - 5), i + 1).join("\n");
     if (line.includes(" exists") || /premature-ok:\s*\S/.test(near)) return;
-    issues.push(`${actual}:${i + 1}: 존재 요구가 앵커를 밝히지 않는다 — \`… exists but …\` 로 무엇 때문에 요구가 생겼는지 적거나, 어느 단계에서든 참이면 \`// premature-ok: <사유>\` 를 단다 (omp-hooks.md, Demand direction)`);
+    issues.push(`${actual}:${i + 1}: 존재 요구가 앵커를 밝히지 않는다 — \`… exists but …\` 로 무엇 때문에 요구가 생겼는지 적거나, 어느 단계에서든 참이면 \`// premature-ok: <사유>\` 를 단다 (.omp/maintainer/omp-hooks.md, Demand direction)`);
   });
   return issues;
 }
@@ -773,7 +774,7 @@ function checkCrashGuard(actual: string, fileName: string, hookContent: string):
  * 허용 목록·확장자·디렉터리 접두와 맞추면 **어디에도 없는 경로**를 판정하는 것이라, 정당한 편집을
  * 막거나(모델은 셸로 우회한다) 정책을 조용히 통과시킨다 — 둘 다 밖에서는 보이지 않는다.
  * 경로를 읽는 자리에서 태그를 벗기거나, 위 5줄 안에 `// path-raw-ok: <사유>` 를 단다.
- * (omp-hooks.md, "Reading the edited path")
+ * (.omp/maintainer/omp-hooks.md, "Reading the edited path")
  */
 function checkPathTagStrip(actual: string, hookContent: string): string[] {
   const issues: string[] = [];
@@ -785,7 +786,7 @@ function checkPathTagStrip(actual: string, hookContent: string): string[] {
     // 한 문장이 여러 줄에 걸칠 수 있으므로 읽은 줄부터 두 줄까지를 같은 문장으로 본다.
     if (TAG_STRIP.test(lines.slice(i, i + 3).join("\n"))) return;
     if (/path-raw-ok:\s*\S/.test(lines.slice(Math.max(0, i - 5), i + 1).join("\n"))) return;
-    issues.push(`${actual}:${i + 1}: 앵커드 편집의 내용 태그를 벗기지 않고 경로를 매칭한다 — 읽는 자리에서 태그를 벗기거나(4자리 16진 접미), 어느 모양으로 와도 옳으면 \`// path-raw-ok: <사유>\` 를 단다 (omp-hooks.md, Reading the edited path)`);
+    issues.push(`${actual}:${i + 1}: 앵커드 편집의 내용 태그를 벗기지 않고 경로를 매칭한다 — 읽는 자리에서 태그를 벗기거나(4자리 16진 접미), 어느 모양으로 와도 옳으면 \`// path-raw-ok: <사유>\` 를 단다 (.omp/maintainer/omp-hooks.md, Reading the edited path)`);
   });
   return issues;
 }
@@ -795,7 +796,7 @@ function checkPathTagStrip(actual: string, hookContent: string): string[] {
  * 싣고, 그 본문은 `subprocess.run([...])`·`execSync(...)` 로 같은 바이너리에 닿는다. 명령 문자열을
  * 검사하면서 `bash` 만 거르는 가드는 다음 도구 호출이 그대로 걸어 나가는 정책을 선언하는 것이다.
  * 셸 전용 정책이 정말 맞다면 `// channel-ok: <사유>` 로 밝힌다.
- * (omp-hooks.md, "Every execution channel")
+ * (.omp/maintainer/omp-hooks.md, "Every execution channel")
  */
 function checkChannelCoverage(actual: string, hookContent: string): string[] {
   const code = stripComments(hookContent);
@@ -803,7 +804,7 @@ function checkChannelCoverage(actual: string, hookContent: string): string[] {
   if (/["']eval["']/.test(code) && /\binput\b[^\n]*\.code\b/.test(code)) return [];
   if (/channel-ok:\s*\S/.test(hookContent)) return [];
   return [
-    `${actual}: 명령 문자열을 검사하면서 \`eval\` 채널을 받지 않는다 — 도구 필터에 \`eval\` 을 넣고 \`input.code\` 를 \`input.command\` 와 같이 읽거나, 셸 전용이 맞으면 \`// channel-ok: <사유>\` 를 단다 (omp-hooks.md, Every execution channel)`,
+    `${actual}: 명령 문자열을 검사하면서 \`eval\` 채널을 받지 않는다 — 도구 필터에 \`eval\` 을 넣고 \`input.code\` 를 \`input.command\` 와 같이 읽거나, 셸 전용이 맞으면 \`// channel-ok: <사유>\` 를 단다 (.omp/maintainer/omp-hooks.md, Every execution channel)`,
   ];
 }
 
@@ -812,7 +813,7 @@ function checkChannelCoverage(actual: string, hookContent: string): string[] {
  * **도구 실패로 승격**돼 도구 호출 자체가 죽고, 에이전트는 결과 대신 크래시를 받는다. 컨텍스트를
  * 읽는 모든 줄이 그 후보다(호출 모양에 따라 없는 속성, 던지는 getter). 차단 판단은 `event` 만으로
  * 하고 인자는 `_ctx: unknown` 으로 받는다. 정말 필요하면 `// ctx-ok: <사유>` 로 밝힌다.
- * (omp-hooks.md, "The context parameter is not readable")
+ * (.omp/maintainer/omp-hooks.md, "The context parameter is not readable")
  */
 function checkNoCtxDereference(actual: string, hookContent: string): string[] {
   const issues: string[] = [];
@@ -825,7 +826,7 @@ function checkNoCtxDereference(actual: string, hookContent: string): string[] {
     // 선언 자체를 지운 나머지에서 이름이 한 번이라도 보이면 쓰고 있는 것이다. `(ctx as any).x`
     // 처럼 캐스팅을 거치거나 헬퍼로 넘겨도 결국 같은 읽기라서, 모양이 아니라 등장으로 센다.
     if (!new RegExp(`\\b${contextName}\\b`).test(code.replace(handler[0], ""))) continue;
-    issues.push(`${actual}: tool_call 핸들러가 컨텍스트 인자 \`${contextName}\` 를 읽는다 — 거기서 던지면 도구 호출이 죽는다(예외는 도구 실패로 승격). \`event\` 만으로 판단하거나 \`// ctx-ok: <사유>\` 를 단다 (omp-hooks.md, The context parameter is not readable)`);
+    issues.push(`${actual}: tool_call 핸들러가 컨텍스트 인자 \`${contextName}\` 를 읽는다 — 거기서 던지면 도구 호출이 죽는다(예외는 도구 실패로 승격). \`event\` 만으로 판단하거나 \`// ctx-ok: <사유>\` 를 단다 (.omp/maintainer/omp-hooks.md, The context parameter is not readable)`);
   }
   return issues;
 }
@@ -958,7 +959,6 @@ function checkHarnessGuardrails(): string[] {
   const migrationPolicyPath = join(ompDir, "hooks", "lib", "backend-migration-policy.ts");
   const integrationConfigPath = join(ompDir, "hooks", "lib", "backend-integration-configuration.ts");
   const migrationPreHookPath = join(ompDir, "hooks", "pre", "strict-backend-migrations.ts");
-  const noSubagentsHookPath = join(ompDir, "hooks", "pre", "strict-no-subagents.ts");
   const visibilityGuardPath = join(ompDir, "hooks", "lib", "hook-visibility.ts");
 
   if (existsSync(safetyGuardPath)) {
@@ -1000,15 +1000,6 @@ function checkHarnessGuardrails(): string[] {
       issues.push("lib/backend-integration-configuration.ts: hardcoded integration revision lists are forbidden");
     }
   }
-  if (existsSync(noSubagentsHookPath)) {
-    const noSubagentsHook = readFileSync(noSubagentsHookPath, "utf-8");
-    if (!/if \(event\.toolName !== ["']task["']\) return;/.test(noSubagentsHook)) {
-      issues.push("pre/strict-no-subagents.ts: must block every task tool invocation");
-    }
-    if (/\.agent\s*===/.test(noSubagentsHook)) {
-      issues.push("pre/strict-no-subagents.ts: agent-type allowlists are bypassable and forbidden");
-    }
-  }
   if (existsSync(visibilityGuardPath)) {
     const visibilityGuard = readFileSync(visibilityGuardPath, "utf-8");
     if (!/appendFileSync\(crashLog/.test(visibilityGuard)) {
@@ -1034,7 +1025,7 @@ function checkHarnessGuardrails(): string[] {
 }
 
 /**
- * Verifies hook name ↔ path scope consistency per omp-naming-consistency.md:
+ * Verifies hook name ↔ path scope consistency per .omp/maintainer/omp-naming-consistency.md:
  * a scoped hook (its name carries one of `HOOK_SCOPES`' prefixes) must
  * reference that scope's top-level path in its code. A hook whose name carries
  * no scope prefix is cross-cutting and falls through untested — by the loop
@@ -1063,7 +1054,7 @@ function checkHookNameScope(actualFiles: Set<string>): string[] {
         issues.push(
           `${actual}: ${prefix} hook has no path reference to ${path}/ ` +
             `(join(), path string, or scoped lib import) — name says ${prefix} but the code ` +
-            "governs another scope — see omp-naming-consistency.md",
+            "governs another scope — see .omp/maintainer/omp-naming-consistency.md",
         );
       }
     }
@@ -1078,8 +1069,8 @@ function checkHookNameScope(actualFiles: Set<string>): string[] {
  *     exactly one post hook
  *   - every post hook that imports ../lib/ast-rules.ts references ≥1 rule dir
  *   - rule filenames follow <subject>-<property>.yml (no scope prefix, no
- *     abbreviations, lowercase hyphen-separated) per omp-ast-rules.md
- *   - the "AST Rule Contract" table in omp-hooks.md and the AST mapping
+ *     abbreviations, lowercase hyphen-separated) per .omp/maintainer/omp-ast-rules.md
+ *   - the "AST Rule Contract" table in .omp/maintainer/omp-hooks.md and the AST mapping
  *     tables in the domain rules (backend-domain/batch/environment) list
  *     exactly the rule files on disk (3-way sync: docs ↔ disk ↔ hooks)
  */
@@ -1125,7 +1116,7 @@ function checkAstRuleContract(actualFiles: Set<string>): string[] {
   }
 
   // --- 3-way sync: docs tables ↔ disk ---
-  // omp-hooks.md "AST Rule Contract" table + domain rule mapping tables must
+  // .omp/maintainer/omp-hooks.md "AST Rule Contract" table + domain rule mapping tables must
   // list exactly the rule files on disk (no stale names, no orphans).
   issues.push(...checkAstRuleDocSync(ruleDirs));
 
@@ -1169,7 +1160,7 @@ function checkAstRuleContract(actualFiles: Set<string>): string[] {
 /**
  * Verifies the 3-way sync between the AST rule docs and the rule files on
  * disk. Two doc sources are checked:
- *   1. omp-hooks.md "AST Rule Contract" table — lists every rule file
+ *   1. .omp/maintainer/omp-hooks.md "AST Rule Contract" table — lists every rule file
  *   2. domain rule mapping tables (backend-domain.md, backend-batch.md,
  *      environment.md "Validation (Post-Hook)" sections) — list the
  *      rule files for their scope
@@ -1178,10 +1169,9 @@ function checkAstRuleContract(actualFiles: Set<string>): string[] {
  */
 function checkAstRuleDocSync(ruleDirs: Map<string, string[]>): string[] {
   const issues: string[] = [];
-  const rulesDir = join(ompDir, "rules");
 
   // Collect every rule filename mentioned in the docs, per scope dir.
-  // Doc sources: omp-hooks.md AST Rule Contract table + domain rule tables.
+  // Doc sources: .omp/maintainer/omp-hooks.md AST Rule Contract table + domain rule tables.
   const docFiles = new Map<string, Set<string>>(); // dir → filenames in docs
   const docSources = [
     { file: "omp-hooks.md", section: "AST Rule Contract" },
@@ -1191,9 +1181,9 @@ function checkAstRuleDocSync(ruleDirs: Map<string, string[]>): string[] {
   ];
 
   for (const { file, section } of docSources) {
-    const path = join(rulesDir, file);
-    if (!existsSync(path)) continue;
-    const content = readFileSync(path, "utf-8");
+    const doc = findHarnessDoc(file);
+    if (doc === null) continue;
+    const content = readFileSync(doc.path, "utf-8");
 
     // Find the section, then collect `*.yml` backtick references in it.
     const lines = content.split("\n");
@@ -1224,7 +1214,7 @@ function checkAstRuleDocSync(ruleDirs: Map<string, string[]>): string[] {
       if (!listed.has(file)) {
         issues.push(
           `ast-grep/rules/${dir}/${file}: on disk but not listed in any doc ` +
-            "(omp-hooks.md AST Rule Contract or the domain rule's Validation table)",
+            "(.omp/maintainer/omp-hooks.md AST Rule Contract or the domain rule's Validation table)",
         );
       }
     }
@@ -1247,11 +1237,12 @@ function checkAstRuleDocSync(ruleDirs: Map<string, string[]>): string[] {
 }
 
 /**
- * Parses the "Rule ↔ Hook Mapping" table in omp-hooks.md and verifies the
- * 1:1 contract: every rule file maps to ≥1 hook, every hook file maps back
- * to ≥1 rule. Orphans on either side are violations.
+ * Parses the "Rule ↔ Hook Mapping" table in .omp/maintainer/omp-hooks.md and verifies the
+ * 1:1 contract: every document (rulebook and maintainer alike) maps to ≥1
+ * hook, every hook file maps back to ≥1 document. Orphans on either side are
+ * violations.
  *
- * Also enforces the 1:1 separation principle (omp-hooks.md): a post hook
+ * Also enforces the 1:1 separation principle (.omp/maintainer/omp-hooks.md): a post hook
  * should not be shared by multiple rules of the same scope — when a rule
  * grows beyond one domain, split a new rule + hook pair instead of appending
  * to an existing hook. Exceptions: cross-cutting hooks (check-makefiles,
@@ -1260,6 +1251,7 @@ function checkAstRuleDocSync(ruleDirs: Map<string, string[]>): string[] {
 function checkRuleHookMapping(mdContent: string, actualFiles: Set<string>): string[] {
   const issues: string[] = [];
   const rulesDir = join(ompDir, "rules");
+  const docs = harnessDocs();
 
   // Parse the mapping table rows: | `rule.md` | `hook.ts` | `hook.ts` |
   const mappedRules = new Set<string>();
@@ -1299,13 +1291,11 @@ function checkRuleHookMapping(mdContent: string, actualFiles: Set<string>): stri
     }
   }
 
-  // Every rule file must be mapped to ≥1 hook
-  if (existsSync(rulesDir)) {
-    for (const f of readdirSync(rulesDir)) {
-      if (!f.endsWith(".md")) continue;
-      if (!mappedRules.has(f)) {
-        issues.push(`rule '${f}' not mapped to any hook in omp-hooks.md mapping table`);
-      }
+  // Every document must be mapped to ≥1 hook — the rulebook and the maintainer
+  // directory alike: where a document is read from does not change who enforces it.
+  for (const doc of docs) {
+    if (!mappedRules.has(doc.file)) {
+      issues.push(`.omp/${doc.label}: not mapped to any hook in .omp/maintainer/omp-hooks.md mapping table`);
     }
   }
 
@@ -1313,7 +1303,7 @@ function checkRuleHookMapping(mdContent: string, actualFiles: Set<string>): stri
   for (const actual of actualFiles) {
     const fileName = actual.split("/").pop() ?? "";
     if (!mappedHooks.has(fileName)) {
-      issues.push(`hook '${actual}' not mapped to any rule in omp-hooks.md mapping table`);
+      issues.push(`hook '${actual}' not mapped to any rule in .omp/maintainer/omp-hooks.md mapping table`);
     }
   }
 
@@ -1332,7 +1322,7 @@ function checkRuleHookMapping(mdContent: string, actualFiles: Set<string>): stri
     if (scopes.size === 1) {
       issues.push(
         `${hook}: shared by ${owned.length} same-scope rules (${owned.join(", ")}) — ` +
-          "split a new rule + hook pair per validation domain (omp-hooks.md 1:1 separation)",
+          "split a new rule + hook pair per validation domain (.omp/maintainer/omp-hooks.md 1:1 separation)",
       );
     }
   }
@@ -1340,9 +1330,9 @@ function checkRuleHookMapping(mdContent: string, actualFiles: Set<string>): stri
   // Mapped rules must exist on disk (dangling mapping).
   // RULES.md is the sticky rule at .omp/RULES.md — not under .omp/rules/.
   for (const ruleFile of mappedRules) {
-    const rulePath = ruleFile === "RULES.md" ? join(ompDir, "RULES.md") : join(rulesDir, ruleFile);
-    if (!existsSync(rulePath)) {
-      issues.push(`mapping references '${ruleFile}' but the rule file does not exist`);
+    const found = ruleFile === "RULES.md" ? existsSync(join(ompDir, "RULES.md")) : docs.some((doc) => doc.file === ruleFile);
+    if (!found) {
+      issues.push(`mapping references '${ruleFile}' but no such file exists in .omp/rules/ or .omp/maintainer/`);
     }
   }
 

@@ -2,6 +2,7 @@
 description: Naming consistency — rule/hook names must match their actual scope (prefix ↔ globs ↔ paths)
 globs:
       - .omp/rules/*.md
+      - .omp/maintainer/*.md
       - .omp/hooks/**/*.ts
 alwaysApply: false
 ---
@@ -37,7 +38,7 @@ by `check-omp-rules.ts` (rules) and `check-omp-hooks.ts` (hooks).
 
 ## Rule Checks (check-omp-rules.ts)
 
-For every rule file in `.omp/rules/`:
+For every rule file in `.omp/rules/` and every document in `.omp/maintainer/`:
 
 1. **Prefix ↔ globs**: a `backend-`/`frontend-`/`omp-`/`root-` rule must have at
    least one glob starting with the matching top-level directory
@@ -53,7 +54,7 @@ For every hook file in `.omp/hooks/`:
    `backend` paths in its code; `check-frontend-*`/`strict-frontend-*` must
    reference `frontend`; `check-omp-*`/`strict-omp-*` must reference `.omp`.
 2. **Cross-cutting**: prefix-less hooks (`check-makefiles`, `check-verify`,
-   `strict-command-routing`, `strict-no-subagents`) are exempt — they span
+   `strict-command-routing`, `strict-no-vcs-publish`) are exempt — they span
    multiple scopes by design.
 
 ## Skill Ownership Checks (check-omp-skills.ts)
@@ -66,7 +67,7 @@ skill-owned hook is named `check-<scope>-<skill>[-<facet>].ts`, never
 `check-skill-*`. `check-omp-skills` holds it both ways: a hook named after a
 skill must appear in that skill's `enforced-by` frontmatter and in the root
 `verify` prerequisites, and a declared harness must carry the skill's name in
-its filename (rule://omp-skills, "Skill Harness").
+its filename (`.omp/maintainer/omp-skills.md`, "Skill Harness").
 
 ## Adding a New Rule or Hook
 

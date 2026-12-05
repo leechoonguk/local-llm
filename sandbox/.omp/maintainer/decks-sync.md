@@ -2,6 +2,7 @@
 description: Decks sync — harness changes must be reflected in decks/*/slides.md
 globs:
       - .omp/rules/*.md
+      - .omp/maintainer/*.md
       - .omp/hooks/**/*.ts
       - .omp/ast-grep/rules/**/*.yml
       - .omp/extensions/**/*.ts
@@ -40,7 +41,7 @@ that are missing from the deck, never extra content.
 
 - `decks/scripts/sync-hashes.mjs` (run by `make build` in `decks/`) writes one
   `<!-- sync: <name>=<hash> -->` comment per artifact after the headmatter:
-  - rule files: `<file>.md`
+  - rule files and maintainer documents: `<file>.md`
   - pre/post hooks: `<file>.ts`
   - shared hook libraries: `lib/<file>.ts`
   - AST rule dirs: `ast-grep/rules/<dir>/` (hash of combined YAML content)
@@ -54,7 +55,7 @@ that are missing from the deck, never extra content.
 
 | Deck | Covers |
 |---|---|
-| `decks/harness-rules/slides.md` | All rules, all hooks, all AST rule dirs |
+| `decks/harness-rules/slides.md` | All rules, all maintainer documents, all hooks, all AST rule dirs |
 | `decks/omp-harness/slides.md` | Harness overview (`.omp/` structure) — not artifact-exhaustive |
 
 Only `decks/harness-rules/slides.md` is artifact-exhaustive and checked. Other

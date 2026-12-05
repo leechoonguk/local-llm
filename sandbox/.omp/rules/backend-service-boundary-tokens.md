@@ -40,7 +40,7 @@ workbook - is no event stream, and `StreamingResponse` is its transport.
 
 A bare task is unawaited, unlogged, and dies with the request. Use FastAPI's
 `BackgroundTasks` (`background_tasks.add_task(...)`) so the work is tied to the
-response lifecycle. Details: `rule://backend-background-tasks`.
+response lifecycle.
 
 ## httpx2
 
@@ -52,7 +52,7 @@ Call the integration service instead. Details: `rule://backend-integration`.
 
 ## Enforcement
 
-`check-backend-transaction`, `check-backend-sse`,
-`check-backend-background-tasks`, and `check-backend-integration` fail on these
-after the edit lands; this injection is the same invariant delivered before it
-does.
+`check-backend-transaction`, `check-backend-sse`, and
+`check-backend-integration` fail on these after the edit lands; this injection
+is the same invariant delivered before it does. The bare-task section has no
+check behind it: this injection is its only delivery.

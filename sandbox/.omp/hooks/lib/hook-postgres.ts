@@ -19,7 +19,7 @@ import { resolveProjectRoot } from "./hook-project-root.ts";
  * Throws `DatabaseUnavailable` when the database cannot be reached, so a caller
  * says *why* it compared nothing instead of reporting a pass it never earned.
  * That class is the one database failure a check may call dormancy
- * (rule://omp-hooks, Dormant Checks); a caller catches it alone and lets any other
+ * (.omp/maintainer/omp-hooks.md, Dormant Checks); a caller catches it alone and lets any other
  * error - a row that does not parse - fail the check.
  */
 

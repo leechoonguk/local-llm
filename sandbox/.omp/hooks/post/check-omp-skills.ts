@@ -19,7 +19,7 @@ declare const process: {
  * Check-OMP-Skills Post Hook
  *
  * Validates the bidirectional contract between the managed skills catalog in
- * .omp/rules/omp-skills.md and native skill discovery at
+ * .omp/maintainer/omp-skills.md and native skill discovery at
  * .omp/skills/<name>/SKILL.md. Runtime discovery remains file-backed; the
  * catalog provides the trigger, verification, and lifecycle metadata.
  *
@@ -28,12 +28,13 @@ declare const process: {
  * `check-backend-ledger`), the SKILL.md frontmatter declares that same set
  * under `enforced-by`, and every declared hook must be a prerequisite of the
  * root `make verify`. A procedure skill owns no hook, declares
- * `enforced-by: []`, and must reference at least one `rule://` domain that
- * carries its enforcement instead.
+ * `enforced-by: []`, and must reference at least one document that carries its
+ * enforcement instead — a `rule://` domain, or a harness document by path
+ * (`.omp/maintainer/<name>.md`).
  */
 const cwd = process.cwd();
 const skillsDir = join(cwd, ".omp", "skills");
-const catalogPath = join(cwd, ".omp", "rules", "omp-skills.md");
+const catalogPath = join(cwd, ".omp", "maintainer", "omp-skills.md");
 const hooksPostDir = join(cwd, ".omp", "hooks", "post");
 const makefilePath = join(cwd, "Makefile");
 const CATALOG_HEADER = "| Skill | Trigger | Verification | Lifecycle (project metadata) |";
@@ -61,7 +62,7 @@ export default function checkOmpSkills(pi: ExtensionAPI): void {
       event.toolName,
       "check-omp-skills",
       issues,
-      "update .omp/rules/omp-skills.md and .omp/skills/<name>/SKILL.md together",
+      "update .omp/maintainer/omp-skills.md and .omp/skills/<name>/SKILL.md together",
     );
     if (warning === null) return;
     console.error(warning);
@@ -99,7 +100,7 @@ function readCatalog(issues: string[]): Map<string, CatalogRow> {
   const catalog = new Map<string, CatalogRow>();
   if (!existsSync(catalogPath)) {
     // premature-ok: 프로젝트 기반 파일의 부재는 작업 순서가 아니라 설정 결함이다 — 어느 단계에서든 참이다.
-    issues.push(".omp/rules/omp-skills.md not found");
+    issues.push(".omp/maintainer/omp-skills.md not found");
     return catalog;
   }
 
@@ -138,8 +139,8 @@ function readCatalog(issues: string[]): Map<string, CatalogRow> {
     catalog.set(name, { trigger, verification, lifecycle });
   }
 
-  if (!foundSection) issues.push("missing '## Skill Catalog' section in .omp/rules/omp-skills.md");
-  if (!foundHeader) issues.push(`.omp/rules/omp-skills.md: Skill Catalog header must be ${CATALOG_HEADER}`);
+  if (!foundSection) issues.push("missing '## Skill Catalog' section in .omp/maintainer/omp-skills.md");
+  if (!foundHeader) issues.push(`.omp/maintainer/omp-skills.md: Skill Catalog header must be ${CATALOG_HEADER}`);
   return catalog;
 }
 
@@ -246,9 +247,9 @@ function checkSkillHarness(issues: string[]): void {
         issues.push(`post hook '${stem}' is named after skill '${entry.name}' but the skill does not declare it in enforced-by`);
       }
     }
-    if (declared.length === 0 && !content.includes("rule://")) {
+    if (declared.length === 0 && !content.includes("rule://") && !/\.omp\/maintainer\/[\w-]+\.md/.test(content)) {
       issues.push(
-        `skill '${entry.name}' owns no harness (enforced-by: []) and references no rule:// domain — ` +
+        `skill '${entry.name}' owns no harness (enforced-by: []) and references no rule:// domain or .omp/maintainer/ document — ` +
           "its steps answer to no mechanical check",
       );
     }

@@ -10,7 +10,7 @@
  * and tooling guards.
  *
  * One module answers it now, so a fourth guard cannot get it wrong again
- * (omp-hooks.md: one policy decision source).
+ * (.omp/maintainer/omp-hooks.md: one policy decision source).
  */
 
 /** `[backend/app/main.py#A1B2]` — an edit patch's section header. */

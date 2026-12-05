@@ -14,7 +14,7 @@
  *      suppress it across every tool until the issues change or resolve.
  */
 
-import { ruleForHook } from "./hook-rule-hint.ts";
+import { ruleHintLine } from "./hook-rule-hint.ts";
 
 const MAX_ISSUE_LINES = 3;
 const CONTENT_PROTECT_THRESHOLD = 200;
@@ -62,12 +62,12 @@ export function buildSafeWarning(
   const truncated = issues.length > MAX_ISSUE_LINES
     ? `  ... (${issues.length - MAX_ISSUE_LINES} more — run make ${hookName})`
     : "";
-  const rule = ruleForHook(hookName);
+  const rule = ruleHintLine(hookName, false);
   const summary = [
     `[${hookName}] ${issues.length} issue(s):`,
     ...visible.map((issue) => `  - ${issue}`),
     truncated,
-    ...(rule ? [`Rule: rule://${rule}`] : []),
+    ...(rule ? [rule] : []),
     `Fix: ${hint}`,
   ].join("\n");
 

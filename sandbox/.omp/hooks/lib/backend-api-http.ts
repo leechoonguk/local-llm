@@ -1520,7 +1520,7 @@ function isPublicRequest(request: HttpRequest): boolean {
 
 /**
  * 쿠키가 자격증명인 엔드포인트 — 라우터 서명에서 도출한다(도메인 명명 금지,
- * omp-hooks.md "Measure The Domain"). `RefreshCookieDep` 를 받는 핸들러는 Bearer
+ * .omp/maintainer/omp-hooks.md "Measure The Domain"). `RefreshCookieDep` 를 받는 핸들러는 Bearer
  * 헤더 없이 부르는 것이 계약이다: 액세스 토큰이 없어서 부르는 요청이라, Bearer 를
  * 요구하면 갱신이 불필요할 때만 가능해진다.
  */

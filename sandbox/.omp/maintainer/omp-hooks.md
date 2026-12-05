@@ -11,9 +11,11 @@ alwaysApply: false
 
 **Project governance contract — not an OMP runtime requirement.** OMP discovers
 rules and hooks as separate capabilities. This repository additionally requires
-every rule in `.omp/rules/` to map to at least one enforcing hook and every
-hook to map back to at least one rule. This table is the single source of truth;
-`check-omp-hooks.ts` validates it mechanically.
+every document in `.omp/rules/` (the rulebook the working model is listed) and
+in `.omp/maintainer/` (the harness's own documentation, not discovered by OMP)
+to map to at least one enforcing hook and every hook to map back to at least one
+document. This table is the single source of truth; `check-omp-hooks.ts`
+validates it mechanically.
 
 **Separation principle** — each rule maps to at least one enforcing hook. Post
 hooks stay within one validation domain; explicitly cross-cutting hooks and pre
@@ -60,7 +62,7 @@ post hook after every edit. `lib/backend-agent-trace.ts` is CLI-only too
 (`make agent-trace`): it reads a running Phoenix and prints one conversation's
 traces as the agent's flow.
 
-| Rule (`.omp/rules/`) | Pre Hook | Post Hook |
+| Rule (`.omp/rules/`, `.omp/maintainer/`) | Pre Hook | Post Hook |
 |---|---|---|
 | `backend-domain.md` | `strict-backend-app-structure.ts` | `check-backend-domain.ts` |
 | `backend-contract.md` | — | `check-backend-contract.ts` |
@@ -84,14 +86,9 @@ traces as the agent's flow.
 | `backend-middleware.md` | — | `check-backend-middleware.ts` |
 | `backend-app-setup.md` | — | `check-backend-app-setup.ts` |
 | `backend-core-config.md` | — | `check-backend-core-config.ts` |
-| `backend-rate-limit.md` | — | `check-backend-rate-limit.ts` |
-| `backend-background-tasks.md` | — | `check-backend-background-tasks.ts` |
 | `backend-ownership.md` | — | `check-backend-ownership.ts` |
-| `backend-audit-log.md` | — | `check-backend-audit-log.ts` |
 | `backend-redis-cache.md` | — | `check-backend-redis-cache.ts` |
-| `backend-file-upload.md` | — | `check-backend-file-upload.ts` |
 | `backend-sse.md` | — | `check-backend-sse.ts` |
-| `backend-api-keys.md` | — | `check-backend-api-keys.ts` |
 | `backend-integration.md` | — | `check-backend-integration.ts` |
 | `backend-integration-configuration.md` | — | `check-backend-integration-configuration.ts` |
 | `environment.md` | — | `check-environment.ts` |
@@ -100,7 +97,7 @@ traces as the agent's flow.
 | `root-makefile.md` | `strict-command-routing.ts` | `check-makefiles.ts` |
 | `root-git-workflow.md` | `strict-no-vcs-publish.ts` | — |
 | `frontend-makefile.md` | `strict-command-routing.ts` | `check-makefiles.ts` |
-| `frontend-code-conventions.md` | `strict-frontend-app-structure.ts` | `check-frontend-code.ts` |
+| `frontend-code-conventions.md` | — | `check-frontend-code.ts` |
 | `frontend-domain.md` | — | `check-frontend-domain.ts` |
 | `frontend-api-layer.md` | — | `check-frontend-api-layer.ts` |
 | `frontend-screens.md` | — | `check-frontend-screens.ts` |
@@ -120,10 +117,9 @@ traces as the agent's flow.
 | `omp-hooks.md` | — | `check-omp-hooks.ts` |
 | `omp-skills.md` | — | `check-omp-skills.ts` |
 | `decks-sync.md` | — | `check-decks-sync.ts` |
-| `RULES.md` (sticky) | `strict-no-subagents.ts` | — |
 | `RULES.md` (sticky) | `strict-additive-writes.ts` | — |
 | `backend-app-forbidden-tokens.md` (TTSR trigger) | — | `check-backend-exceptions.ts` + `check-environment.ts` |
-| `backend-service-boundary-tokens.md` (TTSR trigger) | — | `check-backend-transaction.ts` + `check-backend-sse.ts` + `check-backend-background-tasks.ts` + `check-backend-integration.ts` |
+| `backend-service-boundary-tokens.md` (TTSR trigger) | — | `check-backend-transaction.ts` + `check-backend-sse.ts` + `check-backend-integration.ts` |
 | `backend-router-wiring-tokens.md` (TTSR trigger) | — | `check-backend-auth.ts` |
 | `backend-identity-tokens.md` (TTSR trigger) | — | `check-backend-auth.ts` |
 | `omp-hook-crash-guard.md` (TTSR trigger) | — | `check-omp-hooks.ts` |
@@ -342,17 +338,13 @@ in `.omp/ast-grep/rules/<scope>/` and executed by post hooks via the shared runn
 | `.omp/ast-grep/rules/batch/` | `job-async.yml`, `service-constructor.yml`, `session-from-engine.yml` | `check-backend-batch.ts` |
 | `.omp/ast-grep/rules/environment/` | `os-environ-direct.yml`, `hardcoded-connection.yml`, `hardcoded-port.yml` | `check-environment.ts` |
 | `.omp/ast-grep/rules/sse/` | `streaming-response.yml` | `check-backend-sse.ts` |
-| `.omp/ast-grep/rules/background/` | `create-task.yml` | `check-backend-background-tasks.ts` |
-| `.omp/ast-grep/rules/upload/` | `no-size-guard.yml` | `check-backend-file-upload.ts` |
 | `.omp/ast-grep/rules/ownership/` | `check-missing.yml` | `check-backend-ownership.ts` |
-| `.omp/ast-grep/rules/audit/` | `exposes-secret.yml` | `check-backend-audit-log.ts` |
 | `.omp/ast-grep/rules/cache/` | `no-ttl.yml` | `check-backend-redis-cache.ts` |
 | `.omp/ast-grep/rules/layering/` | `repository-import.yml` | `check-backend-domain.ts` (scans routers/) |
 | `.omp/ast-grep/rules/factory/` | `from-session.yml` | `check-backend-domain.ts` (scans app/) |
 | `.omp/ast-grep/rules/auth/` | `system-actor.yml` | `check-backend-auth.ts` (scans routers/, services/) |
 | `.omp/ast-grep/rules/ownership-router/` | `router-check.yml` | `check-backend-ownership.ts` (scans routers/) |
 | `.omp/ast-grep/rules/transaction-manual/` | `manual-commit-forbidden.yml`, `write-without-transaction.yml`, `read-before-transaction.yml` | `check-backend-transaction.ts` (scans all of app/) |
-| `.omp/ast-grep/rules/audit-readonly/` | `write-endpoint.yml` | `check-backend-audit-log.ts` (scans routers/audit.py) |
 | `.omp/ast-grep/rules/logging/` | `secret-in-log.yml` | `check-backend-middleware.ts` (scans app/) |
 | `.omp/ast-grep/rules/offload/` | `password-hash.yml` | `check-backend-auth.ts` (scans routers/, services/) |
 | `.omp/ast-grep/rules/env-security/` | `env-branch.yml` | `check-environment.ts` (scans security modules + migrations) |
@@ -376,12 +368,10 @@ in `.omp/ast-grep/rules/<scope>/` and executed by post hooks via the shared runn
 +-- pre/
 | +-- strict-command-routing.ts      # Cross-cutting: blocks direct tool invocations (make/bash/docker)
 | +-- strict-backend-migrations.ts    # Backend: blocks edits only to upstream migration files
-| +-- strict-no-subagents.ts        # Cross-cutting: blocks task (subagent) creation
 | +-- strict-additive-writes.ts # Cross-cutting: blocks an edit only when a registration/import entry would survive nowhere in the file (dedupe and same-patch moves pass; tests/ is exempt — a lost import there fails loudly at collection)
 | +-- strict-no-vcs-publish.ts      # Cross-cutting: denies git commit/push — VCS belongs to the user (RULES.md)
-| +-- strict-rule-sections.ts       # Cross-cutting: blocks an unranged read of a rulebook over 300 lines and hands back its section index with line ranges (omp-conventions.md)
+| +-- strict-rule-sections.ts       # Cross-cutting: blocks an unranged read of a rulebook over 300 lines and hands back its section index with line ranges; `.omp/maintainer/` documents are read the same way (omp-conventions.md)
 | +-- strict-backend-app-structure.ts # Backend: blocks writes outside the documented backend/ structure (new dirs under app/, stray app-root files, non-standard backend/ dirs) and into installed dependency trees (.venv, site-packages, node_modules)
-| +-- strict-frontend-app-structure.ts # Frontend: blocks writes outside the declared frontend/src/ layout (SRC_LAYOUT — new top-level dirs, stray src-root files)
 | +-- strict-tooling.ts            # Cross-cutting: blocks writes of Python/shell tooling and root script dirs outside .omp/hooks/ (write only — an existing file is fixed forward)
 +-- post/
   +-- check-backend-domain.ts      # Read-only: validates 5-layer CRUD domain pattern
@@ -406,14 +396,9 @@ in `.omp/ast-grep/rules/<scope>/` and executed by post hooks via the shared runn
   +-- check-backend-middleware.ts   # Read-only: validates CORS/security headers/request ID/logging
   +-- check-backend-app-setup.ts   # Read-only: validates health/OpenAPI metadata/API versioning
   +-- check-backend-core-config.ts # Read-only: validates settings validators/DB pool/error schema
-  +-- check-backend-rate-limit.ts  # Read-only: validates slowapi limiter on login/signup
-  +-- check-backend-background-tasks.ts # Read-only: validates BackgroundTasks usage
   +-- check-backend-ownership.ts   # Read-only: validates created_by ownership checks
-  +-- check-backend-audit-log.ts   # Read-only: validates read-only audit endpoint
   +-- check-backend-redis-cache.ts # Read-only: validates TTL + invalidation
-  +-- check-backend-file-upload.ts # Read-only: validates UploadFile size/content-type guards
   +-- check-backend-sse.ts         # Read-only: validates EventSourceResponse usage
-  +-- check-backend-api-keys.ts    # Read-only: validates X-API-Key dependency
   +-- check-backend-integration.ts  # Read-only: validates external API integration contract
   +-- check-backend-integration-configuration.ts # Read-only: validates database-managed integration configuration
   +-- check-environment.ts       # Read-only: validates .env + settings.py + root↔backend sync
@@ -448,7 +433,7 @@ All hooks follow a strict naming convention:
 
 |Type|Prefix|Directory|Pattern|Examples|
 |---|---|---|---|---|
-|**Pre hooks**\|`strict-`\|`.omp/hooks/pre/`\|`strict-<scope>-<name>.ts`\|`strict-command-routing.ts` (all projects), `strict-backend-migrations.ts`, `strict-no-subagents.ts`, `strict-backend-app-structure.ts`|
+|**Pre hooks**\|`strict-`\|`.omp/hooks/pre/`\|`strict-<scope>-<name>.ts`\|`strict-command-routing.ts` (all projects), `strict-backend-migrations.ts`, `strict-no-vcs-publish.ts`, `strict-backend-app-structure.ts`|
 |**Post hooks**\|`check-`\|`.omp/hooks/post/`\|`check-<scope>-<name>.ts`\|`check-backend-domain.ts`, `check-backend-tests.ts`, `check-makefiles.ts` (all scopes), `check-omp-hooks.ts`, `check-omp-rules.ts`, `check-verify.ts`|
 
 Pre hooks use `strict-<scope>-<name>.ts` — omit `<scope>` when cross-cutting across all projects.
@@ -460,7 +445,7 @@ contiguously (`ledger` → `check-backend-ledger.ts`, `integration` →
 `check-backend-integration-configuration.ts`), that hook **is** the skill's
 mechanical enforcement, must appear in the skill's `enforced-by` frontmatter,
 and must be a `verify` prerequisite — held both ways by `check-omp-skills`
-(rule://omp-skills, "Skill Harness"). The `<scope>` prefix is untouched by
+(`.omp/maintainer/omp-skills.md`, "Skill Harness"). The `<scope>` prefix is untouched by
 this: a skill is not a scope, and the hook's prefix still follows the paths it
 reads. Naming a new hook after a skill is therefore a claim with teeth — do it
 on purpose or pick another `<name>`.
@@ -500,7 +485,7 @@ classification onto whoever writes the site, not onto the next audit.
    - **Post hook** — logs issues after tool execution (read-only check)
 
 2. **Name the file:**
-   - Pre: `strict-<scope>-<name>.ts` (e.g., `strict-backend-migrations.ts`, `strict-backend-app-structure.ts`) — omit `<scope>` when cross-cutting (e.g., `strict-command-routing.ts`, `strict-no-subagents.ts`)
+   - Pre: `strict-<scope>-<name>.ts` (e.g., `strict-backend-migrations.ts`, `strict-backend-app-structure.ts`) — omit `<scope>` when cross-cutting (e.g., `strict-command-routing.ts`, `strict-no-vcs-publish.ts`)
    - Post: `check-<scope>-<name>.ts` (e.g., `check-backend-tests.ts`) — omit `<scope>` when covering all domains (e.g., `check-makefiles.ts`, `check-verify.ts`)
 
 3. **Create the file** — see patterns below. A post hook's `tool_result` body
@@ -509,7 +494,7 @@ classification onto whoever writes the site, not onto the next audit.
 
 4. **Register the target and gate it** — add `check-<name>` to the root
    Makefile, add it to the `verify:` prerequisite list, and add it to both the
-   target's own row and the `make verify` row in `root-makefile.md`.
+   target's own row and the `make verify` row in `.omp/maintainer/root-makefile.md`.
    `check-makefiles` fails when a post-hook target is missing from `verify` or
    when the Makefile and the documented row disagree (see
    `root-makefile.md` → Verify Membership)
@@ -535,7 +520,7 @@ unconditionally. A finite `agent` allowlist is unsafe because omitted,
 default, or future agent types bypass it:
 
 ```ts
-export default function strictNoSubagents(pi: ExtensionAPI): void {
+export default function strictNoTool(pi: ExtensionAPI): void {
   pi.on("tool_call", (event) => {
     if (event.toolName !== "task") return;
     return {
@@ -545,6 +530,9 @@ export default function strictNoSubagents(pi: ExtensionAPI): void {
   });
 }
 ```
+
+No such hook is installed today: a tool nobody should call is removed from the
+session's tool list instead, which leaves nothing to block.
 
 To add/remove rules: modify the denylist array or tool check logic. No other logic changes needed.
 
@@ -678,15 +666,10 @@ drifted out of it.
 |`check-backend-tests.ts`|Backend test standard in `backend/tests/`|Every CRUD model has `test_<name>.py`; each covers 10 standard API cases and asserts status 201/401/404/422; auth standard in `test_auth.py`; conftest swaps `async_session_factory` (real `get_session()`, no override)|
 |`check-backend-app-setup.ts`|App setup in `main.py`|`GET /health` (DB ping, 503); `FastAPI(title=...)`; routers under `/api/v1`|
 |`check-backend-core-config.ts`|Core config in `app/core/`|`@field_validator` decorator in settings; `pool_size`/`max_overflow`/`pool_timeout` in `core/database.py`; `code`/`request_id` in error schema|
-|`check-backend-rate-limit.ts`|Rate limiting in routers|`@limiter.limit` on login/signup; 429 + Retry-After when limiter used|
 |`check-backend-middleware.ts`|Middleware stack in `main.py`|CORSMiddleware with `allow_origins`; `CsrfProtection` validating Origin + Sec-Fetch-Site; each security header as its own claim; `X-Request-ID`; `core/logging.py` exists; **registration, not just definition** — `TrustedHostMiddleware`, `CsrfProtection`, `SecurityHeaders` and `CORSMiddleware` must each appear in an `add_middleware(...)` call, because deleting the registration left every header string inside the class body and the check stayed green|
-|`check-backend-background-tasks.ts`|Background tasks in routers|No raw `asyncio.create_task`; `background_tasks.add_task` when BackgroundTasks used|
 |`check-backend-ownership.ts`|Ownership in services|`created_by == current_user` placed in the service that loads the row, never in a router — the check reads placement, not which exception is raised
-|`check-backend-audit-log.ts`|Audit endpoint|`GET /audit` with created_by/updated_by; never hashed_password|
 |`check-backend-redis-cache.ts`|Redis cache|Subject-scoped keys; per endpoint: `GET` sets `ttl_seconds=`, writes call `cache.invalidate()`|
-|`check-backend-file-upload.ts`|File upload|`UploadFile` with max_size + content-type allowlist|
 |`check-backend-sse.ts`|SSE endpoints|`EventSourceResponse` + `AsyncIterable[ServerSentEvent]` — not raw StreamingResponse|
-|`check-backend-api-keys.ts`|API key auth|`X-API-Key` dependency + ServiceAccount model|
 |`check-backend-integration.ts`|External API integration|`IntegrationClient` base + `httpx2.AsyncClient` + timeouts + retries + integration exceptions; `httpx2` confined to the client and its wiring|
 |`check-backend-integration-configuration.ts`|Database-managed outbound integration configuration|Four tables (provider, named `integration_secret`, operation, unified `integration_field`), DB resolution, request JSON Schema, request sources, secrets resolved through the field's `secret_id` FK and never echoed, mapping as the only response contract (`response_root` absent → one record, at a page → every element; no `response_mode` column) with a page-mapping loop in the client, no `response_schema`/sparse value columns, external API contract tests (`test_integration_external_api.py`), spec fidelity (every seeded field carries `description`), and JSON/XML `response_format` decoding|
 |`check-environment.ts`|Env contract (root docker-compose + backend)|Required vars (`ENV`, `DATABASE_URL`, `ADMIN_EMAIL`, `ITEMS_PER_USER`, `APP_NAME`) in `backend/.env`/`.env.example`; matching `settings.py` fields; `.env` ↔ `.env.example` key + section + per-variable comment pair sync (root + backend, bidirectional); root ↔ backend shared var value sync + common-key comment parity + root⊇backend key invariant (backend-only key → container silently uses default); **compose wiring** — the backend maps root `.env` through `env_file` and declares no `environment:` block (a per-key list dropped `SECRET_KEY` and crash-looped the container), every other service's values are `${VAR}` references root `.env` defines, container-local bindings (`0.0.0.0`) excepted; shared var order + comments; AST rules (no `os.environ`/`os.getenv`, no hardcoded connection strings/ports)|
@@ -705,14 +688,14 @@ drifted out of it.
 |`check-product-areas.ts`|Product areas across both halves (`NAV_GROUPS`, `sections/`, `lib/api/`, `routers/`)|Every named nav group declares its `pattern:` in `NAV_GROUPS` (read by `lib/hook-product-areas.ts`, never written in a hook); the **record** area creates in the row (no `*FormDialog.tsx`, editable columns, no door); the **operations** area carries three legs — configuration edited in the row, an exercise verb (`POST /{id}/…`), and an execution log that is read (`GET /{id}/<collection>`), reachable (endpoint entry + the `use<Domain><Row>List` hook derived from the nav item's `executionLog:`) and shown by a screen, with the row as its door and no view/history button beside it; the **derived** area's lists are `*DerivedList.tsx`. Measured: `integration_call` was written on every external call and read by nothing — every file-level check passed because none of them knew batch and integration were the same kind of thing|
 |`check-duplicate-blocks.ts`|Duplicated block runs in source files just written (backend, frontend `src/`, `api/*.http`, `decks/scripts`; data formats exempt)|A non-overlapping repeat of 24+ identical consecutive lines is a duplicated block — report it at write time and instruct deletion, not renumbering (the renumbering-loop incident)|
 |`check-code-layout.ts`|Code layout across **every** code surface (backend Python incl. `scripts/`, frontend `src/` + package-root config, `decks/scripts/*.mjs`, `.omp/hooks/`)|Comments (no commented-out code, no parked-work markers, JSDoc header on every hook/lib); section banners in `backend/app` + `backend/scripts` (vocabulary, order, `Imports` first — empty `__init__.py` exempt); module constants under the `Constants` banner above the first class, and `const` never `let` in TS/JS; Python class member order (declarative config → fields → relationships → properties → `__init__` → public → private, dunders exempt); TS/JS class member order (fields → constructor → public → private); file layout (imports, constants, `export default`, then helpers)|
-|`check-makefiles.ts`|Makefile target consistency (backend, frontend, root, check-verify)|`.PHONY` targets implemented; `##` documented targets in `.PHONY`; documented targets exist in Makefile; actual targets documented — compared against rule markdown tables; **verify membership** — every post-hook-backed `check-*` target is a prerequisite of `verify`, and the prerequisite list equals the `make verify` row in `root-makefile.md` (both directions)|
-|`check-decks-sync.ts`|Decks ↔ harness sync (decks/harness-rules/slides.md)|Every rule file, pre/post hook, and AST rule dir is mentioned in the deck source (additive check — missing artifacts flagged)|
+|`check-makefiles.ts`|Makefile target consistency (backend, frontend, root, check-verify)|`.PHONY` targets implemented; `##` documented targets in `.PHONY`; documented targets exist in Makefile; actual targets documented — compared against the markdown tables of the three Makefile documents in `.omp/maintainer/`; **verify membership** — every post-hook-backed `check-*` target is a prerequisite of `verify`, and the prerequisite list equals the `make verify` row in `root-makefile.md` (both directions)|
+|`check-decks-sync.ts`|Decks ↔ harness sync (decks/harness-rules/slides.md)|Every rule file, maintainer document, pre/post hook, and AST rule dir is mentioned in the deck source (additive check — missing artifacts flagged)|
 |`check-tooling.ts`|Tooling language policy across the tree|Python confined to `backend/app`, `backend/tests`, `backend/alembic`; the only shell script is `backend/scripts/start.sh`; `.omp/hooks/` is TypeScript only; no root `scripts/`/`tools/`/`bin/`/`utils/` directory; scripts only under `.omp/hooks/`, `frontend/`, `decks/`; every root `check-*` target runs `node .omp/hooks/...`|
 |`check-omp-types.ts`|Harness TypeScript type-checks|`tsc --noEmit` over `.omp/tsconfig.json` (62 files); reports the first 3 `error TS` lines|
 |`check-omp-hooks.ts`|`.omp/hooks/` ↔ `omp-hooks.md` directory-structure sync + hook functional contract + rule↔hook mapping|Every hook listed in `omp-hooks.md` exists on disk (dangling ref); every actual `.omp/hooks/**/*.ts` file is listed in `omp-hooks.md` (orphan); the file-name prefix (`post/check-*`, `pre/strict-*`) that every contract check is keyed by; post hooks must call `buildSafeWarning` + `wrapWarning` and must not implement `lastWarning`; the guard call shape — `buildSafeWarning(event.toolName, "<hook>", issues, fixHint)` with the hook's own name used in `buildSafeWarning`/`wrapWarning`/`resetSuppression` (a dropped argument used to kill the hook with `visible.map is not a function`); the crash-guard contract — `guarded` imported from `lib/hook-visibility.ts`, one wrapper counted per `pi.on("tool_result")` registration, and the name it declares equal to the file's; `lib/hook-visibility.ts` itself logs the crash, appends to the original content, and never rethrows; `MUTATING_TOOLS` filter required; pre hooks `return { block: true }` (deny execution); every rule maps to ≥1 hook and every hook to ≥1 rule plus the authoring meta-checks: layer traversal (`layerFiles()` or `// layer-flat-ok:`), silent prerequisites (`// existence-ok:` or a reported absence)|
 |`check-ast-rules.ts`|Per-rule proof of the ast-grep rule set|Every rule under `.omp/ast-grep/rules/` declares an `id:` and has a case file in `.omp/ast-grep/tests/`; `ast-grep test` passes (every `invalid:` snippet matches, every `valid:` snippet does not); ast-grep itself is present — a missing binary means no structural rule ran, which is a failure, not a pass|
-|`check-omp-rules.ts`|Dynamic rule-loading contract|`AGENTS.md` has no `@rules/` imports; no `rules/RULES.md` shadow; valid frontmatter (`description`, `globs`, `alwaysApply=false`); always-apply set ≤ 2; **no dated history** — a `YYYY-MM-DD` anywhere under `.omp/` (rules, hooks, skills, extensions, ast-grep) is an incident log wearing a rule's clothes and belongs in `decks/harness-history`; a deliberate format/wire-data example marks its line `history-ok`|
-|`check-omp-skills.ts`|`.omp/rules/omp-skills.md` ↔ `.omp/skills/` catalog|Every discovered direct-child `SKILL.md` has one catalog row; `name` matches its directory; `description`, Trigger, Verification, and Lifecycle are non-empty; Lifecycle is project metadata limited to `active` or `deprecated`; **skill harness contract** — ownership is name-derived (a post hook whose hyphen tokens contain the skill's name contiguously is its harness), the frontmatter `enforced-by` list equals that set, every declared hook exists and is a prerequisite of the root `verify`, and a procedure skill (`enforced-by: []`) references at least one `rule://` domain|
+|`check-omp-rules.ts`|Dynamic rule-loading contract|`AGENTS.md` has no `@rules/` imports; no `rules/RULES.md` shadow; valid frontmatter (`description`, `globs`, `alwaysApply=false`) in `.omp/rules/` and `.omp/maintainer/` alike; no file name in both directories; no TTSR `condition` in a maintainer document; always-apply set ≤ 2; **no dated history** — a `YYYY-MM-DD` anywhere under `.omp/` (rules, maintainer, hooks, skills, extensions, ast-grep) is an incident log wearing a rule's clothes and belongs in `decks/harness-history`; a deliberate format/wire-data example marks its line `history-ok`|
+|`check-omp-skills.ts`|`.omp/maintainer/omp-skills.md` ↔ `.omp/skills/` catalog|Every discovered direct-child `SKILL.md` has one catalog row; `name` matches its directory; `description`, Trigger, Verification, and Lifecycle are non-empty; Lifecycle is project metadata limited to `active` or `deprecated`; **skill harness contract** — ownership is name-derived (a post hook whose hyphen tokens contain the skill's name contiguously is its harness), the frontmatter `enforced-by` list equals that set, every declared hook exists and is a prerequisite of the root `verify`, and a procedure skill (`enforced-by: []`) references at least one `rule://` domain|
 |`check-verify.ts`|Backend + frontend verify execution|Runs `make verify` in backend/ (lint, typecheck, test) and frontend/ (lint, typecheck, build)|
 
 ### Crash Visibility
@@ -802,9 +785,12 @@ Every check's CLI tail calls `printRuleHint("check-<self>")` (from
 `lib/hook-rule-hint.ts`) before reporting failures, so a red `make verify`
 prints `Rule: rule://<name> — <description>` and the agent can read the
 governing rule instead of rediscovering its requirements one failure at a
-time. The check-name → rule-name mapping lives in `hook-rule-hint.ts`
-(`RULE_NAME_EXCEPTIONS` for non-1:1 names, existence-verified); a check whose
-name resolves to no rule prints nothing rather than misattributing. The sandbox
+time. A check whose document lives in `.omp/maintainer/` prints
+`Harness doc: .omp/maintainer/<name>.md — <description>` instead: that
+directory is not a rulebook, so `rule://` does not reach it. The check-name →
+document-name mapping lives in `hook-rule-hint.ts` (`RULE_NAME_EXCEPTIONS` for
+non-1:1 names, existence-verified in both directories); a check whose name
+resolves to no document prints nothing rather than misattributing. The sandbox
 tree enforces this statically in `check-omp-hooks` (`printRuleHint` required on
 every CLI tail, rule-less checks listed in `NO_RULE_CHECKS` with a reason); this
 tree adopts the hint check-by-check, and the static enforcement lands with full
@@ -821,12 +807,15 @@ no file or directory.
 
 ### Dormant Checks
 
-Seven hooks only assert something when the feature exists in the app
-(rate-limit, file-upload, sse, api-keys, background-tasks, audit-log,
-ownership — and redis-cache when `core/cache.py` is absent). They used to print
-the same `PASS: ... standard valid` whether the code was compliant or simply
-absent, so "34 checks passed" read as 34 guarded invariants when 7 were guarding
-nothing.
+Some hooks only assert something when the feature exists in the app (sse,
+ownership — and redis-cache when `core/cache.py` is absent). Such hooks used to
+print the same `PASS: ... standard valid` whether the code was compliant or
+simply absent, so "34 checks passed" read as 34 guarded invariants when 7 were
+guarding nothing.
+
+A check for a feature the app does not have is not kept dormant indefinitely:
+it is deleted with its rule document, and written again — against real code —
+when the feature arrives.
 
 A feature-gated hook must return `dormant("<hook>", "<why>")` from
 `lib/hook-dormancy.ts` and print its banner through `passLine(...)`:
@@ -927,7 +916,7 @@ A standing mutation suite was built and removed. Measured, over 38 cases:
 
 What did find defects, both times, was an ad-hoc probe written for one question:
 planting a limiter and a raw `StreamingResponse` showed that
-`check-backend-rate-limit` only looked at two files and that
+the rate-limit check of the time only looked at two files and that
 `check-backend-sse` collected its AST violations and then dropped them in a
 dormancy early-return. Both are fixed. Neither needed a suite.
 
@@ -980,10 +969,7 @@ Post hooks surface drift **immediately** after an edit; `make verify` (or indivi
 - `make check-backend-middleware` → `node .omp/hooks/post/check-backend-middleware.ts`
 - `make check-backend-app-setup` → `node .omp/hooks/post/check-backend-app-setup.ts`
 - `make check-backend-core-config` → `node .omp/hooks/post/check-backend-core-config.ts`
-- `make check-backend-rate-limit` → `node .omp/hooks/post/check-backend-rate-limit.ts`
-- `make check-backend-background-tasks` → `node .omp/hooks/post/check-backend-background-tasks.ts`
 - `make check-backend-ownership` → `node .omp/hooks/post/check-backend-ownership.ts`
-- `make check-backend-api-keys` → `node .omp/hooks/post/check-backend-api-keys.ts`
 - `make check-backend-integration` → `node .omp/hooks/post/check-backend-integration.ts`
 - `make check-backend-integration-configuration` → `node .omp/hooks/post/check-backend-integration-configuration.ts`
 - `make check-environment` → `node .omp/hooks/post/check-environment.ts`
@@ -1014,9 +1000,9 @@ Post-hooks perform read-only validation inline on every `tool_result` event — 
 
 ## Rule Update Workflow
 
-When adding/updating rule files in `.omp/rules/`:
+When adding/updating rule files in `.omp/rules/` or maintainer documents in `.omp/maintainer/`:
 
-1. Edit the rule file (any tool — `write`/`edit`/`bash` all work; no pre-hook restricts `.omp/rules/`)
+1. Edit the file (any tool — `write`/`edit`/`bash` all work; no pre-hook restricts either directory)
 2. Run `make verify` (or `make check-omp-rules`) to validate the dynamic-loading contract
 3. Resolve any discrepancies
 
@@ -1041,7 +1027,7 @@ fired. A threshold nobody can drive is a threshold nobody can change safely.
 - Put blocking logic in post hooks — they can't block tool calls
 - Mix pre and post hooks in the same directory
 - Reference `make verify-rules` or `scripts/verify_rules.ts` — they do not exist; use `make verify`
-- Forget to keep `.omp/hooks/` and `omp-hooks.md` in sync
+- Forget to keep `.omp/hooks/` and `.omp/maintainer/omp-hooks.md` in sync
 - Register a `tool_result` handler whose body is not wrapped in `guarded()` — the
   runner swallows the throw and the hook goes quiet for the rest of the session
 - Match a raw `input.path` in a pre hook — strip the anchored-edit content tag

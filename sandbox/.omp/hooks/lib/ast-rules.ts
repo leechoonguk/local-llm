@@ -39,7 +39,7 @@ interface AstGrepMatch {
  * Returns one issue per violation: `ruleId: message — file:line`.
  *
  * Silence is never a pass. These rules are the **only** owner of their
- * invariants (omp-ast-rules.md), so a missing binary or an unparsable rule is
+ * invariants (.omp/maintainer/omp-ast-rules.md), so a missing binary or an unparsable rule is
  * reported as an issue: degrading quietly would turn `make verify` green while
  * nothing structural ran.
  */

@@ -14,7 +14,7 @@ Web-based slides maker built on Vite, Vue, and Markdown.
 > (마크다운/레이아웃/코드 하이라이트)은 reveal.js에서도 거의 동일하게 동작한다.
 
 This is a procedure skill: it owns no check of its own. A deck that lands
-under `decks/` answers to rule://decks-sync (`check-decks-sync` in
+under `decks/` answers to `.omp/maintainer/decks-sync.md` (`check-decks-sync` in
 `make verify`).
 
 ## When to Use

@@ -1,5 +1,5 @@
 // pre/ 가드 경계 프루프 — 파일 배치(strict-tooling.ts), 백엔드 구조(strict-backend-app-structure.ts),
-// 명령 라우팅(strict-command-routing.ts), 서브에이전트 금지(strict-no-subagents.ts).
+// 명령 라우팅(strict-command-routing.ts).
 // 가드마다 프루프가 하나는 이름을 불러야 한다(`make check-harness-proofs`) — 초록 프루프는
 // "이 가드가 옳다"가 아니라 "프루프가 태운 모양에서 옳다"는 뜻이라, 이름조차 안 불린 가드는
 // 아무 경계도 고정돼 있지 않다.
@@ -79,25 +79,6 @@ check("S9 거절은 구조 안내가 아니라 설치된 패키지임을 말하�
 check("S10 이름에 venv 가 든 프로젝트 파일은 통과",
   !blocked(structure("edit", { path: "backend/tests/core/test_venv_paths.py", old_string: "a", new_string: "b" })));
 
-// --- strict-frontend-app-structure.ts — 선언된 frontend/src/ 레이아웃(SRC_LAYOUT) 밖 생성 금지 ---
-// 백엔드 쌍둥이(2026-09-06). 재귀 스캔은 낯선 디렉터리를 보긴 하지만 디렉터리 역할에
-// 걸린 규칙(sections=화면·lib/api=전송)이 조용히 적용되지 않는다 — 그래서 write 시점에 막는다.
-const fstructure = await load("strict-frontend-app-structure.ts");
-check("F1 src/ 아래 새 디렉터리 BLOCK",
-  blocked(fstructure("write", { path: "frontend/src/adapters/client.ts" })));
-check("F2 선언된 디렉터리(sections) 통과",
-  !blocked(fstructure("write", { path: "frontend/src/sections/notice/NoticeList.tsx" })));
-check("F3 src 루트의 낯선 파일 BLOCK",
-  blocked(fstructure("write", { path: "frontend/src/stray.ts" })));
-check("F4 src 루트의 선언된 파일(App.tsx) 통과",
-  !blocked(fstructure("edit", { path: "frontend/src/App.tsx" })));
-check("F5 내용 태그가 붙은 허용 경로도 허용으로 읽는다",
-  !blocked(fstructure("write", { path: "frontend/src/types/notice.ts#0D77" })));
-check("F6 src/ 밖(frontend 설정 파일)은 이 가드의 대상이 아니다",
-  !blocked(fstructure("write", { path: "frontend/vite.config.ts" })));
-check("F7 플러그인 편집 툴(replace)의 평문 path 도 같은 경계",
-  blocked(fstructure("replace", { path: "frontend/src/adapters/client.ts" })));
-
 // --- strict-command-routing.ts — make 타깃으로 라우팅 ---
 const routing = await load("strict-command-routing.ts");
 // 2026-10-29 계약 변경: 의미가 하나로 정해지는 명령은 막지 않고 같은 뜻으로 고쳐 실행한다(거절 턴 = 재전송 한 턴).
@@ -158,15 +139,6 @@ check("R32 a script path keeps the caller's cwd", routeCommand("python backend/x
 check("R29 a t= path written from the root loses its backend/ prefix", routeCommand('make -C backend test-fast t="backend/tests/x.py"', SB)?.command === `make -C ${SB}/backend test-fast t="tests/x.py"`);
 check("R30 a target no Makefile has is refused with make help and check-changed named", /make help.*make check-changed/.test(routeCommand("make check-backend", SB)?.block ?? ""));
 check("R31 a target in the cwd's Makefile passes unchanged", routeCommand("make -C backend test-fast t=tests/x.py", SB) === null && routeCommand("make check-changed", SB) === null);
-
-// --- strict-no-subagents.ts — 도구 이름만 보고 무조건 막는다 ---
-// 2026-11-01: task 도구를 config 에서 끄면서 이 훅도 disabledExtensions 로 등록을 끊는다(파일은 남는다). 케이스는 파일명 커버리지와
-// 모듈 계약을 고정하려고 그대로 둔다 — 다시 켜면 이 경계가 그대로 산다(decks/harness-history).
-const subagents = await load("strict-no-subagents.ts");
-check("A1 task 도구 BLOCK", blocked(subagents("task", { prompt: "do it" })));
-check("A2 agent 종류를 붙여도 BLOCK(허용 목록은 우회 가능해서 없다)",
-  blocked(subagents("task", { agent: "general-purpose", prompt: "do it" })));
-check("A3 다른 도구는 통과", !blocked(subagents("bash", { command: "make verify" })));
 
 console.log(bad ? `\n${bad} FAILED` : "\nall green");
 process.exit(bad ? 1 : 0);

@@ -16,7 +16,7 @@ import { resolveProjectRoot } from "../lib/hook-project-root.ts";
  * Check-Ast-Rules Post Hook
  *
  * Proves the rules that own the structural invariants actually fire
- * (omp-ast-rules.md). A rule is a claim; without a case that violates it, the
+ * (.omp/maintainer/omp-ast-rules.md). A rule is a claim; without a case that violates it, the
  * claim is untested — an anchored regex or a wrong `kind` silently matches
  * nothing and `make verify` stays green.
  *

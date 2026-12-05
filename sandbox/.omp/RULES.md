@@ -4,6 +4,7 @@
 
 - Never modify `AGENTS.md` or any `.omp/` file without an explicit user request. When asked to change the harness,
   read the `omp://` docs (settings, hooks, rules, tools) first — never guess how it works.
+- Harness documentation lives in `.omp/maintainer/`; read it only when the request is to change the harness.
 - Never commit or push unless the user explicitly asks.
 - Batch independent tool calls in one turn.
 

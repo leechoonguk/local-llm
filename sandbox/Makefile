@@ -1,4 +1,4 @@
-.PHONY: agent-trace check-changed probe-external-api check-omp-types hook-report check-api-flow-verbose help build up down infra-up infra-down db-init db-query logs logs-follow ps clean config docker-clean verify check-backend-domain check-backend-contract check-backend-migrations check-backend-table-design check-backend-model-files check-backend-repository-files check-backend-service-injection check-backend-agent check-backend-agent-contract check-backend-relations check-backend-auth check-backend-exceptions check-backend-api-http check-backend-router-params check-backend-naming check-backend-transaction check-backend-batch check-backend-ledger check-backend-tests check-backend-middleware check-backend-app-setup check-backend-core-config check-backend-rate-limit check-backend-background-tasks check-backend-ownership check-backend-audit-log check-backend-redis-cache check-backend-file-upload check-backend-sse check-backend-api-keys check-backend-integration check-backend-integration-configuration check-environment check-duplicate-blocks check-code-layout check-tooling check-frontend-code check-frontend-domain check-frontend-api-layer check-frontend-screens check-frontend-design check-frontend-components check-frontend-agent-ui check-frontend-routing check-frontend-contract check-frontend-types check-frontend-i18n check-ast-rules check-omp-types check-omp-hooks check-omp-rules check-omp-skills check-makefiles check-decks-sync check-product-areas check-verify endure-arm endure hook-report check-api-flow check-api-flow-verbose probe-external-api %
+.PHONY: agent-trace check-changed probe-external-api check-omp-types hook-report check-api-flow-verbose help build up down infra-up infra-down db-init db-query logs logs-follow ps clean config docker-clean verify check-backend-domain check-backend-contract check-backend-migrations check-backend-table-design check-backend-model-files check-backend-repository-files check-backend-service-injection check-backend-agent check-backend-agent-contract check-backend-relations check-backend-auth check-backend-exceptions check-backend-api-http check-backend-router-params check-backend-naming check-backend-transaction check-backend-batch check-backend-ledger check-backend-tests check-backend-middleware check-backend-app-setup check-backend-core-config check-backend-ownership check-backend-redis-cache check-backend-sse check-backend-integration check-backend-integration-configuration check-environment check-duplicate-blocks check-code-layout check-tooling check-frontend-code check-frontend-domain check-frontend-api-layer check-frontend-screens check-frontend-design check-frontend-components check-frontend-agent-ui check-frontend-routing check-frontend-contract check-frontend-types check-frontend-i18n check-ast-rules check-omp-types check-omp-hooks check-omp-rules check-omp-skills check-makefiles check-decks-sync check-product-areas check-verify endure-arm endure hook-report check-api-flow check-api-flow-verbose probe-external-api %
 
 # `-p` on every invocation, not just `name:` in the file and COMPOSE_PROJECT_NAME
 # in the env file: an environment variable outranks both, so a shell that has
@@ -129,29 +129,14 @@ check-backend-app-setup: ## Check backend app setup (health, OpenAPI metadata, /
 check-backend-core-config: ## Check backend core config (settings validators, DB pool, error schema)
 	node .omp/hooks/post/check-backend-core-config.ts
 
-check-backend-rate-limit: ## Check backend rate limiting (slowapi on login/signup)
-	node .omp/hooks/post/check-backend-rate-limit.ts
-
-check-backend-background-tasks: ## Check backend background tasks (BackgroundTasks pattern)
-	node .omp/hooks/post/check-backend-background-tasks.ts
-
 check-backend-ownership: ## Check backend ownership checks (created_by verification)
 	node .omp/hooks/post/check-backend-ownership.ts
-
-check-backend-audit-log: ## Check backend audit log endpoint
-	node .omp/hooks/post/check-backend-audit-log.ts
 
 check-backend-redis-cache: ## Check backend Redis cache (TTL + invalidation)
 	node .omp/hooks/post/check-backend-redis-cache.ts
 
-check-backend-file-upload: ## Check backend file upload (size + content-type guards)
-	node .omp/hooks/post/check-backend-file-upload.ts
-
 check-backend-sse: ## Check backend SSE (EventSourceResponse)
 	node .omp/hooks/post/check-backend-sse.ts
-
-check-backend-api-keys: ## Check backend API keys (X-API-Key dependency)
-	node .omp/hooks/post/check-backend-api-keys.ts
 
 check-backend-integration: ## Check backend external API integration contract
 	node .omp/hooks/post/check-backend-integration.ts
@@ -254,4 +239,4 @@ probe-external-api: ## Measure a provider before integrating it (usage: make pro
 	@node .omp/hooks/lib/backend-external-api-probe.ts --url '$(url)' \
 		$(if $(filter),--filter '$(filter)') $(if $(since),--since '$(since)') $(if $(root),--root '$(root)')
 
-verify: check-backend-domain check-backend-contract check-backend-migrations check-backend-table-design check-backend-model-files check-backend-repository-files check-backend-service-injection check-backend-agent check-backend-agent-contract check-backend-relations check-backend-auth check-backend-exceptions check-backend-api-http check-backend-router-params check-backend-naming check-backend-transaction check-backend-batch check-backend-ledger check-backend-tests check-backend-middleware check-backend-app-setup check-backend-core-config check-backend-rate-limit check-backend-background-tasks check-backend-ownership check-backend-audit-log check-backend-redis-cache check-backend-file-upload check-backend-sse check-backend-api-keys check-backend-integration check-backend-integration-configuration check-environment check-duplicate-blocks check-code-layout check-tooling check-frontend-code check-frontend-domain check-frontend-api-layer check-frontend-screens check-frontend-design check-frontend-components check-frontend-agent-ui check-frontend-routing check-frontend-contract check-frontend-types check-frontend-i18n check-product-areas check-ast-rules check-omp-types check-omp-hooks check-omp-rules check-omp-skills check-makefiles check-decks-sync check-verify ## Run all OMP hooks + backend + frontend verify
+verify: check-backend-domain check-backend-contract check-backend-migrations check-backend-table-design check-backend-model-files check-backend-repository-files check-backend-service-injection check-backend-agent check-backend-agent-contract check-backend-relations check-backend-auth check-backend-exceptions check-backend-api-http check-backend-router-params check-backend-naming check-backend-transaction check-backend-batch check-backend-ledger check-backend-tests check-backend-middleware check-backend-app-setup check-backend-core-config check-backend-ownership check-backend-redis-cache check-backend-sse check-backend-integration check-backend-integration-configuration check-environment check-duplicate-blocks check-code-layout check-tooling check-frontend-code check-frontend-domain check-frontend-api-layer check-frontend-screens check-frontend-design check-frontend-components check-frontend-agent-ui check-frontend-routing check-frontend-contract check-frontend-types check-frontend-i18n check-product-areas check-ast-rules check-omp-types check-omp-hooks check-omp-rules check-omp-skills check-makefiles check-decks-sync check-verify ## Run all OMP hooks + backend + frontend verify

@@ -1,11 +1,11 @@
 /**
  * Dormancy reporting — shared by feature-gated post hooks.
  *
- * Seven hooks (rate-limit, file-upload, sse, api-keys, background-tasks,
- * audit-log, ownership) only assert something when the feature exists in the
- * app. They printed the same `PASS: ... standard valid` whether the code was
- * compliant or simply absent — so "34 checks passed" read as 34 guarded
- * invariants when 7 of them were guarding nothing. Measured, not assumed.
+ * Some hooks (sse, ownership, redis-cache) only assert something when the
+ * feature exists in the app. Such hooks printed the same
+ * `PASS: ... standard valid` whether the code was compliant or simply absent —
+ * so "34 checks passed" read as 34 guarded invariants when 7 of them were
+ * guarding nothing. Measured, not assumed.
  *
  * A hook records why it is dormant and returns no issues; the CLI banner and the
  * warning path then say so. Two states, two different sentences.

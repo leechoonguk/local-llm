@@ -51,7 +51,7 @@ const W = { path: "a.py", i: "service" };
 }
 
 {
-  // 다른 확장(edit-headers)이 tool_call 에서 입력을 고치면 tool_result 는 고친 입력을 싣는다 — 키는 호출 id 로 원래 입력을 따른다.
+  // 다른 확장이 tool_call 에서 입력을 고치면 tool_result 는 고친 입력을 싣는다 — 키는 호출 id 로 원래 입력을 따른다.
   const h = {};
   mod.registerRepeatGuard({ on: (e, f) => { h[e] = f; } });
   const orig = { input: "[a.py#AB12]\nPUT 3,4:\n+x" }, fixed = { input: "[a.py#AB12]\nPUT 3.=4:\n+x" };

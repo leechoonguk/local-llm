@@ -113,17 +113,13 @@ ttsr:
 disabledExtensions:
   - hook:post:check-ast-rules:check-ast-rules.ts
   - hook:post:check-backend-api-http:check-backend-api-http.ts
-  - hook:post:check-backend-api-keys:check-backend-api-keys.ts
   - hook:post:check-backend-app-setup:check-backend-app-setup.ts
-  - hook:post:check-backend-audit-log:check-backend-audit-log.ts
   - hook:post:check-backend-auth:check-backend-auth.ts
-  - hook:post:check-backend-background-tasks:check-backend-background-tasks.ts
   - hook:post:check-backend-batch:check-backend-batch.ts
   - hook:post:check-backend-contract:check-backend-contract.ts
   - hook:post:check-backend-core-config:check-backend-core-config.ts
   - hook:post:check-backend-domain:check-backend-domain.ts
   - hook:post:check-backend-exceptions:check-backend-exceptions.ts
-  - hook:post:check-backend-file-upload:check-backend-file-upload.ts
   - hook:post:check-backend-integration-configuration:check-backend-integration-configuration.ts
   - hook:post:check-backend-integration:check-backend-integration.ts
   - hook:post:check-backend-ledger:check-backend-ledger.ts
@@ -132,7 +128,6 @@ disabledExtensions:
   - hook:post:check-backend-model-files:check-backend-model-files.ts
   - hook:post:check-backend-naming:check-backend-naming.ts
   - hook:post:check-backend-ownership:check-backend-ownership.ts
-  - hook:post:check-backend-rate-limit:check-backend-rate-limit.ts
   - hook:post:check-backend-redis-cache:check-backend-redis-cache.ts
   - hook:post:check-backend-agent:check-backend-agent.ts
   - hook:post:check-backend-agent-contract:check-backend-agent-contract.ts
@@ -170,23 +165,11 @@ disabledExtensions:
   # 부모 저장소의 CLAUDE.md — omp 는 cwd 에서 git 루트까지 올라가며 CLAUDE.md 를 싣는다. 이 트리는 바깥 저장소가 추적하므로
   # 바깥 작업 공간의 규칙서(7.3k 토큰, 접두의 1/3)가 매 요청에 실렸다. 이 프로젝트의 규칙은 .omp/ 와 AGENTS.md 가 맡는다.
   - context-file:project:CLAUDE.md
-  # 서브에이전트 차단 pre 훅 — task 도구 자체를 실행 인자(--tools)로 빼므로 막을 대상이 없다. 파일·프루프는 남긴다.
-  - hook:pre:strict-no-subagents:strict-no-subagents.ts
   # 라이브러리 문서 MCP — 63세션 호출 0.
   - mcp:context7
-  # 발화 0 인 장치(decks/harness-history, 55~69세션): 프론트 구조 pre 훅(구조 위반은 check-* 가 잡는다), hashline 헤더 보정 확장
-  # (replace 편집 모드에서는 고칠 헤더가 없다). 파일·프루프는 남긴다. 백엔드 구조 pre 훅은 다시 켰다 — 설치된 의존성 트리에
-  # 들어가는 편집을 막는 유일한 장치이고, 그 편집은 추적되지 않아 어느 check-* 도 잡지 못한다(383세션 중 1, 다음 작업 환경에 남음).
-  - hook:pre:strict-frontend-app-structure:strict-frontend-app-structure.ts
-  - extension-module:edit-headers
-  # 규칙 목록·스킬 목록에서 뺀다 — `.omp/` 자체를 고치는 일(사용자 요청 없이는 하지 않는다)과 슬라이드·커밋 작업용이고,
-  # 27세션에서 한 번도 읽히지 않았다. 파일은 그대로라 경로로는 읽힌다.
-  - rule:omp-ast-rules
-  - rule:omp-conventions
-  - rule:omp-hooks
-  - rule:omp-naming-consistency
-  - rule:omp-skills
-  - rule:decks-sync
+  # 규칙 목록·스킬 목록에서 뺀다 — 슬라이드·커밋 작업용이고 27세션에서 한 번도 읽히지 않았다. 파일은 그대로라 경로로는 읽힌다.
+  # 하네스 자체를 다루는 문서(훅·규칙 작성법, 스킬 목록, 덱 싱크, Makefile 계약)는 여기서 끄지 않는다 — 규칙 디렉터리가 아닌
+  # `.omp/maintainer/` 에 있어 omp 가 규칙으로 찾지 않는다.
   - rule:root-git-workflow
   - skill:slidev
   - skill:commit

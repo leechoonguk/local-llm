@@ -2,6 +2,7 @@
 description: Rule conventions — how to write .omp/rules files, frontmatter, content structure, naming
 globs:
       - .omp/rules/*.md
+      - .omp/maintainer/*.md
 alwaysApply: false
 ---
 
@@ -23,6 +24,30 @@ match context must include at least one file path. `bash` tool calls never
 carry file paths, so a globbed TTSR rule **never triggers on shell commands**
 (`make migrate`, `alembic`, …). For workflow rules triggered by bash, omit
 `globs` entirely and rely on `condition` alone.
+
+## Maintainer Documents
+
+`.omp/rules/` is what the working model is listed: one line per rule in every
+session's system prompt. A document whose subject is the harness itself — hook
+and rule authoring, the skills catalog, deck sync, the Makefile contracts —
+serves nobody who is working on the application, because the application work
+never touches `.omp/`. Those documents live in `.omp/maintainer/`, which OMP
+does not discover: no rulebook line, no `rule://` name. They are read by path
+(`.omp/maintainer/<name>.md`), and only when the request is to change the
+harness.
+
+| | `.omp/rules/` | `.omp/maintainer/` |
+|---|---|---|
+| Subject | the application's standards | the harness |
+| Listed to the model | yes (name + description) | no |
+| Read as | `rule://<name>` | `.omp/maintainer/<name>.md` |
+| A failing check points at it as | `Rule: rule://<name>` | `Harness doc: .omp/maintainer/<name>.md` |
+| TTSR `condition` | allowed | never — nothing loads it, so a trigger stays in `.omp/rules/` |
+
+Everything else is the same contract: the same frontmatter, the same naming
+prefixes, a row in the `omp-hooks.md` mapping table, a deck mention and a sync
+hash, and every authoring check of `check-omp-rules`. A file name lives in one
+of the two directories, never both.
 
 **Every scope stream carries a liveness sample.** A TTSR rule's body declares,
 per glob (one sample covers its edit/write pair) and per bare stream:
@@ -81,14 +106,14 @@ produced either is history, and history lives in `decks/harness-history`
 for the harness's own lessons — or, for a domain measurement, beside the code
 as a dated docstring one-liner
 (rule://backend-ledger, "A Refused Branch Leaves Its Measurement").
-`check-omp-rules` refuses a `YYYY-MM-DD` anywhere under `.omp/` (rules, hooks,
+`check-omp-rules` refuses a `YYYY-MM-DD` anywhere under `.omp/` (rules, maintainer, hooks,
 skills, extensions, ast-grep); a line that must show a dated *format* or a
 wire-data date marks itself `history-ok`. A rule that carries every past
 number stops reading as a contract.
 
 A rulebook over 300 lines is read by section: `strict-rule-sections` refuses an unranged
 `read`/`rule://`/`cat` of it and hands back its `## ` index with line ranges, so the next read
-names the range (`.omp/rules/<name>.md:N-M`).
+names the range (`.omp/rules/<name>.md:N-M`). A maintainer document over 300 lines is read the same way.
 
 **Body size is a per-read tax, not a per-session one.** A rulebook body costs
 nothing until something reads it, and then it costs all of it: measured over 87
@@ -246,7 +271,7 @@ an invariant nobody holds.
 
 ## Never Do These
 
-- Add rules outside `.omp/rules/` directory
+- Add rules outside `.omp/rules/` directory, or put a harness-only document in it (that one goes to `.omp/maintainer/`)
 - Import rules into `AGENTS.md` via `@rules/...` — rules load dynamically (rulebook + `rule://<name>`)
 - Use `alwaysApply: true` — all rules use `false`; sticky needs belong in `RULES.md`
 - Name a rule file `RULES.md` — it shadows the sticky `RULES.md`
