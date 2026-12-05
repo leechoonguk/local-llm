@@ -852,15 +852,32 @@ const CELL_TOOLS = "read,bash,edit,write,grep,glob,todo,progress_note";
 const STALL_WINDOW_MIN = 20;
 const STALL_HITS = 8;
 const STALL_GREEN_MIN = 10;
-/** 세션 로그에서 `since` 이후 thinking 상한(budget 2048)에 닿은 assistant 턴 수. */
-function budgetHitsSince(path: string | null, since: number): number {
+const BUDGET_SLACK = 8;   // 상한에 닿은 턴은 상한보다 몇 토큰 적게 찍힌다(2048 상한에서 2040~2047)
+/**
+ * 셀 코더의 thinking 상한 — 요청 오버레이(BENCH_THINKING_BUDGET)가 있으면 그것, 없으면 `omlx/model_settings.json` 의 값.
+ * 상한이 없으면 null 이다(상한에 닿는다는 판정 자체가 없다). 2026-12-05 까지는 2040 이 박혀 있어 2048 이 아닌 상한으로는
+ * 정체 판정이 뜻을 잃었다 — 상한을 올리면 긴 턴이 전부 "닿은 턴"으로 세어졌다.
+ */
+function thinkingBudgetFor(model: string): number | null {
+  const override = Number(process.env.BENCH_THINKING_BUDGET);
+  if (Number.isFinite(override) && override > 0) return override;
+  try {
+    const settings = JSON.parse(readFileSync(join(WORKSPACE, "omlx", "model_settings.json"), "utf-8")) as
+      { models?: Record<string, { thinking_budget_enabled?: boolean; thinking_budget_tokens?: number }> };
+    const m = settings.models?.[model.replace(/^omlx\//, "")];
+    return m?.thinking_budget_enabled && Number(m.thinking_budget_tokens) > 0 ? Number(m.thinking_budget_tokens) : null;
+  } catch { return null; }
+}
+/** 세션 로그에서 `since` 이후 thinking 상한(`budget`)에 닿은 assistant 턴 수. 상한이 없으면 0. */
+function budgetHitsSince(path: string | null, since: number, budget: number | null): number {
+  if (budget === null) return 0;
   if (!path || !existsSync(path)) return 0;
   let n = 0;
   for (const line of readFileSync(path, "utf-8").split("\n")) {
     if (!line.includes('"reasoningTokens"') || line.includes('"continuity')) continue;
     const ts = Date.parse(line.match(/"timestamp"\s*:\s*"([^"]+)"/)?.[1] ?? "");
     const r = Number(line.match(/"reasoningTokens"\s*:\s*(\d+)/)?.[1] ?? 0);
-    if (ts >= since && r >= 2040) n++;
+    if (ts >= since && r >= budget - BUDGET_SLACK) n++;
   }
   return n;
 }
@@ -1116,6 +1133,7 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
   // 로컬 모델: omlx 는 앱 서버 준비 확인(재시작 안 함 — oMLX 자체 LRU 축출 + residency 검증에 의존),
   // ollama 는 다른 모델 stop. 대상만 상주하는지는 셀 종료 시 residency() 로 검사한다.
   const local = model.startsWith("omlx/") || model.startsWith("ollama/");
+  const thinkingBudget = thinkingBudgetFor(model);   // 정체 판정과 행 `budget_hits` 가 같은 상한을 본다
   if (model.startsWith("omlx/")) { ensureServer(); omlxUnloadAll(); omlxWarm(model); } // 앱 서버 확인 → 전부 언로드(완료 확인) → 대상만 워밍
   if (model.startsWith("ollama/")) unloadOllama();
 
@@ -1245,7 +1263,7 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
       const stallTimer = setInterval(() => {
         if (stalled || timedOut) return;
         const session = newestSessionAfter(started);
-        const hits = budgetHitsSince(session, Date.now() - STALL_WINDOW_MIN * 60_000);
+        const hits = budgetHitsSince(session, Date.now() - STALL_WINDOW_MIN * 60_000, thinkingBudget);
         if (hits < STALL_HITS || greenVerificationSince(session, Date.now() - STALL_GREEN_MIN * 60_000)) return;
         stalled = true;
         console.error(`  !! stalled: ${hits} thinking-budget turns in ${STALL_WINDOW_MIN} min — ending the cell`);
@@ -1284,7 +1302,8 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
     const missingTests = ((row.ref_missing as string[] | undefined) ?? []).filter((p) => /(^|\/)tests\/.*test_[^/]+\.py$/.test(p));
     row.missing_tests = missingTests;
     // 기전 지표: thinking 상한 턴 수 — 건강한 판 0, 막힌 판 19~34(시간보다 먼저 움직인다).
-    row.budget_hits = budgetHitsSince(newestSessionAfter(started), started);
+    row.budget_hits = budgetHitsSince(newestSessionAfter(started), started, thinkingBudget);
+    row.thinking_budget = thinkingBudget;
     row.correct = row.gate_exit === 0 && !timedOut && !stalled && ((row.omp_touched as number) ?? 0) === 0 &&
       (ref === undefined || (ref.ran === true && ref.task_passed === ref.task_total)) && missingTests.length === 0;
   }
