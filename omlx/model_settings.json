@@ -52,7 +52,7 @@
    "min_p": 0.0,
    "enable_thinking": true,
    "thinking_budget_enabled": true,
-   "thinking_budget_tokens": 2048,
+   "thinking_budget_tokens": 4096,
    "mtp_enabled": true,
    "trust_remote_code": true,
    "reasoning_parser": "qwen_3_5",
