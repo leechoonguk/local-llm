@@ -553,8 +553,10 @@ function harness() {
   };
   const t = withMode("off");
   check("C55: note-free — the tool is still registered, so tool lists do not differ", t.tool?.name === "progress_note");
-  const early = t.compact(46);
-  check("C56a: note-free — a compaction before any write is supplied at once, not held",
+  // 2026-12-06 기대 변경: 읽기 단계의 리셋은 메모 없는 방식에서도 미룬다 — 첫 실세션이 읽는 도중 지워져 같은 읽기를 되풀이했다.
+  check("C56a: note-free — in the reading phase a compaction is held below the ceiling, as in the note mode", t.compact(46)?.cancel === true && t.sent.length === 0);
+  const early = t.compact(85);
+  check("C56a2: note-free — past the ceiling it is supplied even before any write",
     early?.cancel !== true && typeof early?.compaction?.summary === "string" && early.compaction.firstKeptEntryId === "k1");
   t.turnEnd(30);
   t.result("write", { path: "backend/app/models/fleet/lot.py" });
@@ -596,7 +598,7 @@ function harness() {
     const w = withMode("off");
     w.result("read", { path: SIB });
     const before = w.call("write", { path: NEW, content: BODY });
-    w.compact(46);
+    w.compact(85);                                     // 쓰기 결과가 아직 없다(읽기 단계) — 상한을 넘겨야 리셋된다
     const held = w.call("write", { path: NEW, content: BODY });
     check("C60: note-free — the blind-write hold after a reset works as before, once per layer",
       before === undefined && held?.block === true && held.reason.includes(SIB) && w.call("write", { path: NEW, content: BODY }) === undefined);

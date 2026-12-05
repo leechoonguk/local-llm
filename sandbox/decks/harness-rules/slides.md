@@ -245,7 +245,7 @@ style: |
 <!-- sync: ast-grep/rules/sse/=4783690ba4800aa2 -->
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=9c18c2f542533230 -->
-<!-- sync: extensions/checkpoint/=c83e54d820b0f56e -->
+<!-- sync: extensions/checkpoint/=4e7d7e5736c95aee -->
 <!-- sync: extensions/continuity/=37e8344a16bdbf00 -->
 <!-- sync: extensions/early-checks/=4d7c5b06c3fb79df -->
 <!-- sync: extensions/reasoning-stall/=949c127b914e219e -->

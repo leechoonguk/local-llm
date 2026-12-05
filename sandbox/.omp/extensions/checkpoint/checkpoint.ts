@@ -245,7 +245,13 @@ export function registerCheckpoint(pi: any): void {
   pi.on("session_before_compact", (event: any, ctx: any) => {
     try {
       const prep = event.preparation;
-      // 메모 없는 방식은 미루지도 omp 기본 요약에 넘기지도 않는다 — 사용률을 못 읽어도(0) 임계에서 바로 요약을 낸다.
+      // 메모 없는 방식은 쓰기가 시작된 뒤로는 미루지도 omp 기본 요약에 넘기지도 않는다 — 사용률을 못 읽어도(0) 임계에서 바로 요약을 낸다.
+      // 읽기 단계만은 두 방식이 같다: 첫 쓰기 전의 리셋은 같은 읽기를 되풀이하게 한다(측정, decks/harness-history — 메모 없는 방식의
+      // 첫 세션도 읽는 도중 61k 에서 지워져 읽은 것을 전부 다시 읽었다). 그래서 쓰기 전에는 상한까지 미룬다.
+      if (noteFree && written.size === 0) {
+        const u = usage(ctx);
+        if (u > 0 && u < HOLD_CEILING) { log(`HOLD compaction at ${Math.round(u * 100)}% (reading, note-free)`); return { cancel: true }; }
+      }
       if (!fresh && !noteFree) {
         const u = usage(ctx);
         if (u > 0 && u < HOLD_CEILING) {
