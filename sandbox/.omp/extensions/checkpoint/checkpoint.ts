@@ -76,6 +76,7 @@ export function registerCheckpoint(pi: any): void {
   const tick = (): number => ++clock;
   let todoDoneAt = 0, nudgedAt = 0, nudges = 0;
   let holdWants = 0, holdNudgedAt = 0;      // 미루는 중의 권유: 요청된 사용률, 마지막으로 권한 사용률
+  let heldWhileReading = false;   // 첫 쓰기 전에 압축을 미룬 적이 있고, 그 뒤 첫 쓰기를 아직 지나지 않았다
   let noteItemDoneAt = 0, noteAt = 0;       // 메모 항목(모델이 만든 것)을 끝냈다고 표시한 시각, 마지막 메모 시각
   let base = -1;                             // 마지막 리셋(또는 시작) 직후의 사용률 — 첫 turn_end 에서 잰다
   // 리셋을 넘어 이어 줄 마지막 검증 결과 — 메모는 모델이 쓰지만, 무엇이 빨간지는 도구 결과가 안다(압축 직후 "초록이었다"는
@@ -208,6 +209,15 @@ export function registerCheckpoint(pi: any): void {
       const u = usage(ctx);
       if (base < 0 && u > 0) { base = u; log(`baseline ${Math.round(u * 100)}%`); }
       if (fresh || nudges >= NUDGE_MAX || written.size === 0) return;
+      // 읽기 단계에서 미뤄 둔 압축은 첫 쓰기 자리에서 바로 메모를 청하지 않는다 — 그 자리는 이음매의 반대다. 측정(decks/harness-history):
+      // 읽기로 임계를 넘긴 두 세션이 첫 편집 직후 메모를 쓰고 리셋됐고, 방금 읽은 파일을 7~9턴 다시 읽은 뒤 같은 설계를 다시 풀었다.
+      // 첫 쓰기 때의 사용률을 권유 기준으로 삼아, 거기서 HOLD_STEP 만큼 더 차야 청한다.
+      if (heldWhileReading) {
+        heldWhileReading = false;
+        holdNudgedAt = Math.max(holdWants, u);
+        log(`first write at ${Math.round(u * 100)}% — note deferred by ${HOLD_STEP * 100} points`);
+        return;
+      }
       // 두 길: todo 항목을 끝낸 자리(이음매), 또는 압축이 메모를 기다리며 미뤄지는 중(todo 를 안 쓰는 세션).
       // 심어 둔 메모 항목을 끝냈다고 표시했는데 메모가 없으면 사용률과 무관하게 바로 짚는다.
       const skippedNote = noteItemDoneAt > noteAt && noteItemDoneAt > nudgedAt;
@@ -230,7 +240,12 @@ export function registerCheckpoint(pi: any): void {
       const prep = event.preparation;
       if (!fresh) {
         const u = usage(ctx);
-        if (u > 0 && u < HOLD_CEILING) { holdWants = u; log(`HOLD compaction at ${Math.round(u * 100)}% (no fresh note)`); return { cancel: true }; }
+        if (u > 0 && u < HOLD_CEILING) {
+          holdWants = u;
+          if (written.size === 0) heldWhileReading = true;
+          log(`HOLD compaction at ${Math.round(u * 100)}% (no fresh note)`);
+          return { cancel: true };
+        }
         log(`no note — omp default compaction at ${Math.round(u * 100)}%`);
         forgetReads(event.branchEntries, prep?.firstKeptEntryId);
         return undefined;

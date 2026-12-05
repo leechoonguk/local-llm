@@ -85,7 +85,12 @@ function harness() {
   t.compact(45); t.result("todo", { op: "done", task: "read siblings" }); t.turnEnd(45);
   check("C16: in the reading phase (no write yet) nothing is nudged, compaction is only held", t.sent.length === 0 && t.compact(46)?.cancel === true);
   t.result("write", { path: "backend/app/y.py" });
-  for (const pct of [50, 61, 72, 79]) { t.compact(pct); t.turnEnd(pct); }
+  // 2026-12-05: 읽기 단계에서 미뤄 둔 압축은 첫 쓰기 자리에서 바로 메모를 청하지 않는다 — 첫 쓰기 때의 사용률에서 10점 더 차야 청한다.
+  t.compact(47); t.turnEnd(47);
+  check("C16b: the first write after a held reading phase is not asked for a note on the spot", t.sent.length === 0);
+  t.compact(52); t.turnEnd(52);
+  check("C16c: nor a few points later", t.sent.length === 0);
+  for (const pct of [57, 67, 77, 79]) { t.compact(pct); t.turnEnd(pct); }
   check("C17: ignored nudges stop at three in a row", t.sent.length === 3);
   await t.note({ changed_files: ["backend/app/y.py"] });
   t.result("todo", { op: "done", task: "z" }); t.turnEnd(41);
