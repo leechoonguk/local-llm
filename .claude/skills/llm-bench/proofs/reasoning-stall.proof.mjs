@@ -1,0 +1,60 @@
+// reasoning-stall 확장 프루프(2026-12-05). 근거: 두 코더에서 같은 모양의 실패 — 추론 상한에 닿은 턴이 결론 없이 읽기 하나만 내고
+// 끝나 다음 턴이 같은 물음을 다시 풀었다(쓰기 0 으로 끝난 셀: 11턴 중 8턴 상한 / 자기 테스트를 못 고친 셀: 같은 가설 8회 반복).
+// 계약: 마지막 파일 편집 성공 이후 "긴 추론(1500 토큰 이상) + 편집 없음" 턴이 2번 쌓이면 턴 끝에 사용자 역할로 한 번 말하고,
+// 그 뒤 3번마다 다시 말한다. 막지 않는다. 편집이 성공하면 다시 센다. 짧은 턴은 세지도 지우지도 않는다.
+import { resolve, dirname } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
+const { SANDBOX_DIR } = await import(pathToFileURL(REPO + "/.claude/hooks/lib/sandbox.ts").href);
+const mod = await import(pathToFileURL(`${REPO}/${SANDBOX_DIR}/.omp/extensions/reasoning-stall/reasoning-stall.ts`).href);
+
+let failures = 0;
+const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`); if (!cond) failures++; };
+
+function harness() {
+  const h = {}; const sent = [];
+  mod.registerReasoningStall({ on: (e, f) => { h[e] = f; }, sendUserMessage: (t) => sent.push(t) });
+  return {
+    sent,
+    result: (toolName, isError = false) => h.tool_result({ toolName, isError, content: [] }),
+    turn: (reasoning) => h.turn_end({ message: { usage: { reasoningTokens: reasoning }, content: [] } }),
+    raw: (message) => h.turn_end({ message }),
+  };
+}
+
+{
+  const t = harness();
+  t.result("read"); t.turn(2047);
+  check("S1: one long no-edit turn says nothing", t.sent.length === 0);
+  t.result("read"); t.turn(120);
+  check("S2: a short turn neither counts nor tells", t.sent.length === 0);
+  t.result("grep"); t.turn(2047);
+  check("S3: the second long no-edit turn since the last edit is told once", t.sent.length === 1 && t.sent[0].includes("last 2"));
+  check("S4: the text asks for one settling action", t.sent[0].includes("smallest edit") && t.sent[0].includes("one sentence"));
+  t.turn(2047); t.turn(1600);
+  check("S5: the next two long turns stay quiet", t.sent.length === 1);
+  t.turn(2047);
+  check("S6: the third long turn after a tell is told again", t.sent.length === 2 && t.sent[1].includes("last 5"));
+}
+{
+  const t = harness();
+  t.turn(2047);
+  t.result("edit"); t.turn(2047);
+  check("S7: a long turn that edited a file is not counted and starts the count again", t.sent.length === 0);
+  t.turn(2047);
+  check("S8: so the next long no-edit turn is the first again", t.sent.length === 0);
+  t.result("write", true); t.turn(2047);
+  check("S9: a failed edit does not count as a change", t.sent.length === 1);
+}
+{
+  const t = harness();
+  t.turn(1499); t.turn(1499); t.turn(900);
+  check("S10: reasoning under the threshold never tells", t.sent.length === 0);
+  const thinking = "x".repeat(1500 * 4);
+  t.raw({ content: [{ type: "thinking", thinking }] }); t.raw({ content: [{ type: "thinking", thinking }] });
+  check("S11: without reported usage the thinking length stands in", t.sent.length === 1);
+  check("S12: a message with nothing in it is not long", mod.reasoningTokens(undefined) === 0 && mod.reasoningTokens({ content: "plain" }) === 0);
+}
+
+console.log(failures ? `\n${failures} FAILED` : "\nall green");
+process.exit(failures ? 1 : 0);

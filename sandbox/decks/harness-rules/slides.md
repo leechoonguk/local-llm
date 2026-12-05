@@ -248,6 +248,7 @@ style: |
 <!-- sync: extensions/checkpoint/=c851e96f9acdc1ea -->
 <!-- sync: extensions/continuity/=37e8344a16bdbf00 -->
 <!-- sync: extensions/early-checks/=4d7c5b06c3fb79df -->
+<!-- sync: extensions/reasoning-stall/=49ad69b02222332c -->
 <!-- sync: extensions/repeat-guard/=34dc1386e70e8678 -->
 <!-- sync: extensions/verdict-route/=982149200f6ff5d2 -->
 
@@ -634,6 +635,18 @@ flowchart TB
 | 막지 않음 | 하네스를 고쳐 달라는 요청에서는 검사 소스가 일감이다. 편집이 성공하면 다시 센다 |
 
 <div class="muted small">규칙 문서가 판정을 열어 둘 때 소스를 읽어 예측하는 습성을 겨냥한다 — RULES.md 의 같은 규범을 받친다. 근거는 harness-history.</div>
+
+---
+
+# 추론 정체 확장 — `.omp/extensions/reasoning-stall/`
+
+| 부분 | 동작 |
+|---|---|
+| 세기 | 마지막 파일 편집 성공 이후, 추론이 1,500토큰 이상이고 파일을 고치지 않은 턴 수. 짧은 턴은 세지도 지우지도 않는다 |
+| 알림 | 2번째에 턴 끝 사용자 역할 메시지로 한 번, 그 뒤 3번마다 다시: 추론을 멈추고 아는 것을 한 문장으로 적은 뒤 판가름할 행동 하나를 한다 |
+| 막지 않음 | 편집이 성공하면 다시 센다. 추론 상한 값에 기대지 않는다 — 길다는 것만 쓴다 |
+
+<div class="muted small">긴 추론은 결론 전에 상한에서 잘리고 다음 턴이 같은 물음을 다시 푼다. 지난 세션에 되돌려 보면 정답 11세션에서 1번, 실패한 세션에서는 끊기기 16턴 전에 처음 말한다. 근거는 harness-history.</div>
 
 ---
 
