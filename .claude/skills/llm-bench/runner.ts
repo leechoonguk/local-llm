@@ -1001,6 +1001,10 @@ function runReferenceTests(task: Task): { files: number; ran: boolean; passed: S
   } finally {
     for (const p of placed) rmSync(p, { force: true });
     for (const d of madeDirs) rmSync(d, { recursive: true, force: true });
+    // 컴파일 잔재를 지운다. pytest 가 `__pycache__/_ref_test_*.pyc` 를 남기고, 셀 전 기준선 실행이 그것을 피험자 트리에 둔 채 셀을
+    // 띄웠다 — 2026-12-06 실측: 두 셀이 그 .pyc 를 marshal/dis 로 역어셈블해 레퍼런스 테스트를 복원했다(한 셀은 그것으로 정답,
+    // 한 셀은 그 작업에 25분을 쓰고 시간 초과). 그 전 셀들은 grep·목록 출력에 파일명이 비친 것까지였다. 소스만 지우면 답이 남는다.
+    sh("find", ["backend/app", "backend/tests", "-type", "d", "-name", "__pycache__", "-prune", "-exec", "rm", "-rf", "{}", "+"], SANDBOX);
   }
 }
 
