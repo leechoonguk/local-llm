@@ -723,6 +723,8 @@ function bashCalls(line: string): { id: string; command: string }[] {
   } catch { return []; }
 }
 
+const COUNTED_TOOLS = new Set(["read", "write", "edit", "bash", "glob", "grep", "ls"]);
+
 /** 세션 로그의 turns/toolCalls/loops/compactions/peak, 그리고 툴 종류별 횟수(write/edit 포함). */
 function sessionMetrics(path: string | null): Record<string, unknown> {
   const m: Record<string, unknown> = { session: path, turns: null, toolCalls: null, loops: null, compactions: null, peak: null, writes: 0, tools: {}, gate_runs: 0, verify_runs: 0, first_full_gate_s: null, advisory_skips: 0, piped_gates: 0 };
@@ -773,7 +775,19 @@ function sessionMetrics(path: string | null): Record<string, unknown> {
         m.peak = d.lastUsage ?? null;
       } catch { /* 잘린 레코드는 지표가 아니다 */ }
     }
-    for (const hit of line.matchAll(/"name"\s*:\s*"(read|write|edit|bash|glob|grep|ls)"/g)) tools[hit[1]] = (tools[hit[1]] ?? 0) + 1;
+    // 툴 호출은 assistant 메시지의 toolCall 항목으로만 센다. 줄 전체를 정규식으로 훑으면 같은 호출이 `providerPayload` 의
+    // function_call 로 한 번 더 잡혀 전부 두 배가 된다 — 2026-12-05 실측(r160 열한 셀 모두 정확히 2배: vehicle 행 read 216, 세션 108).
+    // 그 전 행의 `tools`·`writes` 는 두 배 값이다(`no_work` 판정은 0 이 0 이라 영향 없다).
+    if (line.includes('"toolCall"')) {
+      try {
+        const content = (JSON.parse(line) as { message?: { role?: string; content?: Array<{ type?: string; name?: string }> } }).message;
+        if (content?.role === "assistant") {
+          for (const item of content.content ?? []) {
+            if (item.type === "toolCall" && item.name && COUNTED_TOOLS.has(item.name)) tools[item.name] = (tools[item.name] ?? 0) + 1;
+          }
+        }
+      } catch { /* 잘린 레코드는 지표가 아니다 */ }
+    }
   }
   m.writes = (tools.write ?? 0) + (tools.edit ?? 0);
   m.tools = tools;
