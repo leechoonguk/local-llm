@@ -9,6 +9,9 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", 
 const { SANDBOX_DIR } = await import(pathToFileURL(REPO + "/.claude/hooks/lib/sandbox.ts").href);
 const mod = await import(pathToFileURL(`${REPO}/${SANDBOX_DIR}/.omp/extensions/checkpoint/checkpoint.ts`).href);
 
+// 2026-12-06: 방식 스위치(`CHECKPOINT_NOTE`)가 띄운 쪽 환경에 남아 있어도 기존 케이스는 기본 방식으로 돈다 — 메모 없는 방식은 C55~C60 이 직접 세운다.
+delete process.env.CHECKPOINT_NOTE;
+
 let failures = 0;
 const check = (name, cond) => { console.log(`${cond ? "PASS" : "FAIL"}  ${name}`); if (!cond) failures++; };
 
@@ -535,6 +538,78 @@ function harness() {
       named.length === 3 && named[0] === "backend/app/schemas/library_portal.py" && ts[0] === "frontend/src/lib/api/services/user.service.ts" &&
       mod.lostSiblings("backend/app/services/fleet/ledger_parking_lot.py", ["backend/app/services/library/ledger_title.py", "backend/app/services/user.py"])[0] === "backend/app/services/library/ledger_title.py");
   }
+}
+
+{
+  // 2026-12-06 기대 추가(C55~C60): 메모 없는 방식(`CHECKPOINT_NOTE=off`) — 대조 팔. 141세션에서 메모 턴이 벽시계의 4~8% 였고 메모는
+  // 요약 17~19k 자 중 2.8~6.5k 자뿐(나머지는 하네스가 모델 없이 만든다), 첫 쓰기 전 보류가 컨텍스트를 54→80% 로 끌고 간 세션이
+  // 있었는데, 메모가 리셋 뒤 다시 읽기를 줄이는지 견줄 대조가 한 번도 없었다. 계약: 권유 0, 보류 0(임계에서 바로 요약, omp 기본
+  // 요약으로도 안 넘긴다), 요약은 하네스가 아는 절만, 스스로 쓴 메모는 싣는다, 리셋이 지운 형제 붙잡기는 그대로. 변수는 등록할 때
+  // 한 번 읽으므로 하네스를 만들기 전에 세우고 뒤에 되돌린다. 미설정·다른 값은 기존 동작(C59).
+  const prevMode = process.env.CHECKPOINT_NOTE;
+  const withMode = (value) => {
+    if (value === undefined) delete process.env.CHECKPOINT_NOTE; else process.env.CHECKPOINT_NOTE = value;
+    try { return harness(); } finally { if (prevMode === undefined) delete process.env.CHECKPOINT_NOTE; else process.env.CHECKPOINT_NOTE = prevMode; }
+  };
+  const t = withMode("off");
+  check("C55: note-free — the tool is still registered, so tool lists do not differ", t.tool?.name === "progress_note");
+  const early = t.compact(46);
+  check("C56a: note-free — a compaction before any write is supplied at once, not held",
+    early?.cancel !== true && typeof early?.compaction?.summary === "string" && early.compaction.firstKeptEntryId === "k1");
+  t.turnEnd(30);
+  t.result("write", { path: "backend/app/models/fleet/lot.py" });
+  t.result("todo", { op: "done", task: "model" }); t.turnEnd(46);
+  t.result("edit", { path: "backend/app/services/fleet/lot.py" });
+  t.result("todo", { op: "done", task: "service" }); t.turnEnd(60);
+  const mid = t.compact(60);
+  t.result("todo", { op: "done", task: 'Write a progress_note after phase "model"' }); t.turnEnd(70);
+  t.result("bash", { command: "make lint" });
+  for (const pct of [75, 85, 95]) { t.result("todo", { op: "done", task: `t${pct}` }); t.turnEnd(pct); }
+  const late = t.compact(85);
+  check("C55b: note-free — no nudge across rising usage with writes, finished todo items and compactions", t.sent.length === 0);
+  check("C56b: note-free — compactions at 60% and past the ceiling at 85% return a summary, never cancel or omp's default",
+    mid?.cancel !== true && !!mid?.compaction?.summary && late !== undefined && late?.cancel !== true && !!late?.compaction?.summary);
+  const s = late?.compaction?.summary ?? "";
+  check("C57: note-free — the summary keeps the task verbatim, the changed-file list, the verification block and the closing instruction",
+    s.includes("Add the SUMMARY role. It is not there yet.")
+    && /## Files changed this session \(tool log\)\n- backend\/app\/models\/fleet\/lot\.py\n- backend\/app\/services\/fleet\/lot\.py/.test(s)
+    && /## Last verification \(tool log\)/.test(s) && /make lint` passed/.test(s)
+    && /Re-read other files only by the range you need; a rulebook only by section\.$/.test(s));
+  check("C57b: note-free with no note — no checkpoint heading, no 'changed after the checkpoint', and nothing points at a checkpoint",
+    !/Your checkpoint/.test(s) && !/Changed after the checkpoint/.test(s) && !/checkpoint/i.test(s) && /^The context was reset\. /.test(s)
+    && !/Your checkpoint/.test(early.compaction.summary) && /- \(none\)/.test(early.compaction.summary));
+  // 사용률을 못 읽을 때(0)도 요약을 낸다 — 기본 방식은 이 자리에서 omp 기본 요약으로 넘긴다.
+  check("C56c: note-free — unknown usage still gets the summary", !!t.compact(0)?.compaction?.summary);
+  await t.note({ next: "wire the lot router" });
+  const own = t.compact(52)?.compaction?.summary ?? "";
+  check("C58: note-free — a note the model wrote on its own is carried as before",
+    /^The context was reset at a checkpoint you wrote\./.test(own) && /## Your checkpoint\n### Done\n- model CHECK/.test(own)
+    && own.includes("wire the lot router") && own.includes("the documents win") && t.sent.length === 0);
+  check("C58b: note-free — the own note stays in later summaries and still nothing is held", (() => {
+    const again = t.compact(48);
+    return again?.cancel !== true && /wire the lot router/.test(again?.compaction?.summary ?? "");
+  })());
+  {
+    // 리셋이 지운 형제 붙잡기는 메모와 무관하다 — 메모 없는 리셋 뒤에도 같은 자리에서 한 번 붙잡는다.
+    const SIB = "backend/app/services/library/ledger_title.py", NEW = "backend/app/services/fleet/ledger_parking_lot.py";
+    const BODY = Array.from({ length: 12 }, (_, i) => `x${i} = ${i}`).join("\n");
+    const w = withMode("off");
+    w.result("read", { path: SIB });
+    const before = w.call("write", { path: NEW, content: BODY });
+    w.compact(46);
+    const held = w.call("write", { path: NEW, content: BODY });
+    check("C60: note-free — the blind-write hold after a reset works as before, once per layer",
+      before === undefined && held?.block === true && held.reason.includes(SIB) && w.call("write", { path: NEW, content: BODY }) === undefined);
+  }
+  for (const value of [undefined, "on", "OFF", ""]) {
+    const d = withMode(value);
+    d.result("edit", { path: "backend/app/x.py" });
+    const held = d.compact(41)?.cancel === true; d.turnEnd(41);
+    check(`C59: CHECKPOINT_NOTE ${value === undefined ? "unset" : JSON.stringify(value)} — the note is asked for and waited for as before`,
+      held && d.sent.length === 1 && /progress_note/.test(d.sent[0]) && d.compact(85) === undefined);
+  }
+  check("C59b: the variable is restored after the note-free cases", process.env.CHECKPOINT_NOTE === prevMode);
+  if (process.env.PROOF_SHOW) console.log(`---- note-free summary ----\n${s}\n----`);
 }
 
 console.log(failures ? `\n${failures} FAILED` : "\nall green");

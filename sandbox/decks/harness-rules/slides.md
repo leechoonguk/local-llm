@@ -245,7 +245,7 @@ style: |
 <!-- sync: ast-grep/rules/sse/=4783690ba4800aa2 -->
 <!-- sync: ast-grep/rules/transaction/=c613686939e1ac96 -->
 <!-- sync: ast-grep/rules/transaction-manual/=9c18c2f542533230 -->
-<!-- sync: extensions/checkpoint/=0b64180c1a0590e9 -->
+<!-- sync: extensions/checkpoint/=c83e54d820b0f56e -->
 <!-- sync: extensions/continuity/=37e8344a16bdbf00 -->
 <!-- sync: extensions/early-checks/=4d7c5b06c3fb79df -->
 <!-- sync: extensions/reasoning-stall/=949c127b914e219e -->
@@ -608,6 +608,7 @@ flowchart TB
 | 계획에 심기 | `todo` `init`/`append` 의 입력을 바꿔 각 단계 끝에 "Write a progress_note for this phase" 를 넣는다 — 외부 권유 대신 모델 자신의 계획이 이음매가 된다. 그 항목을 메모 없이 끝내면 바로 짚는다 |
 | 권유 | 첫 쓰기 뒤에만. todo `done` 뒤 35% 를 넘었거나 압축이 메모를 기다리며 미뤄질 때(10%p 간격) 한 번씩 권한다. 연속 무시 3회에서 멈추고 메모를 쓰면 다시 센다 |
 | 압축 | `session_before_compact` 에서 새 메모가 있으면 요약 호출 대신 **과제 원문 + 메모 + 바뀐 파일 목록**을 요약으로 돌려준다. 메모가 없으면 80% 까지 미루고, 넘으면 OMP 기본 압축 |
+| 메모 없는 방식 | `CHECKPOINT_NOTE=off` 로 띄우면 메모를 권하지도 기다리지도 않는다. 압축은 OMP 임계에서 미루지 않고 바로, **과제 원문 + 요구 문서 + 바뀐 파일 목록 + 검증·산출물·이름 대조**만으로 요약을 낸다. 툴은 그대로 등록되고 모델이 스스로 쓴 메모는 요약에 실린다. 그 밖의 값·미설정은 기본 방식 |
 | 리셋이 지운 형제 | 리셋 뒤 새 파일의 첫 `write` 를, 같은 층(`backend/app/<층>/`·`backend/tests/<층>/`·`frontend/src/<층>/`)에서 리셋 전에 읽은 파일이 있고 리셋 뒤로 그 층을 읽지 않았으면 한 번 붙잡아 그 형제를 이름 붙여 돌려보낸다. 층마다 리셋당 한 번, 패키지 색인·열 줄 미만 파일은 대상이 아니고 같은 write 를 다시 보내면 통과한다 |
 
 <div class="muted small">컨텍스트를 직접 자르지 않는다 — 시점은 OMP 의 압축 임계, 내용은 피험자의 메모가 정한다. 근거는 harness-history §10.</div>

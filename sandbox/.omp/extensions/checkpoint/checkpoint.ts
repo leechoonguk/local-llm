@@ -26,6 +26,11 @@
  * 그렇게 쓴 파일은 층마다 뒤 이은 수정이 더 많았고(app 5.8회 대 3.5회, tests 7.6회 대 3.7회), 원장 서비스를 형제 모양 없이 손으로 짠
  * 첫 write 6건은 전부 이 경우였다(형제를 다시 읽고 쓴 26건은 0건). 붙잡힌 write 의 생성은 중앙값 14초다. 층마다 리셋당 한 번만
  * 붙잡고, 같은 write 를 다시 보내면 통과한다.
+ *
+ * 메모 없는 방식(`CHECKPOINT_NOTE=off`): 메모를 청하지도 기다리지도 않는다 — 권유가 없고 압축을 미루지 않으며, omp 의 임계에서 곧바로
+ * 하네스가 아는 것(과제 원문·요구 문서·바뀐 파일·검증·산출물·이름 대조)만으로 요약을 낸다. 측정(decks/harness-history): 메모 턴이
+ * 벽시계의 4~8% 이고 메모는 요약 17~19k 자 중 2.8~6.5k 자뿐인데, 메모가 리셋 뒤 다시 읽기를 줄이는지는 견줄 대조가 없었다. 툴은
+ * 두 방식 모두 등록하고(툴 목록이 같아야 견줄 수 있다), 모델이 스스로 쓴 메모는 그대로 싣는다. 등록할 때 한 번 읽는다.
  */
 // @ts-expect-error — Node builtin, not project-compiled
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -63,6 +68,8 @@ export function registerCheckpoint(pi: any): void {
   const log = (s: string) => { if (logPath) { try { appendFileSync(logPath, `[checkpoint] ${s}\n`); } catch {} } };
   const T = pi.typebox.Type;
   const cwd = process.cwd();
+  // 메모 없는 방식 — `off` 일 때만. 그 밖의 값과 미설정은 메모를 청하고 기다리는 기본 방식이다.
+  const noteFree = process.env.CHECKPOINT_NOTE === "off";
 
   const written = new Set<string>();        // 세션에서 실제로 바뀐 파일(도구 결과 기준)
   const writtenSinceNote = new Set<string>();
@@ -208,7 +215,7 @@ export function registerCheckpoint(pi: any): void {
       // 첫 쓰기 전(읽기 단계)에는 권유하지 않는다 — 메모에 남길 진척이 없고, 그 자리의 리셋은 같은 읽기를 되풀이하게 했다.
       const u = usage(ctx);
       if (base < 0 && u > 0) { base = u; log(`baseline ${Math.round(u * 100)}%`); }
-      if (fresh || nudges >= NUDGE_MAX || written.size === 0) return;
+      if (noteFree || fresh || nudges >= NUDGE_MAX || written.size === 0) return;
       // 읽기 단계에서 미뤄 둔 압축은 첫 쓰기 자리에서 바로 메모를 청하지 않는다 — 그 자리는 이음매의 반대다. 측정(decks/harness-history):
       // 읽기로 임계를 넘긴 두 세션이 첫 편집 직후 메모를 쓰고 리셋됐고, 방금 읽은 파일을 7~9턴 다시 읽은 뒤 같은 설계를 다시 풀었다.
       // 첫 쓰기 때의 사용률을 권유 기준으로 삼아, 거기서 HOLD_STEP 만큼 더 차야 청한다.
@@ -238,7 +245,8 @@ export function registerCheckpoint(pi: any): void {
   pi.on("session_before_compact", (event: any, ctx: any) => {
     try {
       const prep = event.preparation;
-      if (!fresh) {
+      // 메모 없는 방식은 미루지도 omp 기본 요약에 넘기지도 않는다 — 사용률을 못 읽어도(0) 임계에서 바로 요약을 낸다.
+      if (!fresh && !noteFree) {
         const u = usage(ctx);
         if (u > 0 && u < HOLD_CEILING) {
           holdWants = u;
@@ -259,12 +267,14 @@ export function registerCheckpoint(pi: any): void {
         renderDocs(docs), deliverableState(deliverablesOf(docs), changed), namesState(fixedNamesOf(docs), definedNames(cwd)));
       fresh = false; holdWants = 0; holdNudgedAt = 0; base = -1; resets++; workSinceReset = false;
       forgetReads(event.branchEntries, prep.firstKeptEntryId);
-      log(`COMPACT from note #${notes.length} (${prep.tokensBefore} tokens before)`);
+      log(noteFree
+        ? `COMPACT note-free at ${Math.round(usage(ctx) * 100)}% (${notes.length ? `own note #${notes.length}` : "no note"}, ${prep.tokensBefore} tokens before)`
+        : `COMPACT from note #${notes.length} (${prep.tokensBefore} tokens before)`);
       return { compaction: { summary, firstKeptEntryId: prep.firstKeptEntryId, tokensBefore: prep.tokensBefore } };
     } catch (e) { log(`before_compact ERR ${String(e)}`); return undefined; }
   });
 
-  log(`loaded checkpoint. nudgeAt=${NUDGE_AT} holdCeiling=${HOLD_CEILING}`);
+  log(`loaded checkpoint. nudgeAt=${NUDGE_AT} holdCeiling=${HOLD_CEILING} note=${noteFree ? "off" : "on"}`);
 }
 
 // ---- helpers (details after the entry point — check-code-layout) ----
@@ -613,7 +623,8 @@ export function deliverableState(patterns: string[], changed: string[]): string 
 }
 
 function renderSummary(task: string, notes: Note[], written: string[], since: string[], verification = "", docs = "", deliverables = "", names = ""): string {
-  const last = notes[notes.length - 1];
+  // 메모가 한 장도 없으면(메모 없는 방식에서 모델이 스스로 쓰지 않았을 때) 메모 절과 그 절을 가리키는 문구를 뺀다.
+  const last: Note | undefined = notes[notes.length - 1];
   // done 은 모든 메모의 항목을 줄 단위로 합쳐(lines() 가 중복을 지운다) 최근 DONE_CAP 개만 싣는다. 모델이 메모마다 지금까지의
   // 전부를 다시 적어 요약이 리셋마다 불었다(실측: 마지막 요약 done 147~177항목) — 메모에는 지난 메모 이후 것만 적게 하고,
   // 앞의 것은 여기서 잇는다. 바뀐 파일은 아래 도구 기록 절이 이미 다 보인다.
@@ -621,13 +632,14 @@ function renderSummary(task: string, notes: Note[], written: string[], since: st
   const done = all.slice(-DONE_CAP);
   const dropped = all.length - done.length;
   return [
-    "The context was reset at a checkpoint you wrote. What follows is everything that survived.",
+    last ? "The context was reset at a checkpoint you wrote. What follows is everything that survived."
+      : "The context was reset. What follows is everything that survived — the task, its requirement documents and what the tool log knows.",
     `## Task (verbatim)\n${task}`,
     docs,
-    `## Your checkpoint\n${renderNote({ ...last, done, changed_files: last.changed_files.filter((f) => !written.includes(f)) })}` +
-      (dropped > 0 ? `\n(${dropped} older done items omitted)` : ""),
+    last ? `## Your checkpoint\n${renderNote({ ...last, done, changed_files: last.changed_files.filter((f) => !written.includes(f)) })}` +
+      (dropped > 0 ? `\n(${dropped} older done items omitted)` : "") : "",
     `## Files changed this session (tool log)\n${written.map((f) => `- ${f}`).join("\n") || "- (none)"}`,
-    since.length ? `## Changed after the checkpoint was written\n${since.map((f) => `- ${f}`).join("\n")}` : "",
+    last && since.length ? `## Changed after the checkpoint was written\n${since.map((f) => `- ${f}`).join("\n")}` : "",
     verification,
     deliverables,
     names,
@@ -636,7 +648,7 @@ function renderSummary(task: string, notes: Note[], written: string[], since: st
     // 유령 항목이 22개까지 쌓였고 살린 산출물은 0이었다 — 둘 다 걷어낸다.
     // 문서와 자기 메모가 어긋나면 문서가 이긴다 — 리셋 직후 모델은 원문 아래 실린 자기 Decisions·Done(틀린 가설 포함)을 따랐다.
     "Earlier reads are gone. Names, constants, defaults, scope and expected values come from the requirement documents " +
-      "above, not from a sibling file — where your checkpoint's decisions disagree with them, the documents win. " +
+      `above, not from a sibling file${last ? " — where your checkpoint's decisions disagree with them, the documents win" : ""}. ` +
       "Re-read other files only by the range you need; a rulebook only by section.",
   ].filter(Boolean).join("\n\n");
 }
