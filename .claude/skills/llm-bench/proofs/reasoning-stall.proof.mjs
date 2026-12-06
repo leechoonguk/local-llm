@@ -75,5 +75,33 @@ function harness() {
   check("S18: one successful edit opens reading again", t.call("read", { path: "a.ts" }) === undefined);
 }
 
+{
+  // 2026-12-06: 상한이 LONG_REASONING 보다 낮으면(1024) 잘린 턴이 1023 에서 멈춰 한 번도 "길다"가 되지 않았다 — 16턴 동안 침묵.
+  // 같은 천장에서 두 번 잘리면 천장을 상한으로 보고, 잘린 턴은 추론/LONG_REASONING 만큼 쌓는다(1023 → 0.68).
+  const t = harness();
+  t.turn(300); t.turn(1023);
+  check("S19: the first turn at a new ceiling is not yet a cut", t.sent.length === 0);
+  t.turn(1023); t.turn(120); t.turn(1023);
+  check("S20: two cuts at a low ceiling weigh less than two long turns", t.sent.length === 0);
+  t.turn(1023);
+  check("S21: the third cut at a low ceiling is told", t.sent.length === 1 && t.sent[0].includes("last 3"));
+  t.turn(1023); t.turn(1022);
+  check("S22: five cuts do not block reading yet", t.call("read", { path: "a.ts" }) === undefined);
+  t.turn(1023);
+  const r = t.call("read", { path: "a.ts" });
+  check("S23: the sixth cut blocks reading", r?.block === true && r.reason.includes("6 long"));
+  t.result("edit");
+  check("S24: an edit clears the weight but the ceiling stays known", t.call("read", { path: "a.ts" }) === undefined);
+  t.turn(1023);   // 편집을 낸 그 턴은 세지 않는다
+  t.turn(1023); t.turn(1023); t.turn(1023);
+  check("S25: after the edit, three cuts are told again from the start", t.sent.length === 2 && t.sent[1].includes("last 3"));
+}
+{
+  // 상한 없이 길이가 들쭉날쭉한 짧은 추론은 천장이 아니다.
+  const t = harness();
+  for (const r of [200, 640, 410, 900, 880, 1200, 730, 1400, 1100, 1380]) t.turn(r);
+  check("S26: varied short reasoning with no repeated ceiling never counts", t.sent.length === 0 && t.call("read", {}) === undefined);
+}
+
 console.log(failures ? `\n${failures} FAILED` : "\nall green");
 process.exit(failures ? 1 : 0);
