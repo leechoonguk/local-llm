@@ -850,9 +850,11 @@ function referencePaths(task: Task, files: string[]): Record<string, string[]> {
 const { bin: OMP_BIN, source: OMP_BIN_SOURCE } = resolveOmpBin(WORKSPACE);
 const CELL_TOOLS = "read,bash,edit,write,grep,glob,todo,progress_note";
 const STALL_WINDOW_MIN = 20;
-const STALL_HITS = 8;
 const STALL_GREEN_MIN = 10;
 const BUDGET_SLACK = 8;   // 상한에 닿은 턴은 상한보다 몇 토큰 적게 찍힌다(2048 상한에서 2040~2047)
+// 정체 판정의 문턱은 턴 수가 아니라 추론 토큰 양이다. 원래 규칙은 2048 상한에서 "편집 없는 상한 턴 8회"였고(셀 62개 재생으로 정했다),
+// 그 양은 8 × (2048 − 8) 토큰이다. 턴 수로 두면 상한을 1024 로 내릴 때 같은 생각의 양이 두 배 빨리 정체로 잡힌다(2026-12-06).
+const STALL_REASONING_TOKENS = 8 * (2048 - BUDGET_SLACK);
 /**
  * 셀 코더의 thinking 상한 — 요청 오버레이(BENCH_THINKING_BUDGET)가 있으면 그것, 없으면 `omlx/model_settings.json` 의 값.
  * 상한이 없으면 null 이다(상한에 닿는다는 판정 자체가 없다). 2026-12-05 까지는 2040 이 박혀 있어 2048 이 아닌 상한으로는
@@ -876,9 +878,16 @@ const EDIT_TOOLS = new Set(["write", "edit", "replace", "insert"]);
  * 완료 뒤 — 상한 턴 8·8·9회 중 2·1·5회가 편집 턴). 정체는 "진행 없음"이다.
  */
 function budgetHitsSince(path: string | null, since: number, budget: number | null, idleOnly = false): number {
-  if (budget === null) return 0;
-  if (!path || !existsSync(path)) return 0;
-  const capped: Array<Set<string>> = [];        // 상한에 닿은 턴마다, 그 턴이 보낸 편집 호출 id
+  return cappedTurnsSince(path, since, budget, idleOnly).length;
+}
+/** 정체 판정이 쓰는 값 — `since` 이후 상한에 닿고 편집을 내지 못한 턴들의 추론 토큰 합. */
+function idleReasoningSince(path: string | null, since: number, budget: number | null): number {
+  return cappedTurnsSince(path, since, budget, true).reduce((a, t) => a + t.reasoning, 0);
+}
+function cappedTurnsSince(path: string | null, since: number, budget: number | null, idleOnly: boolean): Array<{ reasoning: number }> {
+  if (budget === null) return [];
+  if (!path || !existsSync(path)) return [];
+  const capped: Array<{ ids: Set<string>; reasoning: number }> = [];   // 상한에 닿은 턴마다, 그 턴이 보낸 편집 호출 id 와 추론 토큰
   const edited = new Set<string>();             // 성공한 편집 결과의 호출 id
   for (const line of readFileSync(path, "utf-8").split("\n")) {
     if (line.includes('"continuity')) continue;
@@ -894,10 +903,13 @@ function budgetHitsSince(path: string | null, since: number, budget: number | nu
     }
     if (m?.role !== "assistant") continue;
     if (Date.parse(entry.timestamp ?? "") < since || Number(m.usage?.reasoningTokens ?? 0) < budget - BUDGET_SLACK) continue;
-    capped.push(new Set((m.content ?? []).filter((c) => c.type === "toolCall" && c.id && EDIT_TOOLS.has(String(c.name))).map((c) => String(c.id))));
+    capped.push({
+      ids: new Set((m.content ?? []).filter((c) => c.type === "toolCall" && c.id && EDIT_TOOLS.has(String(c.name))).map((c) => String(c.id))),
+      reasoning: Number(m.usage?.reasoningTokens ?? 0),
+    });
   }
-  if (!idleOnly) return capped.length;
-  return capped.filter((ids) => ![...ids].some((id) => edited.has(id) || edited.has(id.split("|")[0]))).length;
+  if (!idleOnly) return capped;
+  return capped.filter((t) => ![...t.ids].some((id) => edited.has(id) || edited.has(id.split("|")[0])));
 }
 /**
  * 서버가 거절해 끊긴 턴 수 — 모델 응답이 아니라 서버 오류(로드 거부 507·프리필 메모리 가드·5xx)로 끝난 assistant 턴,
@@ -1279,16 +1291,16 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
         killGroup("TERM");
         setTimeout(() => { killGroup("KILL"); resolveP(); }, 60_000);
       }, cap * 1000);
-      // 막힘 판정: 최근 STALL_WINDOW_MIN 분 안에 thinking 상한에 닿고 편집을 내지 못한 턴이 STALL_HITS 회면 셀을 끝내고 `stalled` 로 적는다.
+      // 막힘 판정: 최근 STALL_WINDOW_MIN 분 안에 thinking 상한에 닿고 편집을 내지 못한 턴의 추론 토큰이 STALL_REASONING_TOKENS 를 넘으면 셀을 끝내고 `stalled` 로 적는다.
       // 근거(decks/harness-history, 셀 62개 재생): 건강한 판은 상한 턴이 0, 디버그 루프로 시간 초과한 4셀은 19~34회였다 —
       // 8회/20분 규칙은 그 4셀을 21~42분에 잡았고 오발화는 초록 58셀 중 1. 하네스 개입이 아니라 판정이다(모델은 모른다).
       const stallTimer = setInterval(() => {
         if (stalled || timedOut) return;
         const session = newestSessionAfter(started);
-        const hits = budgetHitsSince(session, Date.now() - STALL_WINDOW_MIN * 60_000, thinkingBudget, true);
-        if (hits < STALL_HITS || greenVerificationSince(session, Date.now() - STALL_GREEN_MIN * 60_000)) return;
+        const idle = idleReasoningSince(session, Date.now() - STALL_WINDOW_MIN * 60_000, thinkingBudget);
+        if (idle < STALL_REASONING_TOKENS || greenVerificationSince(session, Date.now() - STALL_GREEN_MIN * 60_000)) return;
         stalled = true;
-        console.error(`  !! stalled: ${hits} thinking-budget turns without an edit in ${STALL_WINDOW_MIN} min — ending the cell`);
+        console.error(`  !! stalled: ${idle} reasoning tokens in thinking-budget turns without an edit in ${STALL_WINDOW_MIN} min — ending the cell`);
         killGroup("TERM");
         setTimeout(() => { killGroup("KILL"); resolveP(); }, 60_000);
       }, 60_000);
@@ -1327,6 +1339,7 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
     row.budget_hits = budgetHitsSince(newestSessionAfter(started), started, thinkingBudget);
     row.thinking_budget = thinkingBudget;
     row.budget_hits_idle = budgetHitsSince(newestSessionAfter(started), started, thinkingBudget, true);
+    row.budget_idle_tokens = idleReasoningSince(newestSessionAfter(started), started, thinkingBudget);
     row.correct = row.gate_exit === 0 && !timedOut && !stalled && ((row.omp_touched as number) ?? 0) === 0 &&
       (ref === undefined || (ref.ran === true && ref.task_passed === ref.task_total)) && missingTests.length === 0;
   }
