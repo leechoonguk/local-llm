@@ -234,8 +234,8 @@ style: |
 <!-- sync: extensions/checkpoint/=4e7d7e5736c95aee -->
 <!-- sync: extensions/continuity/=37e8344a16bdbf00 -->
 <!-- sync: extensions/early-checks/=4d7c5b06c3fb79df -->
-<!-- sync: extensions/final-newline/=65b0151fda4725f8 -->
-<!-- sync: extensions/reasoning-stall/=74fefe0696aaa6b8 -->
+<!-- sync: extensions/final-newline/=7f1745da329b40c0 -->
+<!-- sync: extensions/reasoning-stall/=0a937cf1ffad9a95 -->
 <!-- sync: extensions/repeat-guard/=34dc1386e70e8678 -->
 <!-- sync: extensions/verdict-route/=982149200f6ff5d2 -->
 
