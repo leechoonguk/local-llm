@@ -880,36 +880,47 @@ const EDIT_TOOLS = new Set(["write", "edit", "replace", "insert"]);
 function budgetHitsSince(path: string | null, since: number, budget: number | null, idleOnly = false): number {
   return cappedTurnsSince(path, since, budget, idleOnly).length;
 }
-/** 정체 판정이 쓰는 값 — `since` 이후 상한에 닿고 편집을 내지 못한 턴들의 추론 토큰 합. */
-function idleReasoningSince(path: string | null, since: number, budget: number | null): number {
-  return cappedTurnsSince(path, since, budget, true).reduce((a, t) => a + t.reasoning, 0);
+/**
+ * 정체 판정이 쓰는 값 — `since` 이후 상한에 닿고 편집을 내지 못한 턴들의 추론 토큰 합.
+ * `afterLastEdit` 면 마지막으로 편집이 성공한 뒤의 턴만 센다 — 셀을 끊는 판정이 쓴다. 편집이 성공했다는 것은 그 앞의 생각이
+ * 진행으로 이어졌다는 뜻이라, 그 앞의 합을 들고 가면 일하는 셀을 끊는다(2026-12-07 실측: 산출물 전부·게이트 초록·레퍼런스
+ * 테스트 전부 통과한 셀이 편집을 이어 가는 중에 끊겼다). 행의 지표(`budget_idle_tokens`)는 셀 전체의 합 그대로다.
+ */
+function idleReasoningSince(path: string | null, since: number, budget: number | null, afterLastEdit = false): number {
+  return cappedTurnsSince(path, since, budget, true, afterLastEdit).reduce((a, t) => a + t.reasoning, 0);
 }
-function cappedTurnsSince(path: string | null, since: number, budget: number | null, idleOnly: boolean): Array<{ reasoning: number }> {
+function cappedTurnsSince(path: string | null, since: number, budget: number | null, idleOnly: boolean, afterLastEdit = false): Array<{ reasoning: number }> {
   if (budget === null) return [];
   if (!path || !existsSync(path)) return [];
-  const capped: Array<{ ids: Set<string>; reasoning: number }> = [];   // 상한에 닿은 턴마다, 그 턴이 보낸 편집 호출 id 와 추론 토큰
+  const capped: Array<{ ids: Set<string>; reasoning: number; at: number }> = [];   // 상한에 닿은 턴마다, 그 턴이 보낸 편집 호출 id·추론 토큰·시각
   const edited = new Set<string>();             // 성공한 편집 결과의 호출 id
+  const editCalls = new Set<string>();          // 상한과 무관하게 모든 턴이 보낸 편집 호출 id
+  let lastEditAt = -Infinity;                   // 마지막으로 편집이 성공한 시각
+  const key = (id: string) => id.split("|")[0];
   for (const line of readFileSync(path, "utf-8").split("\n")) {
     if (line.includes('"continuity')) continue;
-    const capHit = line.includes('"reasoningTokens"');
+    const turn = line.includes('"reasoningTokens"') || line.includes('"toolCall"');
     const result = line.includes('"toolResult"');
-    if (!capHit && !result) continue;
+    if (!turn && !result) continue;
     let entry: { timestamp?: string; message?: { role?: string; toolCallId?: string; isError?: boolean; usage?: { reasoningTokens?: number }; content?: Array<{ type?: string; id?: string; name?: string }> } };
     try { entry = JSON.parse(line); } catch { continue; }
     const m = entry.message;
+    const at = Date.parse(entry.timestamp ?? "");
     if (m?.role === "toolResult") {
-      if (!m.isError && m.toolCallId) { edited.add(m.toolCallId); edited.add(m.toolCallId.split("|")[0]); }
+      if (!m.isError && m.toolCallId) {
+        edited.add(m.toolCallId); edited.add(key(m.toolCallId));
+        if (editCalls.has(key(m.toolCallId)) && at > lastEditAt) lastEditAt = at;
+      }
       continue;
     }
     if (m?.role !== "assistant") continue;
-    if (Date.parse(entry.timestamp ?? "") < since || Number(m.usage?.reasoningTokens ?? 0) < budget - BUDGET_SLACK) continue;
-    capped.push({
-      ids: new Set((m.content ?? []).filter((c) => c.type === "toolCall" && c.id && EDIT_TOOLS.has(String(c.name))).map((c) => String(c.id))),
-      reasoning: Number(m.usage?.reasoningTokens ?? 0),
-    });
+    const ids = new Set((m.content ?? []).filter((c) => c.type === "toolCall" && c.id && EDIT_TOOLS.has(String(c.name))).map((c) => String(c.id)));
+    for (const id of ids) editCalls.add(key(id));
+    if (at < since || Number(m.usage?.reasoningTokens ?? 0) < budget - BUDGET_SLACK) continue;
+    capped.push({ ids, reasoning: Number(m.usage?.reasoningTokens ?? 0), at });
   }
   if (!idleOnly) return capped;
-  return capped.filter((t) => ![...t.ids].some((id) => edited.has(id) || edited.has(id.split("|")[0])));
+  return capped.filter((t) => (!afterLastEdit || t.at > lastEditAt) && ![...t.ids].some((id) => edited.has(id) || edited.has(key(id))));
 }
 /**
  * 서버가 거절해 끊긴 턴 수 — 모델 응답이 아니라 서버 오류(로드 거부 507·프리필 메모리 가드·5xx)로 끝난 assistant 턴,
@@ -1291,13 +1302,13 @@ async function one(model: string, taskName: string, opts: { timeoutS: number; dr
         killGroup("TERM");
         setTimeout(() => { killGroup("KILL"); resolveP(); }, 60_000);
       }, cap * 1000);
-      // 막힘 판정: 최근 STALL_WINDOW_MIN 분 안에 thinking 상한에 닿고 편집을 내지 못한 턴의 추론 토큰이 STALL_REASONING_TOKENS 를 넘으면 셀을 끝내고 `stalled` 로 적는다.
+      // 막힘 판정: 최근 STALL_WINDOW_MIN 분 안, 마지막 편집 성공 뒤에 thinking 상한에 닿고 편집을 내지 못한 턴의 추론 토큰이 STALL_REASONING_TOKENS 를 넘으면 셀을 끝내고 `stalled` 로 적는다.
       // 근거(decks/harness-history, 셀 62개 재생): 건강한 판은 상한 턴이 0, 디버그 루프로 시간 초과한 4셀은 19~34회였다 —
       // 8회/20분 규칙은 그 4셀을 21~42분에 잡았고 오발화는 초록 58셀 중 1. 하네스 개입이 아니라 판정이다(모델은 모른다).
       const stallTimer = setInterval(() => {
         if (stalled || timedOut) return;
         const session = newestSessionAfter(started);
-        const idle = idleReasoningSince(session, Date.now() - STALL_WINDOW_MIN * 60_000, thinkingBudget);
+        const idle = idleReasoningSince(session, Date.now() - STALL_WINDOW_MIN * 60_000, thinkingBudget, true);
         if (idle < STALL_REASONING_TOKENS || greenVerificationSince(session, Date.now() - STALL_GREEN_MIN * 60_000)) return;
         stalled = true;
         console.error(`  !! stalled: ${idle} reasoning tokens in thinking-budget turns without an edit in ${STALL_WINDOW_MIN} min — ending the cell`);
