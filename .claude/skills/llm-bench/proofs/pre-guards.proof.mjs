@@ -140,5 +140,30 @@ check("R29 a t= path written from the root loses its backend/ prefix", routeComm
 check("R30 a target no Makefile has is refused with make help and check-changed named", /make help.*make check-changed/.test(routeCommand("make check-backend", SB)?.block ?? ""));
 check("R31 a target in the cwd's Makefile passes unchanged", routeCommand("make -C backend test-fast t=tests/x.py", SB) === null && routeCommand("make check-changed", SB) === null);
 
+// --- 검증이 끝난 뒤 앱을 손으로 띄우는 명령 — 마지막 check-changed 가 전부 초록이고 트리가 그대로일 때만 막는다 ---
+const { manualAppRun } = await import(pathToFileURL(join(SB, ".omp/hooks/pre/strict-command-routing.ts")).href);
+check("V1 server, dev server and stack starts count as running the app by hand",
+  ["make -C backend dev", "set -o pipefail; { out=$(make up 2>&1); s=$?; (exit $s); }", "cd backend && exec .venv/bin/uvicorn app.main:app", "cd backend && ENV=local ./scripts/start.sh", "cd frontend && (npx vite --port 5199 &)"].every(manualAppRun));
+check("V2 an HTTP request to a local port counts; one to another host does not",
+  manualAppRun("TOKEN=$(curl -s -X POST http://localhost:18000/api/v1/auth/login -d x)") && !manualAppRun("curl -s https://example.com"));
+check("V3 reading, status and build commands do not count",
+  !["make ps", "make logs", "make check-changed", "make -C frontend build", "grep -n uvicorn backend/scripts/start.sh", "cat backend/scripts/start.sh"].some(manualAppRun));
+{
+  const { execSync } = await import("node:child_process");
+  const { writeFileSync, mkdirSync: mk } = await import("node:fs");
+  const { treeKey, verifiedUnchanged } = await import(pathToFileURL(join(SB, ".omp/hooks/lib/hook-changed-checks.ts")).href);
+  const G = join(FIX, "verified-tree");
+  mk(join(G, ".omp", "state"), { recursive: true });
+  writeFileSync(join(G, ".gitignore"), ".omp/state/\n");
+  writeFileSync(join(G, "a.txt"), "one\n");
+  execSync("git init -q && git add -A && git -c user.email=p@x -c user.name=p commit -qm base", { cwd: G });
+  writeFileSync(join(G, "a.txt"), "two\n");
+  check("V4 without a green record the tree is not verified", verifiedUnchanged(G) === false);
+  writeFileSync(join(G, ".omp", "state", "check-changed.json"), JSON.stringify({ "*": treeKey(G) }));
+  check("V5 a green record of exactly this tree means verified and unchanged", verifiedUnchanged(G) === true);
+  writeFileSync(join(G, "b.txt"), "new\n");
+  check("V6 any change after the green run clears it", verifiedUnchanged(G) === false);
+}
+
 console.log(bad ? `\n${bad} FAILED` : "\nall green");
 process.exit(bad ? 1 : 0);

@@ -3,6 +3,7 @@ import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
 import { existsSync, readFileSync } from "node:fs";
 // @ts-expect-error — Node builtin, not project-compiled
 import { join, relative, resolve } from "node:path";
+import { verifiedUnchanged } from "../lib/hook-changed-checks.ts";
 import { resolveProjectRoot } from "../lib/hook-project-root.ts";
 
 /**
@@ -25,6 +26,11 @@ import { resolveProjectRoot } from "../lib/hook-project-root.ts";
  * `make db-init`(DB 를 지우고 마이그레이션 파일로 다시 만든다)·`make -C backend migrate-down`. 실측: 꼬인 DB 이력을
  * `alembic stamp` 와 `UPDATE alembic_version` 으로 맞추려다 같은 거절을 99회 받았고, 안내문은 "make <target>" 뿐이었다.
  *
+ * 검증이 끝난 뒤 앱을 손으로 띄워 확인하는 명령(서버·개발 서버 기동, 로컬 포트로 보내는 HTTP 요청)도 막는다 — 마지막
+ * `make check-changed` 가 전부 초록이고 그 뒤 작업 트리가 그대로일 때만. 실측(decks/harness-history, 세션 110개): 초록 뒤 서버를
+ * 띄우고 로그인을 시도한 세션이 7개, 초록 뒤 1.2~7.5분을 썼고 그중 둘은 검사가 초록인 채 시간 제한에 걸렸다. 나머지 세션은 초록 뒤
+ * 평균 0.5분 안에 끝났다 — 이 증상이 없는 세션에서는 아무 말도 하지 않는다. 막지 않고 고쳐 줄 같은 뜻의 명령이 없다.
+ *
  * 판정은 최상위 명령 조각(`&&`·`||`·`;`·줄바꿈, 인용부호 안은 제외) 단위다. `cd <dir>` 조각은 이후 조각의 작업
  * 디렉터리를 바꾼다. 히어독이 있는 명령은 고치지 않고 차단 판정만 한다(본문을 조각으로 자르면 내용이 바뀐다).
  */
@@ -37,6 +43,12 @@ const DB_EXITS =
   "run `make db-init` (root — drops the database, recreates it and applies every revision); to undo only the last " +
   "revision, `make -C backend migrate-down`. Service status and logs: `make ps`, `make logs`; stack: `make up`, `make down`.";
 
+const VERIFIED_STOP =
+  "Nothing has changed since `make check-changed` went green, so your change is already verified — the checks, lint, " +
+  "typecheck and the backend suite all ran on exactly this tree. Starting the app or calling it by hand adds nothing they " +
+  "did not see. If the unit tests covering your last change are green too, the work is finished: reply with a short " +
+  "summary of what you changed and end your turn.";
+
 export default function strictCommandRouting(pi: ExtensionAPI): void {
   pi.on("tool_call", (event: { toolName?: string; input?: Record<string, unknown> }) => {
     const tool = String(event.toolName ?? "");
@@ -47,7 +59,9 @@ export default function strictCommandRouting(pi: ExtensionAPI): void {
     }
     if (tool !== "bash") return undefined;
     const cmd = String(input.command ?? "");
-    const r = routeCommand(cmd, resolveProjectRoot());
+    const root = resolveProjectRoot();
+    if (manualAppRun(cmd) && verifiedUnchanged(root)) return { block: true, reason: VERIFIED_STOP };
+    const r = routeCommand(cmd, root);
     if (!r) return undefined;
     if ("block" in r) return { block: true, reason: r.block };
     return r.command === cmd ? undefined : { input: { ...input, command: r.command } };
@@ -88,6 +102,19 @@ export function routeCommand(cmd: string, root: string): Routed {
   let joined = out.map((p, i) => (i === 0 ? p.trim() : ` ${p.trim()}`) + (seps[i] ?? "")).join("");
   if (/\$\(make\s/.test(joined) && !/\bpipefail\b/.test(joined)) joined = `set -o pipefail; ${joined}`;
   return { command: joined.trim() };
+}
+
+/**
+ * 앱을 손으로 띄우거나 띄운 앱에 요청하는 명령인가 — 스택·서버·개발 서버 기동과 로컬 포트로 보내는 HTTP 요청.
+ * 상태를 보는 명령(`make ps`·`make logs`)과 빌드는 여기 들지 않는다.
+ */
+export function manualAppRun(cmd: string): boolean {
+  // 명령 자리(맨 앞, 구분자 뒤, 앞의 환경 변수·exec·nohup 뒤)에 올 때만 — `grep uvicorn …`·`cat scripts/start.sh` 는 읽기다.
+  const lead = String.raw`(?:^|[;&|(]|\$\()\s*(?:[A-Za-z_]\w*=\S*\s+)*(?:(?:exec|nohup)\s+)?`;
+  if (new RegExp(`${lead}make\\s+(?:-C\\s+\\S+\\s+)?(?:up|dev|run|start|serve)\\b`).test(cmd)) return true;
+  if (new RegExp(`${lead}(?:\\S*/)?(?:uvicorn|gunicorn|hypercorn|vite|start\\.sh)\\b`).test(cmd)) return true;
+  if (/\bnpm\s+run\s+(?:dev|start|preview)\b|\bnpx\s+vite\b/.test(cmd)) return true;
+  return /\b(?:curl|wget|http)\b[^\n]*\b(?:localhost|127\.0\.0\.1|0\.0\.0\.0)(?::\d+)?/.test(cmd);
 }
 
 /** 파이프 앞 명령 하나. */

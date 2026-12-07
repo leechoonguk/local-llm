@@ -113,7 +113,7 @@ style: |
 <!-- sync: strict-additive-writes.ts=8322ad6d204bcba2 -->
 <!-- sync: strict-backend-app-structure.ts=d149a165fe4cb13e -->
 <!-- sync: strict-backend-migrations.ts=6667b22deaf65a7d -->
-<!-- sync: strict-command-routing.ts=0046e82aff08379b -->
+<!-- sync: strict-command-routing.ts=91562493731a3cc5 -->
 <!-- sync: strict-no-vcs-publish.ts=f47a0e90c7aad06b -->
 <!-- sync: strict-rule-sections.ts=e545ee66b1265093 -->
 <!-- sync: strict-tooling.ts=f7d4539448fee996 -->
@@ -207,7 +207,7 @@ style: |
 <!-- sync: lib/frontend-types.ts=56f8a667b6297239 -->
 <!-- sync: lib/frontend-usage.ts=62098e60e5036095 -->
 <!-- sync: lib/harness-env.d.ts=c41ee1561d50960b -->
-<!-- sync: lib/hook-changed-checks.ts=90363a446ea24559 -->
+<!-- sync: lib/hook-changed-checks.ts=9f5d875b2b92bbf2 -->
 <!-- sync: lib/hook-domain-literals.ts=545510c2842e7c13 -->
 <!-- sync: lib/hook-dormancy.ts=08b8a10fc5a555eb -->
 <!-- sync: lib/hook-duplicate-blocks.ts=c105ddc5ed3699b3 -->

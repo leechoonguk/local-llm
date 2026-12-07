@@ -151,7 +151,28 @@ const SUBTREES = ["backend", "frontend"];
  * git 이 없으면 null(그때는 기억하지 않는다).
  */
 export function subtreeKey(root: string, subtree: string): string | null {
-  const excludes = SUBTREES.filter((d) => d !== subtree).map((d) => `:(exclude)${d}`);
+  return contentKey(root, SUBTREES.filter((d) => d !== subtree).map((d) => `:(exclude)${d}`));
+}
+
+/** 작업 트리 전체의 지문 — 마지막으로 check-changed 전체가 초록이었을 때와 같은지 가르는 열쇠. */
+export function treeKey(root: string): string | null {
+  return contentKey(root, []);
+}
+
+/**
+ * 바뀐 것이 전부 검증된 채 그대로인가 — 마지막 check-changed 가 전부 초록이었고(검사·lint·typecheck·스위트) 그 뒤 작업 트리가
+ * 한 글자도 바뀌지 않았다. 손으로 앱을 띄워 확인하려는 명령을 막을 때 쓴다(pre/strict-command-routing).
+ */
+export function verifiedUnchanged(root: string): boolean {
+  let green: Record<string, string>;
+  try { green = JSON.parse(readFileSync(join(root, ".omp", "state", "check-changed.json"), "utf-8")); } catch { return false; }
+  if (!green[ALL]) return false;
+  return treeKey(root) === green[ALL];
+}
+/** 캐시에서 "전부 초록"의 지문을 담는 열쇠 — 서브트리 이름과 겹치지 않는다. */
+const ALL = "*";
+
+function contentKey(root: string, excludes: string[]): string | null {
   const git = (args: string[], input?: string) => spawnSync("git", args, { cwd: root, encoding: "utf-8", input, maxBuffer: 1 << 28 });
   const head = git(["rev-parse", "HEAD"]);
   const diff = git(["diff", "--binary", "HEAD", "--", ".", ...excludes]);
@@ -381,6 +402,9 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("hook-changed-ch
     if (!ok) { status = 2; delete green[d]; }
     else if (key !== null) green[d] = key;
   }
+  // 전부 초록이면 작업 트리 전체의 지문을 남긴다 — 그 뒤 바뀐 것이 없으면 변경은 검증된 채다(verifiedUnchanged).
+  const all = status === 0 ? treeKey(projectRoot) : null;
+  if (all !== null) green[ALL] = all; else delete green[ALL];
   saveGreen(green);
   // 스위트 출력 뒤에 판정을 한 번 더 — 끝만 보이는 경우(생략·`| tail`)에도 검사 위반과 빨간 단계가 남는다.
   if (status !== 0) {
