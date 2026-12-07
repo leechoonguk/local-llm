@@ -68,7 +68,7 @@ make preflight && BENCH_BAKED=1 node .claude/skills/llm-bench/runner.ts \
 ## 5. 확정 구성(2026-08-28)
 | 층 | 값 | 근거 |
 |---|---|---|
-| 코더 | `omlx/Qwen3.6-35B-A3B-oQ4e-mtp`(**2026-12-02 교체**, 네이티브 MTP + budget 2048 공존), 창 131072/출력 8192. 롤백 `omlx/Qwen3.6-35B-A3B-5bit`(active_profile coder) | MoE 활성 3B. oMLX 0.8.4 디코드 120 tok/s(5bit 81), 2단계 13셀 10/13·390분(`bench/2026-12-02.s2.omlx084-oq4e.md`) |
+| 코더 | `omlx/Qwen4-35B-A3B-oQ4e-mtp`(**2026-12-07 교체**, 네이티브 MTP + budget 2048 공존, temp 1.0, oMLX 0.8.5), 창 131072/출력 8192. 롤백 `omlx/Qwen3.6-35B-A3B-oQ4e-mtp`, 그 전 `omlx/Qwen3.6-35B-A3B-5bit`(active_profile coder) | MoE 활성 3B. 2단계 14/14 정답 두 판(q6 355.3분, q9t70 323.5분 — `bench/2026-12-06.s2.omlx085-qwen4-q9t70.md`) |
 | thinking | 서버 `thinking_budget_enabled: true`+`_tokens: 2048`, omp `extraBody.thinking_budget: 2048`(이중 보장) | 스윕 실측(`bench/2026-08-28.s2.thinkbudget.md`): 5120 대비 2/2 초록·유일 scored green 38.6m, 1024 는 하한 초과 |
 | aux(tiny) | `omlx/Qwen3.5-4B-4bit`(창 8192/출력 1024) + MTP 드래프터 | 4B 는 MTP 페어링으로 23.2→45.3 tok/s |
 | compaction | 별도 모델 없음 | `compactionModel` 은 omp 에 없는 키였다(2026-08-30 확인) — 압축은 세션 모델·세션 thinking 레벨로 돈다. 그래서 `:nothink` 엔트리도 2026-08-31 제거 |

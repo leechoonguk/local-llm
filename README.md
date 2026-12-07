@@ -35,7 +35,7 @@ oMLX는 `thinking_budget_enabled`가 켜져 있으면 Qwen VLM 어댑터에서 M
 | 항목 | 값 |
 |---|---|
 | 서버 | GUI 앱 `/Applications/oMLX.app`(DMG, 2026-08-25) — 메뉴바 Start/Stop 또는 `omlx start|stop|restart`. brew services(KeepAlive)·LaunchAgent 는 쓰지 않는다(`make check-autostart`), 포트 9090 (8000 은 FastAPI 등 개발 서버와 충돌해 이전, 2026-08-24) |
-| 코더 | `Qwen3.6-35B-A3B-oQ4e-mtp` (20GB, 앱 스토어 `~/.omlx/models/Jundot/`, 네이티브 MTP — **2026-12-02 교체**, `bench/2026-12-02.s2.omlx084-oq4e.md`). 이전 코더 `Qwen3.6-35B-A3B-5bit`(23GiB)는 롤백용으로 남긴다 |
+| 코더 | `Qwen4-35B-A3B-oQ4e-mtp` (33GB, 앱 스토어 `~/.omlx/models/mlx-community/`, 네이티브 MTP, oMLX 0.8.5 필요 — **2026-12-07 교체**, `bench/2026-12-06.s2.omlx085-qwen4-q9t70.md`). 이전 코더 `Qwen3.6-35B-A3B-oQ4e-mtp`(20GB)와 `Qwen3.6-35B-A3B-5bit`(23GiB)는 롤백용으로 남긴다 |
 | MTP 드래프터 | ~~`Qwen3.6-35B-A3B-MTP-5bit`~~ — **2026-09-24 삭제**. 코더는 MTP 를 쓰지 않는다(budget 과 공존 불가 8/28, 0.7.0.dev4 재검증도 전부 기각 — `bench/2026-09-24.s1.k2-horizon.md`) |
 | aux | `Qwen3.5-4B-4bit` (2.9GiB, thinking off, 앱 스토어) + MTP 드래프터 `Qwen3.5-4B-MTP-4bit` (83MiB, 45.3 tok/s 실측 2026-08-28) |
 | ~~실험 9B 코더·3.8 어드바이저~~ | 2026-08-28 어드바이저 매트릭스 기각과 함께 **삭제**(`bench/2026-08-28.s2.advmatrix.md` — MoE 속도 역전·실행 불능). aux 는 MTP 드래프터 페어링(45.3 tok/s 실측) 유지 |
@@ -155,9 +155,9 @@ suffix(`:coder`)를 붙이지 않는다 — oMLX 가 `active_profile_name` 을 b
 
 | omp id | 스토어 | 크기 | 용도 |
 |---|---|---|---|
-| `omlx/Qwen3.6-35B-A3B-oQ4e-mtp` | `Jundot/Qwen3.6-35B-A3B-oQ4e-mtp` | 20GB | **기본 코더(2026-12-02~)**. 창 131072 / 출력 8192, thinking budget 2048, 네이티브 MTP on. oMLX 0.8.4 13셀 10/13 정답·390분(r146) |
-| `omlx/Qwen4-35B-A3B-oQ4e-mtp` | `mlx-community/Qwen4-35B-A3B-oQ4e-mtp` | 33GB | **코더 후보(2026-12-05, 2단계 14/14 정답·355.3분 — 보강 하네스 `ba470d7`, `bench/2026-12-05.s2.omlx085-qwen4-q6.md`. 교체는 미정, 기본 코더는 Qwen3.6 그대로)**. oMLX 0.8.5 필요. 창 131072 / 출력 8192, thinking budget 2048, 네이티브 MTP on, temp 1.0(카드값). n-gram 표를 SSD 로 내려 로드 21.3GB(`qwen4_ple_ssd_offload` — 상주 33.3GB 는 110k 프롬프트에서 메모리 가드 중단). `trust_remote_code` 는 이 모델에만 켠다. 1단계 `bench/2026-12-04.s1.omlx085-qwen4.md`, 2단계 `bench/2026-12-04.s2.omlx085-qwen4-q1.md`(14셀 388.8분, 추론 비중 56%). `reasoning_effort: low` 는 2026-12-05 기각(`bench/2026-12-05.s2.omlx085-qwen4-q2low.md`, 같은 11셀 9/11·401.9분 대 301.7분) |
-| `omlx/Qwen3.6-35B-A3B-5bit` | `mlx-community/Qwen3.6-35B-A3B-5bit` | 23GB | 이전 기본 코더(~2026-12-01), 롤백용. 창 131072 / 출력 8192, thinking budget 2048, MTP off |
+| `omlx/Qwen3.6-35B-A3B-oQ4e-mtp` | `Jundot/Qwen3.6-35B-A3B-oQ4e-mtp` | 20GB | 이전 기본 코더(2026-12-02~12-06), 롤백용. 창 131072 / 출력 8192, thinking budget 2048, 네이티브 MTP on. oMLX 0.8.4 13셀 10/13 정답·390분(r146) |
+| `omlx/Qwen4-35B-A3B-oQ4e-mtp` | `mlx-community/Qwen4-35B-A3B-oQ4e-mtp` | 33GB | **기본 코더(2026-12-07~, 사용자 결정)**. 2단계 14/14 정답 두 판 — q6 355.3분(보강 하네스 `ba470d7`, `bench/2026-12-05.s2.omlx085-qwen4-q6.md`), q9t70 323.5분·첫 바퀴 151.8분(Qwen3.6 r160 첫 바퀴 159.2분, `bench/2026-12-06.s2.omlx085-qwen4-q9t70.md`), 각 n=2. oMLX 0.8.5 필요. 창 131072 / 출력 8192, thinking budget 2048, 네이티브 MTP on, temp 1.0(카드값). n-gram 표를 SSD 로 내려 로드 21.3GB(`qwen4_ple_ssd_offload` — 상주 33.3GB 는 110k 프롬프트에서 메모리 가드 중단). `trust_remote_code` 는 이 모델에만 켠다. 1단계 `bench/2026-12-04.s1.omlx085-qwen4.md`, 2단계 `bench/2026-12-04.s2.omlx085-qwen4-q1.md`(14셀 388.8분, 추론 비중 56%). `reasoning_effort: low` 는 2026-12-05 기각(`bench/2026-12-05.s2.omlx085-qwen4-q2low.md`, 같은 11셀 9/11·401.9분 대 301.7분) |
+| `omlx/Qwen3.6-35B-A3B-5bit` | `mlx-community/Qwen3.6-35B-A3B-5bit` | 23GB | 그 전 기본 코더(~2026-12-01), 롤백용. 창 131072 / 출력 8192, thinking budget 2048, MTP off |
 | ~~`omlx/Qwen3.8-27B-4bit`~~ | `mlx-community/Qwen3.8-27B-4bit` | 15GB | **2026-09-24 삭제**(디코드 15 tok/s 재기각, `bench/2026-09-24.s1.k2-horizon.md`). 이전: 선택지(사용자 요청, 2026-08-31 등록). 같은 레시피, temp 1.0, `reasoning_effort: medium`. **이 계열은 2026-08-25 에 writes 0 으로 배제된 적이 있다** — 다시 쓰려면 `/llm-bench` 로 재확인할 것 |
 | `omlx/Qwen3.5-4B-4bit` | `mlx-community/Qwen3.5-4B-4bit` | 4GB | 보조(tiny). thinking off, MTP 드래프터 페어링 |
 | ~~`omlx/gemma-4-26b-a4b-it-5bit`~~ | `mlx-community/gemma-4-26b-a4b-it-5bit` | 18GB | **2026-09-24 삭제**(미사용 정리). 이전: 선택지(사용자 요청, 2026-08-31 등록). MoE 26B/활성 4B. 창 131072 / 출력 8192, temp 1.0·top_p 0.95·top_k 64(카드값), thinking budget 2048 |

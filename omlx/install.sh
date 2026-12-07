@@ -25,9 +25,9 @@ fi
 # 4bit(+MTP-4bit)는 2026-08-27 기각·캐시 삭제 — 웜 70.2 tok/s 로 5bit 동급 이하, 45m TO+회귀 1(bench/2026-08-27.s2.coder-4bit.md)
 # 모든 모델은 oMLX 앱 다운로드로 관리한다(~/.omlx/models, 짧은 서빙 id — 2026-08-28 전면 포팅,
 # HF 캐시 제거·hf CLI 경로 폐지, 다운로드는 POST /admin/api/hf/download). 관리 대상:
-# Qwen3.6-35B-A3B-oQ4e-mtp(기본 코더, 2026-12-02 교체 — 스토어 Jundot/ 아래, 네이티브 MTP 내장이라 드래프터 없음, 20GB),
+# Qwen3.6-35B-A3B-oQ4e-mtp(이전 기본 코더, 2026-12-02~12-06, 롤백용 — 스토어 Jundot/ 아래, 네이티브 MTP 내장이라 드래프터 없음, 20GB),
 # Qwen3.6-35B-A3B-5bit(이전 코더, 롤백용), Qwen3.5-4B-4bit + Qwen3.5-4B-MTP-4bit(aux — MTP 실동 45.3 tok/s),
-# Qwen4-35B-A3B-oQ4e-mtp(코더 후보, 2026-12-04 — 스토어 mlx-community/ 아래 35GB, oMLX 0.8.5 필요, 네이티브 MTP 내장.
+# Qwen4-35B-A3B-oQ4e-mtp(기본 코더, 2026-12-07 교체 — 스토어 mlx-community/ 아래 35GB, oMLX 0.8.5 필요, 네이티브 MTP 내장.
 #   토크나이저가 저장소의 파이썬 코드라 이 모델에만 `trust_remote_code: true` 를 켠다(사용자 결정 2026-12-04, 받은 리비전 1818a05 —
 #   코드 4개 파일에 네트워크·프로세스 실행·eval 없음을 확인했다. 리비전이 바뀌면 다시 읽는다)),
 # 2026-09-24 스토어 정리(사용자 결정, DELETE /admin/api/hf/models/<id>): Qwen3.8-27B-4bit(15GB)+MTP-4bit+DFlash2 —

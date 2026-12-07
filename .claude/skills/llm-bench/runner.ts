@@ -19,7 +19,7 @@
  *
  * 사용:
  *   node .claude/skills/llm-bench/runner.ts --dry-run                          # 세팅→채점→원복만, 모델 없이
- *   node .claude/skills/llm-bench/runner.ts --model omlx/Qwen3.6-35B-A3B-oQ4e-mtp --campaign omlx-3.6
+ *   node .claude/skills/llm-bench/runner.ts --model omlx/Qwen4-35B-A3B-oQ4e-mtp --campaign omlx-qwen4
  *   node .claude/skills/llm-bench/runner.ts --models a,b --campaign <name> --timeout 2700 [--restart-omlx]
  *   node .claude/skills/llm-bench/runner.ts --matrix                           # DEFAULT_MODELS
  *   node .claude/skills/llm-bench/runner.ts --model <id> --task a,a,a --campaign <name> --stop-on-fail   # 정답 아닌 행에서 캠페인 중단(exit 3)
@@ -401,8 +401,8 @@ writer hands a bound result to, which reads it and answers with a short interpre
 
 /** --matrix 의 기본 후보. 현재 서빙(oMLX)에 등록된 코더 — omp/models.yml 참고. */
 const DEFAULT_MODELS = [
-  "omlx/Qwen3.6-35B-A3B-oQ4e-mtp", // 2026-12-02 기본 코더(bench/2026-12-02.s2.omlx084-oq4e.md)
-  "omlx/Qwen3.6-35B-A3B-5bit", // 이전 기본 코더, 롤백 비교용
+  "omlx/Qwen4-35B-A3B-oQ4e-mtp", // 2026-12-07 기본 코더(bench/2026-12-06.s2.omlx085-qwen4-q9t70.md)
+  "omlx/Qwen3.6-35B-A3B-oQ4e-mtp", // 이전 기본 코더, 롤백 비교용
   // 2026-09-24: Qwen3.8-27B-4bit 은 스토어에서 삭제됐다(디코드 15 tok/s 재기각) — 부르면 404 다.
 ];
 
