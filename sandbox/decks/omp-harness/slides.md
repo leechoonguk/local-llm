@@ -144,7 +144,7 @@ style: |
 <!-- sync: check-frontend-domain.ts=3e9989994bf92a42 -->
 <!-- sync: check-frontend-i18n.ts=ef33f6a408b05aba -->
 <!-- sync: check-frontend-routing.ts=d27e9151b96d72b6 -->
-<!-- sync: check-frontend-screens.ts=8977b1536b4828e9 -->
+<!-- sync: check-frontend-screens.ts=fbc365b79e04f212 -->
 <!-- sync: check-frontend-types.ts=30abac410b669c5a -->
 <!-- sync: check-makefiles.ts=ec9b8c103716aad5 -->
 <!-- sync: check-omp-hooks.ts=2c32aba9f65d1c67 -->

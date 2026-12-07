@@ -539,7 +539,7 @@ function checkSelectFilters(fileLabel: string, content: string): string[] {
  * string: every `*_at` entry reads `TIMESTAMP_COLUMN_FLOOR` from config.ts
  * (measured 182 at the body size; 185 clears the ink).
  */
-function checkColumnTable(fileLabel: string, content: string): string[] {
+export function checkColumnTable(fileLabel: string, content: string): string[] {
   const issues: string[] = [];
   const code = stripComments(content);
   const table = /const COLUMN\s*:\s*Record<string,\s*\{\s*floor:\s*number;\s*share:\s*number\s*\}>\s*=\s*\{([\s\S]*?)\n\}/.exec(code);
@@ -585,7 +585,9 @@ function checkColumnTable(fileLabel: string, content: string): string[] {
       if (depth === 0) break;
     }
     const object = code.slice(open, close + 1);
-    index = close;
+    // 앞으로만 간다 — 표지가 열린 객체 밖(함수 매개변수 타입 `field: 'a' | 'b'` 등)에 있으면 lastIndexOf 가 이미 닫힌
+    // 앞 객체를 잡아 close 가 표지보다 앞이 되고, index 가 뒤로 돌아가 같은 표지를 끝없이 다시 찾았다(검사가 멈추지 않음).
+    index = Math.max(close, index + 1);
     // A column is the object that names its header; `field:` also appears in
     // the argument of a per-cell validator (`showsProblem({ field: 'email' })`).
     if (!/\bheaderName:/.test(object)) continue;
@@ -614,7 +616,7 @@ function checkColumnTable(fileLabel: string, content: string): string[] {
  * marked `sortable: false` - is a member of the router's `<Domain>SortQuery`
  * Literal; a header the server refuses would answer 422 on its first click.
  */
-function checkServerSort(fileLabel: string, content: string): string[] {
+export function checkServerSort(fileLabel: string, content: string): string[] {
   const issues: string[] = [];
   const code = stripComments(content);
   if (!/sortModel=\{grid\.sortModel\}/.test(code) || !/onSortModelChange=\{grid\.setSortModel\}/.test(code)) {
@@ -649,7 +651,9 @@ function checkServerSort(fileLabel: string, content: string): string[] {
       if (depth === 0) break;
     }
     const object = code.slice(open, close + 1);
-    index = close;
+    // 앞으로만 간다 — 표지가 열린 객체 밖(함수 매개변수 타입 `field: 'a' | 'b'` 등)에 있으면 lastIndexOf 가 이미 닫힌
+    // 앞 객체를 잡아 close 가 표지보다 앞이 되고, index 가 뒤로 돌아가 같은 표지를 끝없이 다시 찾았다(검사가 멈추지 않음).
+    index = Math.max(close, index + 1);
     const field = /\.\.\.sized\('(\w+)'\)/.exec(object)?.[1] ?? "";
     if (sortable.has(field) || /sortable:\s*false/.test(object)) continue;
     issues.push(
