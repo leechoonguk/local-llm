@@ -141,6 +141,7 @@ README(루트)에 있는 08-20 oMLX vs Ollama 단발 비교, 3.8 양자화 속�
 | [`2026-12-08.s2.omlx085-qwen4-q18t06b.md`](2026-12-08.s2.omlx085-qwen4-q18t06b.md) | Qwen4 temp 0.6 확인 판(n=1, 네 셀) — 4/4 정답이나 모두 느림(agent-role 43.6분). 과제별로 모으면 추론량이 줄지 않아 **0.6 기각**, 1.0 복원 |
 | [`2026-12-08.s2.omlx085-qwen4-q19gen.md`](2026-12-08.s2.omlx085-qwen4-q19gen.md) | Qwen4 하네스에 실린 압축 설정 첫 판(n=1) — vehicle 정답 22.3분, syncboard 는 추론 상한 9연속·쓰기 0 으로 정체 → 읽기를 막는 동안 추론 없이 보내는 장치 |
 | [`2026-12-08.s2.omlx085-qwen4-q20quiet.md`](2026-12-08.s2.omlx085-qwen4-q20quiet.md) | Qwen4 읽기 막는 동안 추론 끄기(n=4, syncboard) — 3/4 정답, 꺼진 다음 턴에 쓰기가 나옴. 한 셀은 8/10 에서 1500초 시간 제한 |
+| [`2026-12-08.s2.omlx085-qwen4-q21xhigh.md`](2026-12-08.s2.omlx085-qwen4-q21xhigh.md) | Qwen4 추론 단계 xhigh(n=3, syncboard·agent-tool) — 6/6 정답, 소요·추론량은 high 와 같거나 조금 많음(흔들림 안). 채택 안 함 |
 
 ## 종합 (2026-08-24 기준, 셀당 n=1 — 전부 잠정)
 
