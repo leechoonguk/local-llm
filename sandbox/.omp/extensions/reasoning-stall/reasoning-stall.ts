@@ -23,6 +23,9 @@
  * 있으므로(모델에게 다시 실린다) 모자란 것은 생각이 아니라 행동이다. 그래서 읽기를 막는 동안에는 다음 요청을 추론 없이 보낸다 —
  * 편집이 한 번 성공하면 추론이 돌아온다. 요청 본문이 Responses 모양(`input` 배열)일 때만 표준 필드 `reasoning.effort` 를 "none" 으로
  * 둔다. 다른 모양의 요청은 건드리지 않는다(모르는 필드를 거절하는 서버가 있다).
+ *
+ * 압축이 끝나면 처음부터 다시 센다. 측정(decks/harness-history): 읽기가 막힌 채 압축된 세션이 추론 없는 28턴(1분) 동안 막힌 읽기만
+ * 되풀이했다 — 압축으로 읽은 내용이 사라졌으니 제 파일을 다시 읽으려던 것이고, 그 읽기는 필요한 읽기다.
  */
 // @ts-expect-error — Node builtin, not project-compiled
 import { appendFileSync } from "node:fs";
@@ -101,6 +104,11 @@ export function registerReasoningStall(pi: any): void {
       log(`BLOCK read after ${turns} long no-edit turns`);
       return { block: true, reason: blockText(turns) };
     } catch (e) { log(`tool_call ERR ${String(e)}`); return undefined; }
+  });
+
+  pi.on("session_compact", () => {
+    if (stalled > 0) log(`RESET at compaction after ${turns} long no-edit turns`);
+    stalled = 0; turns = 0; nextTell = STALL_LIMIT;
   });
 
   pi.on("before_provider_request", (event: { payload?: unknown }) => {

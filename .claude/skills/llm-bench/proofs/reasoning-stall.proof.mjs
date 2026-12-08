@@ -21,6 +21,7 @@ function harness() {
     turn: (reasoning) => h.turn_end({ message: { usage: { reasoningTokens: reasoning }, content: [] } }),
     raw: (message) => h.turn_end({ message }),
     request: (payload) => h.before_provider_request({ payload }),
+    compact: () => h.session_compact({}),
   };
 }
 
@@ -119,6 +120,15 @@ function harness() {
   check("S31: a turn without reasoning does not lift it", t.request(responses)?.reasoning?.effort === "none");
   t.result("edit");
   check("S32: one successful edit brings reasoning back", t.request(responses) === undefined);
+  // 읽기가 막힌 채 압축된 세션이 추론 없는 28턴 동안 막힌 읽기만 되풀이했다 — 압축 뒤의 읽기는 필요한 읽기다.
+  t.turn(2047); // 편집이 난 턴 — 세지 않는다
+  t.turn(2047); t.turn(2047); t.turn(2047); t.turn(2047);
+  check("S33: blocked again after four more long turns", t.call("read", {})?.block === true && t.request(responses)?.reasoning?.effort === "none");
+  t.compact();
+  check("S34: a compaction opens reading and brings reasoning back", t.call("read", {}) === undefined && t.request(responses) === undefined);
+  const told = t.sent.length;
+  t.turn(2047);
+  check("S35: and the count starts over", t.sent.length === told && t.call("read", {}) === undefined);
 }
 
 console.log(failures ? `\n${failures} FAILED` : "\nall green");
