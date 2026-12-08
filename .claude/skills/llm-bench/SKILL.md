@@ -184,6 +184,8 @@ node .claude/skills/llm-bench/runner.ts --revert-only                         # 
 
 ## 러너 환경 노브 (구현과 1:1 — 여기 없는 노브는 러너에 없다)
 
+> 압축의 기본값(임계 70%, 최근 8000 토큰 유지, `supersedeReads: false`)은 2026-12-08 부터 피험자 하네스 `sandbox/.omp/config.yml` 의 `compaction` 절에 있다. 아래 `BENCH_SUPERSEDE_READS`·`BENCH_COMPACTION_*` 는 그 값을 덮는 실험 노브다 — 기준선 판은 주지 않는다.
+
 | 노브 | 뜻 |
 |---|---|
 | `BENCH_BAKED=1` | 무주입 베이크 모드 — 오버레이·`--model`·`--smol` 없이 라이브 설정 그대로(맨몸 `omp -p`) |
