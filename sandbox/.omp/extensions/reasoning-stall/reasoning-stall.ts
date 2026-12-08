@@ -17,6 +17,12 @@
  * 추론 끝에서 "하나만 더 확인하고" 읽기를 내 30턴 동안 한 줄도 쓰지 않았다(읽은 것이 98k 까지 쌓였다). 그래서 STALL_BLOCK 번째부터는
  * 읽기만 하는 호출(read·grep·glob, 셸의 읽기 명령)을 실행하지 않고 돌려보낸다 — 편집이 한 번 성공하면 풀린다. 무언가를 실행해
  * 관찰하는 호출(make·테스트·스크립트)은 막지 않는다: 고치는 중에 필요한 것은 그쪽이다.
+ *
+ * 읽기를 막아도 안 되면 추론을 끈다. 측정(decks/harness-history): 읽기가 네 번 막힌 세션이 매 턴 "이제 쓴다"로 시작해 열 개 파일의
+ * 설계를 처음부터 다시 풀다가 상한에서 잘렸고, 잘린 턴은 또 읽기를 냈다 — 쓰기 0 으로 끝났다. 앞 턴의 추론은 컨텍스트에 남아
+ * 있으므로(모델에게 다시 실린다) 모자란 것은 생각이 아니라 행동이다. 그래서 읽기를 막는 동안에는 다음 요청을 추론 없이 보낸다 —
+ * 편집이 한 번 성공하면 추론이 돌아온다. 요청 본문이 Responses 모양(`input` 배열)일 때만 표준 필드 `reasoning.effort` 를 "none" 으로
+ * 둔다. 다른 모양의 요청은 건드리지 않는다(모르는 필드를 거절하는 서버가 있다).
  */
 // @ts-expect-error — Node builtin, not project-compiled
 import { appendFileSync } from "node:fs";
@@ -38,6 +44,14 @@ export function onlyReads(toolName: string, input: unknown): boolean {
   if (toolName !== "bash") return false;
   const command = String((input as { command?: unknown } | null)?.command ?? "");
   return SHELL_READERS.test(command) && !SHELL_RUNNERS.test(command);
+}
+
+/** 추론 없이 보낼 요청 본문 — Responses 모양이 아니면 null(그대로 보낸다). */
+export function withoutReasoning(payload: unknown): Record<string, unknown> | null {
+  if (!payload || typeof payload !== "object" || !Array.isArray((payload as { input?: unknown }).input)) return null;
+  const p = payload as Record<string, unknown>;
+  const reasoning = p.reasoning && typeof p.reasoning === "object" ? (p.reasoning as Record<string, unknown>) : {};
+  return { ...p, reasoning: { ...reasoning, effort: "none" } };
 }
 
 export function blockText(turns: number): string {
@@ -87,6 +101,15 @@ export function registerReasoningStall(pi: any): void {
       log(`BLOCK read after ${turns} long no-edit turns`);
       return { block: true, reason: blockText(turns) };
     } catch (e) { log(`tool_call ERR ${String(e)}`); return undefined; }
+  });
+
+  pi.on("before_provider_request", (event: { payload?: unknown }) => {
+    try {
+      if (stalled < STALL_BLOCK) return undefined;
+      const quiet = withoutReasoning(event?.payload);
+      if (quiet) log(`QUIET request after ${turns} long no-edit turns`);
+      return quiet ?? undefined;
+    } catch (e) { log(`before_provider_request ERR ${String(e)}`); return undefined; }
   });
 
   pi.on("turn_end", (event: { message?: unknown }) => {

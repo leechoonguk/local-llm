@@ -20,6 +20,7 @@ function harness() {
     call: (toolName, input = {}) => h.tool_call({ toolName, input }),
     turn: (reasoning) => h.turn_end({ message: { usage: { reasoningTokens: reasoning }, content: [] } }),
     raw: (message) => h.turn_end({ message }),
+    request: (payload) => h.before_provider_request({ payload }),
   };
 }
 
@@ -101,6 +102,23 @@ function harness() {
   const t = harness();
   for (const r of [200, 640, 410, 900, 880, 1200, 730, 1400, 1100, 1380]) t.turn(r);
   check("S26: varied short reasoning with no repeated ceiling never counts", t.sent.length === 0 && t.call("read", {}) === undefined);
+}
+
+{
+  // 2026-12-08: 읽기가 네 번 막힌 세션이 매 턴 설계를 처음부터 다시 풀다 상한에서 잘려 쓰기 0 으로 끝났다 — 막는 동안에는 추론 없이 보낸다.
+  const t = harness();
+  const responses = { model: "m", input: [{ role: "user" }], max_output_tokens: 8192 };
+  t.turn(2047); t.turn(2047); t.turn(2047);
+  check("S27: before reading is blocked the request goes out unchanged", t.request(responses) === undefined);
+  t.turn(2047);
+  const q = t.request(responses);
+  check("S28: while reading is blocked a Responses request is sent without reasoning", q?.reasoning?.effort === "none" && q.model === "m" && q.input === responses.input);
+  check("S29: an existing reasoning object keeps its other fields", t.request({ ...responses, reasoning: { summary: "auto", effort: "high" } })?.reasoning?.summary === "auto");
+  check("S30: a request of another shape is left alone", t.request({ model: "m", messages: [] }) === undefined && t.request(undefined) === undefined);
+  t.turn(0);
+  check("S31: a turn without reasoning does not lift it", t.request(responses)?.reasoning?.effort === "none");
+  t.result("edit");
+  check("S32: one successful edit brings reasoning back", t.request(responses) === undefined);
 }
 
 console.log(failures ? `\n${failures} FAILED` : "\nall green");
